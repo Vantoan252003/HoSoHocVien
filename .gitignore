@@ -1,0 +1,7 @@
+# Không bao giờ đưa file bí mật và dữ liệu thật lên git
+*.local.env
+.env
+.env.*
+data-private/
+node_modules/
+.DS_Store
