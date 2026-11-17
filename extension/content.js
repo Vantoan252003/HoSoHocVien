@@ -131,7 +131,7 @@
   async function load(id, force, kiem) {
     const s = store.get(id) ?? {}; store.set(id, s);
     if (s.loading) return;
-    s.loading = true; s.kiem = !!kiem; s.loi = null; if (id === convId) render();
+    s.loading = true; s.batDau = Date.now(); s.kiem = !!kiem; s.loi = null; if (id === convId) render();
     const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/the${force ? "?doc_lai=1" : ""}`);
     s.loading = false;
     if (r.loi) { if (!kiem || !s.data) s.loi = r.loi; }
@@ -141,6 +141,9 @@
 
   function tick() {
     place();
+    // v0.3: đếm giây khi đang đọc, để thầy biết Trợ lý còn chạy hay đã kẹt.
+    const dem = $("#dem"), sd = convId && store.get(convId);
+    if (dem && sd?.loading) { const n = Math.round((Date.now() - sd.batDau) / 1000); dem.textContent = `${n} giây${n > 30 ? " · AI bên bán đang chậm hơn thường lệ" : ""}`; }
     const id = currentConv();
     if (id && id !== convId) { convId = id; const s = store.get(id); if (!s?.data) { if (!s?.loading) load(id); else render(); } else { render(); load(id, false, true); } }
   }
@@ -186,7 +189,7 @@
       ${s?.data ? `<button class="ic" id="reread" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>` : ""}
       ${docked ? `<button class="ic" id="orders" title="${hideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${hideOrders ? "Đơn hàng" : "Ẩn đơn"}</button>` : `<button class="ic" id="close" title="Thu gọn" aria-label="Thu gọn">✕</button>`}</div>`;
     if (!convId) { p.innerHTML = head + `<p class="note">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`; return bindHead(); }
-    if (s?.loading && !s.data) { p.innerHTML = head + `<p class="note">Đang đọc lịch sử chat và tóm tắt… (lần đầu mất khoảng 10–40 giây)</p>`; return bindHead(); }
+    if (s?.loading && !s.data) { p.innerHTML = head + `<p class="note">Đang đọc lịch sử chat và tóm tắt… <b id="dem">0 giây</b><br>Thường mất 10–20 giây.</p>`; return bindHead(); }
     if (s?.loi && !s.data) { p.innerHTML = head + `<p class="note err">${esc(s.loi)}</p><p class="note"><button id="retry">Thử lại</button></p>`; bindHead(); $("#retry").onclick = () => load(convId, false); return; }
     if (!s?.data) { p.innerHTML = head; return bindHead(); }
 

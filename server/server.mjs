@@ -54,6 +54,7 @@ async function theBoiCanh(convId, force) {
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
   const t0 = Date.now();
+  log(`đang tóm tắt ${maskId(convId)} (${list.length} tin)…`);
   const r = await goiAI("tomTat", promptThe(list, meta.gender), { maxTokens: 3000 });
   const card = docJSON(r.text);
   // Xưng hô: dùng kết quả đếm của code, ghi đè đoán của AI (AI từng gọi sai "chị" khi thầy gọi "em").
