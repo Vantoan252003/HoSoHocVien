@@ -1,0 +1,103 @@
+// Viết báo cáo đối chiếu (markdown) từ ket-qua.json. Có tên học viên ⇒ chỉ ghi vào data-private.
+// Dùng: node scripts/bao-cao-doi-chieu.mjs <thư mục doi-chieu> <pancake.json> <ngày>
+import { readFileSync, writeFileSync } from "node:fs";
+const [, , DIR, fPk, NGAY] = process.argv;
+const j = JSON.parse(readFileSync(`${DIR}/ket-qua.json`, "utf8"));
+const pk = JSON.parse(readFileSync(fPk, "utf8"));
+const t = j.tomTat; const kq = j.ketQua;
+const tk = Object.fromEntries(Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan]));
+const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + "%" : "-");
+const wu = (arr) => arr.reduce((s, k) => s + k.wu, 0);
+const L = (p) => kq.filter((k) => k.loai.startsWith(p));
+const A1 = L("A1"), A2 = L("A2"), B = L("B"), C = L("C"), D = L("D"), E = L("E");
+const coTinTrongHT = (k) => pk.hoiThoai.find((h) => h.convId === k.tin.conv).msgs.some((m) => m.admin_name === tk[k.gv]);
+const B_khongCo = B.filter((k) => !coTinTrongHT(k)), B_coTin = B.filter(coTinTrongHT);
+const gvSo = new Set(Object.keys(j.ghep));
+const nguoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca !== "Khuya hôm trước");
+const nguocKhuyaTruoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca === "Khuya hôm trước");
+const ngoaiSo = j.khongCo.filter((v) => String(v.nguoi).startsWith("ngoài sổ"));
+const kr = pk.hoiThoai.flatMap((h) => h.msgs.filter((m) => m.vai === "gv" && !m.admin_name));
+const krTuDong = kr.filter((m) => m.att.includes("ad_click") || m.att.includes("template")).length;
+const dem = (arr, f) => Object.entries(arr.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
+const bang = (rows) => rows.map((r) => `| ${r.join(" | ")} |`).join("\n");
+const ds = (arr) => arr.map((k) => `| ${k.stt} | ${k.gv} | ${k.ca} | ${k.hv} | ${k.nhom} | ${k.wu} | ${k.tin ? `${k.tin.nguoiGui} · ${k.tin.caThat} · ${k.tin.tuLuc}` : "-"} | ${k.cach || "-"} |`).join("\n");
+const HDR = "| STT sổ cái | GV sổ cái | Ca sổ cái | Học viên | Nhóm | WU | Tin tìm thấy (người gửi · ca · lúc) | Cách khớp |\n|---|---|---|---|---|---|---|---|";
+
+const md = `# Đối chiếu hồi cứu ngày ${NGAY} — Giai đoạn A (không dùng AI)
+
+> Chỉ đọc Pancake (Page lớn). Không chấm chất lượng: cột QAQC của sổ cái giữ nguyên. Sổ cái KHÔNG được coi là chân lý tuyệt đối — mọi chỗ lệch đều ghi nguyên nhân để quản lý phân định.
+> Tệp này có dữ liệu cá nhân học viên. Chỉ lưu trên máy, không chia sẻ.
+
+## 1. Kết quả chính
+
+| Chỉ số | Giá trị |
+|---|---|
+| Hội thoại quét (cập nhật từ ${pk.tu}) | ${t.hoiThoaiQuet} |
+| Hội thoại có tin trong ngày làm việc | ${t.hoiThoaiCoTin} |
+| Tin của phía trang trong ngày | ${t.tinCuaTrang} (có mã nhân viên: ${pct(t.tinCoUid, t.tinCuaTrang)}; không rõ người gửi: ${t.tinKhongDanhTinh} = ${pct(t.tinKhongDanhTinh, t.tinCuaTrang)}, trong đó ${krTuDong} là tin tự động quảng cáo/mẫu) |
+| Tác vụ trong sổ cái | ${t.soCai} (${t.wuSoCai} WU) |
+| **A1. Tìm thấy, đúng GV, đúng ca** | **${A1.length} = ${pct(A1.length, t.soCai)}** (${wu(A1).toFixed(2)} WU = ${pct(wu(A1), t.wuSoCai)} WU) |
+| A2. Tìm thấy, đúng GV, lệch ca | ${A2.length} (${wu(A2).toFixed(2)} WU) |
+| **Đúng người (A1 + A2)** | **${A1.length + A2.length} = ${pct(A1.length + A2.length, t.soCai)}** (${pct(wu(A1) + wu(A2), t.wuSoCai)} WU) |
+| B. Tin khớp câu trích thuộc người khác | ${B.length} (${wu(B).toFixed(2)} WU) — trong đó GV sổ cái **không có tin nào** trong hội thoại đó cả ngày: ${B_khongCo.length} (${wu(B_khongCo).toFixed(2)} WU) |
+| C. Tin khớp nhưng không rõ người gửi | ${C.length} |
+| D. Có hội thoại nhưng không khớp được / mơ hồ | ${D.length} |
+| E. Không thấy hội thoại của học viên | ${E.length} |
+
+## 2. Ghép tên GV ↔ tài khoản Pancake (ĐỀ XUẤT — CẦN QUẢN LÝ DUYỆT)
+
+${bang([["GV sổ cái", "Tài khoản Pancake", "Căn cứ"], ["---", "---", "---"], ...Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan || "(chưa ghép)", v.cach === "bằng chứng" ? `${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? "" : " — **tên khác, cần xác nhận**"}` : v.cach || "-"])])}
+
+## 3. Theo GV × ca
+
+${bang([["GV · ca", "Sổ cái (việc / WU)", "A1 đúng GV+ca (việc / WU)", "A2 lệch ca", "B người khác", "C không rõ", "D", "E"], ["---", "---", "---", "---", "---", "---", "---", "---"],
+  ...Object.entries(j.theoGVCa).map(([k, o]) => [k, `${o.soCai} / ${o.wuSoCai.toFixed(2)}`, `${o.A1} / ${o.wuA1.toFixed(2)}`, o.A2, o.B, o.C, o.D, o.E])])}
+
+## 4. Nguyên nhân các chỗ lệch (để quản lý phân định)
+
+- **Lệch ca (A2, ${A2.length} việc):** ${dem(A2, (k) => `${k.gv}: sổ cái ${k.ca} → tin thật ${k.tin.caThat}`).map(([k, n]) => `${k} (${n})`).join("; ")}. Phần lớn là làm ca Tối kéo qua 0 giờ. **Câu hỏi quy ước:** việc làm sau 0 giờ của ca Tối tính vào Tối hay Khuya?
+- **Người khác gửi (B, ${B.length} việc):** ${B_coTin.length} việc GV sổ cái có tin trong cùng hội thoại (thường là câu mẫu Râu ria giống nhau giữa các GV ⇒ code chưa phân định được cụm nào) và ${B_khongCo.length} việc GV sổ cái **không gửi tin nào** trong hội thoại đó cả ngày (${dem(B_khongCo, (k) => k.nhom).map(([k, n]) => `${k} ${n}`).join(", ")}). Với **Check trình độ**, phần việc của GV nằm ở **Ghi chú (Note) + bàn giao Sales**, không phải tin nhắn ⇒ bộ thu cần đọc thêm Ghi chú Pancake.
+- **Mơ hồ / không khớp (D, ${D.length}):** câu trích quá chung hoặc khớp nhiều hội thoại.
+- **Không thấy hội thoại (E, ${E.length}):** ${dem(E, (k) => k.nhom).map(([k, n]) => `${k} ${n}`).join(", ")}. Có thể do Page nhỏ (chưa có token), tên học viên đã đổi, hoặc việc ở ngoài tin nhắn.
+
+## 5. Chiều ngược: hoạt động của 8 GV mà sổ cái không ghi
+
+- ${nguoc.length} cụm hoạt động (hội thoại × GV × ca) của 8 GV trong ngày làm việc không có dòng sổ cái nào; ${nguoc.filter((v) => v.coClipHV).length} cụm có clip học viên trong hội thoại. Số tin mỗi cụm: ${dem(nguoc, (v) => (v.soTin >= 3 ? "≥3 tin" : v.soTin + " tin")).map(([k, n]) => `${k}: ${n}`).join(", ")}.
+- Theo GV × ca: ${dem(nguoc, (v) => `${v.nguoi} ${v.ca}`).map(([k, n]) => `${k} ${n}`).join("; ")}.
+- Không tính ${nguocKhuyaTruoc.length} cụm "Khuya hôm trước" (00–03 giờ ngày ${NGAY}, thuộc sổ cái ngày hôm trước).
+- Đây là **ứng viên** cho: việc chưa report, việc không đủ điều kiện WU (vd tự sửa sai, nhắc lịch), hoặc phần nối của một tác vụ đã ghi. Cần quản lý xem mẫu.
+
+## 6. Tài khoản gửi tin không thuộc 8 GV trong sổ cái
+
+${dem(ngoaiSo, (v) => v.nguoi.replace("ngoài sổ: ", "")).map(([k, n]) => `- ${k}: ${n} cụm`).join("\n")}
+
+⇒ Cần quản lý cho biết vai trò từng tài khoản (Sales/CSKH, GV khác, quản lý…) để hệ thống không nhầm việc của họ thành việc của GV.
+
+## 7. Giới hạn của lần đo này
+
+- Chỉ Page lớn (Page nhỏ chưa có token).
+- Chưa đọc **Ghi chú (Note)** của Pancake — cần cho Check trình độ.
+- Chưa đo đúng **ranh giới phiên Sửa bài**: clip học viên gửi trước 00:00 ngày ${NGAY} nằm ngoài khung thu ⇒ lần sau thu thêm 1 ngày trước để có bối cảnh.
+- Bảng ghép tên GV là đề xuất của code, chưa được quản lý duyệt.
+- Chưa phân loại tác vụ bằng AI (Giai đoạn B) và không chấm chất lượng.
+
+## 8. Danh sách chi tiết các dòng lệch
+
+### B. Người khác gửi — GV sổ cái không có tin nào trong hội thoại
+${HDR}
+${ds(B_khongCo)}
+
+### B. Người khác gửi — GV sổ cái có tin trong hội thoại (chưa phân định được cụm)
+${HDR}
+${ds(B_coTin)}
+
+### A2. Đúng GV, lệch ca
+${HDR}
+${ds(A2)}
+
+### C, D, E
+${HDR}
+${ds([...C, ...D, ...E])}
+`;
+writeFileSync(`${DIR}/BAO_CAO_DOI_CHIEU_${NGAY.replace(/\//g, "-")}.md`, md);
+console.log(JSON.stringify({ A1: A1.length, A1wu: +wu(A1).toFixed(2), A2: A2.length, A2wu: +wu(A2).toFixed(2), dungNguoi: A1.length + A2.length, B: B.length, B_khongCo: B_khongCo.length, B_khongCoWu: +wu(B_khongCo).toFixed(2), C: C.length, D: D.length, E: E.length, nguoc: nguoc.length, nguocCoClip: nguoc.filter((v) => v.coClipHV).length, krTuDong, kr: kr.length }));
