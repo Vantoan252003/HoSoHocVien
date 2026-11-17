@@ -128,7 +128,7 @@ Trả về DUY NHẤT một JSON theo đúng mẫu:
 "loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["m1"]}],
 "can_luu_y":{"noi_dung":"...","goi_y":"...","da_qua":false,"nguon":["m1"]} hoặc null,
 "canh_bao_lap":"... hoặc null",
-"phien_moi":{"tac_vu":"Sửa bài|Sửa bài + Tâm sự|Sửa bài + Giải đáp|Tâm sự|Giải đáp|Bảo lưu|Gửi tài liệu|Râu ria|Check trình độ|Chưa rõ","ly_do":"..."}}
+"phien_moi":{"tac_vu":"Sửa bài|Sửa bài + Tâm sự|Sửa bài + Giải đáp/Xử lý|Tâm sự|Giải đáp/Xử lý|Bảo lưu|Gửi tài liệu|Râu ria|Check trình độ|Chưa rõ","ly_do":"..."}}
 Quy tắc bắt buộc:
 - Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
 - Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ: ${gioiTinh || "không có"}; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
@@ -141,7 +141,7 @@ Quy tắc bắt buộc:
   · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
 - can_luu_y: chuyện đời sống đáng kể (bệnh, mổ, tang, thai sản, biến cố, tin vui lớn, nản bỏ học, bảo lưu vì lý do riêng). Chỉ ghi nếu xảy ra trong 45 ngày gần đây HOẶC vẫn đang ảnh hưởng. Nếu chuyện đã kết thúc (ví dụ đã hết bảo lưu, HV đã quay lại học bình thường) thì da_qua = true. Kể ngắn diễn tiến và thái độ HV; phần thái độ là nhận định nên dùng "có vẻ". Không có thì null.
 - canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
-- phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài là Giải đáp; HV kể chuyện buồn/nản đáng kể là Tâm sự; chỉ cảm ơn/xã giao là Râu ria.
+- phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài HOẶC vấn đề cần thầy xử lý (chưa nhận mail khoá học, gửi nhầm, lỗi tài khoản, thắc mắc hướng dẫn…) là Giải đáp/Xử lý; HV kể chuyện buồn/nản đáng kể là Tâm sự; chỉ cảm ơn/xã giao là Râu ria.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
 - ${PHAM_VI(list)}
 
@@ -190,7 +190,7 @@ QUY TẮC CỨNG:
 - Hẹn đúng ngày GV chọn: ${h.thu} (${h.dm}).
 ${card?.can_luu_y ? `- CHUYỆN CẦN LƯU Ý: ${card.can_luu_y.noi_dung} Gợi ý: ${card.can_luu_y.goi_y || ""} Nếu chưa được hỏi thăm sau chuyện này thì bong bóng đầu xử lý phần con người trước, ngắn gọn, không khơi lại chi tiết.` : ""}
 ${/Tâm sự/.test(t) ? "- Phiên có phần TÂM SỰ: phản hồi cảm xúc thật, tháo áp lực trước, rồi mới nói chuyện tập; không ép tiến độ." : ""}
-${/Giải đáp/.test(t) ? "- Phiên có phần GIẢI ĐÁP: trả lời câu hỏi ngoài bài thành một bong bóng riêng, đúng ý GV, không thêm thông tin GV không nói." : ""}
+${/Giải đáp/.test(t) ? "- Phiên có phần GIẢI ĐÁP/XỬ LÝ: trả lời câu hỏi hoặc báo cách xử lý vấn đề thành một bong bóng riêng, đúng ý GV, không thêm thông tin hay cam kết GV không nói." : ""}
 THÔNG TIN GV NHẬP:
 - Bài này: ${flows[Number(form.flow) || 0]}
 - Khen: ${form.khen || "(để trống)"}
