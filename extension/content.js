@@ -16,60 +16,74 @@
   });
   const ngay = (n) => { const d = new Date(Date.now() + n * 864e5); const w = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][d.getDay()]; return { n, label: n === 1 ? "Mai" : n + " ngày", wd: w, dm: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` }; };
 
+  // v0.3: giao diện gọn — 2 tab (Bối cảnh / Soạn trả lời), mỗi mảng thông tin một màu cố định.
   const CSS = `
   :host{all:initial}
   *{box-sizing:border-box}
-  .p{font:13px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d211c;background:#fff;border:1px solid #dfe2dc;border-radius:12px;margin:8px;max-height:calc(100% - 16px);overflow:auto}
+  .p{font:13px/1.45 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#fff;border:1px solid #e3e6ea;border-radius:12px;margin:8px;max-height:calc(100% - 16px);overflow:auto}
   .float{position:fixed;right:16px;bottom:16px;width:400px;max-width:calc(100vw - 32px);max-height:80vh;overflow:auto;z-index:99999;box-shadow:0 8px 28px rgba(0,0,0,.18);margin:0}
-  .fab{position:fixed;right:16px;bottom:16px;z-index:99999;background:#2f6b5a;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:600 13px system-ui;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.2)}
-  button,input,select,textarea{font:inherit;color:inherit}
-  button{cursor:pointer;border:1px solid #c9cdc5;background:#fff;border-radius:8px;padding:0 9px;min-height:28px}
-  button:hover{background:#f0f1ee}
-  input,select{border:1px solid #c9cdc5;border-radius:8px;padding:4px 8px;width:100%;min-width:0;background:#fff;height:30px}
-  :focus-visible{outline:2px solid #2f6b5a;outline-offset:1px}
-  .hd{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #dfe2dc;flex-wrap:wrap}
-  .hd b{font-weight:600}
-  .hd select{width:auto;height:26px;padding:0 4px}
-  .sp{flex:1}
-  .ghost{border-color:transparent;background:transparent;color:#555c53;font-size:12px}
-  .st{font-size:12px;color:#8a9087;padding:6px 10px 0}
-  .ctx{padding:4px 8px 6px}
-  .row{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer}
-  .row:hover{background:#f0f1ee}
-  .k{color:#555c53}
-  .sub{color:#8a9087;font-size:12px}
-  .tag{display:inline-block;font-size:11px;border-radius:6px;padding:0 6px;margin-left:4px;background:#f0f1ee;color:#555c53}
-  .tag.w{background:#fbf1dc;color:#7a5410} .tag.ok{background:#e3efe9;color:#2f6b5a}
-  .q{grid-column:1/-1;font-size:12px;color:#555c53;background:#f6f7f4;border-radius:8px;padding:6px 8px;display:grid;gap:4px}
-  .box{margin:2px 10px 8px;padding:8px 10px;border-radius:10px;cursor:pointer}
-  .box.w{background:#fbf1dc;color:#7a5410} .box.d{background:#f9e3e0;color:#8a2b20} .box.q2{background:#f3f4f2;color:#555c53;font-size:12px}
-  .ask{margin:0 10px 10px;padding:8px;border-radius:10px;background:#f3f4f2;display:grid;gap:6px}
+  .fab{position:fixed;right:16px;bottom:16px;z-index:99999;background:#0F6E56;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:600 13px system-ui;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:1px solid #d0d5db;background:#fff;border-radius:8px;padding:0 9px;min-height:28px}
+  button:hover{background:#f4f5f7}
+  input,select{border:1px solid #d0d5db;border-radius:8px;padding:4px 8px;width:100%;min-width:0;background:#fff;height:30px}
+  :focus-visible{outline:2px solid #378ADD;outline-offset:1px}
+  .hd{position:sticky;top:0;z-index:1;background:#fff;display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #eef0f2;border-radius:12px 12px 0 0}
+  .hd b{font-weight:600;white-space:nowrap}
+  .tabs{display:flex;gap:2px;background:#f1f3f5;border-radius:8px;padding:2px;flex:1;min-width:0}
+  .tabs button{flex:1;border:0;background:transparent;min-height:26px;font-size:12px;color:#5f6670;border-radius:6px;padding:0 4px;white-space:nowrap}
+  .tabs button[aria-selected=true]{background:#fff;color:#1f2328;font-weight:600;box-shadow:0 0 0 1px #e3e6ea}
+  .ic{border:0;background:transparent;color:#5f6670;min-height:26px;padding:0 6px;font-size:12px;white-space:nowrap}
+  .ic:hover{background:#f1f3f5}
+  .st{display:flex;align-items:center;gap:8px;padding:7px 12px 0;font-size:11.5px;color:#5f6670}
+  .dot{width:7px;height:7px;border-radius:50%;background:#1D9E75;flex:none}
+  .dot.busy{background:#EF9F27}
+  .st select{width:auto;max-width:55%;height:24px;padding:0 6px;font-size:11.5px;border-radius:999px;background:#EAF3DE;color:#27500A;border-color:#C0DD97;margin-left:auto}
+  .who{padding:5px 12px 0;font-size:12px;color:#5f6670;cursor:pointer}
+  .who b{color:#1f2328;font-weight:600}
+  .blk{margin:8px 10px;padding:8px 10px;border-radius:10px;cursor:pointer}
+  .lb{font-size:10.5px;font-weight:700;letter-spacing:.04em;margin-bottom:2px}
+  .b-blue{background:#E6F1FB;color:#0C447C} .b-blue .lb,.b-blue .sb{color:#185FA5}
+  .b-gray{background:#f4f5f7;color:#1f2328} .b-gray .lb{color:#5f6670}
+  .b-red{background:#FCEBEB;color:#791F1F} .b-red .lb{color:#A32D2D}
+  .b-amber{background:#FAEEDA;color:#633806} .b-amber .lb,.b-amber .sb{color:#854F0B}
+  .ttl{font-size:15px;font-weight:600;line-height:1.3}
+  .sb{font-size:12px}
+  .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:4px;white-space:nowrap}
+  .p-amber{background:#FAC775;color:#412402} .p-blue{background:#B5D4F4;color:#042C53} .p-red{background:#F7C1C1;color:#791F1F} .p-green{background:#C0DD97;color:#27500A} .p-warn{background:#fff;color:#854F0B;border:1px solid #FAC775}
+  .khen{color:#3B6D11;font-size:12px;margin-top:3px}
+  .q{font-size:12px;color:#444;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 8px;display:grid;gap:4px;margin-top:6px;cursor:default}
+  .sub{color:#7a828c;font-size:12px}
+  .note{font-size:12px;color:#7a828c;padding:8px 12px}
+  .ask{margin:4px 10px 10px;display:grid;gap:6px}
   .ask form{display:flex;gap:6px}
   .chips{display:flex;flex-wrap:wrap;gap:4px}
-  .chips button{min-height:24px;font-size:12px;border-radius:999px;color:#555c53}
-  .ans{background:#fff;border-radius:8px;padding:6px 8px}
-  hr{border:0;border-top:1px solid #dfe2dc;margin:0}
-  .form{padding:8px 10px 10px;display:grid;gap:6px}
+  .chips button{min-height:22px;font-size:11.5px;border-radius:999px;color:#5f6670;padding:0 8px}
+  .ans{background:#f4f5f7;border-radius:8px;padding:6px 8px}
+  .go{margin:4px 10px 8px}
+  .ctxline{font-size:12px;color:#5f6670;padding:7px 12px 0}
+  .form{padding:6px 10px 10px;display:grid;gap:7px}
   .f{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center}
+  .k{color:#5f6670;font-size:12px}
   .seg{display:flex;gap:4px}
   .seg button{flex:1;font-size:12px;padding:0 3px}
-  .seg button[aria-pressed=true]{background:#e3efe9;color:#2f6b5a;border-color:#2f6b5a;font-weight:600}
+  .seg button[aria-pressed=true]{background:#E1F5EE;color:#085041;border-color:#0F6E56;font-weight:600}
+  .seg button.red[aria-pressed=true]{background:#FCEBEB;color:#791F1F;border-color:#A32D2D}
+  .ten{font-size:12px;color:#791F1F;margin-bottom:3px}
   .days button{display:flex;flex-direction:column;align-items:center;line-height:1.2;min-height:38px}
-  .days small{font-size:10.5px;color:#8a9087}
-  .old{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px;align-items:center}
-  .old select{height:26px;padding:0 4px}
-  .pri{background:#2f6b5a;color:#fff;border-color:#2f6b5a;font-weight:600;min-height:34px;width:100%}
-  .pri:hover{background:#2f6b5a;filter:brightness(1.1)}
-  .err{color:#8a2b20;font-size:12px}
+  .days small{font-size:10.5px;color:#7a828c}
+  .pri{background:#0F6E56;color:#fff;border-color:#0F6E56;font-weight:600;min-height:34px;width:100%}
+  .pri:hover{background:#085041}
+  .err{color:#A32D2D;font-size:12px}
   .out{display:grid;gap:6px;padding:0 10px 10px}
   .bub{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start}
-  .bub div[contenteditable]{background:#dcebe4;border-radius:12px;padding:6px 10px;white-space:pre-wrap;outline:none}
-  .bub div[contenteditable]:focus{box-shadow:0 0 0 2px #2f6b5a}
+  .bub div[contenteditable]{background:#E1F5EE;color:#04342C;border-radius:12px;padding:6px 10px;white-space:pre-wrap;outline:none}
+  .bub div[contenteditable]:focus{box-shadow:0 0 0 2px #0F6E56}
   .bub button{font-size:11px;min-height:24px}
   .chk{font-size:12px;display:grid;gap:1px}
-  .y{color:#2f6b3a} .n{color:#8a2b20}
+  .y{color:#3B6D11} .n{color:#A32D2D}
   .acts{display:flex;gap:6px;justify-content:flex-end}
-  .note{font-size:12px;color:#8a9087;padding:4px 10px 10px}
+  hr{border:0;border-top:1px solid #eef0f2;margin:0 10px}
   `;
 
   const host = document.createElement("div");
@@ -121,7 +135,7 @@
     const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/the${force ? "?doc_lai=1" : ""}`);
     s.loading = false;
     if (r.loi) { if (!kiem || !s.data) s.loi = r.loi; }
-    else { const doi = force || !s.data || s.data.latestId !== r.latestId; s.data = r; if (doi) { s.form = null; s.out = null; } }
+    else { const doi = force || !s.data || s.data.latestId !== r.latestId; s.data = r; if (doi) { s.form = null; s.out = null; s.tab = "ctx"; } }
     if (id === convId) render();
   }
 
@@ -147,11 +161,10 @@
     res.push([bubbles.length >= 2 && bubbles.length <= 5, "Từ 2 đến 5 bong bóng"]);
     return res;
   }
-  const chkHtml = (kt) => `<b>Kiểm hình thức: ${kt.filter(([ok]) => ok).length}/${kt.length}</b>
-    ${kt.map(([ok, t]) => `<span class="${ok ? "y" : "n"}">${ok ? "✓" : "✗"} ${esc(t)}</span>`).join("")}
-    <span class="sub">Chưa kiểm chất lượng sư phạm (T2 cảm xúc, T3 rõ bệnh – rõ thuốc). Thầy tự rà trước khi gửi.</span>`;
+  const chkHtml = (kt) => { const sai = kt.filter(([ok]) => !ok);
+    return `<span class="${sai.length ? "n" : "y"}" title="${esc(kt.map(([ok, t]) => (ok ? "✓ " : "✗ ") + t).join("\n"))}"><b>Kiểm hình thức ${kt.length - sai.length}/${kt.length}</b></span>${sai.map(([, t]) => `<span class="n">✗ ${esc(t)}</span>`).join("")}<span class="sub">Chưa kiểm cảm xúc, rõ bệnh – rõ thuốc. Thầy tự rà trước khi gửi.</span>`; };
   const gio = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-  const yeu = (x) => (x?.nguonYeu ? `<span class="tag w" title="Câu gốc kèm theo không khớp rõ với nội dung này">chưa khớp nguồn</span>` : "");
+  const yeu = (x) => (x?.nguonYeu ? `<span class="pill p-warn" title="Câu gốc kèm theo không khớp rõ với nội dung này">chưa khớp nguồn</span>` : "");
 
   function initForm(s) {
     const c = s.data.card;
@@ -168,64 +181,76 @@
   function render() {
     const p = $("#p");
     const s = convId ? store.get(convId) : null;
-    const head = `<div class="hd"><b>Trợ lý</b>${s?.data ? `<span class="sub">Phiên này:</span><select id="task">${TASKS.map((t) => `<option ${t === s.form?.tacVu ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}<span class="sp"></span>
-      ${docked ? `<button class="ghost" id="orders">${hideOrders ? "Hiện đơn hàng" : "Ẩn đơn hàng"}</button>` : `<button class="ghost" id="close">Thu gọn</button>`}
-      ${s?.data ? `<button class="ghost" id="reread">Đọc lại</button>` : ""}</div>`;
+    const tab = s?.tab || "ctx";
+    const head = `<div class="hd"><b>Trợ lý</b>${s?.data ? `<div class="tabs" role="tablist"><button role="tab" data-tab="ctx" aria-selected="${tab === "ctx"}">Bối cảnh</button><button role="tab" data-tab="viet" aria-selected="${tab === "viet"}">Soạn trả lời</button></div>` : `<span style="flex:1"></span>`}
+      ${s?.data ? `<button class="ic" id="reread" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>` : ""}
+      ${docked ? `<button class="ic" id="orders" title="${hideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${hideOrders ? "Đơn hàng" : "Ẩn đơn"}</button>` : `<button class="ic" id="close" title="Thu gọn" aria-label="Thu gọn">✕</button>`}</div>`;
     if (!convId) { p.innerHTML = head + `<p class="note">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`; return bindHead(); }
     if (s?.loading && !s.data) { p.innerHTML = head + `<p class="note">Đang đọc lịch sử chat và tóm tắt… (lần đầu mất khoảng 10–40 giây)</p>`; return bindHead(); }
     if (s?.loi && !s.data) { p.innerHTML = head + `<p class="note err">${esc(s.loi)}</p><p class="note"><button id="retry">Thử lại</button></p>`; bindHead(); $("#retry").onclick = () => load(convId, false); return; }
     if (!s?.data) { p.innerHTML = head; return bindHead(); }
 
-    const d = s.data, c = d.card || {}; s.form ??= initForm(s);
-    const f = s.form, dt = c.dang_tap || {}, lt = c.lan_truoc;
-    // v0.2: dòng trạng thái nói rõ đọc lúc nào, tin cuối là của ai, và phạm vi lịch sử đã đọc.
-    const tc = d.tinCuoi ? ` · tin cuối ${esc(String(d.tinCuoi.t).replace(/\/\d{4}/, ""))} (${d.tinCuoi.vai === "gv" ? "thầy" : "học viên"})` : "";
-    const pv = d.tuNgay ? ` · đọc ${d.soTin} tin, từ ${esc(String(d.tuNgay).split(" ")[0])}` : ` · đọc ${d.soTin} tin gần nhất`;
-    const st = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…") : `Tóm tắt lúc ${gio(d.luc)}${tc}${pv}`;
-    const rows = [
-      ["xh", "Gọi là", `<b>${esc(c.xung_ho?.cap || "chưa rõ")}</b> <span class="sub">(${esc(c.xung_ho?.tep || "chưa rõ")})</span>`, c.xung_ho?.nguon],
-      ["dt", "Đang tập", dt.bai ? `<b>${esc(dt.bai)}</b> <span class="sub">${esc(dt.trang || "")}</span>${yeu(dt)}${dt.bat_dau ? `<br><span class="sub">Đã ở bài này ${esc(dt.so_ngay)} ngày, ${esc(dt.so_phien)} lần sửa (từ ${esc(dt.bat_dau)})</span>` : ""}` : `<span class="sub">Chat không ghi rõ bài</span>`, dt.nguon],
-      ["lt", "Lần trước", lt ? `<span class="sub">${esc(lt.ngay)} · </span>Giao: ${esc(lt.giao)}${lt.khen ? `<br>Khen: ${esc(lt.khen)}` : ""}${yeu(lt)}` : `<span class="sub">Chưa có lần sửa trước</span>`, lt?.nguon],
-    ];
-    if ((c.loi_cu || []).length) rows.push(["lc", "Lỗi cũ", c.loi_cu.map((e) => `${esc(e.ten)}<span class="tag ${/lặp/.test(e.trang_thai) ? "w" : /xác nhận hết/.test(e.trang_thai) ? "ok" : ""}">${esc(e.trang_thai)}</span>${yeu(e)}`).join("<br>"), c.loi_cu.flatMap((e) => e.nguon || [])]);
-    s.open ??= {};
-    const ctx = rows.map(([k, label, html, src]) => `<div class="row" data-k="${k}"><span class="k">${label}</span><span>${html}</span>${s.open[k] ? quotes(s, src) : ""}</div>`).join("");
-    let boxes = "";
-    if (c.can_luu_y) boxes += `<div class="box ${c.can_luu_y.da_qua ? "q2" : "w"}" data-k="cl"><b>${c.can_luu_y.da_qua ? "Chuyện đã qua:" : "Cần lưu ý:"}</b> ${esc(c.can_luu_y.noi_dung)}${yeu(c.can_luu_y)}${c.can_luu_y.goi_y ? `<br><b>Nên:</b> ${esc(c.can_luu_y.goi_y)}` : ""}${s.open.cl ? quotes(s, c.can_luu_y.nguon) : ""}</div>`;
-    if (c.canh_bao_lap) boxes += `<div class="box d">${esc(c.canh_bao_lap)}</div>`;
+    const d = s.data, c = d.card || {}; s.form ??= initForm(s); s.open ??= {};
+    const f = s.form, dt = c.dang_tap || {}, lt = c.lan_truoc, cl = c.can_luu_y;
+    const q = (k, codes) => (s.open[k] ? quotes(s, codes) : "");
+    const tenBai = dt.bai ? String(dt.bai).split(/:\s*/)[0] : "";
 
-    const pron = String(c.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
-    const ask = `<div class="ask"><form id="askf"><input id="askq" placeholder="Hỏi về ${esc(pron)} này…" value="${esc(s.ask?.q || "")}"><button>Hỏi</button></form>
-      <div class="chips">${["Đã bảo lưu mấy lần?", "Lỗi lặp nhiều nhất là gì?", "Lần đầu gặp lỗi này khi nào?"].map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
-      ${s.ask?.loading ? `<div class="ans sub">Đang tìm trong lịch sử…</div>` : s.ask?.r ? `<div class="ans">${esc(s.ask.r.traLoi || s.ask.r.loi)}${s.ask.r.nguon && Object.keys(s.ask.r.nguon).length ? `<div class="q" style="margin-top:6px">${Object.values(s.ask.r.nguon).map((m) => `<div><span class="sub">${esc(m.t)} · ${m.vai === "gv" ? "Thầy" : "HV"}:</span> ${esc(m.text)}</div>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+    // Trạng thái: 1 dòng ngắn; chi tiết (tin cuối, phạm vi, model) khi rê chuột.
+    const chiTiet = [d.tinCuoi ? `Tin cuối ${d.tinCuoi.t} (${d.tinCuoi.vai === "gv" ? "thầy" : "học viên"})` : "", `Đọc ${d.soTin} tin${d.tuNgay ? `, từ ${String(d.tuNgay).split(" ")[0]}` : ""}`, d.ai ? `AI: ${d.ai.model}` : ""].filter(Boolean).join(" · ");
+    const stText = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…") : `${d.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${d.soTin} tin gần nhất`} · ${gio(d.luc)}`;
+    const lechModel = d.ai?.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model);
+    const st = `<div class="st" title="${esc(chiTiet)}"><span class="dot${s.loading ? " busy" : ""}"></span><span>${esc(stText)}</span>
+      <select id="task" title="Loại phiên này (Trợ lý đoán, thầy đổi được)">${TASKS.map((t) => `<option value="${esc(t)}" ${t === f.tacVu ? "selected" : ""}>Phiên này: ${esc(t)}</option>`).join("")}</select></div>
+      ${lechModel ? `<div class="st" style="color:#854F0B">Nơi bán AI báo đã chạy ${esc(d.ai.modelThat)} (yêu cầu ${esc(d.ai.model)})</div>` : ""}
+      ${s.loi ? `<div class="st err">${esc(s.loi)}</div>` : ""}`;
 
-    let form = "";
-    if (!/Sửa bài/.test(f.tacVu)) form = `<p class="note">Bản thử nghiệm mới hỗ trợ soạn cho phiên có Sửa bài. Đổi "Phiên này" nếu Trợ lý đoán sai.</p>`;
-    else {
-      const extraKind = /Tâm sự/.test(f.tacVu) ? "Tâm sự" : /Giải đáp/.test(f.tacVu) ? "Giải đáp" : "";
-      form = `<div class="form">
-        <div class="f"><span class="k">Bài này</span><div class="seg" id="flow">${["Chưa đạt, sửa lại", "Đạt, còn lưu ý", "Đạt, qua bài"].map((x, i) => `<button type="button" aria-pressed="${f.flow === i}" data-i="${i}">${x}</button>`).join("")}</div></div>
-        <div class="f"><label class="k" for="khen">Khen</label><input id="khen" value="${esc(f.khen)}" placeholder="Điểm tốt hôm nay"></div>
-        ${f.loiCu.length ? `<div class="f" style="align-items:start"><span class="k" style="padding-top:4px">Lỗi cũ</span><div style="display:grid;gap:4px">${f.loiCu.map((e, i) => `<div class="old"><span>${esc(e.ten)}</span><select data-old="${i}">${["Vẫn còn", "Đã hết", "Khác"].map((o) => `<option ${o === e.trangThai ? "selected" : ""}>${o}</option>`).join("")}</select></div>`).join("")}</div></div>` : ""}
-        <div class="f"><label class="k" for="loiMoi">Lỗi mới</label><input id="loiMoi" value="${esc(f.loiMoi)}" placeholder="Nếu có"></div>
-        <div class="f"><label class="k" for="canTap">Cần tập</label><input id="canTap" value="${esc(f.canTap)}" placeholder="Học viên cần tập gì tiếp"></div>
-        ${extraKind ? `<div class="f"><label class="k" for="extra">${extraKind}</label><input id="extra" value="${esc(f.extra)}" placeholder="Ý chính thầy muốn nói"></div>` : ""}
-        <div class="f"><span class="k">Hẹn</span><div class="seg days" id="days">${[1, 2, 3, 4, 5].map(ngay).map((x) => `<button type="button" aria-pressed="${f.hen === x.n}" data-n="${x.n}">${x.label}<small>${x.wd} ${x.dm}</small></button>`).join("")}</div></div>
-        <div class="f"><label class="k" for="ghiChu">Ghi chú</label><input id="ghiChu" value="${esc(f.ghiChu)}" placeholder="Muốn dặn AI thêm gì không"></div>
-        <div class="err" id="ferr">${esc(s.ferr || "")}</div>
-        <button class="pri" id="gen" ${s.gen ? "disabled" : ""}>${s.gen ? "Đang viết…" : "Viết câu trả lời"}</button></div>`;
+    let body = "";
+    if (tab === "ctx") {
+      if (c.phien_moi?.tac_vu === "Chưa có yêu cầu mới") body += `<div class="note" style="padding-bottom:0">${esc(c.phien_moi.ly_do)}</div>`;
+      body += `<div class="who" data-k="xh" title="Bấm để xem câu gốc">Gọi: <b>${esc(c.xung_ho?.cap || "chưa rõ")}</b> · ${esc(c.xung_ho?.tep || "chưa rõ")}${q("xh", c.xung_ho?.nguon)}</div>`;
+      if (cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
+      if (dt.bai) {
+        const sub = [String(dt.bai).split(/:\s*/).slice(1).join(": "), dt.trang].filter(Boolean).join(" · ");
+        const lau = Number(dt.so_ngay) >= 21 || Number(dt.so_phien) >= 4;
+        body += `<div class="blk b-blue" data-k="dt"><div class="lb">ĐANG TẬP</div><div class="ttl">${esc(tenBai)}</div>${sub ? `<div class="sb">${esc(sub)}</div>` : ""}
+          ${dt.bat_dau ? `<div style="margin-top:5px"><span class="pill ${lau ? "p-amber" : "p-blue"}" style="margin-left:0">${esc(dt.so_ngay)} ngày · ${esc(dt.so_phien)} lần sửa</span> <span class="sb">từ ${esc(dt.bat_dau)}</span></div>` : ""}${yeu(dt)}${q("dt", dt.nguon)}</div>`;
+      } else body += `<div class="blk b-blue" data-k="dt"><div class="lb">ĐANG TẬP</div><span class="sb">Chat không ghi rõ tên bài</span>${q("dt", dt.nguon)}</div>`;
+      body += lt ? `<div class="blk b-gray" data-k="lt"><div class="lb">LẦN TRƯỚC${lt.ngay ? " · " + esc(lt.ngay) : ""}</div>${esc(lt.giao)}${lt.khen ? `<div class="khen">Khen: ${esc(lt.khen)}</div>` : ""}${yeu(lt)}${q("lt", lt.nguon)}</div>`
+        : `<div class="blk b-gray" style="cursor:default"><div class="lb">LẦN TRƯỚC</div><span class="sub">Chưa có lần sửa trước</span></div>`;
+      if ((c.loi_cu || []).length) body += `<div class="blk b-red" data-k="lc"><div class="lb">LỖI CŨ</div>${c.loi_cu.map((e) => `<div>${esc(e.ten)}<span class="pill ${/xác nhận hết/.test(e.trang_thai || "") ? "p-green" : "p-red"}">${esc(e.trang_thai)}</span>${yeu(e)}</div>`).join("")}${q("lc", c.loi_cu.flatMap((e) => e.nguon || []))}</div>`;
+      if (c.canh_bao_lap) body += `<div class="blk b-red" style="cursor:default"><div class="lb">CÂN NHẮC BÁO CASE KHÓ</div>${esc(c.canh_bao_lap)}</div>`;
+      if (cl && cl.da_qua) body += `<div class="note" data-k="cl" style="cursor:pointer;padding-top:0">Chuyện đã qua: ${esc(cl.noi_dung)}${q("cl", cl.nguon)}</div>`;
+      if (/Sửa bài/.test(f.tacVu)) body += `<div class="go"><button class="pri" data-tab="viet">Soạn trả lời →</button></div>`;
+      const pron = String(c.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
+      body += `<hr><div class="ask" style="margin-top:8px"><form id="askf"><input id="askq" placeholder="Hỏi về ${esc(pron)} này…" value="${esc(s.ask?.q || "")}"><button>Hỏi</button></form>
+        <div class="chips">${["Đã bảo lưu mấy lần?", "Lỗi lặp nhiều nhất là gì?", "Lần đầu gặp lỗi này khi nào?"].map((x) => `<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+        ${s.ask?.loading ? `<div class="ans sub">Đang tìm trong lịch sử…</div>` : s.ask?.r ? `<div class="ans">${esc(s.ask.r.traLoi || s.ask.r.loi)}${s.ask.r.nguon && Object.keys(s.ask.r.nguon).length ? `<div class="q">${Object.values(s.ask.r.nguon).map((m) => `<div><span class="sub">${esc(m.t)} · ${m.vai === "gv" ? "Thầy" : "HV"}:</span> ${esc(m.text)}</div>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+    } else {
+      body += `<div class="ctxline">${esc(tenBai || "Chưa rõ tên bài")}${(c.loi_cu || []).length ? ` · lỗi cũ: ${esc(c.loi_cu.map((e) => e.ten).join(", "))}` : ""}</div>`;
+      if (!/Sửa bài/.test(f.tacVu)) body += `<p class="note">Bản thử nghiệm mới hỗ trợ soạn cho phiên có Sửa bài. Đổi “Phiên này” ở trên nếu Trợ lý đoán sai.</p>`;
+      else {
+        const extraKind = /Tâm sự/.test(f.tacVu) ? "Tâm sự" : /Giải đáp/.test(f.tacVu) ? "Giải đáp" : "";
+        body += `<div class="form">
+          <div class="f"><span class="k">Bài này</span><div class="seg" id="flow">${["Chưa đạt", "Đạt, còn lưu ý", "Qua bài"].map((x, i) => `<button type="button" aria-pressed="${f.flow === i}" data-i="${i}">${x}</button>`).join("")}</div></div>
+          ${f.loiCu.length ? `<div class="f" style="align-items:start"><span class="k" style="padding-top:1px">Lỗi cũ</span><div style="display:grid;gap:7px">${f.loiCu.map((e, i) => `<div><div class="ten">${esc(e.ten)}</div><div class="seg">${["Vẫn còn", "Đã hết", "Khác"].map((o) => `<button type="button" class="${o === "Vẫn còn" ? "red" : ""}" data-old="${i}" data-v="${o}" aria-pressed="${e.trangThai === o}">${o}</button>`).join("")}</div></div>`).join("")}</div></div>` : ""}
+          <div class="f"><label class="k" for="khen">Khen</label><input id="khen" value="${esc(f.khen)}" placeholder="Điểm tốt hôm nay"></div>
+          <div class="f"><label class="k" for="loiMoi">Lỗi mới</label><input id="loiMoi" value="${esc(f.loiMoi)}" placeholder="Nếu có"></div>
+          <div class="f"><label class="k" for="canTap">Cần tập</label><input id="canTap" value="${esc(f.canTap)}" placeholder="Học viên cần tập gì tiếp"></div>
+          ${extraKind ? `<div class="f"><label class="k" for="extra">${extraKind}</label><input id="extra" value="${esc(f.extra)}" placeholder="Ý chính thầy muốn nói"></div>` : ""}
+          <div class="f"><span class="k">Hẹn</span><div class="seg days" id="days">${[1, 2, 3, 4, 5].map(ngay).map((x) => `<button type="button" aria-pressed="${f.hen === x.n}" data-n="${x.n}">${x.label}<small>${x.wd} ${x.dm}</small></button>`).join("")}</div></div>
+          <div class="f"><label class="k" for="ghiChu">Ghi chú</label><input id="ghiChu" value="${esc(f.ghiChu)}" placeholder="Muốn dặn AI thêm gì không"></div>
+          <div class="err" id="ferr">${esc(s.ferr || "")}</div>
+          <button class="${s.out?.bubbles ? "" : "pri"}" style="width:100%;min-height:32px" id="gen" ${s.gen ? "disabled" : ""}>${s.gen ? "Đang viết…" : s.out?.bubbles ? "Viết lại" : "Viết câu trả lời"}</button></div>`;
+      }
+      if (s.out?.loi) body += `<p class="note err">${esc(s.out.loi)}</p>`;
+      else if (s.out?.canCapNhat) body += `<div class="blk b-amber" style="cursor:default">Học viên vừa nhắn thêm ${esc(s.out.soTinMoi)} tin sau khi Trợ lý đọc. Trợ lý chưa viết để tránh trả lời thiếu ý.
+        <div class="acts" style="margin-top:6px"><button class="pri" style="width:auto" id="capNhat">Cập nhật rồi viết</button></div></div>`;
+      else if (s.out?.bubbles) body += `<div class="out">${s.out.bubbles.map((b, i) => `<div class="bub"><div contenteditable="true" data-b="${i}">${esc(b)}</div><button data-ins="${i}" title="Chèn riêng bong bóng này">Chèn</button></div>`).join("")}
+        <div class="chk" id="chk">${chkHtml(kiemTra(s.out.bubbles, c, s.out.hen))}</div>
+        <div class="acts"><button class="pri" style="width:auto" id="insAll">Chèn tất cả vào ô chat</button></div>
+        <span class="sub" id="insMsg"></span></div>`;
     }
-    let out = "";
-    if (s.out?.loi) out = `<p class="note err">${esc(s.out.loi)}</p>`;
-    else if (s.out?.canCapNhat) out = `<div class="box w" style="cursor:default">Học viên vừa nhắn thêm ${esc(s.out.soTinMoi)} tin sau khi Trợ lý đọc. Trợ lý chưa viết để tránh trả lời thiếu ý.
-      <div class="acts" style="margin-top:6px"><button class="pri" style="width:auto" id="capNhat">Cập nhật rồi viết</button></div></div>`;
-    else if (s.out?.bubbles) out = `<div class="out"><hr style="margin-bottom:4px">${s.out.bubbles.map((b, i) => `<div class="bub"><div contenteditable="true" data-b="${i}">${esc(b)}</div><button data-ins="${i}" title="Chèn riêng bong bóng này">Chèn</button></div>`).join("")}
-      <div class="chk" id="chk">${chkHtml(kiemTra(s.out.bubbles, c, s.out.hen))}</div>
-      <div class="acts"><button id="again">Viết lại</button><button class="pri" style="width:auto" id="insAll">Chèn tất cả vào ô chat</button></div>
-      <span class="sub" id="insMsg"></span></div>`;
-
-    const choYeuCau = c.phien_moi?.tac_vu === "Chưa có yêu cầu mới" ? `<div class="box q2">${esc(c.phien_moi.ly_do)}</div>` : "";
-    p.innerHTML = head + `<div class="st">${st}${d.ai ? ` · ${esc(d.ai.model)}${d.ai.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model) ? ` (nơi bán báo chạy: ${esc(d.ai.modelThat)})` : ""}` : ""}${s.loi ? `<br><span class="err">${esc(s.loi)}</span>` : ""}</div>${choYeuCau}<div class="ctx">${ctx}</div>${boxes}${ask}<hr>${form}${out}`;
+    p.innerHTML = head + st + body;
     bindHead(); bind(s);
   }
 
@@ -238,7 +263,6 @@
   function readForm(s) {
     const f = s.form; const v = (id) => $("#" + id)?.value ?? f[id];
     f.khen = v("khen"); f.loiMoi = v("loiMoi"); f.canTap = v("canTap"); f.extra = v("extra"); f.ghiChu = v("ghiChu");
-    root.querySelectorAll("[data-old]").forEach((el) => { f.loiCu[+el.dataset.old].trangThai = el.value; });
   }
 
   function chen(text) {
@@ -252,19 +276,20 @@
   }
 
   function bind(s) {
-    root.querySelectorAll(".row,.box[data-k]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q")) return; const k = el.dataset.k; s.open[k] = !s.open[k]; readForm(s); render(); });
+    root.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { readForm(s); s.tab = b.dataset.tab; render(); });
+    root.querySelectorAll("[data-k]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q")) return; const k = el.dataset.k; s.open[k] = !s.open[k]; render(); });
     const task = $("#task"); if (task) task.onchange = () => { readForm(s); s.form.tacVu = task.value; render(); };
     root.querySelectorAll("#flow button").forEach((b) => b.onclick = () => { readForm(s); s.form.flow = +b.dataset.i; s.ferr = ""; render(); });
+    root.querySelectorAll("[data-old]").forEach((b) => b.onclick = () => { readForm(s); s.form.loiCu[+b.dataset.old].trangThai = b.dataset.v; render(); });
     root.querySelectorAll("#days button").forEach((b) => b.onclick = () => { readForm(s); s.form.hen = +b.dataset.n; s.ferr = ""; render(); });
     const askf = $("#askf");
     const doAsk = async (q) => {
-      if (!q.trim()) return; readForm(s); s.ask = { q, loading: true }; render();
+      if (!q.trim()) return; s.ask = { q, loading: true }; render();
       const r = await api(`/api/hoi-thoai/${encodeURIComponent(convId)}/hoi`, "POST", { cauHoi: q });
       s.ask = { q, r }; render();
     };
     if (askf) askf.onsubmit = (e) => { e.preventDefault(); doAsk($("#askq").value); };
     root.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => doAsk(b.dataset.q));
-    const gen = $("#gen");
     const doGen = async () => {
       readForm(s); const f = s.form;
       if (f.flow === null) { s.ferr = "Chọn “Bài này” trước nhé."; return render(); }
@@ -275,8 +300,7 @@
       const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/viet`, "POST", { form: f });
       s.gen = false; s.out = r.loi ? { loi: r.loi } : { ...r, hen: f.hen }; if (id === convId) render();
     };
-    if (gen) gen.onclick = doGen;
-    const again = $("#again"); if (again) again.onclick = doGen;
+    const gen = $("#gen"); if (gen) gen.onclick = doGen;
     // v0.2: học viên nhắn thêm ⇒ đọc lại thẻ, GIỮ những gì thầy đã điền (trừ Lỗi cũ và Phiên này, lấy theo thẻ mới), rồi viết.
     const cn = $("#capNhat");
     if (cn) cn.onclick = async () => {
@@ -284,6 +308,7 @@
       s.out = null; await load(id, false);
       if (!s.data || s.loi) return;
       s.form = { ...initForm(s), flow: cu.flow, khen: cu.khen, loiMoi: cu.loiMoi, canTap: cu.canTap, extra: cu.extra, ghiChu: cu.ghiChu, hen: cu.hen };
+      s.tab = "viet";
       if (id !== convId) return;
       render();
       if (/Sửa bài/.test(s.form.tacVu)) doGen();
