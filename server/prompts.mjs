@@ -89,6 +89,28 @@ export function kiemNguon(card, list) {
   return card;
 }
 
+/** v0.2: manh mối tên bài do CODE dò. Đội hay viết tên bài IN HOA (JE COMMENCE, BÀI HỌC 11, BT LUYỆN QUÃNG 8)
+ *  ⇒ lấy các cụm ≥2 chữ in hoa liền nhau (hoặc "TRANG n") trong tin của thầy, mới nhất trước. */
+const IN_HOA = (w) => /\p{L}/u.test(w) && w === w.toUpperCase() && w.length >= 2;
+const BO_HOA = new Set(["NHEN", "NHA", "NHÉ", "HEN", "HENG", "NGHEN", "EM", "THẦY", "OK", "OKIE"]);
+export function manhMoiBai(list, toiDa = 6) {
+  const out = [];
+  for (let i = list.length - 1; i >= 0 && out.length < toiDa; i--) {
+    const m = list[i]; if (m.vai !== "gv") continue;
+    const cum = []; let cur = [];
+    // Dấu câu ngắt cụm (chèn "" làm vách ngăn), khoảng trắng thì không.
+    const tu = m.text.replace(/[,.;:!?()"“”/]+/g, " \u0000 ").split(/\s+/).map((w) => (w === "\u0000" ? "" : w));
+    for (let k = 0; k <= tu.length; k++) {
+      const w = tu[k];
+      const so = w && /^\d+[a-z]?$/i.test(w) && cur.length; // số đi sau cụm in hoa: "BÀI HỌC 11", "TRANG 1"
+      if (w && !BO_HOA.has(w) && (IN_HOA(w) || so)) cur.push(w);
+      else { if (cur.length >= 2) cum.push(cur.join(" ")); cur = []; }
+    }
+    if (cum.length) out.push(`m${i + 1} (${m.t.split(" ")[0]}): ${[...new Set(cum)].join(" | ")}`);
+  }
+  return out;
+}
+
 export function promptThe(list, gioiTinh) {
   const ps = phienGanNhat(list);
   const nhan = ["PHIÊN GẦN NHẤT", "PHIÊN TRƯỚC ĐÓ", "PHIÊN TRƯỚC NỮA"];
@@ -112,7 +134,8 @@ Quy tắc bắt buộc:
 - Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ: ${gioiTinh || "không có"}; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
 - QUAN TRỌNG VỀ THỜI GIAN: học viên đi qua nhiều bài theo thời gian. Chỉ những gì thuộc BÀI ĐANG TẬP mới là "hiện tại". Bài GV đã cho qua / HV đã xong là CHUYỆN CŨ, không đưa vào lỗi cũ.
 - dang_tap, lan_truoc, loi_cu: dựa CHỦ YẾU vào mục "CÁC BUỔI SỬA GẦN NHẤT" bên dưới (đã tách sẵn).
-  · dang_tap.bai = (các) bài/bài tập GV giao ở PHIÊN GẦN NHẤT; nhiều mục thì ghép bằng " + ". Nếu ở phiên gần nhất GV giao bài MỚI thì so_phien = 0 và bat_dau = ngày phiên gần nhất.
+  · dang_tap.bai = (các) bài/bài tập HV đang tập theo PHIÊN GẦN NHẤT; nhiều mục thì ghép bằng " + ". Phải ghi TÊN BÀI THẬT (vd "JE COMMENCE (tr.1): 10 ô cuối"). Nếu phiên gần nhất chỉ nói chung chung ("bài mới", "bài phần 1", "10 ô cuối của bài"…) thì LẦN NGƯỢC các phiên trước và mục MANH MỐI TÊN BÀI để tìm tên bài GV giao gần nhất mà chưa cho qua. Chỉ ghi null khi cả lịch sử không có tên bài.
+  · bat_dau = ngày GV GIAO bài đó lần đầu (thường ở phiên cũ hơn), KHÔNG phải ngày phiên gần nhất. "Giao bài mới" nghĩa là GV bảo chuyển sang bài khác ("qua bài", "mình tập bài X"). Câu kiểu "bài mới mình vỡ tốt" là khen bài HV đang tập, KHÔNG phải giao bài mới.
   · lan_truoc = PHIÊN GẦN NHẤT: GV giao gì, khen gì.
   · loi_cu = chỉ lỗi GV nêu trong các buổi gần nhất VÀ thuộc bài vẫn đang tập (hoặc GV dặn rõ là tiếp tục để ý ở bài sau). Nếu ở phiên gần nhất GV cho qua bài và không nêu lỗi nào cần theo dõi → loi_cu = []. KHÔNG liệt kê lỗi của bài đã xong.
   · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
@@ -121,6 +144,9 @@ Quy tắc bắt buộc:
 - phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài là Giải đáp; HV kể chuyện buồn/nản đáng kể là Tâm sự; chỉ cảm ơn/xã giao là Râu ria.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
 - ${PHAM_VI(list)}
+
+MANH MỐI TÊN BÀI (code dò các cụm IN HOA trong tin của thầy, mới nhất trước; có thể lẫn chữ không phải tên bài):
+${manhMoiBai(list).join("\n") || "(không thấy)"}
 
 CÁC BUỔI SỬA GẦN NHẤT (đã tách sẵn, mới nhất trước):
 ${phienText}
