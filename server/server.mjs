@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
-import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI } from "./prompts.mjs";
+import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien } from "./prompts.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -49,7 +49,7 @@ async function theBoiCanh(convId, force) {
   if (!force && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const { newestId } = await liecTinMoi(convId);
-    if (newestId && saved.latestId === newestId) return { ...saved, tuBoNho: true, kiemLuc: new Date().toISOString() };
+    if (newestId && saved.latestId === newestId) return { ...saved, card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() };
   }
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
@@ -74,6 +74,8 @@ async function theBoiCanh(convId, force) {
   // Tin cuối là của thầy ⇒ chưa có yêu cầu mới (code kiểm, không để AI đoán).
   const cuoi = list.at(-1);
   if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của thầy (${cuoi.t}). Học viên chưa nhắn gì thêm.` };
+  // v0.4 (DL-021): danh sách việc theo 7 nhóm chính thức + áp luật đã khóa trong Quy cách V1.0.
+  xuLyPhien(card);
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card)), hv: { gioiTinh: meta.gender ?? null },
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
     tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,

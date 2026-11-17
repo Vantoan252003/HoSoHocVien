@@ -111,6 +111,71 @@ export function manhMoiBai(list, toiDa = 6) {
   return out;
 }
 
+// ===== v0.4 (DL-021): phân loại theo 7 nhóm tác vụ chính thức (Quy cách V1.0, mục II) + luồng con của GĐ/XLVĐ =====
+// KHÔNG lưu WU ở đây: WU do Audit/Payroll tra từ bảng chính sách.
+export const NHOM = { SUA_BAI: "Sửa bài", CHECK: "Check trình độ", TAM_SU: "Tâm sự", GD_XLVD: "Giải đáp / Xử lý vấn đề", BAO_LUU: "Bảo lưu", GUI_TL: "Gửi tài liệu", RAU_RIA: "Râu ria" };
+export const LUONG = { GIAI_DAP: "Giải đáp", XU_LY_VAN_DE: "Xử lý vấn đề" };
+const THU_TU = ["CHECK", "SUA_BAI", "TAM_SU", "BAO_LUU", "GD_XLVD", "GUI_TL", "RAU_RIA"];
+const CHUA_CO = "Chưa có yêu cầu mới";
+
+/** Nhãn cho ô "Phiên này" (danh sách ghép cũ, dùng tới khi có giao diện chọn nhiều việc). */
+export function nhanPhien(viec) {
+  const co = (n) => viec.some((v) => v.nhom === n);
+  if (co("SUA_BAI")) return co("TAM_SU") ? "Sửa bài + Tâm sự" : co("GD_XLVD") ? `Sửa bài + ${NHOM.GD_XLVD}` : "Sửa bài";
+  const dau = THU_TU.find(co);
+  return dau ? NHOM[dau] : "Chưa rõ";
+}
+
+/** Áp các luật ĐÃ KHÓA trong Quy cách V1.0 lên gợi ý của AI. Chỉ sửa gợi ý và ghi lý do; thầy vẫn đổi được. */
+export function apLuat(viecVao) {
+  const ghiChu = [];
+  const ghi = (s) => { if (!ghiChu.includes(s)) ghiChu.push(s); };
+  let v = viecVao.map((x) => ({ ...x }));
+  const co = (n) => v.some((x) => x.nhom === n);
+  for (const x of v) {
+    if (x.nhom === "GUI_TL" && x.dau_hieu === "KHAC_PHUC_TRUY_CAP") { x.nhom = "GD_XLVD"; x.luong = "XU_LY_VAN_DE"; ghi("GD-03: gửi lại link để khắc phục lỗi truy cập là Xử lý vấn đề, không phải Gửi tài liệu."); }
+    if (x.dau_hieu === "SAU_DONG_NHAC" && x.nhom !== "RAU_RIA") { x.nhom = "RAU_RIA"; x.luong = null; ghi("RR-03: gửi 6 dòng nhạc theo lựa chọn là Râu ria."); }
+    if (x.nhom === "GD_XLVD" && x.dau_hieu === "VAN_HANH_DON_GIAN") { x.nhom = "RAU_RIA"; x.luong = null; ghi("GD-01: hỏi xác nhận vận hành đơn giản là Râu ria."); }
+  }
+  if (co("SUA_BAI") && v.some((x) => x.nhom === "GD_XLVD" && x.dau_hieu === "LOI_DANG_SUA")) {
+    v = v.filter((x) => !(x.nhom === "GD_XLVD" && x.dau_hieu === "LOI_DANG_SUA"));
+    ghi("SB-03: câu hỏi về chính lỗi/bài đang sửa nằm trong Sửa bài, không tính Giải đáp riêng.");
+  }
+  if (co("CHECK") && v.some((x) => x.nhom === "SUA_BAI" || (x.nhom === "GD_XLVD" && x.dau_hieu === "NHAN_XET_DAU_VAO"))) {
+    v = v.filter((x) => !(x.nhom === "SUA_BAI" || (x.nhom === "GD_XLVD" && x.dau_hieu === "NHAN_XET_DAU_VAO")));
+    ghi("CK-02: nhận xét kỹ thuật trong video đầu vào là nội dung của Check, không tách Sửa bài/Giải đáp.");
+  }
+  if (co("BAO_LUU") && co("TAM_SU")) {
+    v = v.filter((x) => x.nhom !== "TAM_SU");
+    ghi("BL-02: Bảo lưu không ghép Tâm sự, phần đồng cảm nằm trong Bảo lưu. Nếu tâm sự đã xử lý xong rồi thầy mới đề nghị bảo lưu thì là hai phiên nối tiếp (BL-03): thầy chỉnh lại.");
+  }
+  // GD-02 và trùng lặp: cùng nhóm + cùng luồng thì gộp làm một.
+  const gop = new Map();
+  for (const x of v) {
+    const k = x.nhom + "|" + (x.luong || "");
+    const g = gop.get(k);
+    if (g) { g.tom_tat = [g.tom_tat, x.tom_tat].filter(Boolean).join("; "); g.nguon = [...new Set([...(g.nguon || []), ...(x.nguon || [])])]; }
+    else gop.set(k, x);
+  }
+  return { viec: [...gop.values()].sort((a, b) => THU_TU.indexOf(a.nhom) - THU_TU.indexOf(b.nhom)), ghiChu };
+}
+
+/** Chuẩn hoá + áp luật cho phien_moi. Đọc được cả thẻ cũ (chỉ có chuỗi tac_vu). Gọi nhiều lần không đổi kết quả. */
+export function xuLyPhien(card) {
+  const pm = card.phien_moi ?? {};
+  if (pm.tac_vu === CHUA_CO) { card.phien_moi = { ...pm, viec: [] }; return card; }
+  let viec = Array.isArray(pm.viec) ? pm.viec : null;
+  if (!viec) { // thẻ lưu trước v0.4
+    const t = String(pm.tac_vu || "");
+    viec = [["SUA_BAI", /Sửa bài/], ["CHECK", /Check/], ["TAM_SU", /Tâm sự/], ["GD_XLVD", /Giải đáp|Xử lý/], ["BAO_LUU", /Bảo lưu/], ["GUI_TL", /Gửi tài liệu/], ["RAU_RIA", /Râu ria/]]
+      .filter(([, re]) => re.test(t)).map(([nhom]) => ({ nhom, ...(nhom === "GD_XLVD" ? { luong: "GIAI_DAP" } : {}) }));
+  }
+  viec = viec.filter((x) => NHOM[x?.nhom]).map((x) => ({ ...x, luong: x.nhom === "GD_XLVD" ? (LUONG[x.luong] ? x.luong : "GIAI_DAP") : null }));
+  const lp = apLuat(viec);
+  card.phien_moi = { ...pm, viec: lp.viec, ghi_chu_luat: [...new Set([...(pm.ghi_chu_luat || []), ...lp.ghiChu])], tac_vu: nhanPhien(lp.viec) };
+  return card;
+}
+
 export function promptThe(list, gioiTinh) {
   const ps = phienGanNhat(list);
   const nhan = ["PHIÊN GẦN NHẤT", "PHIÊN TRƯỚC ĐÓ", "PHIÊN TRƯỚC NỮA"];
@@ -128,7 +193,7 @@ Trả về DUY NHẤT một JSON theo đúng mẫu:
 "loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["m1"]}],
 "can_luu_y":{"noi_dung":"...","goi_y":"...","da_qua":false,"nguon":["m1"]} hoặc null,
 "canh_bao_lap":"... hoặc null",
-"phien_moi":{"tac_vu":"Sửa bài|Sửa bài + Tâm sự|Sửa bài + Giải đáp/Xử lý|Tâm sự|Giải đáp/Xử lý|Bảo lưu|Gửi tài liệu|Râu ria|Check trình độ|Chưa rõ","ly_do":"..."}}
+"phien_moi":{"viec":[{"nhom":"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA","luong":"GIAI_DAP|XU_LY_VAN_DE|null","dau_hieu":"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null","tom_tat":"một dòng: HV cần gì","nguon":["m1"]}],"ly_do":"..."}}
 Quy tắc bắt buộc:
 - Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
 - Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ: ${gioiTinh || "không có"}; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
@@ -141,7 +206,17 @@ Quy tắc bắt buộc:
   · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
 - can_luu_y: chuyện đời sống đáng kể (bệnh, mổ, tang, thai sản, biến cố, tin vui lớn, nản bỏ học, bảo lưu vì lý do riêng). Chỉ ghi nếu xảy ra trong 45 ngày gần đây HOẶC vẫn đang ảnh hưởng. Nếu chuyện đã kết thúc (ví dụ đã hết bảo lưu, HV đã quay lại học bình thường) thì da_qua = true. Kể ngắn diễn tiến và thái độ HV; phần thái độ là nhận định nên dùng "có vẻ". Không có thì null.
 - canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
-- phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài HOẶC vấn đề cần thầy xử lý (chưa nhận mail khoá học, gửi nhầm, lỗi tài khoản, thắc mắc hướng dẫn…) là Giải đáp/Xử lý; HV kể chuyện buồn/nản đáng kể là Tâm sự; chỉ cảm ơn/xã giao là Râu ria.
+- phien_moi.viec: liệt kê MỌI việc thầy cần làm cho lượt yêu cầu MỚI NHẤT của HV (một lượt có thể có nhiều việc; nhiều câu hỏi cùng loại trong một lượt là MỘT việc). 7 nhóm:
+  · SUA_BAI: HV đang học gửi bài/clip nhờ đánh giá theo lộ trình. HV chỉ gửi clip, không nói gì ⇒ SUA_BAI.
+  · CHECK: video đầu vào để đánh giá năng lực, chỉ định điểm bắt đầu (người mới, chưa vào lộ trình).
+  · TAM_SU: biến cố, tâm lý đáng kể, mất động lực đáng kể, hoặc niềm vui lớn. Lời than nhẹ không tính.
+  · GD_XLVD + luong GIAI_DAP: câu hỏi kiến thức/học thuật cần giải thích (kể cả khi trả lời ngắn được), tư vấn ngoài bài (vd chọn đàn).
+  · GD_XLVD + luong XU_LY_VAN_DE: sự cố/trở ngại cần thầy làm thêm việc ngoài việc trả lời (chưa nhận mail/tài liệu, không mở được link, sai tài khoản, gửi nhầm…). Quy tắc: thầy phải làm thêm việc gì ngoài việc trả lời ⇒ XU_LY_VAN_DE.
+  · BAO_LUU: HV xin tạm dừng/gia hạn thời gian học, dù không dùng chữ "bảo lưu".
+  · GUI_TL: bàn giao video khoá học, quyền truy cập theo quy trình đăng ký (HV mới đăng ký/đóng phí).
+  · RAU_RIA: xã giao, cảm ơn, xác nhận vận hành đơn giản, chọn 6 dòng nhạc.
+  dau_hieu: chỉ ghi khi đúng, còn lại null. LOI_DANG_SUA = câu hỏi về chính lỗi/bài đang sửa; VAN_HANH_DON_GIAN = hỏi xác nhận vận hành đơn giản (vd Chủ nhật có gửi bài được không); SAU_DONG_NHAC = liên quan chọn/gửi 6 dòng nhạc; KHAC_PHUC_TRUY_CAP = cần gửi lại link/tài liệu vì không truy cập được; NHAN_XET_DAU_VAO = hỏi về nhận xét kỹ thuật của video đầu vào.
+  tom_tat: kể lại đúng điều HV nói/cần, KHÔNG gợi ý thầy nên xử lý thế nào. Bảo lưu và Tâm sự không ghép.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
 - ${PHAM_VI(list)}
 

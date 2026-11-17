@@ -8,7 +8,8 @@
     donHang: ".order-list",
     oSoanTin: "#replyBoxComposer",
   };
-  const TASKS = ["Sửa bài", "Sửa bài + Tâm sự", "Sửa bài + Giải đáp/Xử lý", "Tâm sự", "Giải đáp/Xử lý", "Bảo lưu", "Gửi tài liệu", "Râu ria", "Check trình độ"];
+  const TEN_VIEC = { SUA_BAI: "Sửa bài", CHECK: "Check trình độ", TAM_SU: "Tâm sự", GIAI_DAP: "Giải đáp", XU_LY_VAN_DE: "Xử lý vấn đề", BAO_LUU: "Bảo lưu", GUI_TL: "Gửi tài liệu", RAU_RIA: "Râu ria" };
+  const TASKS = ["Sửa bài", "Sửa bài + Tâm sự", "Sửa bài + Giải đáp / Xử lý vấn đề", "Tâm sự", "Giải đáp / Xử lý vấn đề", "Bảo lưu", "Gửi tài liệu", "Râu ria", "Check trình độ"];
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const api = (path, method = "GET", body) => new Promise((ok) => {
     try { chrome.runtime.sendMessage({ type: "api", path, method, body }, (r) => ok(r || { loi: "Tiện ích mất kết nối, tải lại trang Pancake" })); }
@@ -171,7 +172,7 @@
 
   function initForm(s) {
     const c = s.data.card;
-    const tv = String(c?.phien_moi?.tac_vu || "").replace(/Giải đáp(?!\/)/, "Giải đáp/Xử lý");
+    const tv = String(c?.phien_moi?.tac_vu || "").replace(/Giải đáp( ?\/ ?Xử lý( vấn đề)?)?/, "Giải đáp / Xử lý vấn đề");
     return { tacVu: TASKS.includes(tv) ? tv : "Sửa bài", flow: null, khen: "", loiMoi: "", canTap: "", extra: "", ghiChu: "", hen: null,
       loiCu: (c?.loi_cu || []).map((e) => ({ ten: e.ten, trangThai: /xác nhận hết/.test(e.trang_thai || "") ? "Đã hết" : "Vẫn còn" })) };
   }
@@ -212,6 +213,9 @@
     if (tab === "ctx") {
       if (c.phien_moi?.tac_vu === "Chưa có yêu cầu mới") body += `<div class="note" style="padding-bottom:0">${esc(c.phien_moi.ly_do)}</div>`;
       body += `<div class="who" data-k="xh" title="Bấm để xem câu gốc">Gọi: <b>${esc(c.xung_ho?.cap || "chưa rõ")}</b> · ${esc(c.xung_ho?.tep || "chưa rõ")}${q("xh", c.xung_ho?.nguon)}</div>`;
+      const viec = c.phien_moi?.viec || [];
+      if (viec.length) body += `<div class="who" data-k="pm" title="Bấm để xem câu gốc">Cần làm: ${viec.map((x) => `<b>${esc(TEN_VIEC[x.luong] || TEN_VIEC[x.nhom] || x.nhom)}</b>${x.tom_tat ? ` <span class="sub">(${esc(x.tom_tat)})</span>` : ""}`).join(" · ")}
+        ${(c.phien_moi.ghi_chu_luat || []).length ? `<div class="sub" style="margin-top:2px" title="${esc(c.phien_moi.ghi_chu_luat.join("\n"))}">Đã áp luật Quy cách: ${esc(c.phien_moi.ghi_chu_luat.map((s) => s.split(":")[0]).join(", "))}</div>` : ""}${q("pm", viec.flatMap((x) => x.nguon || []))}</div>`;
       if (cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
       if (dt.bai) {
         const sub = [String(dt.bai).split(/:\s*/).slice(1).join(": "), dt.trang].filter(Boolean).join(" · ");
@@ -233,7 +237,7 @@
       body += `<div class="ctxline">${esc(tenBai || "Chưa rõ tên bài")}${(c.loi_cu || []).length ? ` · lỗi cũ: ${esc(c.loi_cu.map((e) => e.ten).join(", "))}` : ""}</div>`;
       if (!/Sửa bài/.test(f.tacVu)) body += `<p class="note">Bản thử nghiệm mới hỗ trợ soạn cho phiên có Sửa bài. Đổi “Phiên này” ở trên nếu Trợ lý đoán sai.</p>`;
       else {
-        const extraKind = /Tâm sự/.test(f.tacVu) ? "Tâm sự" : /Giải đáp/.test(f.tacVu) ? "Giải đáp/Xử lý" : "";
+        const extraKind = /Tâm sự/.test(f.tacVu) ? "Tâm sự" : /Giải đáp/.test(f.tacVu) ? "Giải đáp / Xử lý" : "";
         body += `<div class="form">
           <div class="f"><span class="k">Bài này</span><div class="seg" id="flow">${["Chưa đạt", "Đạt, còn lưu ý", "Qua bài"].map((x, i) => `<button type="button" aria-pressed="${f.flow === i}" data-i="${i}">${x}</button>`).join("")}</div></div>
           ${f.loiCu.length ? `<div class="f" style="align-items:start"><span class="k" style="padding-top:1px">Lỗi cũ</span><div style="display:grid;gap:7px">${f.loiCu.map((e, i) => `<div><div class="ten">${esc(e.ten)}</div><div class="seg">${["Vẫn còn", "Đã hết", "Khác"].map((o) => `<button type="button" class="${o === "Vẫn còn" ? "red" : ""}" data-old="${i}" data-v="${o}" aria-pressed="${e.trangThai === o}">${o}</button>`).join("")}</div></div>`).join("")}</div></div>` : ""}
