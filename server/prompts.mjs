@@ -10,6 +10,10 @@ export function lichSu(list, toiDa = 160) {
   }).join("\n");
 }
 
+/** v0.2: ngày bắt đầu của phần lịch sử AI thật sự nhìn thấy (để nói rõ phạm vi, không để AI kết luận "chưa từng"). */
+export const tuNgayAI = (list, toiDa = 160) => String(list.slice(-toiDa)[0]?.t || "").split(" ")[0];
+const PHAM_VI = (list) => `PHẠM VI: lịch sử dưới đây chỉ gồm ${Math.min(list.length, 160)} tin gần nhất, bắt đầu từ ${tuNgayAI(list) || "(không rõ)"}. Chuyện trước ngày đó bạn KHÔNG thấy: không được kết luận "chưa từng", "lần đầu", "chưa bao giờ".`;
+
 /** Xưng hô bằng CODE, không để AI đoán: đếm cách THẦY gọi học viên trong các tin gần nhất (đây là cách Trợ lý phải dùng),
  *  và cách HV tự xưng. Tệp theo SRC-12: thầy gọi em/bạn → trẻ; chị/cô → Nữ già; anh/chú → Nam già; mẹ/ba/bé → Trẻ em/Phụ huynh. */
 export function xungHo(list, gioiTinh) {
@@ -34,23 +38,62 @@ export function xungHo(list, gioiTinh) {
   };
 }
 
-/** Tách các buổi sửa bài bằng code: tin HV có clip → chuỗi trả lời của GV ngay sau đó. Trả 3 buổi gần nhất. */
-export function phienGanNhat(list, soPhien = 3) {
+/** Tách các buổi sửa bài bằng code (v0.2).
+ *  - Mọi tin HV liền nhau (nhiều clip, chữ, sticker) = MỘT lượt gửi. Lượt có ít nhất 1 clip mới là buổi sửa bài.
+ *  - Phản hồi của thầy = các tin thầy sau lượt gửi; HV chen câu NGẮN (≤ 40 ký tự, không clip: "dạ", "ok thầy") không cắt buổi.
+ *  - Buổi kết thúc khi HV gửi clip mới hoặc nhắn câu dài (chuyện khác). Không dùng ngưỡng thời gian (Quy cách V1.0, SB-02 / M01). */
+const CHEN_NGAN = 40;
+export function tachPhien(list) {
   const out = [];
-  for (let i = 0; i < list.length; i++) {
-    if (list[i].vai !== "hv" || !list[i].clip) continue;
-    let j = i + 1; while (j < list.length && list[j].vai === "hv") j++;
-    const gv = []; let k = j; while (k < list.length && list[k].vai === "gv") gv.push(k++);
-    if (gv.length) out.push({ hv: [i], gv });
+  let i = 0;
+  while (i < list.length) {
+    if (list[i].vai !== "hv") { i++; continue; }
+    let j = i; while (j < list.length && list[j].vai === "hv") j++;
+    const hv = []; for (let x = i; x < j; x++) hv.push(x);
+    if (!hv.some((x) => list[x].clip)) { i = j; continue; }
+    const gv = [], chen = []; let k = j;
+    while (k < list.length) {
+      const m = list[k];
+      if (m.vai === "gv") gv.push(k);
+      else if (!m.clip && (m.text || "").length <= CHEN_NGAN) chen.push(k);
+      else break;
+      k++;
+    }
+    if (gv.length) {
+      const cuoiGV = gv[gv.length - 1];
+      out.push({ hv, gv, chen: chen.filter((x) => x < cuoiGV), ngay: list[gv[0]].t.slice(0, 10) });
+      // Tin HV chen ở đuôi (sau tin thầy cuối) có thể mở đầu lượt gửi kế tiếp ⇒ quay lại xét từ đó.
+      const sauGV = chen.filter((x) => x > cuoiGV);
+      i = sauGV.length ? sauGV[0] : k;
+    } else i = k;
   }
-  return out.slice(-soPhien).map((p) => ({ ...p, ngay: list[p.gv[0]].t.slice(0, 10) }));
+  return out;
+}
+export function phienGanNhat(list, soPhien = 3) { return tachPhien(list).slice(-soPhien); }
+
+/** Kiểm nguồn thô (v0.2): KHÔNG chứng minh ý nghĩa, chỉ bắt trích sai thô.
+ *  - Mục nào có mã nguồn nhưng không mã nào tồn tại ⇒ nguonYeu.
+ *  - Lỗi cũ: ít nhất 1 câu nguồn phải chứa 1 từ khoá của tên lỗi (tên bài, "ô 12", "pedal"…) ⇒ nếu không, nguonYeu. */
+const BO_QUA = new Set(["của", "và", "khi", "hơi", "còn", "chưa", "đang", "các", "những", "một", "cho", "với", "trong", "lúc", "này", "kia", "rất", "quá", "thì", "là", "bị", "lỗi", "bài", "đoạn", "chỗ", "cần", "nên", "chút"]);
+const tuKhoa = (s) => String(s || "").normalize("NFC").toLowerCase().split(/[^0-9a-zà-ỹđ]+/i).filter((w) => (w.length >= 3 || /\d/.test(w)) && !BO_QUA.has(w));
+export function kiemNguon(card, list) {
+  const lay = (codes) => (codes || []).map((c) => list[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean);
+  for (const muc of [card.dang_tap, card.lan_truoc, card.can_luu_y]) {
+    if (muc && Array.isArray(muc.nguon) && muc.nguon.length && !lay(muc.nguon).length) muc.nguonYeu = true;
+  }
+  for (const e of card.loi_cu || []) {
+    const tin = lay(e.nguon); const kw = tuKhoa(e.ten);
+    const khop = tin.some((m) => { const t = m.text.normalize("NFC").toLowerCase(); return kw.some((w) => t.includes(w)); });
+    if (!tin.length || (kw.length && !khop)) e.nguonYeu = true;
+  }
+  return card;
 }
 
 export function promptThe(list, gioiTinh) {
   const ps = phienGanNhat(list);
   const nhan = ["PHIÊN GẦN NHẤT", "PHIÊN TRƯỚC ĐÓ", "PHIÊN TRƯỚC NỮA"];
   const fmt = (i) => `m${i + 1} | ${list[i].t} | ${list[i].vai === "gv" ? "GV" : "HV"} | ${list[i].clip ? "[clip] " : ""}${list[i].text.replace(/\n+/g, " / ")}`;
-  const phienText = ps.length ? [...ps].reverse().map((p, idx) => `### ${nhan[idx]} (${p.ngay})\n${[...p.hv, ...p.gv].map(fmt).join("\n")}`).join("\n\n") : "(Không tách được buổi sửa nào: chưa có lượt HV gửi clip rồi GV trả lời)";
+  const phienText = ps.length ? [...ps].reverse().map((p, idx) => `### ${nhan[idx]} (${p.ngay})\n${[...p.hv, ...p.chen, ...p.gv].sort((a, b) => a - b).map(fmt).join("\n")}`).join("\n\n") : "(Không tách được buổi sửa nào: chưa có lượt HV gửi clip rồi GV trả lời)";
   return promptTheGoc(list, gioiTinh, phienText);
 }
 
@@ -77,6 +120,7 @@ Quy tắc bắt buộc:
 - canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
 - phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài là Giải đáp; HV kể chuyện buồn/nản đáng kể là Tâm sự; chỉ cảm ơn/xã giao là Râu ria.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
+- ${PHAM_VI(list)}
 
 CÁC BUỔI SỬA GẦN NHẤT (đã tách sẵn, mới nhất trước):
 ${phienText}
@@ -88,6 +132,7 @@ ${lichSu(list)}`;
 export function promptHoi(list, gioiTinh, cauHoi) {
   return `Bạn trả lời câu hỏi của giáo viên về MỘT học viên, chỉ dựa trên lịch sử chat dưới đây. Hôm nay ${HOM_NAY()}.
 Quy tắc: trả lời 1–3 câu, tiếng Việt đời thường; ghi mã tin (m…) làm nguồn. Không tìm thấy thì nói "Không thấy trong lịch sử chat" (không được nói là chưa từng có). Không viết tin nhắn gửi học viên (nếu được nhờ, nói: "Thầy dùng nút Viết câu trả lời bên dưới nhé"). Không nhận xét lỗi trong video (nói: "Em chưa xem được video, thầy xem clip giúp em").
+${PHAM_VI(list)}
 Trả về DUY NHẤT JSON: {"tra_loi":"...","nguon":["m1"]}
 Giới tính theo hồ sơ: ${gioiTinh || "không có"}
 LỊCH SỬ CHAT:

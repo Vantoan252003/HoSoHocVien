@@ -5,8 +5,19 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env } from "../lib/ai.mjs";
-import { layTinNhan, thuocPageLon } from "./pancake.mjs";
-import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo } from "./prompts.mjs";
+import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
+import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI } from "./prompts.mjs";
+const BAT_DAU = new Date().toISOString();
+
+// "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
+function docNgay(s) {
+  const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/); if (!m) return null;
+  const now = new Date(Date.now() + 7 * 3600e3);
+  let y = m[3] ? +m[3] : now.getUTCFullYear();
+  let d = new Date(Date.UTC(y, +m[2] - 1, +m[1]));
+  if (!m[3] && d > now) d = new Date(Date.UTC(y - 1, +m[2] - 1, +m[1]));
+  return isNaN(d) ? null : d;
+}
 
 const PORT = Number(env.TRO_LY_PORT || 8787);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,12 +44,15 @@ function nguonChiTiet(list, codes) {
 const allCodes = (card) => JSON.stringify(card).match(/"m\d+"/g)?.map((s) => s.replace(/"/g, "")) ?? [];
 
 async function theBoiCanh(convId, force) {
-  const { list, meta, latestId } = await tin(convId, force);
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
+  // v0.2: luôn "liếc" tin mới nhất trên Pancake (1 lượt gọi). Không có tin mới ⇒ dùng thẻ đã lưu, không gọi AI.
   if (!force && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
-    if (saved.latestId === latestId) return { ...saved, tuBoNho: true };
+    const { newestId } = await liecTinMoi(convId);
+    if (newestId && saved.latestId === newestId) return { ...saved, tuBoNho: true, kiemLuc: new Date().toISOString() };
   }
+  // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
+  const { list, meta, latestId } = await tin(convId, true);
   const t0 = Date.now();
   const r = await goiAI("tomTat", promptThe(list, meta.gender), { maxTokens: 3000 });
   const card = docJSON(r.text);
@@ -46,14 +60,25 @@ async function theBoiCanh(convId, force) {
   const xh = xungHo(list, meta.gender);
   if (xh) card.xung_ho = { cap: xh.cap, tep: xh.tep, can_cu: xh.can_cu, nguon: xh.nguonTin.map((m) => "m" + (list.indexOf(m) + 1)), tuCode: true };
   else if (card.xung_ho) card.xung_ho.can_cu = "AI đoán, chưa đủ căn cứ: thầy kiểm tra lại";
+  // v0.2: số lần sửa + số ngày ở bài do CODE đếm từ các buổi đã tách (AI chỉ chỉ ra ngày bắt đầu bài).
+  const bd = docNgay(card.dang_tap?.bat_dau);
+  if (card.dang_tap && bd) {
+    const sau = tachPhien(list).filter((p) => { const d = docNgay(p.ngay); return d && d > bd; });
+    card.dang_tap.so_phien = sau.length;
+    card.dang_tap.so_ngay = Math.max(0, Math.round((Date.now() + 7 * 3600e3 - bd.getTime()) / 864e5) - 0);
+    card.dang_tap.tuCode = true;
+  }
+  // v0.2: kiểm nguồn thô — mã nguồn phải tồn tại; lỗi cũ phải có ít nhất 1 câu nguồn chứa từ khoá của lỗi.
+  kiemNguon(card, list);
   // Tin cuối là của thầy ⇒ chưa có yêu cầu mới (code kiểm, không để AI đoán).
   const cuoi = list.at(-1);
   if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của thầy (${cuoi.t}). Học viên chưa nhắn gì thêm.` };
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card)), hv: { gioiTinh: meta.gender ?? null },
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
-    ai: { model: r.model, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
+    tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,
+    ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
   writeFileSync(file, JSON.stringify(out));
-  log(`thẻ bối cảnh ${maskId(convId)}: ${list.length} tin, ${out.ai.giay}s, $${r.usd.toFixed(5)}`);
+  log(`thẻ bối cảnh ${maskId(convId)}: ${list.length} tin, ${out.ai.giay}s, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
   return out;
 }
 
@@ -61,17 +86,27 @@ async function hoi(convId, cauHoi) {
   const { list, meta } = await tin(convId);
   const r = await goiAI("hoiNhanh", promptHoi(list, meta.gender, cauHoi), { maxTokens: 800 });
   const j = docJSON(r.text);
-  log(`hỏi nhanh ${maskId(convId)}: $${r.usd.toFixed(5)}`);
-  return { traLoi: j.tra_loi, nguon: nguonChiTiet(list, j.nguon) };
+  log(`hỏi nhanh ${maskId(convId)}: $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
+  // v0.2: code tự ghi phạm vi, để "không thấy" không bị hiểu thành "chưa từng".
+  const pv = tuNgayAI(list);
+  return { traLoi: `${j.tra_loi || ""}${pv ? ` (trong phạm vi chat từ ${pv})` : ""}`, nguon: nguonChiTiet(list, j.nguon) };
 }
 
 async function viet(convId, form) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
   const saved = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  // v0.2: trước khi viết, liếc Pancake. Học viên nhắn thêm sau khi tóm tắt ⇒ KHÔNG viết từ dữ liệu cũ, báo để cập nhật.
+  if (saved) {
+    const { newestId, idsMoiTruoc } = await liecTinMoi(convId);
+    if (newestId && newestId !== saved.latestId) {
+      const i = idsMoiTruoc.indexOf(saved.latestId);
+      return { canCapNhat: true, soTinMoi: i >= 0 ? i : "nhiều" };
+    }
+  }
   const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat), { maxTokens: 2500 });
   const bubbles = (docJSON(r.text).bubbles || []).map(String).map((s) => s.trim()).filter(Boolean);
   if (!bubbles.length) throw new Error("AI chưa viết được, thử lại");
-  log(`viết nháp ${maskId(convId)}: ${bubbles.length} bong bóng, $${r.usd.toFixed(5)}`);
+  log(`viết nháp ${maskId(convId)}: ${bubbles.length} bong bóng, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
   return { bubbles, kiemTra: kiemTra(bubbles, saved?.card, form.hen) };
 }
 
@@ -84,7 +119,8 @@ http.createServer(async (req, res) => {
   if (req.headers["x-tro-ly"] !== "1") return send(res, 403, { loi: "Không phải tiện ích Trợ lý" });
   const url = new URL(req.url, "http://127.0.0.1");
   try {
-    if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, model: env.AI_MODEL_TOM_TAT, page: "Page lớn" });
+    if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
+      model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet)$/);
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);
@@ -98,4 +134,4 @@ http.createServer(async (req, res) => {
     log(`lỗi: ${msg}`);
     return send(res, 500, { loi: msg });
   }
-}).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · model ${env.AI_MODEL_TOM_TAT} · chỉ đọc Pancake`));
+}).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · tóm tắt ${env.AI_MODEL_TOM_TAT} · viết ${env.AI_MODEL_VIET_NHAP} · hỏi ${env.AI_MODEL_HOI_NHANH} · chỉ đọc Pancake`));

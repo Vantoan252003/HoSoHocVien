@@ -22,6 +22,7 @@ async function get(url) {
 }
 
 export const pageId = PAGE_ID;
+export const LINK_CLIP = /(drive\.google\.com|youtu\.be|youtube\.com\/(watch|shorts)|tiktok\.com|fb\.watch|facebook\.com\/\S*videos|instagram\.com\/(reel|p)\/)/i;
 export const thuocPageLon = (convId) => typeof convId === "string" && convId.startsWith(PAGE_ID + "_");
 
 const stripHtml = (s) => String(s ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
@@ -31,6 +32,15 @@ export function vnTime(iso) {
   d.setUTCHours(d.getUTCHours() + 7);
   const p = (n) => String(n).padStart(2, "0");
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/** v0.2: "liếc" 1 lượt (30 tin mới nhất) chỉ để biết có tin mới không. KHÔNG thay việc đọc đủ lịch sử. */
+export async function liecTinMoi(convId) {
+  const url = `https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(PAGE_ID)}/conversations/${encodeURIComponent(convId)}/messages?page_access_token=${encodeURIComponent(TOKEN)}`;
+  const body = await get(url);
+  const arr = (Array.isArray(body?.messages) ? body.messages : []).filter((m) => m?.id)
+    .sort((a, b) => String(b.inserted_at).localeCompare(String(a.inserted_at)));
+  return { newestId: arr[0]?.id ?? null, idsMoiTruoc: arr.map((m) => m.id) };
 }
 
 /** Lấy tối đa `max` tin gần nhất, trả theo thứ tự cũ → mới. */
@@ -47,11 +57,13 @@ export async function layTinNhan(convId, max = 240) {
       const f = m.from ?? {};
       const isGV = !!f.uid || f.id === PAGE_ID;
       const att = (m.attachments ?? []).map((a) => a?.type).filter(Boolean);
+      const text = stripHtml(m.original_message ?? m.message).slice(0, 1200);
       seen.set(m.id, {
         id: m.id, utc: m.inserted_at, t: vnTime(m.inserted_at),
         vai: isGV ? "gv" : "hv", nguoi: isGV ? (f.admin_name || "Trang") : "HV",
-        clip: att.includes("video"), anh: att.includes("photo"), sticker: att.includes("sticker"),
-        text: stripHtml(m.original_message ?? m.message).slice(0, 1200),
+        // v0.2: học viên gửi link Drive/YouTube/TikTok… cũng tính là gửi clip
+        clip: att.includes("video") || (!isGV && LINK_CLIP.test(text)), anh: att.includes("photo"), sticker: att.includes("sticker"),
+        text,
       });
     }
     count += arr.length;

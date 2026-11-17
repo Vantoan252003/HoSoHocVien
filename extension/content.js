@@ -113,20 +113,45 @@
     return d && SEL.maHoiThoai.test(d.id) ? d.id : null;
   }
 
-  async function load(id, force) {
+  // v0.2: `kiem` = chỉ kiểm tin mới (im lặng, giữ thẻ đang hiện). Thẻ chỉ thay khi có tin mới hoặc bấm Đọc lại.
+  async function load(id, force, kiem) {
     const s = store.get(id) ?? {}; store.set(id, s);
-    s.loading = true; s.loi = null; render();
+    if (s.loading) return;
+    s.loading = true; s.kiem = !!kiem; s.loi = null; if (id === convId) render();
     const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/the${force ? "?doc_lai=1" : ""}`);
     s.loading = false;
-    if (r.loi) s.loi = r.loi; else { s.data = r; s.form = null; s.out = null; }
+    if (r.loi) { if (!kiem || !s.data) s.loi = r.loi; }
+    else { const doi = force || !s.data || s.data.latestId !== r.latestId; s.data = r; if (doi) { s.form = null; s.out = null; } }
     if (id === convId) render();
   }
 
   function tick() {
     place();
     const id = currentConv();
-    if (id && id !== convId) { convId = id; const s = store.get(id); if (!s?.data && !s?.loading) load(id); else render(); }
+    if (id && id !== convId) { convId = id; const s = store.get(id); if (!s?.data) { if (!s?.loading) load(id); else render(); } else { render(); load(id, false, true); } }
   }
+
+  // v0.2: kiểm hình thức chạy ngay trên máy (bản sao của kiemTra ở server/prompts.mjs), để chạy lại khi thầy sửa nháp.
+  const THU = { 0: "Chủ nhật", 1: "thứ 2", 2: "thứ 3", 3: "thứ 4", 4: "thứ 5", 5: "thứ 6", 6: "thứ 7" };
+  const ngayHen = (n) => { const d = new Date(Date.now() + 7 * 3600e3 + n * 864e5); return { thu: THU[d.getUTCDay()], dm: `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}` }; };
+  function kiemTra(bubbles, card, hen) {
+    bubbles = bubbles.map((x) => x.trim()).filter(Boolean);
+    const all = bubbles.join(" ").toLowerCase(); const res = [];
+    const pron = String(card?.xung_ho?.cap || "").split(/[ –-]/)[0].toLowerCase();
+    if (pron && pron !== "chưa") res.push([new RegExp(`(^|[^a-zà-ỹđ])${pron}([^a-zà-ỹđ]|$)`).test(all), `Gọi đúng “${pron}”`]);
+    const h = ngayHen(Number(hen) || 3);
+    const chu = { "thứ 2": "thứ hai", "thứ 3": "thứ ba", "thứ 4": "thứ tư", "thứ 5": "thứ năm", "thứ 6": "thứ sáu", "thứ 7": "thứ bảy" }[h.thu];
+    res.push([all.includes(h.dm) || all.includes(h.thu.toLowerCase()) || (chu && all.includes(chu)) || (h.thu === "Chủ nhật" && all.includes("chủ nhật")), `Có hẹn ${h.thu} ${h.dm}`]);
+    res.push([!/(\b[2-9]\d|\b\d{3,})\s*lần|bpm/.test(all), "Không bịa số lần tập, tốc độ"]);
+    res.push([!/video riêng|quay riêng|tặng|miễn phí|bảo đảm|chắc chắn sẽ hết/.test(all), "Không hứa vượt thẩm quyền"]);
+    res.push([bubbles.length >= 2 && bubbles.length <= 5, "Từ 2 đến 5 bong bóng"]);
+    return res;
+  }
+  const chkHtml = (kt) => `<b>Kiểm hình thức: ${kt.filter(([ok]) => ok).length}/${kt.length}</b>
+    ${kt.map(([ok, t]) => `<span class="${ok ? "y" : "n"}">${ok ? "✓" : "✗"} ${esc(t)}</span>`).join("")}
+    <span class="sub">Chưa kiểm chất lượng sư phạm (T2 cảm xúc, T3 rõ bệnh – rõ thuốc). Thầy tự rà trước khi gửi.</span>`;
+  const gio = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const yeu = (x) => (x?.nguonYeu ? `<span class="tag w" title="Câu gốc kèm theo không khớp rõ với nội dung này">chưa khớp nguồn</span>` : "");
 
   function initForm(s) {
     const c = s.data.card;
@@ -153,17 +178,20 @@
 
     const d = s.data, c = d.card || {}; s.form ??= initForm(s);
     const f = s.form, dt = c.dang_tap || {}, lt = c.lan_truoc;
-    const st = s.loading ? "Đang đọc lại…" : `${d.tuBoNho ? "Đã đọc trước đó" : "Vừa đọc"} ${d.soTin} tin gần nhất · bấm một dòng để xem câu gốc`;
+    // v0.2: dòng trạng thái nói rõ đọc lúc nào, tin cuối là của ai, và phạm vi lịch sử đã đọc.
+    const tc = d.tinCuoi ? ` · tin cuối ${esc(String(d.tinCuoi.t).replace(/\/\d{4}/, ""))} (${d.tinCuoi.vai === "gv" ? "thầy" : "học viên"})` : "";
+    const pv = d.tuNgay ? ` · đọc ${d.soTin} tin, từ ${esc(String(d.tuNgay).split(" ")[0])}` : ` · đọc ${d.soTin} tin gần nhất`;
+    const st = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…") : `Tóm tắt lúc ${gio(d.luc)}${tc}${pv}`;
     const rows = [
       ["xh", "Gọi là", `<b>${esc(c.xung_ho?.cap || "chưa rõ")}</b> <span class="sub">(${esc(c.xung_ho?.tep || "chưa rõ")})</span>`, c.xung_ho?.nguon],
-      ["dt", "Đang tập", dt.bai ? `<b>${esc(dt.bai)}</b> <span class="sub">${esc(dt.trang || "")}</span>${dt.bat_dau ? `<br><span class="sub">Đã ở bài này ${esc(dt.so_ngay)} ngày, ${esc(dt.so_phien)} lần sửa (từ ${esc(dt.bat_dau)})</span>` : ""}` : `<span class="sub">Chat không ghi rõ bài</span>`, dt.nguon],
-      ["lt", "Lần trước", lt ? `<span class="sub">${esc(lt.ngay)} · </span>Giao: ${esc(lt.giao)}${lt.khen ? `<br>Khen: ${esc(lt.khen)}` : ""}` : `<span class="sub">Chưa có lần sửa trước</span>`, lt?.nguon],
+      ["dt", "Đang tập", dt.bai ? `<b>${esc(dt.bai)}</b> <span class="sub">${esc(dt.trang || "")}</span>${yeu(dt)}${dt.bat_dau ? `<br><span class="sub">Đã ở bài này ${esc(dt.so_ngay)} ngày, ${esc(dt.so_phien)} lần sửa (từ ${esc(dt.bat_dau)})</span>` : ""}` : `<span class="sub">Chat không ghi rõ bài</span>`, dt.nguon],
+      ["lt", "Lần trước", lt ? `<span class="sub">${esc(lt.ngay)} · </span>Giao: ${esc(lt.giao)}${lt.khen ? `<br>Khen: ${esc(lt.khen)}` : ""}${yeu(lt)}` : `<span class="sub">Chưa có lần sửa trước</span>`, lt?.nguon],
     ];
-    if ((c.loi_cu || []).length) rows.push(["lc", "Lỗi cũ", c.loi_cu.map((e) => `${esc(e.ten)}<span class="tag ${/lặp/.test(e.trang_thai) ? "w" : /xác nhận hết/.test(e.trang_thai) ? "ok" : ""}">${esc(e.trang_thai)}</span>`).join("<br>"), c.loi_cu.flatMap((e) => e.nguon || [])]);
+    if ((c.loi_cu || []).length) rows.push(["lc", "Lỗi cũ", c.loi_cu.map((e) => `${esc(e.ten)}<span class="tag ${/lặp/.test(e.trang_thai) ? "w" : /xác nhận hết/.test(e.trang_thai) ? "ok" : ""}">${esc(e.trang_thai)}</span>${yeu(e)}`).join("<br>"), c.loi_cu.flatMap((e) => e.nguon || [])]);
     s.open ??= {};
     const ctx = rows.map(([k, label, html, src]) => `<div class="row" data-k="${k}"><span class="k">${label}</span><span>${html}</span>${s.open[k] ? quotes(s, src) : ""}</div>`).join("");
     let boxes = "";
-    if (c.can_luu_y) boxes += `<div class="box ${c.can_luu_y.da_qua ? "q2" : "w"}" data-k="cl"><b>${c.can_luu_y.da_qua ? "Chuyện đã qua:" : "Cần lưu ý:"}</b> ${esc(c.can_luu_y.noi_dung)}${c.can_luu_y.goi_y ? `<br><b>Nên:</b> ${esc(c.can_luu_y.goi_y)}` : ""}${s.open.cl ? quotes(s, c.can_luu_y.nguon) : ""}</div>`;
+    if (c.can_luu_y) boxes += `<div class="box ${c.can_luu_y.da_qua ? "q2" : "w"}" data-k="cl"><b>${c.can_luu_y.da_qua ? "Chuyện đã qua:" : "Cần lưu ý:"}</b> ${esc(c.can_luu_y.noi_dung)}${yeu(c.can_luu_y)}${c.can_luu_y.goi_y ? `<br><b>Nên:</b> ${esc(c.can_luu_y.goi_y)}` : ""}${s.open.cl ? quotes(s, c.can_luu_y.nguon) : ""}</div>`;
     if (c.canh_bao_lap) boxes += `<div class="box d">${esc(c.canh_bao_lap)}</div>`;
 
     const pron = String(c.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
@@ -189,13 +217,15 @@
     }
     let out = "";
     if (s.out?.loi) out = `<p class="note err">${esc(s.out.loi)}</p>`;
+    else if (s.out?.canCapNhat) out = `<div class="box w" style="cursor:default">Học viên vừa nhắn thêm ${esc(s.out.soTinMoi)} tin sau khi Trợ lý đọc. Trợ lý chưa viết để tránh trả lời thiếu ý.
+      <div class="acts" style="margin-top:6px"><button class="pri" style="width:auto" id="capNhat">Cập nhật rồi viết</button></div></div>`;
     else if (s.out?.bubbles) out = `<div class="out"><hr style="margin-bottom:4px">${s.out.bubbles.map((b, i) => `<div class="bub"><div contenteditable="true" data-b="${i}">${esc(b)}</div><button data-ins="${i}" title="Chèn riêng bong bóng này">Chèn</button></div>`).join("")}
-      <div class="chk">${(s.out.kiemTra || []).map(([ok, t]) => `<span class="${ok ? "y" : "n"}">${ok ? "✓" : "✗"} ${esc(t)}</span>`).join("")}</div>
+      <div class="chk" id="chk">${chkHtml(kiemTra(s.out.bubbles, c, s.out.hen))}</div>
       <div class="acts"><button id="again">Viết lại</button><button class="pri" style="width:auto" id="insAll">Chèn tất cả vào ô chat</button></div>
       <span class="sub" id="insMsg"></span></div>`;
 
     const choYeuCau = c.phien_moi?.tac_vu === "Chưa có yêu cầu mới" ? `<div class="box q2">${esc(c.phien_moi.ly_do)}</div>` : "";
-    p.innerHTML = head + `<div class="st">${esc(st)}${d.ai ? ` · ${esc(d.ai.model)}` : ""}</div>${choYeuCau}<div class="ctx">${ctx}</div>${boxes}${ask}<hr>${form}${out}`;
+    p.innerHTML = head + `<div class="st">${st}${d.ai ? ` · ${esc(d.ai.model)}${d.ai.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model) ? ` (nơi bán báo chạy: ${esc(d.ai.modelThat)})` : ""}` : ""}${s.loi ? `<br><span class="err">${esc(s.loi)}</span>` : ""}</div>${choYeuCau}<div class="ctx">${ctx}</div>${boxes}${ask}<hr>${form}${out}`;
     bindHead(); bind(s);
   }
 
@@ -243,13 +273,33 @@
       s.ferr = ""; s.gen = true; render();
       const id = convId;
       const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/viet`, "POST", { form: f });
-      s.gen = false; s.out = r.loi ? { loi: r.loi } : r; if (id === convId) render();
+      s.gen = false; s.out = r.loi ? { loi: r.loi } : { ...r, hen: f.hen }; if (id === convId) render();
     };
     if (gen) gen.onclick = doGen;
     const again = $("#again"); if (again) again.onclick = doGen;
-    root.querySelectorAll("[data-b]").forEach((el) => el.oninput = () => { s.out.bubbles[+el.dataset.b] = el.textContent; });
-    root.querySelectorAll("[data-ins]").forEach((b) => b.onclick = () => { $("#insMsg").textContent = chen(s.out.bubbles[+b.dataset.ins].trim()); });
-    const all = $("#insAll"); if (all) all.onclick = () => { $("#insMsg").textContent = chen(s.out.bubbles.map((x) => x.trim()).join("\n")); };
+    // v0.2: học viên nhắn thêm ⇒ đọc lại thẻ, GIỮ những gì thầy đã điền (trừ Lỗi cũ và Phiên này, lấy theo thẻ mới), rồi viết.
+    const cn = $("#capNhat");
+    if (cn) cn.onclick = async () => {
+      readForm(s); const cu = { ...s.form }; const id = convId;
+      s.out = null; await load(id, false);
+      if (!s.data || s.loi) return;
+      s.form = { ...initForm(s), flow: cu.flow, khen: cu.khen, loiMoi: cu.loiMoi, canTap: cu.canTap, extra: cu.extra, ghiChu: cu.ghiChu, hen: cu.hen };
+      if (id !== convId) return;
+      render();
+      if (/Sửa bài/.test(s.form.tacVu)) doGen();
+    };
+    // v0.2: thầy sửa nháp ⇒ chạy lại kiểm hình thức ngay (không vẽ lại cả khung để không mất con trỏ).
+    const rechk = () => { const el = $("#chk"); if (el) el.innerHTML = chkHtml(kiemTra(s.out.bubbles, s.data?.card, s.out.hen)); s.xacNhan = false; const m = $("#insMsg"); if (m) m.textContent = ""; };
+    root.querySelectorAll("[data-b]").forEach((el) => el.oninput = () => { s.out.bubbles[+el.dataset.b] = el.innerText; rechk(); });
+    // v0.2: còn mục ✗ ⇒ bấm chèn lần 1 chỉ nhắc, bấm lần 2 mới chèn.
+    const ins = (text) => {
+      const msg = $("#insMsg");
+      const sai = kiemTra(s.out.bubbles, s.data?.card, s.out.hen).filter(([ok]) => !ok);
+      if (sai.length && !s.xacNhan) { s.xacNhan = true; msg.className = "err"; msg.textContent = `Còn ${sai.length} mục chưa đạt (${sai.map(([, t]) => t).join("; ")}). Sửa lại, hoặc bấm chèn lần nữa nếu thầy vẫn muốn chèn.`; return; }
+      s.xacNhan = false; msg.className = "sub"; msg.textContent = chen(text);
+    };
+    root.querySelectorAll("[data-ins]").forEach((b) => b.onclick = () => ins(s.out.bubbles[+b.dataset.ins].trim()));
+    const all = $("#insAll"); if (all) all.onclick = () => ins(s.out.bubbles.map((x) => x.trim()).filter(Boolean).join("\n"));
   }
 
   // Kiểm tra định kỳ thay vì theo dõi mọi thay đổi trên trang (nhẹ hơn, không can thiệp trình phát video).
