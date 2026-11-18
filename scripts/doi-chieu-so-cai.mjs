@@ -1,12 +1,14 @@
 // Đối chiếu hồi cứu (Giai đoạn A, KHÔNG dùng AI): sổ cái audit một ngày ↔ tin nhắn thật trên Pancake.
 // Đo lớp 1 (thu nạp chứng cứ: tìm thấy, đúng GV, đúng ca) + một phần lớp 2 (đếm phiên Sửa bài bằng code).
 // KHÔNG đụng QAQC: cột "QAQC nguồn" của sổ cái giữ nguyên. Sổ cái KHÔNG mặc định là chân lý: mọi lệch đều phân nguyên nhân.
-// Dùng: node scripts/doi-chieu-so-cai.mjs <so-cai.json> <pancake.json> <ngày dd/mm/yyyy> <thư mục ra> [ghep-gv-da-duyet.json]
+// Dùng: node scripts/doi-chieu-so-cai.mjs <so-cai.json> <pancake.json> <ngày dd/mm/yyyy> <thư mục ra> [ghep-gv-da-duyet.json] [lich-ca.json] [vai-tro-tai-khoan.json]
 // Có file ghép đã duyệt ⇒ dùng đúng bảng đó; bằng chứng tự suy chỉ để đối chiếu, lệch thì cảnh báo.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tachPhien } from "../server/prompts.mjs";
 
-const [, , fSoCai, fPancake, NGAY, RA, fGhep] = process.argv;
+const [, , fSoCai, fPancake, NGAY, RA, fGhep, fLich, fVaiTro] = process.argv;
+const doc = (f) => (f && existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null);
+const LICH = doc(fLich), VAI_TRO = doc(fVaiTro)?.vaiTro ?? {};
 const DUYET = fGhep && existsSync(fGhep) ? JSON.parse(readFileSync(fGhep, "utf8")).ghep : null;
 const soCai = JSON.parse(readFileSync(fSoCai, "utf8")).dong;
 const pk = JSON.parse(readFileSync(fPancake, "utf8"));
@@ -30,6 +32,12 @@ function ca(isoUtc) {
   if (!laNgayNay && h < 3) return "Khuya";
   if (laNgayNay && h < 3) return "Khuya hôm trước";
   return "Ngoài ca";
+}
+// Giờ vận hành: 0–23 trong ngày; 24–26 = 00–02 giờ đêm sau (ca Khuya của ngày này); âm = khuya hôm trước
+function gioVH(isoUtc) {
+  const d = new Date(new Date(isoUtc).getTime() + 7 * 3600e3);
+  const h = d.getUTCHours(), laNgayNay = d.getUTCDate() === dd && d.getUTCMonth() + 1 === mm;
+  return laNgayNay ? (h < 3 ? h - 24 : h) : h + 24;
 }
 const gioVN = (iso) => { const d = new Date(new Date(iso).getTime() + 7 * 3600e3); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 
@@ -127,14 +135,32 @@ for (const d of dongInfo) {
     daPhu.add(chon.key);
   }
   ketQua.push({ stt: r["STT"], gv: gvSC, ca: caSC, hv: r["Học viên"], nhom: r["Nhóm tác vụ"], wu: Number(r["WU"]) || 0, qaqc: r["QAQC nguồn"], loai, cach: chon ? cach : "",
-    tin: chon ? { conv: chon.c.convId, tuLuc: gioVN(chon.msgs[0].utc), caThat: chon.ca, nguoiGui: gvCua(chon.tk), soTin: chon.msgs.length } : null });
+    tin: chon ? { conv: chon.c.convId, tuLuc: gioVN(chon.msgs[0].utc), caThat: chon.ca, gio: gioVH(chon.msgs[0].utc), nguoiGui: gvCua(chon.tk), soTin: chon.msgs.length } : null });
 }
 // Dòng đúng tên HV + đúng GV + đúng ca cũng tính là phủ cụm đó (một cụm có thể gồm nhiều tác vụ: SB + Râu ria…)
 for (const d of dongInfo) for (const c of d.ungVien) for (const v of cumTheoConv.get(c.convId) || []) if (gvCua(v.tk) === d.r["Giáo viên"] && v.ca === d.r["Ca"]) daPhu.add(v.key);
 
+// ---------- lịch đăng ký ca (DL-024) + GV phụ trách Check trình độ theo giờ ----------
+if (LICH) for (const k of ketQua) {
+  if (!k.tin) continue;
+  const dk = LICH.gio[k.gv] || [];
+  if (k.tin.nguoiGui === k.gv) k.tin.trongGioDK = dk.includes(k.tin.gio);
+  if (k.loai.startsWith("A2") && k.ca === "Tối" && k.tin.caThat === "Khuya" && !dk.some((h) => h >= 24)) {
+    k.loai = "A1. THẤY · ĐÚNG GV, ĐÚNG CA"; k.lamThem = true;
+    k.cach += " · làm thêm sau 0 giờ nối ca Tối (GV không đăng ký Khuya, DL-024)";
+  } else if (k.loai.startsWith("A2")) k.ghiChuCa = dk.includes(k.tin.gio) ? `tin nằm trong giờ GV đăng ký (ca ${k.tin.caThat}) ⇒ sổ cái có thể ghi nhầm ca` : "tin nằm ngoài giờ GV đăng ký";
+  if (k.loai.startsWith("B") && /check/i.test(k.nhom)) {
+    // Tin tìm thấy là tin Sales bàn giao, giờ của nó không trùng giờ GV check ⇒ so theo cả ca sổ cái.
+    const GIO_CA = { Sáng: [8, 9, 10, 11], Trưa: [12, 13, 14, 15], Chiều: [16, 17, 18, 19], Tối: [20, 21, 22, 23] };
+    k.gioPhuTrachCheck = (GIO_CA[k.ca] || []).filter((h) => LICH.check[String(h)] === k.gv);
+    if (k.gioPhuTrachCheck.length) k.loai = "A3. CHECK · GV SỔ CÁI LÀ NGƯỜI PHỤ TRÁCH CHECK TRONG CA ĐÓ (chưa đọc Note)";
+  }
+}
+
 // ---------- chiều ngược: cụm hoạt động không có dòng sổ cái nào ----------
 const khongCo = [...cum.values()].filter((v) => !daPhu.has(v.key)).map((v) => ({ conv: v.c.convId, nguoi: gvCua(v.tk), ca: v.ca, soTin: v.msgs.length,
-  coClipHV: v.c.msgs.some((m) => m.vai === "hv" && m.clip), tuLuc: gioVN(v.msgs[0].utc) }));
+  coClipHV: v.c.msgs.some((m) => m.vai === "hv" && m.clip), tuLuc: gioVN(v.msgs[0].utc), gio: gioVH(v.msgs[0].utc) }));
+if (LICH) for (const v of khongCo) if (LICH.gio[v.nguoi]) v.trongGioDK = LICH.gio[v.nguoi].includes(v.gio);
 const gvTrongSo = new Set(gvSoCai);
 
 // ---------- lớp 2 một phần: số phiên Sửa bài (code đếm) ↔ số dòng SB sổ cái, theo hội thoại ----------
@@ -152,7 +178,7 @@ const dem = (arr, f) => arr.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), 
 const tinTrang = pk.hoiThoai.flatMap((c) => c.msgs.filter((m) => m.vai === "gv"));
 const theoGVCa = {};
 for (const k of ketQua) {
-  const o = (theoGVCa[`${k.gv} · ${k.ca}`] ??= { soCai: 0, wuSoCai: 0, A1: 0, wuA1: 0, A2: 0, B: 0, C: 0, D: 0, E: 0 });
+  const o = (theoGVCa[`${k.gv} · ${k.ca}`] ??= { soCai: 0, wuSoCai: 0, A1: 0, wuA1: 0, A2: 0, A3: 0, B: 0, C: 0, D: 0, E: 0 });
   o.soCai++; o.wuSoCai += k.wu; const l = k.loai.split(".")[0]; o[l]++; if (l === "A1") o.wuA1 += k.wu;
 }
 const tomTat = {
@@ -163,7 +189,7 @@ const tomTat = {
   sbDemPhien: sb,
   cumKhongCoTrongSoCai: { tong: khongCo.length, cuaGVTrongSo: khongCo.filter((v) => gvTrongSo.has(v.nguoi)).length, theoNguoi: dem(khongCo, (v) => v.nguoi) },
 };
-writeFileSync(`${RA}/ket-qua.json`, JSON.stringify({ tomTat, ghep, bangChung, theoGVCa, ketQua, khongCo, sbLechDs }, null, 1));
+writeFileSync(`${RA}/ket-qua.json`, JSON.stringify({ tomTat, lich: LICH, vaiTro: VAI_TRO, ghep, bangChung, theoGVCa, ketQua, khongCo, sbLechDs }, null, 1));
 console.log(JSON.stringify(tomTat, null, 1));
 console.log(DUYET ? "GHÉP TÊN (theo bảng quản lý đã duyệt):" : "GHÉP TÊN (đề xuất, CHƯA DUYỆT):"); for (const [g, v] of Object.entries(ghep)) console.log(`  ${g} → ${v.taiKhoan ? (v.cach === "bằng chứng" ? `${v.taiKhoan} (${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? ", trùng tên" : ", KHÁC TÊN"})` : `${v.taiKhoan} (${v.cach})`) : `CHƯA GHÉP ĐƯỢC ${JSON.stringify(v.bangChung)}`}`);
 console.log("THEO GV × CA:"); for (const [k, o] of Object.entries(theoGVCa)) console.log(`  ${k}: sổ cái ${o.soCai} (${o.wuSoCai.toFixed(2)} WU) · A1 đúng GV+ca ${o.A1} (${o.wuA1.toFixed(2)} WU) · A2 lệch ca ${o.A2} · B lệch người ${o.B} · C không rõ ${o.C} · D ${o.D} · E ${o.E}`);
