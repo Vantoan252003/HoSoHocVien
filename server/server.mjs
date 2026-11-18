@@ -128,7 +128,8 @@ async function theBoiCanh(convId, force) {
   // 19/11 (bản 2): AI không còn trả can_luu_y riêng; bước Viết nháp lấy chuyện đời sống/tin vui gần nhất từ danh sách CẦN LƯU Ý.
   // Danh sách CẦN LƯU Ý = phần chat cũ (đã tóm) + các tin gần (đã quét riêng). card.su_co không còn.
   delete card.su_co;
-  const suCoCu = [...(lu.kho?.suCo ?? []), ...lu.ds];
+  const daThay = new Set();
+  const suCoCu = [...(docKho(convId)?.suCo ?? lu.kho?.suCo ?? []), ...lu.ds].filter((x) => { const k = x.ngay + "|" + x.loai; if (daThay.has(k)) return false; daThay.add(k); return true; });
   card.can_luu_y = canLuuYChoViet(suCoCu);
   if (lu.loi) ls.phamVi.loiLuuY = lu.loi;
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
@@ -139,6 +140,17 @@ async function theBoiCanh(convId, force) {
   writeFileSync(file, JSON.stringify(out));
   log(`thẻ bối cảnh ${maskId(convId)}: ${list.length} tin, ${out.ai.giay}s, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
   return ganViTri(out, convId);
+}
+
+// 19/11: cùng một hội thoại đang làm thẻ thì yêu cầu thứ hai chờ chung kết quả, không làm lại (tránh tốn tiền gấp đôi).
+const dangLam = new Map();
+function theBoiCanhMotLan(convId, force) {
+  const k = convId + (force ? "|f" : "");
+  if (dangLam.has(convId + "|f")) return dangLam.get(convId + "|f");
+  if (dangLam.has(k)) return dangLam.get(k);
+  const p = theBoiCanh(convId, force).finally(() => dangLam.delete(k));
+  dangLam.set(k, p);
+  return p;
 }
 
 async function hoi(convId, cauHoi) {
@@ -194,7 +206,9 @@ http.createServer(async (req, res) => {
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);
     if (!thuocPageLon(convId)) return send(res, 400, { loi: "Hội thoại không thuộc Page lớn (bản thử chỉ hỗ trợ Page lớn)" });
-    if (m[2] === "the") return send(res, 200, await theBoiCanh(convId, url.searchParams.get("doc_lai") === "1"));
+    if (m[2] === "the") return send(res, 200, await theBoiCanhMotLan(convId, url.searchParams.get("doc_lai") === "1"));
+    // 19/11: dòng gán màu hiệu chuẩn lấy riêng, không chờ thẻ (thẻ có thể đang đọc lâu hoặc lỗi chi tiêu).
+    if (m[2] === "chemistry" && req.method === "GET") return send(res, 200, { hieuChuan: thongTinHieuChuan(convId) });
     const body = await readBody(req);
     if (m[2] === "hoi") return send(res, 200, await hoi(convId, body.cauHoi || ""));
     if (m[2] === "viet") return send(res, 200, await viet(convId, body.form || {}));

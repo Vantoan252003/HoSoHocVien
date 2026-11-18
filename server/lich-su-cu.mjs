@@ -16,7 +16,7 @@ mkdirSync(KHO, { recursive: true }); mkdirSync(KHO_LUU_Y, { recursive: true });
 export const DOC_GAN = 240;     // số tin đọc mỗi lần làm thẻ (như cũ)
 export const KHUNG_MIN = 160;   // AI xem chi tiết ít nhất ngần này tin gần nhất
 export const KHUNG_MAX = 220;   // vượt ngưỡng này thì tóm bớt phần cũ nhất cho gọn
-const DOAN = 250;               // số tin mỗi lượt tóm phần cũ
+const DOAN = 400;               // số tin mỗi lượt tóm phần cũ (19/11: tăng từ 250 sau khi nén tin)
 const DOC_HET = 5000;           // trần an toàn khi đọc toàn bộ lịch sử
 const PHIEN_BAN = 2;            // 2 (19/11): tóm cả chuyện đời sống + cột mốc/tin vui ⇒ kho bản cũ được tóm lại một lần
 
@@ -47,7 +47,13 @@ export function khungChiTiet(list, kho, coDuLichSu) {
   return Math.min(list.length, Math.max(sau, KHUNG_MIN));
 }
 
-async function tomDoan(msgs, ghiChu) {
+// 19/11: hội thoại 4.228 tin tốn $0,92 và 135 giây ⇒ nén trước khi tóm. Điều cần lưu ý nằm chủ yếu ở lời HV;
+// lời thầy chỉ cần đủ để biết thầy đã xử lý gì.
+const GV_TOI_DA = 300;
+const nenTin = (msgs) => msgs.filter((m) => String(m.text || "").trim()).map((m) => (m.vai === "gv" && m.text.length > GV_TOI_DA ? { ...m, text: m.text.slice(0, GV_TOI_DA) + "…" } : m));
+
+async function tomDoan(msgsGoc, ghiChu) {
+  const msgs = nenTin(msgsGoc);
   const doan = [];
   for (let i = 0; i < msgs.length; i += DOAN) doan.push({ dau: i, tin: msgs.slice(i, i + DOAN) });
   // Các đoạn độc lập ⇒ gọi song song cho nhanh.
@@ -106,18 +112,15 @@ export async function capNhatLichSuCu(convId, list, { ghiChu = [], log = () => {
       }
       return ketQua(list, kho, coDu);
     }
-    // Chưa có kho mà còn tin cũ hơn 240 tin, hoặc kho bị hở (quá nhiều tin mới từ lần tóm trước) ⇒ đọc toàn bộ lịch sử một lần.
-    const t0 = Date.now();
-    const { list: tatCa } = await layTinNhan(convId, DOC_HET);
-    const cat = Math.max(0, tatCa.length - KHUNG_MIN);
-    const tin = tatCa.slice(0, cat).filter((m) => !kho || m.utc > kho.denUtc);
-    if (!kho && tatCa.length <= DOC_GAN) return ketQua(list, null, true); // vừa đủ 240 tin, không còn gì cũ hơn
-    if (tin.length) {
-      const moi = await tomDoan(tin, ghiChu);
-      kho = ghiKho(convId, kho, moi, tin, tatCa[0].utc);
-      log(`đọc toàn bộ ${tatCa.length} tin, tóm ${tin.length} tin cũ: ${Math.round((Date.now() - t0) / 100) / 10}s, $${moi.usd.toFixed(5)}`);
+    // Chưa có kho mà còn tin cũ hơn 240 tin, hoặc kho bị hở ⇒ đọc toàn bộ lịch sử và tóm phần cũ — CHẠY NỀN (19/11):
+    // học viên chat rất dài (vd 4.228 tin) mất hơn 2 phút; thẻ hiện trước với "đang đọc phần chat cũ", lần mở sau có đủ.
+    if (!nenDangChay.has(convId)) {
+      const p = docToanBo(convId, kho, ghiChu, log).catch((e) => log(`chưa tóm được lịch sử cũ: ${String(e.message || e).slice(0, 160)}`)).finally(() => nenDangChay.delete(convId));
+      nenDangChay.set(convId, p);
     }
-    return ketQua(list, kho, coDu);
+    const r = ketQua(list, null, coDu);
+    r.phamVi.dangDocCu = true;
+    return r;
   } catch (e) {
     log(`chưa tóm được lịch sử cũ: ${String(e.message || e).slice(0, 160)}`);
     const k = kho && (coDu || kho.denUtc >= list[0].utc) ? kho : null;
@@ -126,6 +129,20 @@ export async function capNhatLichSuCu(convId, list, { ghiChu = [], log = () => {
     return r;
   }
 }
+
+const nenDangChay = new Map();
+async function docToanBo(convId, kho, ghiChu, log) {
+  const t0 = Date.now();
+  const { list: tatCa } = await layTinNhan(convId, DOC_HET);
+  if (!kho && tatCa.length <= DOC_GAN) return; // vừa đủ 240 tin, không còn gì cũ hơn
+  const cat = Math.max(0, tatCa.length - KHUNG_MIN);
+  const tin = tatCa.slice(0, cat).filter((m) => !kho || m.utc > kho.denUtc);
+  if (!tin.length) return;
+  const moi = await tomDoan(tin, ghiChu);
+  ghiKho(convId, kho, moi, tin, tatCa[0].utc);
+  log(`(nền) đọc toàn bộ ${tatCa.length} tin, tóm ${tin.length} tin cũ: ${Math.round((Date.now() - t0) / 100) / 10}s, $${moi.usd.toFixed(5)}`);
+}
+export const dangDocNen = (convId) => nenDangChay.has(convId);
 
 function ketQua(list, kho, coDu) {
   const toiDa = khungChiTiet(list, kho, coDu);

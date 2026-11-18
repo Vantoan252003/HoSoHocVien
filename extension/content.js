@@ -143,7 +143,9 @@
   async function load(id, force, kiem) {
     const s = store.get(id) ?? {}; store.set(id, s);
     if (s.loading) return;
-    s.loading = true; s.batDau = Date.now(); s.kiem = !!kiem; s.loi = null; if (id === convId) render();
+    s.loading = true; s.batDau = Date.now(); s.kiem = !!kiem; s.loi = null;
+    if (s.hcRieng === undefined) { s.hcRieng = null; api(`/api/hoi-thoai/${encodeURIComponent(id)}/chemistry`).then((r) => { s.hcRieng = r.hieuChuan ?? null; if (id === convId && !s.data) render(); }); }
+    if (id === convId) render();
     const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/the${force ? "?doc_lai=1" : ""}`);
     s.loading = false;
     if (r.loi) { if (!kiem || !s.data) s.loi = r.loi; }
@@ -249,7 +251,7 @@
     if (!ds.length && !dh.length && pv.loiLuuY) return `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>${esc(pv.loiLuuY)}</div>`;
     if (!ds.length && !dh.length) {
       return pv.daXemHet ?`<div class="note" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
-        : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
+        : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>${pv.dangDocCu ? `Trợ lý đang đọc phần chat cũ trước ${esc(pv.chiTietTu)} (chạy nền, học viên chat dài có thể mất vài phút). Bấm ↻ sau ít phút để xem đủ.` : `Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.`}${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
     }
     const hien = s.scAll ? ds : ds.slice(0, 1);
     const dong = hien.map((x, i) => {
@@ -269,7 +271,7 @@
     const ghiChuKhung = !gan.length && ds.length ? ` · 30 ngày qua không có chuyện mới` : "";
     // Mục được ghim là cột mốc tích cực ⇒ khối màu xanh trung tính, tránh cảm giác "đỏ = chuyện xấu".
     const mauKhoi = ds.length && TICH_CUC.has(ds[0].loai) ? "b-green" : "b-red";
-    return `<div class="blk ${mauKhoi}" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}${pv.loiLuuY ? `<div class="sb" style="color:#854F0B;margin-top:3px">${esc(pv.loiLuuY)}</div>` : ""}</div>`;
+    return `<div class="blk ${mauKhoi}" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : pv.dangDocCu ? ` · đang đọc phần chat trước ${esc(pv.chiTietTu)}, bấm ↻ sau ít phút` : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}${pv.loiLuuY ? `<div class="sb" style="color:#854F0B;margin-top:3px">${esc(pv.loiLuuY)}</div>` : ""}</div>`;
   }
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
@@ -321,7 +323,7 @@
   const MAU_HC = { xanh: "🟢 Xanh", vang: "🟡 Vàng", do: "🔴 Đỏ", chua_ro: "⚪ Chưa đủ căn cứ" };
   const gioNgay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${gio(iso)} ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
   function hieuChuanHtml(s) {
-    const h = s.data?.hieuChuan; if (!h) return "";
+    const h = s.data?.hieuChuan ?? s.hcRieng; if (!h) return "";
     const n = h.nhan;
     const theoMau = Object.entries(h.theoMau || {}).map(([k, v]) => `${MAU_HC[k]}: ${v}`).join(" · ");
     const dangSua = !n || s.hcSua;
@@ -333,6 +335,18 @@
       <div class="sub" style="margin-top:4px">Gán theo cảm nhận của ông (Framework Chemistry v0.3). Trợ lý chưa chấm màu, nên ông không bị dẫn dắt.</div></div>`;
   }
 
+  function bindHC(s) {
+    if (!s) return;
+    const hcSua = $("#hcSua"); if (hcSua) hcSua.onclick = () => { s.hcSua = true; render(); };
+    const hcLyDo = $("#hcLyDo"); if (hcLyDo) hcLyDo.oninput = () => { s.hcLyDo = hcLyDo.value; };
+    root.querySelectorAll("[data-hc]").forEach((b) => b.onclick = async () => {
+      const id = convId, mau = b.dataset.hc, lyDo = $("#hcLyDo")?.value ?? "";
+      const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/chemistry`, "POST", { mau, lyDo });
+      if (r.loi) s.hcLoi = r.loi; else { s.hcRieng = r.hieuChuan; if (s.data) s.data.hieuChuan = r.hieuChuan; s.hcSua = false; s.hcLoi = ""; s.hcLyDo = undefined; }
+      if (id === convId) render();
+    });
+  }
+
   function render() {
     const p = $("#p");
     const s = convId ? store.get(convId) : null;
@@ -341,8 +355,8 @@
       ${s?.data ? `<button class="ic" id="reread" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>` : ""}
       ${docked ? `<button class="ic" id="orders" title="${hideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${hideOrders ? "Đơn hàng" : "Ẩn đơn"}</button>` : `<button class="ic" id="close" title="Thu gọn" aria-label="Thu gọn">✕</button>`}</div>`;
     if (!convId) { p.innerHTML = head + `<p class="note">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`; return bindHead(); }
-    if (s?.loading && !s.data) { p.innerHTML = head + `<p class="note">Đang đọc lịch sử chat và tóm tắt… <b id="dem">0 giây</b><br>Thường mất 10–20 giây.</p>`; return bindHead(); }
-    if (s?.loi && !s.data) { p.innerHTML = head + `<p class="note err">${esc(s.loi)}</p><p class="note"><button id="retry">Thử lại</button></p>`; bindHead(); $("#retry").onclick = () => load(convId, false); return; }
+    if (s?.loading && !s.data) { p.innerHTML = head + `<p class="note">Đang đọc lịch sử chat và tóm tắt… <b id="dem">0 giây</b><br>Thường mất 10–20 giây. Học viên có lịch sử rất dài thì lần đầu lâu hơn.</p>` + hieuChuanHtml(s); bindHead(); return bindHC(s); }
+    if (s?.loi && !s.data) { p.innerHTML = head + `<p class="note err">${esc(s.loi)}</p><p class="note"><button id="retry">Thử lại</button></p>` + hieuChuanHtml(s); bindHead(); bindHC(s); $("#retry").onclick = () => load(convId, false); return; }
     if (!s?.data) { p.innerHTML = head; return bindHead(); }
 
     const d = s.data, c = d.card || {}; s.form ??= initForm(s); s.open ??= {};
@@ -444,14 +458,7 @@
     root.querySelectorAll("[data-k]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q, .vt-ed")) return; const k = el.dataset.k; s.open[k] = !s.open[k]; render(); });
     root.querySelectorAll("[data-sc]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q")) return; const k = "sc" + el.dataset.sc; s.open[k] = !s.open[k]; render(); });
     const scAll = $("#scAll"); if (scAll) scAll.onclick = () => { s.scAll = !s.scAll; render(); };
-    const hcSua = $("#hcSua"); if (hcSua) hcSua.onclick = () => { s.hcSua = true; render(); };
-    const hcLyDo = $("#hcLyDo"); if (hcLyDo) hcLyDo.oninput = () => { s.hcLyDo = hcLyDo.value; };
-    root.querySelectorAll("[data-hc]").forEach((b) => b.onclick = async () => {
-      const id = convId, mau = b.dataset.hc, lyDo = $("#hcLyDo")?.value ?? "";
-      const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/chemistry`, "POST", { mau, lyDo });
-      if (r.loi) s.hcLoi = r.loi; else { s.data.hieuChuan = r.hieuChuan; s.hcSua = false; s.hcLoi = ""; s.hcLyDo = undefined; }
-      if (id === convId) render();
-    });
+    bindHC(s);
     const vtEdit = $("#vtEdit");
     if (vtEdit) vtEdit.onclick = async () => {
       s.vtOpen = !s.vtOpen; s.vtLoi = ""; render();
