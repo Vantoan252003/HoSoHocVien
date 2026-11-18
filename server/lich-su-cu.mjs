@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { goiAI } from "../lib/ai.mjs";
+import { goiAI, uocTinhUsd, conLaiHoiThoai } from "../lib/ai.mjs";
 import { layTinNhan } from "./pancake.mjs";
 import { promptLichSuCu, promptQuetLuuY, docJSON, chuanLuuY, TINH_TRANG_CAP_NHAT, LOAI_LUU_Y } from "./prompts.mjs";
 
@@ -30,7 +30,15 @@ const ngay = (m) => String(m?.t || "").split(" ")[0];
 export const DAU_HIEU_HV = /trải nghiệm (tệ|tồi|kém)|\btệ\b|tệ quá|mất (thời gian|công|tính chủ động)|thất vọng|bực|khó chịu|chán nản|không hài lòng|ko hài lòng|hoàn (tiền|phí|học phí)|bỏ học|nghỉ học luôn|phàn nàn|chờ (mấy|2|3|hai|ba) lần|chờ (lâu|mãi)|xin (lại )?link|không mở được|ko mở được|k mở được|không vào được|ko vào được|link (lỗi|die|hỏng)|lỗi drive|drive (lỗi|bị lỗi)|không xem được video|ko xem được video|(không|ko|k) thấy (video|link|bài tập)|lừa|vô trách nhiệm|thiếu chuyên nghiệp/i;
 // 19/11 (bản 3): lưới dò thêm chuyện đời sống / tạm dừng / quay lại / tin vui (AI có lúc bỏ sót, cùng câu lệnh lần được lần không).
 export const DAU_HIEU_DOI_SONG = /bảo lưu|tạm dừng|tạm nghỉ|off đàn|nghỉ đàn|nghỉ tập|xin nghỉ|quay lại (tập|học)|học lại|ốm|bệnh|sốt|nhập viện|nằm viện|phẫu thuật|\bmổ\b|tai nạn|gãy (tay|chân)|bó bột|chấn thương|mang thai|có bầu|sinh con|sinh em bé|qua đời|mất rồi|đám tang|tang lễ|chia tay|ly hôn|trầm cảm|stress|áp lực|suy quá|buồn quá|thi đậu|đậu rồi|đỗ rồi|thi đỗ|tốt nghiệp|đạt giải|biểu diễn/i;
+// 19/11 (đo trên HV 4.228 tin): bổ sung các cách nói NHẸ mà bản đọc đầy đủ bắt được còn lưới cũ bỏ sót
+// (thất hẹn, tin nhắn bị trôi, chưa được xem, lịch chấm biến động, đàn hỏng, đứt tay, căng cơ, bỏ cuộc, chểnh mảng, về quê, gia hạn…).
+export const DAU_HIEU_NHE = /thất hẹn|bị trôi|trôi (mất|tin)|chưa (được )?(xem|chấm|sửa|rep|trả lời)|nhắc thầy|lịch chấm|học viên khác|bảng đánh giá|đàn (bị )?(gãy|hỏng|hư|lỗi)|sửa đàn|thợ đàn|kỹ thuật viên|đứt tay|đau tay|căng cơ|mỏi tay|chấn thương|bỏ cuộc|muốn khóc|chểnh mảng|buồn buồn|tim đập|về quê|nghỉ tết|nghỉ lễ|đi du lịch|gia hạn|xin lỗi|thông cảm|ở đâu ạ|không thấy (bài|tài liệu)|run tay|tay run|học offline|lớp video/i;
+// Phía thầy: lời xin lỗi / giải thích chậm trễ thường đánh dấu một sự cố dịch vụ dù HV nói rất nhẹ.
+export const DAU_HIEU_GV = /xin lỗi|thông cảm|bị trôi|sót tin|lỗi phần mềm|chậm trễ|trễ hẹn|thất hẹn/i;
+// Lưới HẸP: dùng cho chỉ điểm hỏi lại AI, quyết định làm lại thẻ, và dòng "chưa xếp loại" hiện cho thầy (ít nhiễu).
 export const cauNghiVan = (m) => m.vai === "hv" && (DAU_HIEU_HV.test(m.text || "") || DAU_HIEU_DOI_SONG.test(m.text || ""));
+// Lưới RỘNG: CHỈ dùng để chọn đoạn gửi AI khi đọc chọn lọc (thà gửi thừa còn hơn sót).
+export const cauDangXem = (m) => cauNghiVan(m) || (m.vai === "hv" && DAU_HIEU_NHE.test(m.text || "")) || (m.vai === "gv" && DAU_HIEU_GV.test(m.text || ""));
 const dmCua = (s) => String(s || "").match(/\d{1,2}\/\d{1,2}/)?.[0]?.split("/").map((x) => x.padStart(2, "0")).join("/") ?? "";
 /** Mã các tin nghi vấn (code dò) mà CHƯA có mục nào cùng ngày (±0) ⇒ chỉ điểm cho AI xem lại. */
 export function maNghiVan(msgs, items, tienTo, dau = 0) {
@@ -52,8 +60,25 @@ export function khungChiTiet(list, kho, coDuLichSu) {
 const GV_TOI_DA = 300;
 const nenTin = (msgs) => msgs.filter((m) => String(m.text || "").trim()).map((m) => (m.vai === "gv" && m.text.length > GV_TOI_DA ? { ...m, text: m.text.slice(0, GV_TOI_DA) + "…" } : m));
 
-async function tomDoan(msgsGoc, ghiChu) {
-  const msgs = nenTin(msgsGoc);
+// 19/11 (cách 5): học viên chat RẤT dài ⇒ tóm CHỌN LỌC. Code dò các tin có dấu hiệu (phàn nàn, tạm dừng, sức khoẻ, tang, tin vui…)
+// và tin HV dài (thường là bộc bạch / feedback), lấy kèm ±6 tin xung quanh làm ngữ cảnh; phần còn lại không gửi AI.
+// Bật khi phần cũ (đã nén) > NGUONG_CHON_LOC tin, HOẶC khi ước tiền tóm đầy đủ vượt quá 70% hạn mức còn lại của học viên hôm nay.
+// Đánh đổi: chuyện HV chỉ nói ngầm, không chữ nào khớp dấu hiệu, có thể bị bỏ sót ⇒ thẻ ghi rõ "phần chat cũ đọc chọn lọc".
+// 19/11: chỉ đọc chọn lọc khi thật sự dài (đo: đọc chọn lọc sót ~14% mục, còn đọc đầy đủ không sót) hoặc khi vượt hạn mức của học viên.
+const NGUONG_CHON_LOC = 2500, BIEN = 6, HV_DAI = 200;
+export function chonLoc(msgs) {
+  const giu = new Set();
+  msgs.forEach((m, i) => {
+    if (cauDangXem(m) || (m.vai === "hv" && String(m.text).length >= HV_DAI)) for (let k = Math.max(0, i - BIEN); k <= Math.min(msgs.length - 1, i + BIEN); k++) giu.add(k);
+  });
+  return [...giu].sort((a, b) => a - b).map((i) => msgs[i]);
+}
+
+export async function tomDoan(msgsGoc, ghiChu) {
+  const nen = nenTin(msgsGoc);
+  const uocDayDu = uocTinhUsd("lichSuCu", nen.reduce((s, m) => s + String(m.text).length + 40, 0)) + Math.ceil(nen.length / DOAN) * uocTinhUsd("lichSuCu", 9000, 0);
+  const canChonLoc = nen.length > NGUONG_CHON_LOC || uocDayDu > 0.7 * conLaiHoiThoai();
+  const msgs = canChonLoc ? chonLoc(nen) : nen;
   const doan = [];
   for (let i = 0; i < msgs.length; i += DOAN) doan.push({ dau: i, tin: msgs.slice(i, i + DOAN) });
   // Các đoạn độc lập ⇒ gọi song song cho nhanh.
@@ -74,7 +99,8 @@ async function tomDoan(msgsGoc, ghiChu) {
     }
     return { suCo, tomLuoc: j.tom_luoc ? `${ngay(tin[0])}–${ngay(tin.at(-1))}: ${String(j.tom_luoc)}` : null, usd, model: r.modelThat || r.model };
   }));
-  return { suCo: kq.flatMap((k) => k.suCo), tomLuoc: kq.map((k) => k.tomLuoc).filter(Boolean), usd: kq.reduce((s, k) => s + k.usd, 0), model: kq[0]?.model };
+  return { suCo: kq.flatMap((k) => k.suCo), tomLuoc: kq.map((k) => k.tomLuoc).filter(Boolean), usd: kq.reduce((s, k) => s + k.usd, 0), model: kq[0]?.model,
+    chonLoc: canChonLoc ? { tong: nen.length, doc: msgs.length } : null };
 }
 
 function ghiKho(convId, kho, moi, tin, tuUtc) {
@@ -83,6 +109,8 @@ function ghiKho(convId, kho, moi, tin, tuUtc) {
     denUtc: tin.at(-1).utc, denNgay: ngay(tin.at(-1)), soTinCu: (kho?.soTinCu ?? 0) + tin.length,
     suCo: [...(kho?.suCo ?? []), ...moi.suCo], tomLuoc: [...(kho?.tomLuoc ?? []), ...moi.tomLuoc],
     dauHieu: [...(kho?.dauHieu ?? []), ...dauHieu(tin)],
+    // Đọc chọn lọc ⇒ ghi lại để thẻ nói rõ, không để trông như đã đọc kỹ toàn bộ.
+    chonLoc: moi.chonLoc ? { tong: (kho?.chonLoc?.tong ?? 0) + moi.chonLoc.tong, doc: (kho?.chonLoc?.doc ?? 0) + moi.chonLoc.doc } : (kho?.chonLoc ?? null),
     usd: (kho?.usd ?? 0) + moi.usd, luc: new Date().toISOString(),
   };
   writeFileSync(file(convId), JSON.stringify(out));
@@ -140,7 +168,7 @@ async function docToanBo(convId, kho, ghiChu, log) {
   if (!tin.length) return;
   const moi = await tomDoan(tin, ghiChu);
   ghiKho(convId, kho, moi, tin, tatCa[0].utc);
-  log(`(nền) đọc toàn bộ ${tatCa.length} tin, tóm ${tin.length} tin cũ: ${Math.round((Date.now() - t0) / 100) / 10}s, $${moi.usd.toFixed(5)}`);
+  log(`(nền) đọc toàn bộ ${tatCa.length} tin, tóm ${tin.length} tin cũ${moi.chonLoc ? ` (CHỌN LỌC ${moi.chonLoc.doc}/${moi.chonLoc.tong} tin có chữ)` : ""}: ${Math.round((Date.now() - t0) / 100) / 10}s, $${moi.usd.toFixed(5)}`);
 }
 export const dangDocNen = (convId) => nenDangChay.has(convId);
 
@@ -157,6 +185,7 @@ function ketQua(list, kho, coDu) {
       chiTietTu: ngay(list[list.length - toiDa]),
       soChiTiet: toiDa,
       coTomCu: !!kho,
+      chonLoc: kho?.chonLoc ?? null,
     },
   };
 }

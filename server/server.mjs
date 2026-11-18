@@ -4,7 +4,7 @@ import http from "node:http";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { goiAI, env } from "../lib/ai.mjs";
+import { goiAI, env, theoHoiThoai } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
@@ -177,7 +177,7 @@ function theBoiCanhMotLan(convId, force) {
   const k = convId + (force ? "|f" : "");
   if (dangLam.has(convId + "|f")) return dangLam.get(convId + "|f");
   if (dangLam.has(k)) return dangLam.get(k);
-  const p = theBoiCanh(convId, force).finally(() => dangLam.delete(k));
+  const p = theoHoiThoai(convId, () => theBoiCanh(convId, force)).finally(() => dangLam.delete(k));
   dangLam.set(k, p);
   return p;
 }
@@ -240,8 +240,8 @@ http.createServer(async (req, res) => {
     // 19/11: dòng gán màu hiệu chuẩn lấy riêng, không chờ thẻ (thẻ có thể đang đọc lâu hoặc lỗi chi tiêu).
     if (m[2] === "chemistry" && req.method === "GET") return send(res, 200, { hieuChuan: thongTinHieuChuan(convId) });
     const body = await readBody(req);
-    if (m[2] === "hoi") return send(res, 200, await hoi(convId, body.cauHoi || ""));
-    if (m[2] === "viet") return send(res, 200, await viet(convId, body.form || {}));
+    if (m[2] === "hoi") return send(res, 200, await theoHoiThoai(convId, () => hoi(convId, body.cauHoi || "")));
+    if (m[2] === "viet") return send(res, 200, await theoHoiThoai(convId, () => viet(convId, body.form || {})));
     if (m[2] === "vi-tri") return send(res, 200, { viTri: chonViTri(convId, body.ma ?? null) });
     if (m[2] === "chemistry") {
       // Chỉ máy bật hiệu chuẩn mới được ghi nhãn.
@@ -253,7 +253,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, { hieuChuan: thongTinHieuChuan(convId) });
     }
   } catch (e) {
-    const msg = e.code === "het_han_muc_ngay" ? e.message : e.code === "tu_choi" ? "AI từ chối yêu cầu này" : String(e.message || e).slice(0, 200);
+    const msg = e.code === "het_han_muc_ngay" || e.code === "het_han_muc_hoi_thoai" ? e.message : e.code === "tu_choi" ? "AI từ chối yêu cầu này" : String(e.message || e).slice(0, 200);
     log(`lỗi: ${msg}`);
     return send(res, 500, { loi: msg });
   }

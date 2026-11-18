@@ -104,3 +104,23 @@ test("Câu lệnh thẻ: không còn tự dò CẦN LƯU Ý (đã tách), vẫn 
   assert.match(h, /ĐIỀU CẦN LƯU Ý CŨ/);
   assert.match(h, /04\/08\/2026/);
 });
+
+test("Tóm chọn lọc: giữ tin có dấu hiệu + tin HV dài kèm ±6 tin ngữ cảnh, bỏ phần còn lại", async () => {
+  const { chonLoc } = await import("../server/lich-su-cu.mjs");
+  const ds = Array.from({ length: 100 }, (_, i) => ({ vai: i % 2 ? "gv" : "hv", text: "dạ thầy", t: "01/08/2026 10:00" }));
+  ds[40] = { vai: "hv", text: "do có việc cá nhân nên mình xin off đàn tới 1/11 nha", t: "11/10/2026 00:31" };
+  ds[80] = { vai: "hv", text: "x".repeat(250), t: "01/11/2026 10:00" };
+  const r = chonLoc(ds);
+  assert.equal(r.length, 13 + 13);
+  assert.ok(r.includes(ds[40]) && r.includes(ds[34]) && r.includes(ds[46]) && !r.includes(ds[33]));
+});
+
+test("Lưới rộng (chỉ để chọn đoạn) bắt cách nói nhẹ + lời xin lỗi của thầy; lưới hẹp (hiện cho thầy) thì không", async () => {
+  const { cauDangXem, cauNghiVan } = await import("../server/lich-su-cu.mjs");
+  const hv = (text) => ({ vai: "hv", text }), gv = (text) => ({ vai: "gv", text });
+  for (const m of [hv("thầy thất hẹn em mấy lần rồi"), hv("bài em gửi hôm trước chưa được xem ạ"), hv("em bị đứt tay nên giãn tay đau"), gv("thầy xin lỗi, tin nhắn của em bị trôi mất")]) {
+    assert.equal(cauDangXem(m), true, m.text);
+  }
+  assert.equal(cauNghiVan(gv("thầy xin lỗi, tin nhắn của em bị trôi mất")), false);
+  assert.equal(cauNghiVan(hv("em đi du lịch vui lắm")), false);
+});
