@@ -227,9 +227,10 @@
     if (!pv) return "";
     const tat = [...(d.suCoCu || []).map((x) => ({ ...x, cauGoc: x.nguon })), ...(c.su_co || []).map((x) => ({ ...x, maNguon: x.nguon }))]
       .map((x) => ({ ...x, cach: soNgayTruoc(x.ngay) }));
-    // Được xét ghim: trong 30 ngày, HOẶC còn tác động dù đã lâu — chuyện "còn ảnh hưởng", hoặc phàn nàn dịch vụ mức cao chưa rõ đã xử lý dứt điểm
-    // (bài học Casey Khuc: không để một tin vui gần đây che mất vụ phàn nàn lớn chưa khép lại).
-    const conTacDong = (x) => dangAnhHuong(x) || (nhomCua(x.loai) === "Dịch vụ" && x.muc_do === "cao" && chuaXong(x));
+    // Được xét ghim: trong 30 ngày, HOẶC còn tác động dù đã lâu — chuyện "còn ảnh hưởng", hoặc phàn nàn dịch vụ MỨC CAO
+    // (kể cả đã xử lý xong: quản lý 19/11 "dù đã xử xong vẫn là cái cần lưu tâm"). Bài học Casey Khuc: không để tin vui gần đây che mất vụ phàn nàn lớn.
+    // Thứ tự trong nhóm ghim vẫn là: mức cao trước → chưa xong trước → mới nhất trước.
+    const conTacDong = (x) => dangAnhHuong(x) || (nhomCua(x.loai) === "Dịch vụ" && x.muc_do === "cao");
     const gan = tat.filter((x) => (x.cach !== null && x.cach <= PIN_NGAY) || conTacDong(x))
       // Trong 30 ngày: nặng trước (cao > vừa > nhẹ), chưa xong trước, mới nhất trước.
       .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (chuaXong(b) - chuaXong(a)) || ngaySo(b.ngay) - ngaySo(a.ngay));
