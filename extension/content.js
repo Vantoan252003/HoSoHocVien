@@ -57,6 +57,8 @@
   .b-green{background:#EAF3DE;color:#27500A} .b-green .lb{color:#3B6D11}
   .tag-n{display:inline-block;font-size:10.5px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;white-space:nowrap}
   .tag-dv{background:#F7C1C1;color:#791F1F} .tag-ds{background:#FAC775;color:#412402} .tag-ok{background:#C0DD97;color:#27500A}
+  .hc{margin:8px 10px 10px;padding:8px 10px;border:1px dashed #c9ced6;border-radius:10px} .hc .lb{color:#5f6670}
+  .hc-seg{flex-wrap:wrap} .hc-seg button{font-size:11.5px;flex:1 1 auto}
   .sc{padding:3px 0;cursor:pointer;font-size:12.5px;line-height:1.4} .sc + .sc{border-top:1px solid rgba(163,45,45,.15)}
   .sb{font-size:12px}
   .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:4px;white-space:nowrap}
@@ -314,6 +316,23 @@
     return html;
   }
 
+  // 19/11: CHẾ ĐỘ HIỆU CHUẨN CHEMISTRY — chỉ hiện trên máy quản lý (máy chủ trả hieuChuan = null ở máy khác).
+  // Gán MÙ: không hiện màu AI (Trợ lý chưa chấm Chemistry). Nhãn chỉ để đo độ khớp của AI về sau, không đổi gì trên thẻ.
+  const MAU_HC = { xanh: "🟢 Xanh", vang: "🟡 Vàng", do: "🔴 Đỏ", chua_ro: "⚪ Chưa đủ căn cứ" };
+  const gioNgay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${gio(iso)} ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  function hieuChuanHtml(s) {
+    const h = s.data?.hieuChuan; if (!h) return "";
+    const n = h.nhan;
+    const theoMau = Object.entries(h.theoMau || {}).map(([k, v]) => `${MAU_HC[k]}: ${v}`).join(" · ");
+    const dangSua = !n || s.hcSua;
+    return `<div class="hc"><div class="lb" title="${esc(theoMau)}">HIỆU CHUẨN CHEMISTRY · chỉ máy quản lý · đã gán ${esc(h.daGan)}/${esc(h.mucTieu)}</div>
+      ${dangSua ? `<div class="seg hc-seg">${Object.entries(MAU_HC).map(([k, v]) => `<button type="button" data-hc="${k}" aria-pressed="${n?.mau === k}">${v}</button>`).join("")}</div>
+        <input id="hcLyDo" style="margin-top:5px" placeholder="Lý do ngắn (không bắt buộc), bấm màu để lưu" value="${esc(s.hcLyDo ?? n?.lyDo ?? "")}">
+        ${s.hcLoi ? `<div class="err">${esc(s.hcLoi)}</div>` : ""}`
+      : `<div class="sb">Ông đã gán <b>${esc(MAU_HC[n.mau])}</b> lúc ${esc(gioNgay(n.luc))}${n.lyDo ? ` · ${esc(n.lyDo)}` : ""} <button type="button" class="ic" id="hcSua" style="min-height:20px">Gán lại</button></div>`}
+      <div class="sub" style="margin-top:4px">Gán theo cảm nhận của ông (Framework Chemistry v0.3). Trợ lý chưa chấm màu, nên ông không bị dẫn dắt.</div></div>`;
+  }
+
   function render() {
     const p = $("#p");
     const s = convId ? store.get(convId) : null;
@@ -369,6 +388,7 @@
       body += `<hr><div class="ask" style="margin-top:8px"><form id="askf"><input id="askq" placeholder="Hỏi về ${esc(pron)} này…" value="${esc(s.ask?.q || "")}"><button>Hỏi</button></form>
         <div class="chips">${["Đã bảo lưu mấy lần?", "Lỗi lặp nhiều nhất là gì?", "Lần đầu gặp lỗi này khi nào?"].map((x) => `<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>
         ${s.ask?.loading ? `<div class="ans sub">Đang tìm trong lịch sử…</div>` : s.ask?.r ? `<div class="ans">${esc(s.ask.r.traLoi || s.ask.r.loi)}${s.ask.r.nguon && Object.keys(s.ask.r.nguon).length ? `<div class="q">${Object.values(s.ask.r.nguon).map((m) => `<div><span class="sub">${esc(m.t)} · ${m.vai === "gv" ? "Thầy" : "HV"}:</span> ${esc(m.text)}</div>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+      body += hieuChuanHtml(s);
     } else {
       body += `<div class="ctxline">${esc(tenBai || "Chưa rõ tên bài")}${(c.loi_cu || []).length ? ` · lỗi cũ: ${esc(c.loi_cu.map((e) => e.ten).join(", "))}` : ""}</div>`;
       if (!/Sửa bài/.test(f.tacVu)) body += `<p class="note">Bản thử nghiệm mới hỗ trợ soạn cho phiên có Sửa bài. Đổi “Phiên này” ở trên nếu Trợ lý đoán sai.</p>`;
@@ -424,6 +444,14 @@
     root.querySelectorAll("[data-k]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q, .vt-ed")) return; const k = el.dataset.k; s.open[k] = !s.open[k]; render(); });
     root.querySelectorAll("[data-sc]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q")) return; const k = "sc" + el.dataset.sc; s.open[k] = !s.open[k]; render(); });
     const scAll = $("#scAll"); if (scAll) scAll.onclick = () => { s.scAll = !s.scAll; render(); };
+    const hcSua = $("#hcSua"); if (hcSua) hcSua.onclick = () => { s.hcSua = true; render(); };
+    const hcLyDo = $("#hcLyDo"); if (hcLyDo) hcLyDo.oninput = () => { s.hcLyDo = hcLyDo.value; };
+    root.querySelectorAll("[data-hc]").forEach((b) => b.onclick = async () => {
+      const id = convId, mau = b.dataset.hc, lyDo = $("#hcLyDo")?.value ?? "";
+      const r = await api(`/api/hoi-thoai/${encodeURIComponent(id)}/chemistry`, "POST", { mau, lyDo });
+      if (r.loi) s.hcLoi = r.loi; else { s.data.hieuChuan = r.hieuChuan; s.hcSua = false; s.hcLoi = ""; s.hcLyDo = undefined; }
+      if (id === convId) render();
+    });
     const vtEdit = $("#vtEdit");
     if (vtEdit) vtEdit.onclick = async () => {
       s.vtOpen = !s.vtOpen; s.vtLoi = ""; render();

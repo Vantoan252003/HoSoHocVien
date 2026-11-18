@@ -8,6 +8,7 @@ import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
+import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
 import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
 
@@ -66,8 +67,10 @@ const CHON = join(ROOT, "data-private", "vi-tri-chon"); mkdirSync(CHON, { recurs
 const fileChon = (convId) => join(CHON, encodeURIComponent(convId) + ".json");
 function ganViTri(out, convId) {
   const chon = existsSync(fileChon(convId)) ? JSON.parse(readFileSync(fileChon(convId), "utf8")) : null;
-  try { return { ...out, viTri: traViTri(BAN_GT, out.card?.dang_tap?.bai, out.card?.dang_tap?.trang, chon) }; }
-  catch (e) { log(`lỗi tra vị trí giáo trình: ${e.message}`); return out; }
+  // 19/11: kèm thông tin hiệu chuẩn Chemistry (chỉ máy quản lý bật; máy khác nhận null).
+  const hieuChuan = thongTinHieuChuan(convId);
+  try { return { ...out, hieuChuan, viTri: traViTri(BAN_GT, out.card?.dang_tap?.bai, out.card?.dang_tap?.trang, chon) }; }
+  catch (e) { log(`lỗi tra vị trí giáo trình: ${e.message}`); return { ...out, hieuChuan }; }
 }
 function chonViTri(convId, ma) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
@@ -187,7 +190,7 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
-    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri)$/);
+    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri|chemistry)$/);
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);
     if (!thuocPageLon(convId)) return send(res, 400, { loi: "Hội thoại không thuộc Page lớn (bản thử chỉ hỗ trợ Page lớn)" });
@@ -196,6 +199,15 @@ http.createServer(async (req, res) => {
     if (m[2] === "hoi") return send(res, 200, await hoi(convId, body.cauHoi || ""));
     if (m[2] === "viet") return send(res, 200, await viet(convId, body.form || {}));
     if (m[2] === "vi-tri") return send(res, 200, { viTri: chonViTri(convId, body.ma ?? null) });
+    if (m[2] === "chemistry") {
+      // Chỉ máy bật hiệu chuẩn mới được ghi nhãn.
+      if (!batHieuChuan()) return send(res, 403, { loi: "Máy này không bật chế độ hiệu chuẩn Chemistry" });
+      const f = join(CACHE, encodeURIComponent(convId) + ".json");
+      const saved = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
+      luuNhan(convId, { mau: body.mau, lyDo: body.lyDo, soTin: saved?.phamVi?.tongTin ?? saved?.soTin ?? null, tuNgay: saved?.phamVi?.tuNgay ?? null });
+      log(`hiệu chuẩn Chemistry ${maskId(convId)}: đã gán`);
+      return send(res, 200, { hieuChuan: thongTinHieuChuan(convId) });
+    }
   } catch (e) {
     const msg = e.code === "het_han_muc_ngay" ? e.message : e.code === "tu_choi" ? "AI từ chối yêu cầu này" : String(e.message || e).slice(0, 200);
     log(`lỗi: ${msg}`);
