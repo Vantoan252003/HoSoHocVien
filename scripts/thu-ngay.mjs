@@ -1,5 +1,7 @@
 // Thu TOÀN BỘ tin nhắn của Page lớn trong một khung thời gian (chỉ đọc; không đánh dấu đọc, không gửi gì).
-// Dùng: node scripts/thu-ngay.mjs <từ, giờ VN "2026-11-14T00:00"> <đến, giờ VN "2026-11-15T06:00"> <file ra.json>
+// Dùng: node scripts/thu-ngay.mjs <từ, giờ VN "2026-11-14T00:00"> <đến, giờ VN "2026-11-15T06:00"> <file ra.json> [số giờ lùi thêm, vd 24]
+// Giờ lùi: tin trước mốc "từ" được giữ lại với cờ truoc=true, chỉ làm bối cảnh (ranh giới phiên Sửa bài), không tính là việc trong ngày.
+// Ghi chú (Note) Pancake: lấy từ chính lượt đọc tin (không tốn thêm lượt gọi), giữ ghi chú tạo/sửa từ (từ − giờ lùi) trở đi.
 // Kết quả có dữ liệu cá nhân ⇒ chỉ ghi vào data-private. Không in nội dung ra màn hình.
 import { writeFileSync } from "node:fs";
 import { env } from "../lib/ai.mjs";
@@ -8,6 +10,8 @@ import { LINK_CLIP } from "../server/pancake.mjs";
 const PAGE = env.PANCAKE_PAGE_LON_ID, TOK = env.PANCAKE_PAGE_LON_TOKEN;
 const vn = (s) => new Date(s + ":00+07:00");
 const TU = vn(process.argv[2]), DEN = vn(process.argv[3]), RA = process.argv[4];
+const LUI = Number(process.argv[5] || 0), MOC = new Date(TU.getTime() - LUI * 3600e3);
+const giay = (x) => (x == null ? null : new Date(x > 1e12 ? x : x * 1000));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let last = 0, goi = 0;
 async function get(url) {
@@ -46,27 +50,35 @@ log(`liệt kê xong: ${convs.size} hội thoại có cập nhật từ ${proces
 const out = []; let i = 0, coTin = 0;
 for (const c of convs.values()) {
   i++;
-  const msgs = []; let count = 0, ten = null, gioiTinh = null, ra = false;
+  const msgs = []; let count = 0, ten = null, gioiTinh = null, ra = false, ghiChu = [];
   while (!ra) {
     const b = await get(`https://pages.fm/api/public_api/v1/pages/${PAGE}/conversations/${encodeURIComponent(c.id)}/messages?page_access_token=${TOK}` + (count ? `&current_count=${count}` : ""));
-    if (!count) { ten = b?.conv_from?.name ?? null; gioiTinh = b?.gender ?? null; }
+    if (!count) {
+      ten = b?.conv_from?.name ?? null; gioiTinh = b?.gender ?? null;
+      for (const n of Array.isArray(b?.notes) ? b.notes : []) {
+        const tao = giay(n.created_at), sua = giay(n.updated_at);
+        if (!((tao && tao >= MOC) || (sua && sua >= MOC))) continue;
+        ghiChu.push({ id: n.id, tao: tao?.toISOString() ?? null, sua: sua?.toISOString() ?? null, xoa: !!n.removed_at, uid: n.created_by?.uid ?? null,
+          nguoiViet: n.created_by?.fb_name ?? null, soLanSua: Array.isArray(n.edit_history) ? n.edit_history.length : 0, text: strip(n.message).slice(0, 2000) });
+      }
+    }
     const arr = Array.isArray(b?.messages) ? b.messages : [];
     for (const m of arr) {
       const t = utc(m.inserted_at);
-      if (t < TU) { ra = true; continue; }
+      if (t < MOC) { ra = true; continue; }
       if (t > DEN) continue;
       const f = m.from ?? {};
       const laTrang = !!f.uid || f.id === PAGE;
       const att = (m.attachments ?? []).map((a) => a?.type).filter(Boolean);
       const text = strip(m.original_message ?? m.message).slice(0, 2000);
       msgs.push({ id: m.id, utc: t.toISOString(), vai: laTrang ? "gv" : "hv", uid: f.uid ?? null, admin_name: f.admin_name ?? null, nen_tang: f.platform ?? null,
-        att, clip: att.includes("video") || (!laTrang && LINK_CLIP.test(text)), text, xoa: !!m.is_removed });
+        att, clip: att.includes("video") || (!laTrang && LINK_CLIP.test(text)), text, xoa: !!m.is_removed, ...(t < TU ? { truoc: true } : {}) });
     }
     count += arr.length;
     if (arr.length < 30) break;
   }
-  if (msgs.length) { coTin++; out.push({ convId: c.id, ten, gioiTinh, msgs: msgs.sort((a, b) => a.utc.localeCompare(b.utc)) }); }
+  if (msgs.some((m) => !m.truoc) || ghiChu.length) { coTin++; out.push({ convId: c.id, ten, gioiTinh, ghiChu, msgs: msgs.sort((a, b) => a.utc.localeCompare(b.utc)) }); }
   if (i % 100 === 0) log(`đã đọc ${i}/${convs.size} hội thoại · ${coTin} có tin trong khung · ${goi} lượt gọi`);
 }
-writeFileSync(RA, JSON.stringify({ tu: process.argv[2], den: process.argv[3], page: "Page lớn", soHoiThoaiQuet: convs.size, hoiThoai: out }));
+writeFileSync(RA, JSON.stringify({ tu: process.argv[2], den: process.argv[3], luiGio: LUI, page: "Page lớn", soHoiThoaiQuet: convs.size, hoiThoai: out }));
 log(`XONG: quét ${convs.size} hội thoại, ${coTin} có tin trong khung, ${out.reduce((s, c) => s + c.msgs.length, 0)} tin, ${goi} lượt gọi API`);

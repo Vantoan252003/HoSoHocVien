@@ -12,6 +12,9 @@ const LICH = doc(fLich), VAI_TRO = doc(fVaiTro)?.vaiTro ?? {};
 const DUYET = fGhep && existsSync(fGhep) ? JSON.parse(readFileSync(fGhep, "utf8")).ghep : null;
 const soCai = JSON.parse(readFileSync(fSoCai, "utf8")).dong;
 const pk = JSON.parse(readFileSync(fPancake, "utf8"));
+// Tin "truoc" (giờ lùi) chỉ là bối cảnh cho ranh giới phiên Sửa bài; mọi đối chiếu việc chỉ dùng tin trong khung.
+for (const c of pk.hoiThoai) { c.msgsDu = c.msgs; c.msgs = c.msgs.filter((m) => !m.truoc); c.ghiChu ??= []; }
+const coGhiChu = pk.hoiThoai.some((c) => c.ghiChu.length) || "luiGio" in pk;
 
 // ---------- chuẩn hoá ----------
 const boDau = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
@@ -134,8 +137,16 @@ for (const d of dongInfo) {
     else loai = "A1. THẤY · ĐÚNG GV, ĐÚNG CA";
     daPhu.add(chon.key);
   }
-  ketQua.push({ stt: r["STT"], gv: gvSC, ca: caSC, hv: r["Học viên"], nhom: r["Nhóm tác vụ"], wu: Number(r["WU"]) || 0, qaqc: r["QAQC nguồn"], loai, cach: chon ? cach : "",
+  ketQua.push({ stt: r["STT"], gv: gvSC, ca: caSC, hv: r["Học viên"], nhom: r["Nhóm tác vụ"], wu: Number(r["WU"]) || 0, qaqc: r["QAQC nguồn"], loai, cach: chon ? cach : "", cumKey: chon?.key ?? null,
     tin: chon ? { conv: chon.c.convId, tuLuc: gioVN(chon.msgs[0].utc), caThat: chon.ca, gio: gioVH(chon.msgs[0].utc), nguoiGui: gvCua(chon.tk), soTin: chon.msgs.length } : null });
+}
+// Khớp toàn cục (tên HV không khớp) mà một hội thoại bị nhiều HV khác tên cùng nhận ⇒ câu mẫu (vd tin bàn giao của Sales) ⇒ mơ hồ.
+{
+  const nhom = new Map();
+  for (const k of ketQua) if (k.tin && k.cach.startsWith("lời GV (tên HV không khớp)")) { if (!nhom.has(k.tin.conv)) nhom.set(k.tin.conv, []); nhom.get(k.tin.conv).push(k); }
+  for (const ks of nhom.values()) if (new Set(ks.map((k) => nTen(k.hv))).size > 1) for (const k of ks) {
+    k.loai = "D. MƠ HỒ: NHIỀU HV KHÁC TÊN CÙNG KHỚP 1 HỘI THOẠI"; k.cach = `câu trích chung (${ks.length} HV khác tên cùng khớp 1 hội thoại)`; k.tinBoQua = k.tin; k.tin = null; daPhu.delete(k.cumKey);
+  }
 }
 // Dòng đúng tên HV + đúng GV + đúng ca cũng tính là phủ cụm đó (một cụm có thể gồm nhiều tác vụ: SB + Râu ria…)
 for (const d of dongInfo) for (const c of d.ungVien) for (const v of cumTheoConv.get(c.convId) || []) if (gvCua(v.tk) === d.r["Giáo viên"] && v.ca === d.r["Ca"]) daPhu.add(v.key);
@@ -157,6 +168,27 @@ if (LICH) for (const k of ketQua) {
   }
 }
 
+// ---------- Ghi chú Pancake: bằng chứng cho Check trình độ ----------
+const uidTen = new Map();
+for (const c of pk.hoiThoai) for (const m of c.msgsDu) if (m.uid && m.admin_name) uidTen.set(m.uid, m.admin_name);
+const tkGhiChu = (n) => uidTen.get(n.uid) ?? n.nguoiViet ?? KR;
+const NGAY_DAU = Date.UTC(yyyy, mm - 1, dd, 3 - 7), NGAY_CUOI = NGAY_DAU + 24 * 3600e3; // 03:00 → 03:00 hôm sau, giờ VN
+const trongNgayVH = (iso) => { const t = new Date(iso).getTime(); return t >= NGAY_DAU && t < NGAY_CUOI; };
+if (coGhiChu) ketQua.forEach((k, i) => {
+  if (!/check/i.test(k.nhom)) return;
+  // Chỉ xét hội thoại đã xác định: hội thoại của tin tìm thấy; nếu chưa có thì chỉ khi tên HV ra đúng 1 hội thoại (tên trùng ⇒ dễ lấy nhầm ghi chú của người khác).
+  const uv = dongInfo[i].ungVien;
+  const convs = new Set(k.tin ? [k.tin.conv] : uv.length === 1 ? [uv[0].convId] : []);
+  k.phamViGhiChu = k.tin ? "hội thoại của tin tìm thấy" : uv.length === 1 ? "hội thoại duy nhất theo tên HV" : uv.length ? `tên HV khớp ${uv.length} hội thoại ⇒ không xét` : "không thấy hội thoại";
+  const notes = pk.hoiThoai.filter((c) => convs.has(c.convId)).flatMap((c) => c.ghiChu.map((n) => ({ ...n, conv: c.convId })))
+    .filter((n) => !n.xoa && (trongNgayVH(n.tao) || (n.sua && trongNgayVH(n.sua))));
+  k.ghiChuTrongNgay = notes.map((n) => ({ nguoi: gvCua(tkGhiChu(n)), luc: gioVN(n.tao), ca: ca(n.tao), daSua: n.soLanSua }));
+  const cuaGV = k.ghiChuTrongNgay.filter((n) => n.nguoi === k.gv);
+  if (cuaGV.length && !k.loai.startsWith("A1") && !k.loai.startsWith("A2")) {
+    k.loai = "A4. CHECK · CÓ GHI CHÚ CỦA ĐÚNG GV TRONG NGÀY"; k.cach = `ghi chú lúc ${cuaGV.map((n) => `${n.luc} (ca ${n.ca})`).join(", ")}`;
+  }
+});
+
 // ---------- chiều ngược: cụm hoạt động không có dòng sổ cái nào ----------
 const khongCo = [...cum.values()].filter((v) => !daPhu.has(v.key)).map((v) => ({ conv: v.c.convId, nguoi: gvCua(v.tk), ca: v.ca, soTin: v.msgs.length,
   coClipHV: v.c.msgs.some((m) => m.vai === "hv" && m.clip), tuLuc: gioVN(v.msgs[0].utc), gio: gioVH(v.msgs[0].utc) }));
@@ -169,7 +201,9 @@ for (const k of ketQua) if (k.nhom === "Sửa bài" && k.tin) sbSoCai.set(k.tin.
 const sb = { hoiThoai: sbSoCai.size, khop: 0, codeItHon: 0, codeNhieuHon: 0 }; const sbLechDs = [];
 for (const [conv, n] of sbSoCai) {
   const c = pk.hoiThoai.find((h) => h.convId === conv);
-  const nCode = tachPhien(c.msgs.map((m) => ({ vai: m.vai, text: m.text, clip: m.clip, t: gioVN(m.utc) + "/" + yyyy }))).length;
+  // Đủ bối cảnh (cả tin giờ lùi), chỉ đếm phiên có tin thầy trong ngày vận hành (bỏ khuya hôm trước).
+  const ds = c.msgsDu.map((m) => ({ vai: m.vai, text: m.text, clip: m.clip, t: gioVN(m.utc) + "/" + yyyy, trongNgay: !m.truoc && ca(m.utc) !== "Khuya hôm trước" }));
+  const nCode = tachPhien(ds).filter((ph) => ph.gv.some((x) => ds[x].trongNgay)).length;
   if (nCode === n) sb.khop++; else { nCode < n ? sb.codeItHon++ : sb.codeNhieuHon++; sbLechDs.push({ conv, soCai: n, code: nCode }); }
 }
 
@@ -178,11 +212,11 @@ const dem = (arr, f) => arr.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), 
 const tinTrang = pk.hoiThoai.flatMap((c) => c.msgs.filter((m) => m.vai === "gv"));
 const theoGVCa = {};
 for (const k of ketQua) {
-  const o = (theoGVCa[`${k.gv} · ${k.ca}`] ??= { soCai: 0, wuSoCai: 0, A1: 0, wuA1: 0, A2: 0, A3: 0, B: 0, C: 0, D: 0, E: 0 });
+  const o = (theoGVCa[`${k.gv} · ${k.ca}`] ??= { soCai: 0, wuSoCai: 0, A1: 0, wuA1: 0, A2: 0, A3: 0, A4: 0, B: 0, C: 0, D: 0, E: 0 });
   o.soCai++; o.wuSoCai += k.wu; const l = k.loai.split(".")[0]; o[l]++; if (l === "A1") o.wuA1 += k.wu;
 }
 const tomTat = {
-  ngay: NGAY, page: pk.page, hoiThoaiQuet: pk.soHoiThoaiQuet, hoiThoaiCoTin: pk.hoiThoai.length,
+  ngay: NGAY, page: pk.page, hoiThoaiQuet: pk.soHoiThoaiQuet, hoiThoaiCoTin: pk.hoiThoai.filter((c) => c.msgs.length).length, luiGio: pk.luiGio ?? 0, ghiChuTrongNgay: pk.hoiThoai.reduce((s, c) => s + c.ghiChu.filter((n) => trongNgayVH(n.tao)).length, 0),
   tinCuaTrang: tinTrang.length, tinKhongDanhTinh: tinTrang.filter((m) => !m.admin_name).length, tinCoUid: tinTrang.filter((m) => m.uid).length,
   soCai: ketQua.length, wuSoCai: +ketQua.reduce((s, k) => s + k.wu, 0).toFixed(2),
   phanLoai: dem(ketQua, (k) => k.loai), cachKhop: dem(ketQua.filter((k) => k.tin), (k) => k.cach),
