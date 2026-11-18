@@ -1,11 +1,13 @@
 // Đối chiếu hồi cứu (Giai đoạn A, KHÔNG dùng AI): sổ cái audit một ngày ↔ tin nhắn thật trên Pancake.
 // Đo lớp 1 (thu nạp chứng cứ: tìm thấy, đúng GV, đúng ca) + một phần lớp 2 (đếm phiên Sửa bài bằng code).
 // KHÔNG đụng QAQC: cột "QAQC nguồn" của sổ cái giữ nguyên. Sổ cái KHÔNG mặc định là chân lý: mọi lệch đều phân nguyên nhân.
-// Dùng: node scripts/doi-chieu-so-cai.mjs <so-cai.json> <pancake.json> <ngày dd/mm/yyyy> <thư mục ra>
-import { readFileSync, writeFileSync } from "node:fs";
+// Dùng: node scripts/doi-chieu-so-cai.mjs <so-cai.json> <pancake.json> <ngày dd/mm/yyyy> <thư mục ra> [ghep-gv-da-duyet.json]
+// Có file ghép đã duyệt ⇒ dùng đúng bảng đó; bằng chứng tự suy chỉ để đối chiếu, lệch thì cảnh báo.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tachPhien } from "../server/prompts.mjs";
 
-const [, , fSoCai, fPancake, NGAY, RA] = process.argv;
+const [, , fSoCai, fPancake, NGAY, RA, fGhep] = process.argv;
+const DUYET = fGhep && existsSync(fGhep) ? JSON.parse(readFileSync(fGhep, "utf8")).ghep : null;
 const soCai = JSON.parse(readFileSync(fSoCai, "utf8")).dong;
 const pk = JSON.parse(readFileSync(fPancake, "utf8"));
 
@@ -76,6 +78,14 @@ for (const g of gvSoCai) {
   if (bc.length && bc[0][1] >= 3 && bc[0][1] / tongBC >= 0.7) { ghep[g] = { taiKhoan: bc[0][0], cach: "bằng chứng", soDongBangChung: bc[0][1], tongDongKhop: tongBC, trungTen: nTen(bc[0][0]).includes(nTen(g)) }; tkVeGV.set(bc[0][0], g); }
   else if (trungHet.length === 1) { ghep[g] = { taiKhoan: trungHet[0], cach: "tên trùng khớp hoàn toàn (bằng chứng câu trích yếu)", bangChung: Object.fromEntries(bc) }; tkVeGV.set(trungHet[0], g); }
   else ghep[g] = { taiKhoan: null, bangChung: Object.fromEntries(bc) };
+}
+if (DUYET) {
+  for (const g of gvSoCai) {
+    const tu = ghep[g]?.taiKhoan, tk = DUYET[g] ?? null;
+    if (tu && tk && tu !== tk) console.warn(`CẢNH BÁO: ${g} — bảng đã duyệt ghép ${tk}, bằng chứng hôm nay chỉ ra ${tu}`);
+    ghep[g] = { ...ghep[g], taiKhoan: tk, cach: tk ? "quản lý duyệt" : "chưa có trong bảng duyệt", tuSuy: tu ?? null };
+  }
+  tkVeGV.clear(); for (const [g, v] of Object.entries(ghep)) if (v.taiKhoan) tkVeGV.set(v.taiKhoan, g);
 }
 const gvCua = (tk) => (tk === KR ? KR : tkVeGV.get(tk) ?? `ngoài sổ: ${tk}`);
 
@@ -155,5 +165,5 @@ const tomTat = {
 };
 writeFileSync(`${RA}/ket-qua.json`, JSON.stringify({ tomTat, ghep, bangChung, theoGVCa, ketQua, khongCo, sbLechDs }, null, 1));
 console.log(JSON.stringify(tomTat, null, 1));
-console.log("GHÉP TÊN (đề xuất, CHƯA DUYỆT):"); for (const [g, v] of Object.entries(ghep)) console.log(`  ${g} → ${v.taiKhoan ? (v.cach === "bằng chứng" ? `${v.taiKhoan} (${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? ", trùng tên" : ", KHÁC TÊN"})` : `${v.taiKhoan} (${v.cach})`) : `CHƯA GHÉP ĐƯỢC ${JSON.stringify(v.bangChung)}`}`);
+console.log(DUYET ? "GHÉP TÊN (theo bảng quản lý đã duyệt):" : "GHÉP TÊN (đề xuất, CHƯA DUYỆT):"); for (const [g, v] of Object.entries(ghep)) console.log(`  ${g} → ${v.taiKhoan ? (v.cach === "bằng chứng" ? `${v.taiKhoan} (${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? ", trùng tên" : ", KHÁC TÊN"})` : `${v.taiKhoan} (${v.cach})`) : `CHƯA GHÉP ĐƯỢC ${JSON.stringify(v.bangChung)}`}`);
 console.log("THEO GV × CA:"); for (const [k, o] of Object.entries(theoGVCa)) console.log(`  ${k}: sổ cái ${o.soCai} (${o.wuSoCai.toFixed(2)} WU) · A1 đúng GV+ca ${o.A1} (${o.wuA1.toFixed(2)} WU) · A2 lệch ca ${o.A2} · B lệch người ${o.B} · C không rõ ${o.C} · D ${o.D} · E ${o.E}`);

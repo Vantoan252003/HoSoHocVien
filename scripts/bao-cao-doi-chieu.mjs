@@ -12,6 +12,7 @@ const L = (p) => kq.filter((k) => k.loai.startsWith(p));
 const A1 = L("A1"), A2 = L("A2"), B = L("B"), C = L("C"), D = L("D"), E = L("E");
 const coTinTrongHT = (k) => pk.hoiThoai.find((h) => h.convId === k.tin.conv).msgs.some((m) => m.admin_name === tk[k.gv]);
 const B_khongCo = B.filter((k) => !coTinTrongHT(k)), B_coTin = B.filter(coTinTrongHT);
+const daDuyet = Object.values(j.ghep).some((v) => v.cach === "quản lý duyệt");
 const gvSo = new Set(Object.keys(j.ghep));
 const nguoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca !== "Khuya hôm trước");
 const nguocKhuyaTruoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca === "Khuya hôm trước");
@@ -44,9 +45,9 @@ const md = `# Đối chiếu hồi cứu ngày ${NGAY} — Giai đoạn A (khôn
 | D. Có hội thoại nhưng không khớp được / mơ hồ | ${D.length} |
 | E. Không thấy hội thoại của học viên | ${E.length} |
 
-## 2. Ghép tên GV ↔ tài khoản Pancake (ĐỀ XUẤT — CẦN QUẢN LÝ DUYỆT)
+## 2. Ghép tên GV ↔ tài khoản Pancake ${daDuyet ? "(QUẢN LÝ ĐÃ DUYỆT)" : "(ĐỀ XUẤT — CẦN QUẢN LÝ DUYỆT)"}
 
-${bang([["GV sổ cái", "Tài khoản Pancake", "Căn cứ"], ["---", "---", "---"], ...Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan || "(chưa ghép)", v.cach === "bằng chứng" ? `${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? "" : " — **tên khác, cần xác nhận**"}` : v.cach || "-"])])}
+${bang([["GV sổ cái", "Tài khoản Pancake", "Căn cứ"], ["---", "---", "---"], ...Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan || "(chưa ghép)", v.cach === "bằng chứng" ? `${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? "" : " — **tên khác, cần xác nhận**"}` : v.cach === "quản lý duyệt" ? `quản lý duyệt${v.tuSuy && v.tuSuy !== v.taiKhoan ? ` — **bằng chứng hôm nay chỉ ra ${v.tuSuy}**` : ""}` : v.cach || "-"])])}
 
 ## 3. Theo GV × ca
 
@@ -78,8 +79,7 @@ ${dem(ngoaiSo, (v) => v.nguoi.replace("ngoài sổ: ", "")).map(([k, n]) => `- $
 - Chỉ Page lớn (Page nhỏ chưa có token).
 - Chưa đọc **Ghi chú (Note)** của Pancake — cần cho Check trình độ.
 - Chưa đo đúng **ranh giới phiên Sửa bài**: clip học viên gửi trước 00:00 ngày ${NGAY} nằm ngoài khung thu ⇒ lần sau thu thêm 1 ngày trước để có bối cảnh.
-- Bảng ghép tên GV là đề xuất của code, chưa được quản lý duyệt.
-- Chưa phân loại tác vụ bằng AI (Giai đoạn B) và không chấm chất lượng.
+${daDuyet ? "" : "- Bảng ghép tên GV là đề xuất của code, chưa được quản lý duyệt.\n"}- Chưa phân loại tác vụ bằng AI (Giai đoạn B) và không chấm chất lượng.
 
 ## 8. Danh sách chi tiết các dòng lệch
 
