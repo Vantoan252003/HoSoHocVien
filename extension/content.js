@@ -54,6 +54,9 @@
   .vt .ic{min-height:20px;padding:0 5px;color:#185FA5;margin-left:auto}
   .vt-mo{color:#7a828c} .vt-me{color:#7a828c;font-size:11px}
   .vt-ed select{height:28px;font-size:12px}
+  .b-green{background:#EAF3DE;color:#27500A} .b-green .lb{color:#3B6D11}
+  .tag-n{display:inline-block;font-size:10.5px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;white-space:nowrap}
+  .tag-dv{background:#F7C1C1;color:#791F1F} .tag-ds{background:#FAC775;color:#412402} .tag-ok{background:#C0DD97;color:#27500A}
   .sc{padding:3px 0;cursor:pointer;font-size:12.5px;line-height:1.4} .sc + .sc{border-top:1px solid rgba(163,45,45,.15)}
   .sb{font-size:12px}
   .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:4px;white-space:nowrap}
@@ -203,12 +206,20 @@
   const ngaySo = (s) => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/); return m ? (+(m[3] || 0)) * 1e4 + +m[2] * 100 + +m[1] : 0; };
   const soNgayTruoc = (s) => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return null;
     const d = new Date(+m[3], +m[2] - 1, +m[1]); const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((h - d) / 864e5); };
-  const chuaXong = (x) => !/xử lý xong|đã qua/i.test(x.tinh_trang ?? x.trang_thai ?? "") && x.loai !== "Cột mốc/tin vui lớn";
+  // 19/11 (bản 3, theo cố vấn): 4 nhãn ngắn ở đầu dòng; loại chi tiết xem khi rê chuột.
+  const TICH_CUC = new Set(["Cột mốc/tin vui lớn", "Quay lại học/chuyển giai đoạn"]);
+  const nhomCua = (loai) => TICH_CUC.has(loai) ? "Cột mốc"
+    : loai === "Sức khoẻ/tai nạn/nhập viện" ? "Sức khoẻ"
+    : ["Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng"].includes(loai) ? "Đời sống"
+    : loai === "Khác" ? "Khác" : "Dịch vụ";
+  const ttCua = (x) => x.tinh_trang ?? x.trang_thai ?? "";
+  const dangAnhHuong = (x) => /còn ảnh hưởng/i.test(ttCua(x));
+  const chuaXong = (x) => !/xử lý xong|đã qua/i.test(ttCua(x)) && !TICH_CUC.has(x.loai);
   function pillTT(x) {
-    if (x.loai === "Cột mốc/tin vui lớn") return `<span class="pill p-green">tin vui</span>`;
-    const tt = x.tinh_trang ?? x.trang_thai ?? "";
+    if (TICH_CUC.has(x.loai)) return `<span class="pill p-green">mốc đáng ghi nhận</span>`;
+    const tt = ttCua(x);
     const tot = /xử lý xong|đã qua/i.test(tt);
-    const nhan = /xử lý xong/i.test(tt) ? "đã xử lý" : /đã qua/i.test(tt) ? "đã qua" : /còn ảnh hưởng/i.test(tt) ? "còn ảnh hưởng" : /đã xử lý/i.test(tt) ? "chưa rõ đã xử lý" : "chưa rõ";
+    const nhan = /xử lý xong/i.test(tt) ? "đã xử lý" : /đã qua/i.test(tt) ? "đã qua" : /còn ảnh hưởng/i.test(tt) ? "đang ảnh hưởng" : /đã xử lý/i.test(tt) ? "chưa rõ đã xử lý dứt điểm" : "chưa rõ";
     return `<span class="pill ${tot ? "p-green" : "p-red"}">${esc(nhan)}</span>`;
   }
   function luuYHtml(s) {
@@ -216,7 +227,10 @@
     if (!pv) return "";
     const tat = [...(d.suCoCu || []).map((x) => ({ ...x, cauGoc: x.nguon })), ...(c.su_co || []).map((x) => ({ ...x, maNguon: x.nguon }))]
       .map((x) => ({ ...x, cach: soNgayTruoc(x.ngay) }));
-    const gan = tat.filter((x) => x.cach !== null && x.cach <= PIN_NGAY)
+    // Được xét ghim: trong 30 ngày, HOẶC còn tác động dù đã lâu — chuyện "còn ảnh hưởng", hoặc phàn nàn dịch vụ mức cao chưa rõ đã xử lý dứt điểm
+    // (bài học Casey Khuc: không để một tin vui gần đây che mất vụ phàn nàn lớn chưa khép lại).
+    const conTacDong = (x) => dangAnhHuong(x) || (nhomCua(x.loai) === "Dịch vụ" && x.muc_do === "cao" && chuaXong(x));
+    const gan = tat.filter((x) => (x.cach !== null && x.cach <= PIN_NGAY) || conTacDong(x))
       // Trong 30 ngày: nặng trước (cao > vừa > nhẹ), chưa xong trước, mới nhất trước.
       .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (chuaXong(b) - chuaXong(a)) || ngaySo(b.ngay) - ngaySo(a.ngay));
     // Xa hơn 30 ngày: gần nhất trước. Nếu 30 ngày qua không có gì, mục được hiện là chuyện GẦN NHẤT CÒN CHƯA XONG và mức vừa trở lên
@@ -228,25 +242,31 @@
     }
     const ds = [...gan, ...xa];
     const dh = d.dauHieuChuaXep || [];
+    // Lượt quét CẦN LƯU Ý trên các tin gần bị lỗi ⇒ nói rõ, không để trông như "không có gì".
+    if (!ds.length && !dh.length && pv.loiLuuY) return `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>${esc(pv.loiLuuY)}</div>`;
     if (!ds.length && !dh.length) {
-      return pv.daXemHet ? `<div class="note" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
+      return pv.daXemHet ?`<div class="note" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
         : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
     }
     const hien = s.scAll ? ds : ds.slice(0, 1);
     const dong = hien.map((x, i) => {
       const mo = s.open["sc" + i];
       const khi = x.cach === null ? "" : x.cach <= 0 ? " · hôm nay" : ` · ${x.cach} ngày trước`;
-      return `<div class="sc" data-sc="${i}" title="Bấm để xem đầy đủ và câu gốc"><span class="sub">${esc(String(x.ngay).replace(/\/\d{4}$/, ""))}${esc(khi)}</span> · <b${x.muc_do === "cao" ? ' style="color:#A32D2D"' : ""}>${esc(x.loai)}</b>: ${esc(mo ? x.tom_tat : gon(x.tom_tat))}
-      ${pillTT(x)}${yeu(x)}${mo && x.goi_y ? `<div class="sb" style="margin-top:3px;color:#633806"><b>Nên:</b> ${esc(x.goi_y)}</div>` : ""}
-      ${mo ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}</div>`;
+      const nhom = nhomCua(x.loai);
+      const cn = x.capNhat ? ` <span class="sub" title="Trạng thái cũ: ${esc(x.capNhat.truoc || "chưa rõ")}">· cập nhật ${esc(String(x.capNhat.luc || "").split(" ")[0].replace(/\/\d{4}$/, ""))}</span>` : "";
+      return `<div class="sc" data-sc="${i}" title="${esc(x.loai)} · bấm để xem đầy đủ và câu gốc"><span class="tag-n tag-${nhom === "Cột mốc" ? "ok" : nhom === "Dịch vụ" ? "dv" : "ds"}">${esc(nhom)}</span> <span class="sub">${esc(String(x.ngay).replace(/\/\d{4}$/, ""))}${esc(khi)}</span>: <span${x.muc_do === "cao" && !TICH_CUC.has(x.loai) ? ' style="font-weight:600"' : ""}>${esc(mo ? x.tom_tat : gon(x.tom_tat))}</span>
+      ${pillTT(x)}${cn}${yeu(x)}${mo && x.goi_y ? `<div class="sb" style="margin-top:3px;color:#633806"><b>Nên:</b> ${esc(x.goi_y)}</div>` : ""}
+      ${mo ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}${mo && x.capNhat?.nguon?.length ? `<div class="sub" style="margin-top:4px">Căn cứ cập nhật trạng thái:</div>${quotesObj(x.capNhat.nguon)}` : ""}</div>`;
     }).join("");
     const conLai = ds.length - 1 + (dh.length ? 1 : 0);
     const soGan = Math.max(0, gan.length - 1);
     const them = conLai > 0 ? `<button type="button" class="ic" id="scAll" style="padding:0;min-height:20px">${s.scAll ? "Thu gọn" : `Xem thêm ${conLai} mục${soGan ? ` (${soGan} trong 30 ngày qua)` : ""}`}</button>` : "";
-    const dhHtml = dh.length && s.scAll ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có dấu hiệu không hài lòng, chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
+    const dhHtml = dh.length && s.scAll ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có thể cần lưu ý, Trợ lý chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
       ${s.open.scdh ? quotesObj(dh.flatMap((x) => x.mau)) : ""}</div>` : "";
     const ghiChuKhung = !gan.length && ds.length ? ` · 30 ngày qua không có chuyện mới` : "";
-    return `<div class="blk b-red" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}</div>`;
+    // Mục được ghim là cột mốc tích cực ⇒ khối màu xanh trung tính, tránh cảm giác "đỏ = chuyện xấu".
+    const mauKhoi = ds.length && TICH_CUC.has(ds[0].loai) ? "b-green" : "b-red";
+    return `<div class="blk ${mauKhoi}" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}${pv.loiLuuY ? `<div class="sb" style="color:#854F0B;margin-top:3px">${esc(pv.loiLuuY)}</div>` : ""}</div>`;
   }
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.

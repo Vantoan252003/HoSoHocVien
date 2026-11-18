@@ -19,31 +19,39 @@ const PHAM_VI = (list, toiDa = 160, coTomCu = false) => `PHẠM VI: lịch sử 
 
 // 19/11 (bản 2): khối CẦN LƯU Ý gộp sự cố dịch vụ + chuyện đời sống + bảo lưu + cột mốc/tin vui lớn, không giới hạn thời gian.
 export const LOAI_LUU_Y = ["Phàn nàn dịch vụ", "Lỗi truy cập tài liệu/video", "Chờ phản hồi lâu", "Đòi quyền lợi/hoàn phí/gia hạn", "Thái độ bực bội/thất vọng", "Dọa bỏ học",
-  "Sức khoẻ/tai nạn/nhập viện", "Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng", "Cột mốc/tin vui lớn", "Khác"];
-export const NHOM_DOI_SONG = new Set(["Sức khoẻ/tai nạn/nhập viện", "Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng", "Cột mốc/tin vui lớn"]);
+  "Sức khoẻ/tai nạn/nhập viện", "Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng", "Cột mốc/tin vui lớn", "Quay lại học/chuyển giai đoạn", "Khác"];
+export const NHOM_DOI_SONG = new Set(["Sức khoẻ/tai nạn/nhập viện", "Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng", "Cột mốc/tin vui lớn", "Quay lại học/chuyển giai đoạn"]);
+// Mục tích cực/chuyển trạng thái: không có "tình trạng xử lý".
+export const LOAI_TICH_CUC = new Set(["Cột mốc/tin vui lớn", "Quay lại học/chuyển giai đoạn"]);
 const MAU_LUU_Y = (ma) => `{"ngay":"dd/mm/yyyy","loai":"${LOAI_LUU_Y.join("|")}","tom_tat":"...","cach_xu_ly":"thầy đã làm gì, hoặc null","tinh_trang":"Đã xử lý xong|Chưa rõ đã xử lý|Đã qua|Còn ảnh hưởng|Chưa rõ|null","muc_do":"cao|vừa|nhẹ","goi_y":"... hoặc null","nguon":["${ma}1"]}`;
-const LUAT_LUU_Y = (ma) => `  · Ghi MỌI điều thầy cần biết trước khi nhắn học viên, KHÔNG giới hạn thời gian:
+const LUAT_LUU_Y = (ma) => `  · CÂU HỎI GỐC: chuyện gì trong lịch sử sẽ khiến thầy NÊN NHẮN HOẶC PHỤC VỤ KHÁC ĐI ở lần tới, dù chuyện đó tốt hay xấu? Ghi MỌI chuyện như vậy, KHÔNG giới hạn thời gian:
     - Sự cố dịch vụ: HV phàn nàn về dịch vụ/thầy/thời gian chờ; lỗi mở link/Drive/video/tài liệu; đòi quyền lợi, hoàn phí, gia hạn; bực bội, thất vọng, mỉa mai; dọa bỏ học.
     - Đời sống: bệnh, mổ, tai nạn, gãy tay chân, nhập viện, chưa khỏi; tang, mất người thân; chia tay, ly hôn, chuyện gia đình; thai sản, sinh con; áp lực công việc/thi cử; buồn, nản kéo dài.
     - Bảo lưu/tạm dừng học.
+    - Quay lại học/chuyển giai đoạn: vừa quay lại học sau thời gian dài, vừa hồi phục/khỏi bệnh, chuẩn bị thi hoặc tốt nghiệp, vừa lên Grade.
     - Cột mốc/tin vui lớn: thi đậu (nhất là sau nhiều lần trượt), hoàn thành Grade, biểu diễn, đạt giải, khoe thầy thành tích; cả tin vui lớn ngoài piano (cưới, sinh con, đỗ đại học, lên chức). Tiến bộ bình thường trong bài KHÔNG tính.
     - Đọc cả Ý NGẦM: HV không nói thẳng nhưng có dấu hiệu đáng kể (nhắc thoáng qua "nhà có chuyện", "dạo này mệt quá", giọng nản dần, im lâu rồi quay lại xin lỗi…). Ghi khi đủ căn cứ, phần nhận định dùng "có vẻ".
     - KHÔNG tính: lời than nhẹ về việc tập của chính HV ("khó quá", "tập mãi chưa được"), xã giao, cảm ơn.
   · tom_tat kể ĐÚNG điều HV nói, 1–2 câu, không tô nhẹ, không thêm. Các tin cùng một chuyện trong cùng đợt gộp thành MỘT mục.
-  · tinh_trang: sự cố dịch vụ ⇒ "Đã xử lý xong" CHỈ khi HV xác nhận đã ổn, còn lại "Chưa rõ đã xử lý". Đời sống/bảo lưu ⇒ "Đã qua" khi chat cho thấy đã ổn hoặc đã học lại bình thường, "Còn ảnh hưởng" khi còn tiếp diễn, còn lại "Chưa rõ". Cột mốc/tin vui ⇒ null.
+  · tinh_trang: sự cố dịch vụ ⇒ "Đã xử lý xong" CHỈ khi HV xác nhận đã ổn, còn lại "Chưa rõ đã xử lý". Đời sống/bảo lưu ⇒ "Đã qua" khi chat cho thấy đã ổn hoặc đã học lại bình thường, "Còn ảnh hưởng" khi còn tiếp diễn, còn lại "Chưa rõ". Cột mốc/tin vui và Quay lại học/chuyển giai đoạn ⇒ null.
   · muc_do: cao = trải nghiệm tệ, dọa bỏ, đòi quyền lợi, biến cố sức khoẻ/tang/mất mát lớn, cột mốc rất lớn (vd đậu sau nhiều lần trượt); vừa = bực bội rõ, chuyện gia đình/tình cảm, nản kéo dài, tin vui đáng kể; nhẹ = báo lỗi kỹ thuật một lần, bảo lưu vì đi chơi.
   · goi_y: 1 câu cách thầy nên ứng xử ở lần nhắn tới (vd "hỏi thăm sức khoẻ trước khi vào bài", "chúc mừng cột mốc này"), hoặc null.
-  · nguon: mã tin (${ma}…), tối đa 4, ưu tiên câu HV nói rõ nhất.`;
+  · nguon: mã tin (${ma}…), tối đa 4, ưu tiên câu HV nói rõ nhất.
+  · Ví dụ PHẢI ghi (dù HV nói nhẹ nhàng): "do có việc cá nhân nên mình xin off đàn tới 1/11" ⇒ Bảo lưu/tạm dừng; "hnay mình quay lại tập" sau một đợt nghỉ ⇒ Quay lại học/chuyển giai đoạn; "mình không thấy video bài tập" ⇒ Lỗi truy cập tài liệu/video (nhẹ); "tuần rồi em mổ ruột thừa" ⇒ Sức khoẻ; "em đậu rồi thầy ơi" ⇒ Cột mốc/tin vui lớn; "dạo này em hơi suy" ⇒ Tâm lý/nản/áp lực.`;
 
 /** 19/11: các khối bối cảnh thêm — Ghi chú nội bộ Pancake (mã g1…) và bản tóm sự cố của phần lịch sử cũ. */
 export const ghiChuText = (ghiChu) => (ghiChu || []).map((g, i) => `g${i + 1} | ${g.t} | ${g.nguoi} | ${g.text.replace(/\n+/g, " / ")}`).join("\n");
 export const suCoCuText = (kho) => (kho?.suCo || []).map((x) => `- ${x.ngay} · ${x.loai} · ${x.tom_tat}${x.cach_xu_ly ? ` · thầy đã: ${x.cach_xu_ly}` : ""}${(x.tinh_trang ?? x.trang_thai) ? ` · ${x.tinh_trang ?? x.trang_thai}` : ""}`).join("\n");
 
+/** Danh sách cũ có mã k… để AI cập nhật trạng thái (chỉ dùng trong câu lệnh làm thẻ). */
+export const suCoCuTextMa = (kho) => (kho?.suCo || []).map((x, i) => `k${i + 1} | ${x.ngay} · ${x.loai} · ${x.tom_tat}${(x.tinh_trang ?? x.trang_thai) ? ` · ${x.tinh_trang ?? x.trang_thai}` : ""}`).join("\n");
+export const TINH_TRANG_CAP_NHAT = new Set(["Đã qua", "Còn ảnh hưởng", "Đã xử lý xong"]);
+
 /** Chuẩn hoá một mục CẦN LƯU Ý (AI trả); giữ đọc được dữ liệu cũ có trang_thai. */
 export function chuanLuuY(x) {
   const loai = LOAI_LUU_Y.includes(x.loai) ? x.loai : (/bảo lưu|tạm dừng/i.test(x.loai || "") ? "Bảo lưu/tạm dừng" : /biến cố/i.test(x.loai || "") ? "Sức khoẻ/tai nạn/nhập viện" : "Khác");
   const tt = String(x.tinh_trang ?? x.trang_thai ?? "");
-  const tinh_trang = loai === "Cột mốc/tin vui lớn" ? null : /xử lý xong|^đã xử lý/i.test(tt) ? "Đã xử lý xong" : /đã qua/i.test(tt) ? "Đã qua" : /còn ảnh hưởng/i.test(tt) ? "Còn ảnh hưởng"
+  const tinh_trang = LOAI_TICH_CUC.has(loai) ? null : /xử lý xong|^đã xử lý/i.test(tt) ? "Đã xử lý xong" : /đã qua/i.test(tt) ? "Đã qua" : /còn ảnh hưởng/i.test(tt) ? "Còn ảnh hưởng"
     : NHOM_DOI_SONG.has(loai) ? "Chưa rõ" : "Chưa rõ đã xử lý";
   return { ...x, loai, tinh_trang, muc_do: ["cao", "vừa", "nhẹ"].includes(x.muc_do) ? x.muc_do : "vừa", goi_y: x.goi_y || null };
 }
@@ -242,7 +250,6 @@ Trả về DUY NHẤT một JSON theo đúng mẫu:
 "lan_truoc":{"ngay":"dd/mm","giao":"...","khen":"... hoặc null","nguon":["m1"]} hoặc null,
 "loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["m1"]}],
 "canh_bao_lap":"... hoặc null",
-"su_co":[${MAU_LUU_Y("m")}],
 "phien_moi":{"viec":[{"nhom":"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA","luong":"GIAI_DAP|XU_LY_VAN_DE|null","dau_hieu":"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null","tom_tat":"một dòng: HV cần gì","nguon":["m1"]}],"ly_do":"..."}}
 Quy tắc bắt buộc:
 - Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
@@ -254,8 +261,6 @@ Quy tắc bắt buộc:
   · lan_truoc = PHIÊN GẦN NHẤT: GV giao gì, khen gì.
   · loi_cu = chỉ lỗi GV nêu trong các buổi gần nhất VÀ thuộc bài vẫn đang tập (hoặc GV dặn rõ là tiếp tục để ý ở bài sau). Nếu ở phiên gần nhất GV cho qua bài và không nêu lỗi nào cần theo dõi → loi_cu = []. KHÔNG liệt kê lỗi của bài đã xong.
   · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
-- su_co = danh sách CẦN LƯU Ý trong lịch sử chi tiết và GHI CHÚ NỘI BỘ (nguồn ghi chú dùng mã g…). KHÔNG chép lại mục đã có trong ĐIỀU CẦN LƯU Ý CŨ. Không có thì [].
-${LUAT_LUU_Y("m")}
 - canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
 - phien_moi.viec: liệt kê MỌI việc thầy cần làm cho lượt yêu cầu MỚI NHẤT của HV (một lượt có thể có nhiều việc; nhiều câu hỏi cùng loại trong một lượt là MỘT việc). 7 nhóm:
   · SUA_BAI: HV đang học gửi bài/clip nhờ đánh giá theo lộ trình. HV chỉ gửi clip, không nói gì ⇒ SUA_BAI.
@@ -274,8 +279,8 @@ ${LUAT_LUU_Y("m")}
 GHI CHÚ NỘI BỘ (Pancake, nhân viên viết; mã g…):
 ${ghiChuText(ghiChu) || "(không có)"}
 
-ĐIỀU CẦN LƯU Ý CŨ (đã tóm từ phần lịch sử trước khung chi tiết; chỉ để biết, KHÔNG chép lại vào su_co):
-${kho ? suCoCuText(kho) || "(phần cũ không có gì cần lưu ý)" : "(không có phần cũ hoặc chưa đọc)"}
+ĐIỀU CẦN LƯU Ý (đã quét riêng trên TOÀN BỘ lịch sử; chỉ để hiểu bối cảnh):
+${kho ? suCoCuText(kho) || "(không có gì cần lưu ý)" : "(chưa quét)"}
 
 MANH MỐI TÊN BÀI (code dò các cụm IN HOA trong tin của thầy, mới nhất trước; có thể lẫn chữ không phải tên bài):
 ${manhMoiBai(list).join("\n") || "(không thấy)"}
@@ -366,7 +371,9 @@ export function docJSON(text) {
 
 
 /** 19/11: tóm một đoạn lịch sử CŨ (ngoài khung chi tiết) thành sự cố + tóm lược. Mã tin c1… tính từ `dau` để ghép nhiều đoạn. */
-export function promptLichSuCu(doan, dau = 0, ghiChu = []) {
+const KHOI_GOI_Y = (ma) => (ma.length ? `\nCODE ĐÁNH DẤU CÁC TIN SAU CẦN XEM KỸ (có thể không phải gì; nếu đúng là chuyện cần lưu ý thì PHẢI ghi, nếu không thì bỏ qua): ${ma.join(", ")}\n` : "");
+
+export function promptLichSuCu(doan, dau = 0, ghiChu = [], goiY = []) {
   const dong = doan.map((m, i) => {
     const media = [m.clip && "[gửi clip video]", m.anh && "[gửi ảnh]", m.sticker && "[sticker]"].filter(Boolean).join(" ");
     return `c${dau + i + 1} | ${m.t} | ${m.vai === "gv" ? "GV (thầy)" : "HV"} | ${media}${media && m.text ? " " : ""}${m.text.replace(/\n+/g, " / ")}`;
@@ -378,7 +385,32 @@ Trả về DUY NHẤT JSON:
 Quy tắc:
 - su_co = danh sách CẦN LƯU Ý trong đoạn chat này. Không có thì [].
 ${LUAT_LUU_Y("c")}
-- Chỉ dùng thông tin trong đoạn chat. Không đoán.
+- Chỉ dùng thông tin trong đoạn chat. Không đoán.${KHOI_GOI_Y(goiY)}
 ${ghiChu.length ? `GHI CHÚ NỘI BỘ (để hiểu bối cảnh, không trích làm nguồn):\n${ghiChuText(ghiChu)}\n` : ""}ĐOẠN CHAT CŨ (mã | ngày giờ VN | người gửi | nội dung):
 ${dong}`;
+}
+
+/** 19/11 (bản 3): lượt quét CẦN LƯU Ý RIÊNG, chuyên một việc (câu lệnh làm thẻ ôm nhiều việc nên hay bỏ sót).
+ *  Chỉ quét tin MỚI (mã n…) kể từ lần quét trước; vài tin trước đó làm ngữ cảnh (mã x…, không trích);
+ *  danh sách đã có (mã k…) để KHÔNG ghi trùng và để cập nhật trạng thái khi có bằng chứng. */
+export function promptQuetLuuY(daCo, nguCanh, moi, ghiChu = [], goiY = []) {
+  const dong = (ds, ma) => ds.map((m, i) => {
+    const media = [m.clip && "[gửi clip video]", m.anh && "[gửi ảnh]", m.sticker && "[sticker]"].filter(Boolean).join(" ");
+    return `${ma}${i + 1} | ${m.t} | ${m.vai === "gv" ? "GV (thầy)" : "HV"} | ${media}${media && m.text ? " " : ""}${m.text.replace(/\n+/g, " / ")}`;
+  }).join("\n");
+  return `Bạn rà các tin nhắn MỚI giữa học viên piano online (HV) và giáo viên (GV, xưng "thầy") của Thầy Minh Piano, để giáo viên không bị bất ngờ (cả chuyện xấu lẫn tin vui lớn). Hôm nay là ${HOM_NAY()}.
+Trả về DUY NHẤT JSON:
+{"su_co":[${MAU_LUU_Y("n")}],
+"cap_nhat_cu":[{"ma":"k1","tinh_trang":"Đã qua|Còn ảnh hưởng|Đã xử lý xong","nguon":["n1"]}]}
+Quy tắc:
+- su_co = các mục CẦN LƯU Ý MỚI xuất hiện trong phần TIN MỚI. KHÔNG ghi lại mục đã có trong DANH SÁCH ĐÃ CÓ (cùng chuyện, cùng đợt). Không có thì [].
+${LUAT_LUU_Y("n")}
+- cap_nhat_cu: CHỈ khi TIN MỚI có câu cho thấy một mục k… đã khép lại (HV nói đã khỏe/đã ổn; sự cố dịch vụ chỉ "Đã xử lý xong" khi HV xác nhận) hoặc rõ ràng vẫn đang tiếp diễn. Bắt buộc có nguồn n…. Không chắc thì KHÔNG ghi. Không có thì [].
+- Chỉ dùng thông tin trong chat. Không đoán.${KHOI_GOI_Y(goiY)}
+${ghiChu.length ? `GHI CHÚ NỘI BỘ (Pancake, để hiểu bối cảnh):\n${ghiChuText(ghiChu)}\n` : ""}DANH SÁCH ĐÃ CÓ (mã k…):
+${daCo.map((x, i) => `k${i + 1} | ${x.ngay} · ${x.loai} · ${x.tom_tat}${x.tinh_trang ? ` · ${x.tinh_trang}` : ""}`).join("\n") || "(chưa có)"}
+NGỮ CẢNH (tin ngay trước phần mới, chỉ để hiểu, KHÔNG trích làm nguồn):
+${dong(nguCanh, "x") || "(không có)"}
+TIN MỚI (mã | ngày giờ VN | người gửi | nội dung):
+${dong(moi, "n")}`;
 }

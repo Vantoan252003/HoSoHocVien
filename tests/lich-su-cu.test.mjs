@@ -1,8 +1,22 @@
 // Kiểm thử phần đọc toàn bộ lịch sử (19/11, sau vụ thử Casey Khuc). Không gọi AI, không gọi Pancake. Chạy: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { khungChiTiet, dauHieu, KHUNG_MIN } from "../server/lich-su-cu.mjs";
-import { promptThe, promptHoi, chuanLuuY, canLuuYChoViet } from "../server/prompts.mjs";
+import { khungChiTiet, dauHieu, KHUNG_MIN, maNghiVan } from "../server/lich-su-cu.mjs";
+
+test("Chỉ điểm hỏi lại: tin HV về tạm dừng / quay lại / sức khoẻ / tin vui mà AI chưa xếp mục nào cùng ngày", () => {
+  const m = (t, text, vai = "hv") => ({ t, vai, text });
+  const tin = [
+    m("11/10/2026 00:31", "hello thầy do có việc cá nhân nên mình xin off đàn tới 1/11 nha"),
+    m("11/10/2026 19:22", "okieee em nè, thầy bảo lưu cho em", "gv"),
+    m("01/11/2026 16:29", "hello thầy hnay mình quay lại tập nốt bài reprise đây nhé"),
+    m("05/11/2026 09:00", "em đậu rồi thầy ơi"),
+    m("06/11/2026 09:00", "dạ em cảm ơn thầy"),
+  ];
+  assert.deepEqual(maNghiVan(tin, [], "n"), ["n1", "n3", "n4"]);
+  // Đã có mục cùng ngày 11/10 ⇒ không chỉ điểm lại tin đó
+  assert.deepEqual(maNghiVan(tin, [{ ngay: "11/10/2026" }], "n"), ["n3", "n4"]);
+});
+import { promptThe, promptHoi, chuanLuuY, canLuuYChoViet, promptQuetLuuY } from "../server/prompts.mjs";
 
 test("Chuẩn hoá mục CẦN LƯU Ý: tin vui không có tình trạng; dữ liệu cũ (trang_thai) vẫn đọc được", () => {
   assert.equal(chuanLuuY({ loai: "Cột mốc/tin vui lớn", tom_tat: "Đậu sau 15 lần trượt", tinh_trang: "Chưa rõ" }).tinh_trang, null);
@@ -59,14 +73,29 @@ test("Lưới an toàn: bắt câu phàn nàn kiểu vụ 04/08, bỏ qua lời 
   assert.equal(r.length, 3);
 });
 
-test("Câu lệnh thẻ: có mục su_co không giới hạn 45 ngày, có ghi chú nội bộ, có sự cố cũ, phạm vi nói rõ phần cũ", () => {
+test("Lượt quét CẦN LƯU Ý riêng: câu hỏi gốc, đủ loại, cập nhật mục cũ có bằng chứng, chỉ quét tin mới", () => {
+  const daCo = [{ ngay: "04/08/2026", loai: "Phàn nàn dịch vụ", tom_tat: "HV nói trải nghiệm tệ", tinh_trang: "Chưa rõ đã xử lý" }];
+  const q = promptQuetLuuY(daCo, tao(3), tao(5, 3), []);
+  assert.match(q, /"su_co":\[/);
+  assert.match(q, /KHÔNG giới hạn thời gian/);
+  assert.match(q, /Cột mốc\/tin vui lớn/);
+  assert.match(q, /Ý NGẦM/);
+  assert.match(q, /NÊN NHẮN HOẶC PHỤC VỤ KHÁC ĐI/);
+  assert.match(q, /Quay lại học\/chuyển giai đoạn/);
+  assert.match(q, /"cap_nhat_cu":\[/);
+  assert.match(q, /k1 \| 04\/08\/2026 · Phàn nàn dịch vụ/);
+  assert.match(q, /x3 \|/);           // ngữ cảnh
+  assert.match(q, /n5 \|/);           // tin mới
+  assert.doesNotMatch(q, /n6 \|/);
+  assert.equal(chuanLuuY({ loai: "Quay lại học/chuyển giai đoạn", tom_tat: "Quay lại sau 3 tháng", tinh_trang: "Chưa rõ" }).tinh_trang, null);
+});
+
+test("Câu lệnh thẻ: không còn tự dò CẦN LƯU Ý (đã tách), vẫn có ghi chú nội bộ + danh sách làm bối cảnh, phạm vi nói rõ phần cũ", () => {
   const list = tao(240);
   const kho = { tuNgay: "17/07/2026", suCo: [{ ngay: "04/08/2026", loai: "Phàn nàn dịch vụ", tom_tat: "HV nói trải nghiệm tệ vì phải chờ, link Drive lỗi", trang_thai: "Chưa rõ đã xử lý" }] };
   const p = promptThe(list, null, { toiDa: 160, kho, ghiChu: [{ t: "05/08/2026 10:00", nguoi: "Hồng", text: "HV phàn nàn link Drive" }] });
-  assert.match(p, /"su_co":\[/);
-  assert.match(p, /KHÔNG giới hạn thời gian/);
-  assert.match(p, /Cột mốc\/tin vui lớn/);
-  assert.match(p, /Ý NGẦM/);
+  assert.doesNotMatch(p, /"su_co":\[/);
+  assert.doesNotMatch(p, /"cap_nhat_cu"/);
   assert.doesNotMatch(p, /"can_luu_y"/);
   assert.match(p, /g1 \| 05\/08\/2026 10:00 \| Hồng/);
   assert.match(p, /04\/08\/2026 · Phàn nàn dịch vụ/);

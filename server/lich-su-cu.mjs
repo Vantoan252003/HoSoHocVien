@@ -6,11 +6,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI } from "../lib/ai.mjs";
 import { layTinNhan } from "./pancake.mjs";
-import { promptLichSuCu, docJSON, chuanLuuY } from "./prompts.mjs";
+import { promptLichSuCu, promptQuetLuuY, docJSON, chuanLuuY, TINH_TRANG_CAP_NHAT, LOAI_LUU_Y } from "./prompts.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KHO = join(ROOT, "data-private", "lich-su-cu");
-mkdirSync(KHO, { recursive: true });
+const KHO_LUU_Y = join(ROOT, "data-private", "luu-y");   // kết quả lượt quét CẦN LƯU Ý trên các tin GẦN (sau phần đã tóm)
+mkdirSync(KHO, { recursive: true }); mkdirSync(KHO_LUU_Y, { recursive: true });
 
 export const DOC_GAN = 240;     // số tin đọc mỗi lần làm thẻ (như cũ)
 export const KHUNG_MIN = 160;   // AI xem chi tiết ít nhất ngần này tin gần nhất
@@ -20,12 +21,24 @@ const DOC_HET = 5000;           // trần an toàn khi đọc toàn bộ lịch 
 const PHIEN_BAN = 2;            // 2 (19/11): tóm cả chuyện đời sống + cột mốc/tin vui ⇒ kho bản cũ được tóm lại một lần
 
 const file = (convId) => join(KHO, encodeURIComponent(convId) + ".json");
+const fileLuuY = (convId) => join(KHO_LUU_Y, encodeURIComponent(convId) + ".json");
+export const docLuuY = (convId) => { const k = existsSync(fileLuuY(convId)) ? JSON.parse(readFileSync(fileLuuY(convId), "utf8")) : null; return k && k.ver === 1 ? k : null; };
 export const docKho = (convId) => { const k = existsSync(file(convId)) ? JSON.parse(readFileSync(file(convId), "utf8")) : null; return k && k.ver === PHIEN_BAN ? k : null; };
 const ngay = (m) => String(m?.t || "").split(" ")[0];
 
 // Lưới an toàn do CODE dò (không thay AI): câu học viên mang dấu hiệu không hài lòng / sự cố dịch vụ.
-export const DAU_HIEU_HV = /trải nghiệm (tệ|tồi|kém)|\btệ\b|tệ quá|mất (thời gian|công|tính chủ động)|thất vọng|bực|khó chịu|chán nản|không hài lòng|ko hài lòng|hoàn (tiền|phí|học phí)|bỏ học|nghỉ học luôn|phàn nàn|chờ (mấy|2|3|hai|ba) lần|chờ (lâu|mãi)|xin (lại )?link|không mở được|ko mở được|k mở được|không vào được|ko vào được|link (lỗi|die|hỏng)|lỗi drive|drive (lỗi|bị lỗi)|không xem được video|ko xem được video|lừa|vô trách nhiệm|thiếu chuyên nghiệp/i;
-export const dauHieu = (msgs) => msgs.filter((m) => m.vai === "hv" && DAU_HIEU_HV.test(m.text || "")).map((m) => ({ id: m.id, t: m.t, text: String(m.text).slice(0, 240) }));
+export const DAU_HIEU_HV = /trải nghiệm (tệ|tồi|kém)|\btệ\b|tệ quá|mất (thời gian|công|tính chủ động)|thất vọng|bực|khó chịu|chán nản|không hài lòng|ko hài lòng|hoàn (tiền|phí|học phí)|bỏ học|nghỉ học luôn|phàn nàn|chờ (mấy|2|3|hai|ba) lần|chờ (lâu|mãi)|xin (lại )?link|không mở được|ko mở được|k mở được|không vào được|ko vào được|link (lỗi|die|hỏng)|lỗi drive|drive (lỗi|bị lỗi)|không xem được video|ko xem được video|(không|ko|k) thấy (video|link|bài tập)|lừa|vô trách nhiệm|thiếu chuyên nghiệp/i;
+// 19/11 (bản 3): lưới dò thêm chuyện đời sống / tạm dừng / quay lại / tin vui (AI có lúc bỏ sót, cùng câu lệnh lần được lần không).
+export const DAU_HIEU_DOI_SONG = /bảo lưu|tạm dừng|tạm nghỉ|off đàn|nghỉ đàn|nghỉ tập|xin nghỉ|quay lại (tập|học)|học lại|ốm|bệnh|sốt|nhập viện|nằm viện|phẫu thuật|\bmổ\b|tai nạn|gãy (tay|chân)|bó bột|chấn thương|mang thai|có bầu|sinh con|sinh em bé|qua đời|mất rồi|đám tang|tang lễ|chia tay|ly hôn|trầm cảm|stress|áp lực|suy quá|buồn quá|thi đậu|đậu rồi|đỗ rồi|thi đỗ|tốt nghiệp|đạt giải|biểu diễn/i;
+export const cauNghiVan = (m) => m.vai === "hv" && (DAU_HIEU_HV.test(m.text || "") || DAU_HIEU_DOI_SONG.test(m.text || ""));
+const dmCua = (s) => String(s || "").match(/\d{1,2}\/\d{1,2}/)?.[0]?.split("/").map((x) => x.padStart(2, "0")).join("/") ?? "";
+/** Mã các tin nghi vấn (code dò) mà CHƯA có mục nào cùng ngày (±0) ⇒ chỉ điểm cho AI xem lại. */
+export function maNghiVan(msgs, items, tienTo, dau = 0) {
+  const daCo = new Set(items.map((x) => dmCua(x.ngay)));
+  return msgs.map((m, i) => (cauNghiVan(m) && !daCo.has(dmCua(m.t)) ? `${tienTo}${dau + i + 1}` : null)).filter(Boolean).slice(0, 12);
+}
+const gopKhongTrung = (a, b) => { const k = new Set(a.map((x) => x.ngay + "|" + x.loai)); return [...a, ...b.filter((x) => !k.has(x.ngay + "|" + x.loai))]; };
+export const dauHieu = (msgs) => msgs.filter(cauNghiVan).map((m) => ({ id: m.id, t: m.t, text: String(m.text).slice(0, 240) }));
 
 /** Số tin gần nhất AI xem chi tiết, theo kho đã tóm. */
 export function khungChiTiet(list, kho, coDuLichSu) {
@@ -39,15 +52,21 @@ async function tomDoan(msgs, ghiChu) {
   for (let i = 0; i < msgs.length; i += DOAN) doan.push({ dau: i, tin: msgs.slice(i, i + DOAN) });
   // Các đoạn độc lập ⇒ gọi song song cho nhanh.
   const kq = await Promise.all(doan.map(async ({ dau, tin }) => {
-    const r = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu), { maxTokens: 3000 });
-    const j = docJSON(r.text);
-    const suCo = (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
+    const docKq = (j) => (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
       ...chuanLuuY({ ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat), cach_xu_ly: x.cach_xu_ly || null,
         tinh_trang: x.tinh_trang ?? x.trang_thai ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }),
       nguon: (x.nguon || []).map((c) => msgs[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean).slice(0, 4)
         .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) })),
     })).filter((x) => x.tom_tat);
-    return { suCo, tomLuoc: j.tom_luoc ? `${ngay(tin[0])}–${ngay(tin.at(-1))}: ${String(j.tom_luoc)}` : null, usd: r.usd, model: r.modelThat || r.model };
+    const r = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu), { maxTokens: 3000 });
+    const j = docJSON(r.text);
+    let suCo = docKq(j), usd = r.usd;
+    const goiY = maNghiVan(tin, suCo, "c", dau);
+    if (goiY.length) { // AI có lúc bỏ sót ⇒ hỏi lại một lần, chỉ thẳng các tin nghi vấn
+      const r2 = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu, goiY), { maxTokens: 3000 });
+      suCo = gopKhongTrung(suCo, docKq(docJSON(r2.text))); usd += r2.usd;
+    }
+    return { suCo, tomLuoc: j.tom_luoc ? `${ngay(tin[0])}–${ngay(tin.at(-1))}: ${String(j.tom_luoc)}` : null, usd, model: r.modelThat || r.model };
   }));
   return { suCo: kq.flatMap((k) => k.suCo), tomLuoc: kq.map((k) => k.tomLuoc).filter(Boolean), usd: kq.reduce((s, k) => s + k.usd, 0), model: kq[0]?.model };
 }
@@ -79,7 +98,9 @@ export async function capNhatLichSuCu(convId, list, { ghiChu = [], log = () => {
       const sau = list.filter((m) => m.utc > kho.denUtc);
       if (sau.length > KHUNG_MAX) {
         const tin = sau.slice(0, sau.length - KHUNG_MIN);
-        const moi = await tomDoan(tin, ghiChu);
+        const lu = docLuuY(convId);
+        const daQuet = lu?.quetDenUtc && lu.quetDenUtc >= tin.at(-1).utc;
+        const moi = daQuet ? { suCo: [], tomLuoc: [], usd: 0 } : await tomDoan(tin, ghiChu);
         kho = ghiKho(convId, kho, moi, tin);
         log(`tóm thêm lịch sử cũ: ${tin.length} tin, $${moi.usd.toFixed(5)}`);
       }
@@ -121,4 +142,66 @@ function ketQua(list, kho, coDu) {
       coTomCu: !!kho,
     },
   };
+}
+
+/** 19/11: AI làm thẻ thấy chuyện cũ đã khép lại / vẫn tiếp diễn ⇒ cập nhật trạng thái mục cũ (có câu gốc làm bằng chứng), lưu vào kho. */
+export function capNhatTrangThaiCu(convId, dsCapNhat) {
+  const kho = docKho(convId);
+  if (!kho || !dsCapNhat.length) return kho;
+  for (const u of dsCapNhat) {
+    const x = kho.suCo[u.i];
+    if (!x || (x.tinh_trang ?? null) === u.tinh_trang) continue;
+    x.capNhat = { truoc: x.tinh_trang ?? x.trang_thai ?? null, luc: u.nguon[0]?.t ?? null, nguon: u.nguon };
+    x.tinh_trang = u.tinh_trang;
+  }
+  writeFileSync(file(convId), JSON.stringify(kho));
+  return kho;
+}
+
+/**
+ * 19/11 (bản 3): quét CẦN LƯU Ý trên các tin CHƯA QUÉT (sau phần đã tóm và sau lần quét trước), lưu lại; cập nhật trạng thái mục cũ khi có bằng chứng.
+ * Không ném lỗi: thất bại thì giữ kết quả cũ + loi.
+ */
+export async function quetLuuY(convId, list, kho, { ghiChu = [], log = () => {} } = {}) {
+  let st = docLuuY(convId) ?? { ver: 1, quetDenUtc: null, ds: [], usd: 0 };
+  const moc = [st.quetDenUtc, kho?.denUtc].filter(Boolean).sort().at(-1) ?? null;
+  const viTri = moc ? list.findIndex((m) => m.utc > moc) : 0;
+  if (viTri < 0) return { ds: st.ds, kho };
+  const moi = list.slice(viTri); // tối đa 240 tin (một lượt đọc), vừa một lượt gọi
+  const nguCanh = list.slice(Math.max(0, viTri - 12), viTri);
+  const daCo = [...(kho?.suCo ?? []), ...st.ds];
+  try {
+    const cau = (codes) => (codes || []).map((c) => moi[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean).slice(0, 4)
+      .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) }));
+    const docKq = (j) => (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
+      ...chuanLuuY({ ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat), cach_xu_ly: x.cach_xu_ly || null,
+        tinh_trang: x.tinh_trang ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }), nguon: cau(x.nguon) }));
+    const r = await goiAI("lichSuCu", promptQuetLuuY(daCo, nguCanh, moi, ghiChu), { maxTokens: 3000 });
+    let j = docJSON(r.text), usd = r.usd;
+    let them = docKq(j);
+    const goiY = maNghiVan(moi, [...daCo, ...them], "n");
+    let soHoiLai = 0;
+    if (goiY.length) { // AI có lúc bỏ sót ⇒ hỏi lại một lần, chỉ thẳng các tin nghi vấn
+      const r2 = await goiAI("lichSuCu", promptQuetLuuY(daCo, nguCanh, moi, ghiChu, goiY), { maxTokens: 3000 });
+      const j2 = docJSON(r2.text); usd += r2.usd; soHoiLai = goiY.length;
+      them = gopKhongTrung(them, docKq(j2));
+      j = { ...j, cap_nhat_cu: [...(j.cap_nhat_cu || []), ...(j2.cap_nhat_cu || [])] };
+    }
+    let soCapNhat = 0;
+    for (const u of Array.isArray(j.cap_nhat_cu) ? j.cap_nhat_cu : []) {
+      const i = Number(String(u?.ma || "").replace(/\D/g, "")) - 1; const x = daCo[i]; const nguon = cau(u?.nguon);
+      if (!x || !TINH_TRANG_CAP_NHAT.has(u?.tinh_trang) || !nguon.length || (x.tinh_trang ?? null) === u.tinh_trang) continue;
+      // "Đã xử lý xong" chỉ dành cho sự cố dịch vụ; chuyện đời sống dùng "Đã qua".
+      if (u.tinh_trang === "Đã xử lý xong" && LOAI_LUU_Y.indexOf(x.loai) > 5) continue;
+      x.capNhat = { truoc: x.tinh_trang ?? null, luc: nguon[0].t, nguon }; x.tinh_trang = u.tinh_trang; soCapNhat++;
+    }
+    st = { ver: 1, quetDenUtc: moi.at(-1).utc, ds: [...st.ds, ...them], usd: (st.usd ?? 0) + usd, luc: new Date().toISOString() };
+    writeFileSync(fileLuuY(convId), JSON.stringify(st));
+    if (kho && soCapNhat) writeFileSync(file(convId), JSON.stringify(kho)); // mục cũ (trong kho) được cập nhật tại chỗ
+    log(`quét CẦN LƯU Ý ${moi.length} tin mới: +${them.length} mục, cập nhật ${soCapNhat}${soHoiLai ? `, hỏi lại vì ${soHoiLai} tin nghi vấn` : ""}, $${usd.toFixed(5)}`);
+    return { ds: st.ds, kho };
+  } catch (e) {
+    log(`chưa quét được CẦN LƯU Ý: ${String(e.message || e).slice(0, 160)}`);
+    return { ds: st.ds, kho, loi: "Chưa quét được các tin gần đây để tìm điều cần lưu ý (lỗi tạm thời). Bấm ↻ để thử lại." };
+  }
 }

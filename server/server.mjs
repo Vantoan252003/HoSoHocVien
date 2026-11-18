@@ -8,7 +8,7 @@ import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
-import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN } from "./lich-su-cu.mjs";
+import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -96,7 +96,12 @@ async function theBoiCanh(convId, force) {
   // 19/11: bảo đảm phần chat cũ hơn khung chi tiết đã được tóm (một lần, lưu lại); báo phạm vi đọc thật.
   const ls = await capNhatLichSuCu(convId, list, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) });
   log(`đang tóm tắt ${maskId(convId)} (${ls.toiDa}/${list.length} tin chi tiết${ls.kho ? `, + tóm ${ls.kho.soTinCu} tin cũ` : ""})…`);
-  const r = await goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: ls.kho, ghiChu: meta.ghiChu }), { maxTokens: 3500 });
+  const luCu = docLuuY(convId);
+  const khoBoiCanh = ls.kho || luCu ? { ...(ls.kho ?? {}), suCo: [...(ls.kho?.suCo ?? []), ...(luCu?.ds ?? [])] } : null;
+  const [r, lu] = await Promise.all([
+    goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: khoBoiCanh, ghiChu: meta.ghiChu }), { maxTokens: 3500 }),
+    quetLuuY(convId, list, ls.kho, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) }),
+  ]);
   const card = docJSON(r.text);
   // Xưng hô: dùng kết quả đếm của code, ghi đè đoán của AI (AI từng gọi sai "chị" khi thầy gọi "em").
   const xh = xungHo(list, meta.gender);
@@ -118,10 +123,13 @@ async function theBoiCanh(convId, force) {
   // v0.4 (DL-021): danh sách việc theo 7 nhóm chính thức + áp luật đã khóa trong Quy cách V1.0.
   xuLyPhien(card);
   // 19/11 (bản 2): AI không còn trả can_luu_y riêng; bước Viết nháp lấy chuyện đời sống/tin vui gần nhất từ danh sách CẦN LƯU Ý.
-  card.can_luu_y = canLuuYChoViet([...(card.su_co || []), ...(ls.kho?.suCo || [])]);
-  const suCoCu = ls.kho?.suCo ?? [];
+  // Danh sách CẦN LƯU Ý = phần chat cũ (đã tóm) + các tin gần (đã quét riêng). card.su_co không còn.
+  delete card.su_co;
+  const suCoCu = [...(lu.kho?.suCo ?? []), ...lu.ds];
+  card.can_luu_y = canLuuYChoViet(suCoCu);
+  if (lu.loi) ls.phamVi.loiLuuY = lu.loi;
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
-    phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, [...suCoCu, ...(card.su_co || [])]),
+    phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, suCoCu),
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
     tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,
     ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
@@ -136,7 +144,9 @@ async function hoi(convId, cauHoi) {
   const kho0 = docKho(convId);
   const kho = kho0 && (coDu || kho0.denUtc >= list[0].utc) ? kho0 : null;
   const toiDa = khungChiTiet(list, kho, coDu);
-  const r = await goiAI("hoiNhanh", promptHoi(list, meta.gender, cauHoi, { toiDa, kho, ghiChu: meta.ghiChu }), { maxTokens: 800 });
+  const lu = docLuuY(convId);
+  const khoHoi = kho || lu ? { ...(kho ?? {}), suCo: [...(kho?.suCo ?? []), ...(lu?.ds ?? [])], tomLuoc: kho?.tomLuoc ?? [] } : null;
+  const r = await goiAI("hoiNhanh", promptHoi(list, meta.gender, cauHoi, { toiDa, kho: khoHoi, ghiChu: meta.ghiChu }), { maxTokens: 800 });
   const j = docJSON(r.text);
   log(`hỏi nhanh ${maskId(convId)}: $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
   // v0.2 + 19/11: code tự ghi phạm vi THẬT đã đọc, để "không thấy" không bị hiểu thành "không có".
