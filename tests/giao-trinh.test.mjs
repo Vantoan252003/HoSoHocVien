@@ -49,10 +49,11 @@ test("Có số trang hoặc số bài học trong chat ⇒ phân biệt được
   assert.equal(tra("Sonatina chương II").ketQua[0].ma, "n7-71");
 });
 
-test("Ghép nhiều bài bằng ' + ' ⇒ mỗi bài một dòng, tối đa 2", () => {
-  const r = tra("CON CHIM RI + BT LUYỆN QUÃNG 6 + BT LUYỆN NGÓN 8 QUÃNG");
-  assert.equal(r.ketQua.length, 2);
-  assert.deepEqual(r.ketQua.map((k) => k.ma), ["n7-08", "n7-09"]);
+test("Ghép nhiều bài bằng ' + ' ⇒ mỗi bài một kết quả, tối đa 3, kèm số bài học để giao diện gộp", () => {
+  const r = tra("CON CHIM RI + BT LUYỆN QUÃNG 6 + BT LUYỆN NGÓN 8 QUÃNG + YOU RAISE ME UP");
+  assert.deepEqual(r.ketQua.map((k) => k.ma), ["n7-08", "n7-09", "n7-10"]);
+  assert.deepEqual(r.ketQua.map((k) => k.baiHoc), [6, 6, 6]);
+  assert.deepEqual(r.ketQua[0].trang, [8, 8]);
 });
 
 test("Hai bài tập luyện quãng 8 khác nhau không lẫn", () => {

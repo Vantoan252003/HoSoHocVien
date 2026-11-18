@@ -69,7 +69,9 @@ function locGoiY(muc, gy) {
   return ds;
 }
 
-const ketQuaRo = (m, tuThay = false) => ({ trangThai: "ro", ma: m.ma, ten: m.ten, viTri: m.viTri, chiTiet: m.chiTiet, tuThay });
+// Các trường rời (baiHoc, grade, chuong, loai, trang) để giao diện tự ghép tiêu đề "BÀI HỌC N: TÊN (Trang x)" + thẻ Grade/Chương.
+const ketQuaRo = (m, tuThay = false) => ({ trangThai: "ro", ma: m.ma, ten: m.ten, viTri: m.viTri, chiTiet: m.chiTiet, tuThay,
+  baiHoc: m.bai_hoc ?? null, grade: m.grade, chuong: m.chuong, loai: m.loai, trang: m.trang });
 
 /**
  * Tra vị trí cho bài đang tập.
@@ -99,7 +101,7 @@ export function traViTri(ban, bai, trang, chon) {
         const con = dm.muc.filter((m) => m.bai_hoc === so && m.trang);
         const tu = Math.min(...con.map((m) => m.trang[0])), den = Math.max(...con.map((m) => m.trang[1]));
         const grade = dm.chuong[bh.chuong].grade;
-        base.ketQua.push({ trangThai: "bai_hoc", soBaiHoc: so, ten: `Bài học ${so}: ${bh.ten}`, viTri: [`Grade ${grade}`, `Chương ${bh.chuong}`, `Bài học ${so}`, con.length ? (tu === den ? `Tr.${tu}` : `Tr.${tu}–${den}`) : null].filter(Boolean).join(" · "),
+        base.ketQua.push({ trangThai: "bai_hoc", soBaiHoc: so, baiHoc: so, tenBaiHoc: bh.ten, grade, chuong: bh.chuong, loai: "bai_hoc", trang: con.length ? [tu, den] : null, ten: `Bài học ${so}: ${bh.ten}`, viTri: [`Grade ${grade}`, `Chương ${bh.chuong}`, `Bài học ${so}`, con.length ? (tu === den ? `Tr.${tu}` : `Tr.${tu}–${den}`) : null].filter(Boolean).join(" · "),
           chiTiet: `${dm.ten_ban} · chat chỉ ghi số bài học, chưa rõ bài tập nào${bh.ghi_chu ? " · " + bh.ghi_chu : ""}` });
       }
       continue;
@@ -111,11 +113,11 @@ export function traViTri(ban, bai, trang, chon) {
       else base.ketQua.push({ trangThai: "nhieu", ten: p.split(/[:(,–]/)[0].trim().slice(0, 60), lua: ds.map((m) => ({ ma: m.ma, ten: m.ten, viTri: m.viTri })) });
     }
   }
-  // Đã có bài tập cụ thể thuộc bài học N ⇒ bỏ dòng "cả bài học N" (thừa). Cùng một mục ⇒ hiện một lần. Tối đa 2 dòng.
+  // Đã có bài tập cụ thể thuộc bài học N ⇒ bỏ dòng "cả bài học N" (thừa). Cùng một mục ⇒ hiện một lần. Tối đa 3 bài.
   const coBH = new Set(base.ketQua.filter((k) => k.ma).map((k) => dm.theoMa.get(k.ma)?.bai_hoc));
   base.ketQua = base.ketQua.filter((k) => !(k.trangThai === "bai_hoc" && coBH.has(k.soBaiHoc)));
   const thay = new Set();
-  base.ketQua = base.ketQua.filter((k) => { const key = k.ma || k.ten; if (thay.has(key)) return false; thay.add(key); return true; }).slice(0, 2);
+  base.ketQua = base.ketQua.filter((k) => { const key = k.ma || k.ten; if (thay.has(key)) return false; thay.add(key); return true; }).slice(0, 3);
   return base;
 }
 

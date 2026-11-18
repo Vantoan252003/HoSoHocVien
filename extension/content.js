@@ -49,7 +49,8 @@
   .b-red{background:#FCEBEB;color:#791F1F} .b-red .lb{color:#A32D2D}
   .b-amber{background:#FAEEDA;color:#633806} .b-amber .lb,.b-amber .sb{color:#854F0B}
   .ttl{font-size:15px;font-weight:600;line-height:1.3}
-  .vt{display:flex;align-items:center;gap:2px;font-size:12px;margin-top:2px;color:#185FA5}
+  .vt{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;margin-top:4px;color:#185FA5}
+  .tag{display:inline-block;font-size:11px;line-height:18px;padding:0 8px;border-radius:999px;border:1px solid #9cc3ea;background:#fff;color:#185FA5;white-space:nowrap}
   .vt .ic{min-height:20px;padding:0 5px;color:#185FA5;margin-left:auto}
   .vt-mo{color:#7a828c} .vt-me{color:#7a828c;font-size:11px}
   .vt-ed select{height:28px;font-size:12px}
@@ -189,24 +190,42 @@
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
   let dsGiaoTrinh = null;
-  function viTriHtml(s) {
+  // P1 (19/11): tiêu đề ĐANG TẬP ghép từ danh mục theo mẫu quản lý duyệt: "BÀI HỌC 11: BT LUYỆN QUÃNG 8 (Trang 27)",
+  // dưới là thẻ (Grade 1) (Chương 2). Không dùng dấu "+": nhiều bài cùng bài học thì nối bằng dấu phẩy, khác bài học thì mỗi bài học một dòng.
+  // Chưa tra được ⇒ giữ tên bài AI đọc từ chat + ghi "chưa xác định". Chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
+  const trangHien = (t) => (t ? ` (Trang ${t[0] === t[1] ? t[0] : t[0] + "–" + t[1]})` : "");
+  function dangTapHtml(s, tenBai, sub) {
     const v = s.data?.viTri;
-    if (!v) return "";
     const nut = `<button type="button" class="ic vt-ed" id="vtEdit" title="Sửa vị trí giáo trình" aria-label="Sửa vị trí giáo trình">✎</button>`;
-    let dong;
-    if (v.ngoai) dong = [`<span>Ngoài giáo trình ${esc(v.tenBan.replace(/ tái bản.*/, ""))} <span class="vt-me">· thầy chọn</span></span>`];
-    else if (!v.ketQua.length) dong = [`<span class="vt-mo">Vị trí giáo trình: chưa xác định</span>`];
-    else dong = v.ketQua.map((k) => k.trangThai === "nhieu"
-      ? `<span title="${esc(k.lua.map((x) => x.viTri + " · " + x.ten).join("\n"))}">${v.ketQua.length > 1 ? esc(k.ten) + ": " : ""}${k.lua.length} vị trí có thể · bấm ✎ chọn</span>`
-      : `<span title="${esc((v.ketQua.length > 1 || k.trangThai === "bai_hoc" ? k.ten + "\n" : "") + k.chiTiet)}">${esc(k.viTri)}${k.tuThay ? ` <span class="vt-me">· thầy chọn</span>` : ""}</span>`);
-    let html = dong.map((d, i) => `<div class="vt">${d}${i === 0 ? nut : ""}</div>`).join("");
+    const kq = v && !v.ngoai ? v.ketQua : [];
+    const ro = kq.filter((k) => k.trangThai === "ro" || k.trangThai === "bai_hoc");
+    const nhieu = kq.filter((k) => k.trangThai === "nhieu");
+    let html;
+    if (ro.length) {
+      const nhom = new Map();
+      for (const k of ro) { const key = k.baiHoc ?? "_" + (k.ma || k.ten); if (!nhom.has(key)) nhom.set(key, []); nhom.get(key).push(k); }
+      html = [...nhom.values()].map((g) => {
+        const ten = g.map((k) => (k.trangThai === "bai_hoc" ? k.tenBaiHoc : k.ten).toUpperCase() + trangHien(k.trang)).join(", ");
+        return `<div class="ttl" title="${esc(g.map((k) => k.chiTiet).join("\n"))}">${g[0].baiHoc ? `BÀI HỌC ${g[0].baiHoc}: ` : ""}${esc(ten)}</div>`;
+      }).join("");
+    } else html = tenBai ? `<div class="ttl">${esc(tenBai)}</div>` : `<span class="sb">Chat không ghi rõ tên bài</span>`;
+    if (sub) html += `<div class="sb">${esc(sub)}</div>`;
+    if (!v) return html;
+    const the = [...new Set(ro.flatMap((k) => [k.grade ? `Grade ${k.grade}` : null,
+      k.chuong ? `Chương ${k.chuong}` : k.loai === "tong_hop" ? "Luyện tập tổng hợp" : k.loai === "de_thi" ? "Đề thi" : null]).filter(Boolean))];
+    const phan = the.map((t) => `<span class="tag">${esc(t)}</span>`);
+    if (ro.some((k) => k.tuThay) || v.ngoai) phan.push(`<span class="vt-me">thầy chọn</span>`);
+    if (v.ngoai) phan.unshift(`<span>Ngoài giáo trình ${esc(v.tenBan.replace(/ tái bản.*/, ""))}</span>`);
+    for (const k of nhieu) phan.push(`<span title="${esc(k.lua.map((x) => x.viTri + " · " + x.ten).join("\n"))}">${ro.length || nhieu.length > 1 ? esc(k.ten) + ": " : ""}${k.lua.length} vị trí có thể · bấm ✎ chọn</span>`);
+    if (!ro.length && !nhieu.length && !v.ngoai) phan.push(`<span class="vt-mo">Vị trí giáo trình: chưa xác định</span>`);
+    html += `<div class="vt">${phan.join("")}${nut}</div>`;
     if (s.vtOpen) {
-      const goiY = v.ketQua.flatMap((k) => (k.trangThai === "nhieu" ? k.lua : []));
-      const nhom = dsGiaoTrinh?.nhom || [];
+      const goiY = nhieu.flatMap((k) => k.lua);
+      const nhomDs = dsGiaoTrinh?.nhom || [];
       html += `<div class="vt-ed" style="margin-top:4px"><select id="vtSel" aria-label="Chọn bài trong giáo trình">
         <option value="">${dsGiaoTrinh ? `Chọn bài trong ${esc(dsGiaoTrinh.tenBan)}…` : "Đang tải danh mục…"}</option>
         ${goiY.length ? `<optgroup label="Gợi ý từ tên bài">${goiY.map((x) => `<option value="${esc(x.ma)}">${esc(x.viTri)} · ${esc(x.ten)}</option>`).join("")}</optgroup>` : ""}
-        ${nhom.map((g) => `<optgroup label="${esc(g.nhan)}">${g.muc.map((x) => `<option value="${esc(x.ma)}">${esc(x.nhan)}</option>`).join("")}</optgroup>`).join("")}
+        ${nhomDs.map((g) => `<optgroup label="${esc(g.nhan)}">${g.muc.map((x) => `<option value="${esc(x.ma)}">${esc(x.nhan)}</option>`).join("")}</optgroup>`).join("")}
         <optgroup label="Khác"><option value="ngoai">Không thuộc giáo trình này</option>${v.tuThay ? `<option value="bo">Bỏ lựa chọn của thầy (để Trợ lý tự nhận)</option>` : ""}</optgroup>
       </select>${s.vtLoi ? `<div class="err">${esc(s.vtLoi)}</div>` : ""}</div>`;
     }
@@ -247,13 +266,12 @@
       if (viec.length) body += `<div class="who" data-k="pm" title="Bấm để xem câu gốc">Cần làm: ${viec.map((x) => `<b>${esc(TEN_VIEC[x.luong] || TEN_VIEC[x.nhom] || x.nhom)}</b>${x.tom_tat ? ` <span class="sub">(${esc(x.tom_tat)})</span>` : ""}`).join(" · ")}
         ${(c.phien_moi.ghi_chu_luat || []).length ? `<div class="sub" style="margin-top:2px" title="${esc(c.phien_moi.ghi_chu_luat.join("\n"))}">Đã áp luật Quy cách: ${esc(c.phien_moi.ghi_chu_luat.map((s) => s.split(":")[0]).join(", "))}</div>` : ""}${q("pm", viec.flatMap((x) => x.nguon || []))}</div>`;
       if (cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
-      if (dt.bai) {
-        // P1: số trang do AI đọc từ chat không còn hiện ở đây; vị trí giáo trình lấy từ danh mục (dòng viTriHtml).
-        const sub = String(dt.bai).split(/:\s*/).slice(1).join(": ");
+      {
+        const sub = dt.bai ? String(dt.bai).split(/:\s*/).slice(1).join(": ") : "";
         const lau = Number(dt.so_ngay) >= 21 || Number(dt.so_phien) >= 4;
-        body += `<div class="blk b-blue" data-k="dt"><div class="lb">ĐANG TẬP</div><div class="ttl">${esc(tenBai)}</div>${sub ? `<div class="sb">${esc(sub)}</div>` : ""}${viTriHtml(s)}
-          ${dt.bat_dau ? `<div style="margin-top:5px"><span class="pill ${lau ? "p-amber" : "p-blue"}" style="margin-left:0">${esc(dt.so_ngay)} ngày · ${esc(dt.so_phien)} lần sửa</span> <span class="sb">từ ${esc(dt.bat_dau)}</span></div>` : ""}${yeu(dt)}${q("dt", dt.nguon)}</div>`;
-      } else body += `<div class="blk b-blue" data-k="dt"><div class="lb">ĐANG TẬP</div><span class="sb">Chat không ghi rõ tên bài</span>${viTriHtml(s)}${q("dt", dt.nguon)}</div>`;
+        body += `<div class="blk b-blue" data-k="dt"><div class="lb">ĐANG TẬP</div>${dangTapHtml(s, tenBai, sub)}
+          ${dt.bai && dt.bat_dau ? `<div style="margin-top:5px"><span class="pill ${lau ? "p-amber" : "p-blue"}" style="margin-left:0">${esc(dt.so_ngay)} ngày · ${esc(dt.so_phien)} lần sửa</span> <span class="sb">từ ${esc(dt.bat_dau)}</span></div>` : ""}${yeu(dt)}${q("dt", dt.nguon)}</div>`;
+      }
       body += lt ? `<div class="blk b-gray" data-k="lt"><div class="lb">LẦN TRƯỚC${lt.ngay ? " · " + esc(lt.ngay) : ""}</div>${esc(lt.giao)}${lt.khen ? `<div class="khen">Khen: ${esc(lt.khen)}</div>` : ""}${yeu(lt)}${q("lt", lt.nguon)}</div>`
         : `<div class="blk b-gray" style="cursor:default"><div class="lb">LẦN TRƯỚC</div><span class="sub">Chưa có lần sửa trước</span></div>`;
       if ((c.loi_cu || []).length) body += `<div class="blk b-red" data-k="lc"><div class="lb">LỖI CŨ</div>${c.loi_cu.map((e) => `<div>${esc(e.ten)}<span class="pill ${/xác nhận hết/.test(e.trang_thai || "") ? "p-green" : "p-red"}">${esc(e.trang_thai)}</span>${yeu(e)}</div>`).join("")}${q("lc", c.loi_cu.flatMap((e) => e.nguon || []))}</div>`;
