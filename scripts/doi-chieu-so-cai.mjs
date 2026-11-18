@@ -96,6 +96,8 @@ if (DUYET) {
     if (tu && tk && tu !== tk) console.warn(`CẢNH BÁO: ${g} — bảng đã duyệt ghép ${tk}, bằng chứng hôm nay chỉ ra ${tu}`);
     ghep[g] = { ...ghep[g], taiKhoan: tk, cach: tk ? "quản lý duyệt" : "chưa có trong bảng duyệt", tuSuy: tu ?? null };
   }
+  // GV đã duyệt nhưng không có dòng nào trong sổ cái ngày này: vẫn nhận diện là GV (để chiều ngược bắt được việc chưa report).
+  for (const [g, tk] of Object.entries(DUYET)) if (!ghep[g]) ghep[g] = { taiKhoan: tk, cach: "quản lý duyệt", khongCoTrongSoCai: true };
   tkVeGV.clear(); for (const [g, v] of Object.entries(ghep)) if (v.taiKhoan) tkVeGV.set(v.taiKhoan, g);
 }
 const gvCua = (tk) => (tk === KR ? KR : tkVeGV.get(tk) ?? `ngoài sổ: ${tk}`);

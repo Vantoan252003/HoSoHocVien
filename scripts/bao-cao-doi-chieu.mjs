@@ -31,7 +31,7 @@ for (const c of pk.hoiThoai) for (const m of c.msgs) {
 const gioTxt = (h) => (h >= 24 ? `${String(h - 24).padStart(2, "0")}h đêm sau` : h < 0 ? `${String(h + 24).padStart(2, "0")}h (khuya hôm trước)` : `${String(h).padStart(2, "0")}h`);
 const khoang = (arr) => { const a = [...arr].sort((x, y) => x - y), r = []; for (const h of a) { const last = r[r.length - 1]; if (last && last[1] === h - 1) last[1] = h; else r.push([h, h]); } return r.map(([x, y]) => `${String(x % 24).padStart(2, "0")}–${String((y + 1) % 24).padStart(2, "0")}`).join(", ") || "không đăng ký"; };
 const daDuyet = Object.values(j.ghep).some((v) => v.cach === "quản lý duyệt");
-const gvSo = new Set(Object.keys(j.ghep));
+const gvSo = new Set(Object.keys(j.ghep)); const nGV = gvSo.size;
 const nguoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca !== "Khuya hôm trước");
 const nguocKhuyaTruoc = j.khongCo.filter((v) => gvSo.has(v.nguoi) && v.ca === "Khuya hôm trước");
 const ngoaiSo = j.khongCo.filter((v) => String(v.nguoi).startsWith("ngoài sổ"));
@@ -69,9 +69,11 @@ const md = `# Đối chiếu hồi cứu ngày ${NGAY} — Giai đoạn A (khôn
 
 ## 2. Ghép tên GV ↔ tài khoản Pancake ${daDuyet ? "(QUẢN LÝ ĐÃ DUYỆT)" : "(ĐỀ XUẤT — CẦN QUẢN LÝ DUYỆT)"}
 
-${bang([["GV sổ cái", "Tài khoản Pancake", "Căn cứ"], ["---", "---", "---"], ...Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan || "(chưa ghép)", v.cach === "bằng chứng" ? `${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? "" : " — **tên khác, cần xác nhận**"}` : v.cach === "quản lý duyệt" ? `quản lý duyệt${v.tuSuy && v.tuSuy !== v.taiKhoan ? ` — **bằng chứng hôm nay chỉ ra ${v.tuSuy}**` : ""}` : v.cach || "-"])])}
+${bang([["GV sổ cái", "Tài khoản Pancake", "Căn cứ"], ["---", "---", "---"], ...Object.entries(j.ghep).map(([g, v]) => [g, v.taiKhoan || "(chưa ghép)", v.cach === "bằng chứng" ? `${v.soDongBangChung}/${v.tongDongKhop} dòng khớp chắc${v.trungTen ? "" : " — **tên khác, cần xác nhận**"}` : v.cach === "quản lý duyệt" ? `quản lý duyệt${v.khongCoTrongSoCai ? " — **không có dòng nào trong sổ cái ngày này**" : ""}${v.tuSuy && v.tuSuy !== v.taiKhoan ? ` — **bằng chứng hôm nay chỉ ra ${v.tuSuy}**` : ""}` : v.cach || "-"])])}
 
-## 2b. Lịch đăng ký ca ${NGAY} (CHÉP TỪ ẢNH CHỤP — QUẢN LÝ SOÁT GIÚP)
+## 2b. Lịch đăng ký ca ${NGAY}
+
+${LICH ? `Nguồn: ${LICH.nguon}` : ""}
 
 ${LICH ? bang([["GV", "Giờ đăng ký", "Giờ thực có tin nhắn (số tin)"], ["---", "---", "---"], ...Object.keys(j.ghep).map((g) => [g, khoang(LICH.gio[g] || []), Object.entries(tinTheoGio[g] || {}).sort((a, b) => a[0] - b[0]).map(([h, n]) => `${gioTxt(+h)}: ${n}`).join(" · ")])]) + `\n\nGV phụ trách Check trình độ theo giờ: ${Object.entries(LICH.check).map(([h, g]) => `${h}h ${g}`).join(" · ")}` : "_Chưa có lịch._"}
 
@@ -90,9 +92,9 @@ ${bang([["GV · ca", "Sổ cái (việc / WU)", "A1 đúng GV+ca (việc / WU)",
 - **Mơ hồ / không khớp (D, ${D.length}):** câu trích quá chung hoặc khớp nhiều hội thoại.
 - **Không thấy hội thoại (E, ${E.length}):** ${dem(E, (k) => k.nhom).map(([k, n]) => `${k} ${n}`).join(", ")}. Có thể do Page nhỏ (chưa có token), tên học viên đã đổi, hoặc việc ở ngoài tin nhắn.
 
-## 5. Chiều ngược: hoạt động của 8 GV mà sổ cái không ghi
+## 5. Chiều ngược: hoạt động của ${nGV} GV mà sổ cái không ghi
 
-- ${nguoc.length} cụm hoạt động (hội thoại × GV × ca) của 8 GV trong ngày làm việc không có dòng sổ cái nào; ${nguoc.filter((v) => v.coClipHV).length} cụm có clip học viên trong hội thoại. Số tin mỗi cụm: ${dem(nguoc, (v) => (v.soTin >= 3 ? "≥3 tin" : v.soTin + " tin")).map(([k, n]) => `${k}: ${n}`).join(", ")}.
+- ${nguoc.length} cụm hoạt động (hội thoại × GV × ca) của ${nGV} GV trong ngày làm việc không có dòng sổ cái nào; ${nguoc.filter((v) => v.coClipHV).length} cụm có clip học viên trong hội thoại. Số tin mỗi cụm: ${dem(nguoc, (v) => (v.soTin >= 3 ? "≥3 tin" : v.soTin + " tin")).map(([k, n]) => `${k}: ${n}`).join(", ")}.
 - Trong giờ GV đăng ký: ${nguoc.filter((v) => v.trongGioDK).length}; ngoài giờ đăng ký: ${nguoc.filter((v) => v.trongGioDK === false).length}.
 - Theo GV × ca: ${dem(nguoc, (v) => `${v.nguoi} ${v.ca}`).map(([k, n]) => `${k} ${n}`).join("; ")}.
 - Không tính ${nguocKhuyaTruoc.length} cụm "Khuya hôm trước" (00–03 giờ ngày ${NGAY}, thuộc sổ cái ngày hôm trước).
@@ -104,7 +106,7 @@ ${(() => { const sb = t.sbDemPhien; return `- ${sb.hoiThoai} hội thoại có d
 - Code tách phiên: một lượt học viên gửi clip rồi thầy trả lời = 1 phiên; chỉ đếm phiên có tin thầy trong ngày vận hành.${t.luiGio ? ` Có ${t.luiGio} giờ tin trước làm bối cảnh.` : " **Chưa có tin hôm trước** ⇒ phiên mà clip gửi từ hôm trước sẽ bị đếm thiếu."}
 - Lệch số phiên **chưa chắc là sổ cái sai**: luật SB-01..05 (gộp/tách phiên) chưa được mã hoá đầy đủ trong code.`; })()}
 
-## 6. Tài khoản gửi tin không thuộc 8 GV trong sổ cái
+## 6. Tài khoản gửi tin không thuộc ${nGV} GV
 
 ${dem(ngoaiSo, (v) => tenTK(v.nguoi)).map(([k, n]) => `- ${k} — **${VT[k] || "chưa rõ vai trò"}**: ${n} cụm`).join("\n")}
 
