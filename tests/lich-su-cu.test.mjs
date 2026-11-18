@@ -56,7 +56,7 @@ test("Đã có bản tóm phần cũ ⇒ khung chi tiết nối liền ngay sau 
   const list = tao(240);
   const kho = { denUtc: list[39].utc }; // đã tóm tới tin thứ 40 ⇒ còn 200 tin chưa tóm
   assert.equal(khungChiTiet(list, kho, false), 200);
-  const kho2 = { denUtc: list[139].utc }; // còn 100 tin ⇒ vẫn xem tối thiểu 160
+  const kho2 = { denUtc: list[179].utc }; // còn 60 tin ⇒ vẫn xem tối thiểu KHUNG_MIN (80)
   assert.equal(khungChiTiet(list, kho2, false), KHUNG_MIN);
 });
 

@@ -9,7 +9,7 @@ import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
-import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY } from "./lich-su-cu.mjs";
+import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -85,13 +85,41 @@ function chonViTri(convId, ma) {
   return ganViTri(saved, convId).viTri;
 }
 
+// Ghép danh sách CẦN LƯU Ý: chỉ bỏ trùng GIỮA hai nguồn (mục quét gần trùng ngày + loại với mục đã tóm ở vùng giáp ranh).
+// KHÔNG gộp các mục trong cùng một nguồn: cùng ngày có thể có hai vụ khác nhau (Casey 04/08: một vụ "vừa", một vụ "cao").
+function ghepLuuY(muCu, muGan) {
+  const daCo = new Set(muCu.map((x) => x.ngay + "|" + x.loai));
+  return [...muCu, ...muGan.filter((x) => !daCo.has(x.ngay + "|" + x.loai))];
+}
+// Thẻ dùng lại từ bộ nhớ: ghép lại danh sách từ kho đã lưu (không gọi AI), để danh sách luôn mới nhất
+// (kể cả trạng thái được cập nhật, và sửa các thẻ lưu lúc còn lỗi gộp nhầm).
+function lamMoiLuuY(saved, convId) {
+  if (!saved.phamVi) return saved; // thẻ đời cũ, chưa có khối CẦN LƯU Ý
+  const suCoCu = ghepLuuY(docKho(convId)?.suCo ?? [], docLuuY(convId)?.ds ?? []);
+  return suCoCu.length || !saved.suCoCu?.length ? { ...saved, suCoCu } : saved;
+}
+
+// 19/11 (giảm chi phí): tin mới kể từ thẻ đã lưu có "đáng kể" không. Đáng kể = học viên gửi clip/ảnh, nhắn dài (> 40 ký tự),
+// hoặc câu có dấu hiệu cần lưu ý (code dò: tạm dừng, sức khoẻ, tin vui, phàn nàn…). Tin của thầy và "dạ/ok/cảm ơn" thì không.
+// Trả null khi không xác định được (mất dấu tin cũ hoặc quá 30 tin mới) ⇒ làm lại thẻ như cũ cho chắc.
+function tinMoiSau(latestId, liec) {
+  const i = liec.idsMoiTruoc.indexOf(latestId);
+  if (i <= 0) return null;
+  const moi = liec.tinMoi.slice(0, i);
+  const dangKe = moi.some((m) => m.vai === "hv" && (m.clip || m.anh || m.text.length > 40 || cauNghiVan(m)));
+  return { so: moi.length, dangKe };
+}
+
 async function theBoiCanh(convId, force) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
   // v0.2: luôn "liếc" tin mới nhất trên Pancake (1 lượt gọi). Không có tin mới ⇒ dùng thẻ đã lưu, không gọi AI.
   if (!force && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
-    const { newestId } = await liecTinMoi(convId);
-    if (newestId && saved.latestId === newestId) return ganViTri({ ...saved, card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
+    const liec = await liecTinMoi(convId);
+    if (liec.newestId && saved.latestId === liec.newestId) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
+    // 19/11 (giảm chi phí): có tin mới nhưng toàn tin vặt ("dạ", "ok", tin của thầy) ⇒ giữ thẻ, không gọi AI.
+    const tm = tinMoiSau(saved.latestId, liec);
+    if (tm && !tm.dangKe) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, tinMoiNhe: tm.so, kiemLuc: new Date().toISOString() }, convId);
   }
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
@@ -128,8 +156,9 @@ async function theBoiCanh(convId, force) {
   // 19/11 (bản 2): AI không còn trả can_luu_y riêng; bước Viết nháp lấy chuyện đời sống/tin vui gần nhất từ danh sách CẦN LƯU Ý.
   // Danh sách CẦN LƯU Ý = phần chat cũ (đã tóm) + các tin gần (đã quét riêng). card.su_co không còn.
   delete card.su_co;
-  const daThay = new Set();
-  const suCoCu = [...(docKho(convId)?.suCo ?? lu.kho?.suCo ?? []), ...lu.ds].filter((x) => { const k = x.ngay + "|" + x.loai; if (daThay.has(k)) return false; daThay.add(k); return true; });
+  // Chỉ bỏ trùng GIỮA hai nguồn (mục quét gần trùng ngày + loại với mục đã tóm ở vùng giáp ranh).
+  // KHÔNG gộp các mục trong cùng một nguồn: cùng ngày có thể có hai vụ khác nhau (Casey 04/08: một vụ "vừa", một vụ "cao").
+  const suCoCu = ghepLuuY(docKho(convId)?.suCo ?? lu.kho?.suCo ?? [], lu.ds);
   card.can_luu_y = canLuuYChoViet(suCoCu);
   if (lu.loi) ls.phamVi.loiLuuY = lu.loi;
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
@@ -177,10 +206,11 @@ async function viet(convId, form) {
   const saved = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
   // v0.2: trước khi viết, liếc Pancake. Học viên nhắn thêm sau khi tóm tắt ⇒ KHÔNG viết từ dữ liệu cũ, báo để cập nhật.
   if (saved) {
-    const { newestId, idsMoiTruoc } = await liecTinMoi(convId);
-    if (newestId && newestId !== saved.latestId) {
-      const i = idsMoiTruoc.indexOf(saved.latestId);
-      return { canCapNhat: true, soTinMoi: i >= 0 ? i : "nhiều" };
+    const liec = await liecTinMoi(convId);
+    if (liec.newestId && liec.newestId !== saved.latestId) {
+      // 19/11: chỉ bắt cập nhật khi tin mới có nội dung đáng kể; "dạ", "ok" thì viết luôn.
+      const tm = tinMoiSau(saved.latestId, liec);
+      if (!tm || tm.dangKe) return { canCapNhat: true, soTinMoi: tm ? tm.so : "nhiều" };
     }
   }
   const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat), { maxTokens: 2500 });

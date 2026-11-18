@@ -243,7 +243,7 @@ export function promptThe(list, gioiTinh, ctx = {}) {
 }
 
 function promptTheGoc(list, gioiTinh, phienText, { toiDa = 160, kho = null, ghiChu = [] } = {}) {
-  return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Đọc lịch sử chat dưới đây giữa học viên (HV) và giáo viên (GV, xưng "thầy"). Hôm nay là ${HOM_NAY()}.
+  return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Đọc lịch sử chat dưới đây giữa học viên (HV) và giáo viên (GV, xưng "thầy"). Ngày hôm nay và giới tính theo hồ sơ nằm ở mục DỮ LIỆU HỘI THOẠI NÀY.
 Trả về DUY NHẤT một JSON theo đúng mẫu:
 {"xung_ho":{"cap":"chị – thầy","tep":"Nữ trẻ|Nam trẻ|Nữ già|Nam già|Trẻ em/Phụ huynh|Chưa rõ","can_cu":"...","nguon":["m1"]},
 "dang_tap":{"bai":"tên bài hoặc null","trang":"tr.xx NLCB hoặc null nếu chat không nói","bat_dau":"dd/mm hoặc null","so_ngay":0,"so_phien":0,"nguon":["m1"]},
@@ -253,7 +253,7 @@ Trả về DUY NHẤT một JSON theo đúng mẫu:
 "phien_moi":{"viec":[{"nhom":"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA","luong":"GIAI_DAP|XU_LY_VAN_DE|null","dau_hieu":"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null","tom_tat":"một dòng: HV cần gì","nguon":["m1"]}],"ly_do":"..."}}
 Quy tắc bắt buộc:
 - Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
-- Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ: ${gioiTinh || "không có"}; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
+- Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ ở mục DỮ LIỆU HỘI THOẠI NÀY; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
 - QUAN TRỌNG VỀ THỜI GIAN: học viên đi qua nhiều bài theo thời gian. Chỉ những gì thuộc BÀI ĐANG TẬP mới là "hiện tại". Bài GV đã cho qua / HV đã xong là CHUYỆN CŨ, không đưa vào lỗi cũ.
 - dang_tap, lan_truoc, loi_cu: dựa CHỦ YẾU vào mục "CÁC BUỔI SỬA GẦN NHẤT" bên dưới (đã tách sẵn).
   · dang_tap.bai = (các) bài/bài tập HV đang tập theo PHIÊN GẦN NHẤT; nhiều mục thì ghép bằng " + ". Phải ghi TÊN BÀI THẬT (vd "JE COMMENCE (tr.1): 10 ô cuối"). Nếu phiên gần nhất chỉ nói chung chung ("bài mới", "bài phần 1", "10 ô cuối của bài"…) thì LẦN NGƯỢC các phiên trước và mục MANH MỐI TÊN BÀI để tìm tên bài GV giao gần nhất mà chưa cho qua. Chỉ ghi null khi cả lịch sử không có tên bài.
@@ -274,7 +274,10 @@ Quy tắc bắt buộc:
   dau_hieu: chỉ ghi khi đúng, còn lại null. LOI_DANG_SUA = câu hỏi về chính lỗi/bài đang sửa; VAN_HANH_DON_GIAN = hỏi xác nhận vận hành đơn giản (vd Chủ nhật có gửi bài được không); SAU_DONG_NHAC = liên quan chọn/gửi 6 dòng nhạc; KHAC_PHUC_TRUY_CAP = cần gửi lại link/tài liệu vì không truy cập được; NHAN_XET_DAU_VAO = hỏi về nhận xét kỹ thuật của video đầu vào.
   tom_tat: kể lại đúng điều HV nói/cần, KHÔNG gợi ý thầy nên xử lý thế nào. Bảo lưu và Tâm sự không ghép.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
-- ${PHAM_VI(list, toiDa, !!kho)}
+
+===== DỮ LIỆU HỘI THOẠI NÀY =====
+Hôm nay là ${HOM_NAY()}. Giới tính theo hồ sơ: ${gioiTinh || "không có"}.
+${PHAM_VI(list, toiDa, !!kho)}
 
 GHI CHÚ NỘI BỘ (Pancake, nhân viên viết; mã g…):
 ${ghiChuText(ghiChu) || "(không có)"}
@@ -398,7 +401,7 @@ export function promptQuetLuuY(daCo, nguCanh, moi, ghiChu = [], goiY = []) {
     const media = [m.clip && "[gửi clip video]", m.anh && "[gửi ảnh]", m.sticker && "[sticker]"].filter(Boolean).join(" ");
     return `${ma}${i + 1} | ${m.t} | ${m.vai === "gv" ? "GV (thầy)" : "HV"} | ${media}${media && m.text ? " " : ""}${m.text.replace(/\n+/g, " / ")}`;
   }).join("\n");
-  return `Bạn rà các tin nhắn MỚI giữa học viên piano online (HV) và giáo viên (GV, xưng "thầy") của Thầy Minh Piano, để giáo viên không bị bất ngờ (cả chuyện xấu lẫn tin vui lớn). Hôm nay là ${HOM_NAY()}.
+  return `Bạn rà các tin nhắn MỚI giữa học viên piano online (HV) và giáo viên (GV, xưng "thầy") của Thầy Minh Piano, để giáo viên không bị bất ngờ (cả chuyện xấu lẫn tin vui lớn).
 Trả về DUY NHẤT JSON:
 {"su_co":[${MAU_LUU_Y("n")}],
 "cap_nhat_cu":[{"ma":"k1","tinh_trang":"Đã qua|Còn ảnh hưởng|Đã xử lý xong","nguon":["n1"]}]}
@@ -406,7 +409,9 @@ Quy tắc:
 - su_co = các mục CẦN LƯU Ý MỚI xuất hiện trong phần TIN MỚI. KHÔNG ghi lại mục đã có trong DANH SÁCH ĐÃ CÓ (cùng chuyện, cùng đợt). Không có thì [].
 ${LUAT_LUU_Y("n")}
 - cap_nhat_cu: CHỈ khi TIN MỚI có câu cho thấy một mục k… đã khép lại (HV nói đã khỏe/đã ổn; sự cố dịch vụ chỉ "Đã xử lý xong" khi HV xác nhận) hoặc rõ ràng vẫn đang tiếp diễn. Bắt buộc có nguồn n…. Không chắc thì KHÔNG ghi. Không có thì [].
-- Chỉ dùng thông tin trong chat. Không đoán.${KHOI_GOI_Y(goiY)}
+- Chỉ dùng thông tin trong chat. Không đoán.
+===== DỮ LIỆU =====
+Hôm nay là ${HOM_NAY()}.${KHOI_GOI_Y(goiY)}
 ${ghiChu.length ? `GHI CHÚ NỘI BỘ (Pancake, để hiểu bối cảnh):\n${ghiChuText(ghiChu)}\n` : ""}DANH SÁCH ĐÃ CÓ (mã k…):
 ${daCo.map((x, i) => `k${i + 1} | ${x.ngay} · ${x.loai} · ${x.tom_tat}${x.tinh_trang ? ` · ${x.tinh_trang}` : ""}`).join("\n") || "(chưa có)"}
 NGỮ CẢNH (tin ngay trước phần mới, chỉ để hiểu, KHÔNG trích làm nguồn):

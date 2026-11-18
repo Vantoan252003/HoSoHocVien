@@ -369,7 +369,7 @@
     // 19/11: báo PHẠM VI THẬT đã đọc (thẻ cũ chưa có phamVi thì giữ cách báo cũ). Chưa xem hết ⇒ chữ màu cam, không để trông như "sạch".
     const pv = d.phamVi;
     const stText = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…")
-      : pv ? `${pv.daXemHet ? `Đã xem toàn bộ ${pv.tongTin} tin (từ ${pv.tuNgay})` : `Chưa xem tin trước ${pv.chiTietTu}`} · ${gio(d.luc)}`
+      : pv ? `${pv.daXemHet ? `Đã xem toàn bộ ${pv.tongTin} tin (từ ${pv.tuNgay})` : `Chưa xem tin trước ${pv.chiTietTu}`} · ${gio(d.luc)}${d.tinMoiNhe ? ` · +${d.tinMoiNhe} tin ngắn, chưa cần đọc lại` : ""}`
       : `${d.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${d.soTin} tin gần nhất`} · ${gio(d.luc)}`;
     const lechModel = d.ai?.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model);
     const st = `<div class="st" title="${esc(chiTiet + (pv ? ` · AI xem chi tiết ${pv.soChiTiet} tin từ ${pv.chiTietTu}${pv.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}` : ""))}"><span class="dot${s.loading ? " busy" : ""}"${pv && !pv.daXemHet ? ' style="background:#EF9F27"' : ""}></span><span${pv && !pv.daXemHet && !s.loading ? ' style="color:#854F0B;font-weight:600"' : ""}>${esc(stText)}</span>

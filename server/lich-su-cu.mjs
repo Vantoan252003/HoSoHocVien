@@ -14,8 +14,8 @@ const KHO_LUU_Y = join(ROOT, "data-private", "luu-y");   // kết quả lượt 
 mkdirSync(KHO, { recursive: true }); mkdirSync(KHO_LUU_Y, { recursive: true });
 
 export const DOC_GAN = 240;     // số tin đọc mỗi lần làm thẻ (như cũ)
-export const KHUNG_MIN = 160;   // AI xem chi tiết ít nhất ngần này tin gần nhất
-export const KHUNG_MAX = 220;   // vượt ngưỡng này thì tóm bớt phần cũ nhất cho gọn
+export const KHUNG_MIN = 80;    // AI xem chi tiết ít nhất ngần này tin gần nhất (19/11: 160 → 80 để giảm chi phí; phần cũ hơn đã có bản tóm + danh sách CẦN LƯU Ý)
+export const KHUNG_MAX = 140;   // vượt ngưỡng này thì tóm bớt phần cũ nhất cho gọn (phần đã quét CẦN LƯU Ý thì chỉ dời mốc, không gọi AI)
 const DOAN = 400;               // số tin mỗi lượt tóm phần cũ (19/11: tăng từ 250 sau khi nén tin)
 const DOC_HET = 5000;           // trần an toàn khi đọc toàn bộ lịch sử
 const PHIEN_BAN = 2;            // 2 (19/11): tóm cả chuyện đời sống + cột mốc/tin vui ⇒ kho bản cũ được tóm lại một lần

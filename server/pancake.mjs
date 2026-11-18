@@ -40,7 +40,14 @@ export async function liecTinMoi(convId) {
   const body = await get(url);
   const arr = (Array.isArray(body?.messages) ? body.messages : []).filter((m) => m?.id)
     .sort((a, b) => String(b.inserted_at).localeCompare(String(a.inserted_at)));
-  return { newestId: arr[0]?.id ?? null, idsMoiTruoc: arr.map((m) => m.id) };
+  // 19/11: trả kèm nội dung rút gọn (mới → cũ) để quyết định có cần làm lại thẻ không (tin "dạ", "ok" thì không).
+  const tinMoi = arr.map((m) => {
+    const f = m.from ?? {}; const isGV = !!f.uid || f.id === PAGE_ID;
+    const att = (m.attachments ?? []).map((a) => a?.type).filter(Boolean);
+    const text = stripHtml(m.original_message ?? m.message).slice(0, 600);
+    return { id: m.id, t: vnTime(m.inserted_at), vai: isGV ? "gv" : "hv", text, clip: att.includes("video") || (!isGV && LINK_CLIP.test(text)), anh: att.includes("photo") };
+  });
+  return { newestId: arr[0]?.id ?? null, idsMoiTruoc: arr.map((m) => m.id), tinMoi };
 }
 
 /** Lấy tối đa `max` tin gần nhất, trả theo thứ tự cũ → mới. */
