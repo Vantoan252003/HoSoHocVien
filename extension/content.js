@@ -54,6 +54,7 @@
   .vt .ic{min-height:20px;padding:0 5px;color:#185FA5;margin-left:auto}
   .vt-mo{color:#7a828c} .vt-me{color:#7a828c;font-size:11px}
   .vt-ed select{height:28px;font-size:12px}
+  .sc{padding:3px 0;cursor:pointer;font-size:12.5px;line-height:1.4} .sc + .sc{border-top:1px solid rgba(163,45,45,.15)}
   .sb{font-size:12px}
   .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:4px;white-space:nowrap}
   .p-amber{background:#FAC775;color:#412402} .p-blue{background:#B5D4F4;color:#042C53} .p-red{background:#F7C1C1;color:#791F1F} .p-green{background:#C0DD97;color:#27500A} .p-warn{background:#fff;color:#854F0B;border:1px solid #FAC775}
@@ -184,8 +185,39 @@
 
   function quotes(s, codes) {
     const n = s.data?.nguon || {};
-    const rows = (codes || []).map((c) => n[c] && `<div><span class="sub">${esc(n[c].t)} · ${n[c].vai === "gv" ? "Thầy" : "HV"}:</span> ${esc(n[c].text)}</div>`).filter(Boolean);
+    return quotesObj((codes || []).map((c) => n[c]).filter(Boolean));
+  }
+  // 19/11: câu gốc dạng đối tượng (sự cố của phần chat cũ lưu sẵn câu gốc, không có mã m…).
+  const nhanVai = (v) => (v === "gv" ? "Thầy" : v === "note" ? "Ghi chú" : "HV");
+  function quotesObj(arr) {
+    const rows = (arr || []).map((m) => `<div><span class="sub">${esc(m.t)} · ${nhanVai(m.vai)}:</span> ${esc(m.text)}</div>`);
     return rows.length ? `<div class="q">${rows.join("")}</div>` : `<div class="q">Không có câu gốc kèm theo.</div>`;
+  }
+
+  // 19/11: khối SỰ CỐ ĐÃ TỪNG CÓ — gộp sự cố phần chat cũ (đã tóm) + trong khung chi tiết; không giới hạn 45 ngày.
+  // Không có sự cố: chỉ nói "không thấy" KÈM phạm vi đã xem; chưa xem hết thì cảnh báo màu cam.
+  const MUC = { cao: 0, "vừa": 1, "nhẹ": 2 };
+  const gon = (t, n = 120) => (String(t).length > n ? String(t).slice(0, n).replace(/\s+\S*$/, "") + "…" : String(t));
+  const ngaySo = (s) => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/); return m ? (+(m[3] || 0)) * 1e4 + +m[2] * 100 + +m[1] : 0; };
+  function suCoHtml(s) {
+    const d = s.data, c = d.card || {}, pv = d.phamVi;
+    if (!pv) return "";
+    const ds = [...(d.suCoCu || []).map((x) => ({ ...x, cauGoc: x.nguon })), ...(c.su_co || []).map((x) => ({ ...x, maNguon: x.nguon }))]
+      // Nặng trước: mức cao > vừa > nhẹ, rồi chưa rõ đã xử lý trước đã xử lý, rồi mới nhất trước.
+      .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (/xong/.test(a.trang_thai || "") - /xong/.test(b.trang_thai || "")) || ngaySo(b.ngay) - ngaySo(a.ngay));
+    const dh = d.dauHieuChuaXep || [];
+    if (!ds.length && !dh.length) {
+      return pv.daXemHet ? `<div class="note" style="padding-top:4px">Không thấy sự cố dịch vụ trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
+        : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên từng có sự cố hay không.${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
+    }
+    const hien = s.scAll ? ds : ds.slice(0, 3);
+    const dong = hien.map((x, i) => `<div class="sc" data-sc="${i}" title="Bấm để xem đầy đủ và câu gốc"><span class="sub">${esc(String(x.ngay).replace(/\/\d{4}$/, ""))}</span> · <b${x.muc_do === "cao" ? ' style="color:#A32D2D"' : ""}>${esc(x.loai)}</b>: ${esc(s.open["sc" + i] ? x.tom_tat : gon(x.tom_tat))}
+      <span class="pill ${/xong/.test(x.trang_thai || "") ? "p-green" : "p-red"}">${esc(/xong/.test(x.trang_thai || "") ? "đã xử lý" : "chưa rõ đã xử lý")}</span>${yeu(x)}
+      ${s.open["sc" + i] ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}</div>`).join("");
+    const them = ds.length > 3 ? `<button type="button" class="ic" id="scAll" style="padding:0;min-height:20px">${s.scAll ? "Thu gọn" : `Xem thêm ${ds.length - 3} sự cố`}</button>` : "";
+    const dhHtml = dh.length ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có dấu hiệu không hài lòng, chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
+      ${s.open.scdh ? quotesObj(dh.flatMap((x) => x.mau)) : ""}</div>` : "";
+    return `<div class="blk b-red" style="cursor:default"><div class="lb">SỰ CỐ ĐÃ TỪNG CÓ${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}</div>`;
   }
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
@@ -251,9 +283,13 @@
 
     // Trạng thái: 1 dòng ngắn; chi tiết (tin cuối, phạm vi, model) khi rê chuột.
     const chiTiet = [d.tinCuoi ? `Tin cuối ${d.tinCuoi.t} (${d.tinCuoi.vai === "gv" ? "thầy" : "học viên"})` : "", `Đọc ${d.soTin} tin${d.tuNgay ? `, từ ${String(d.tuNgay).split(" ")[0]}` : ""}`, d.ai ? `AI: ${d.ai.model}` : ""].filter(Boolean).join(" · ");
-    const stText = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…") : `${d.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${d.soTin} tin gần nhất`} · ${gio(d.luc)}`;
+    // 19/11: báo PHẠM VI THẬT đã đọc (thẻ cũ chưa có phamVi thì giữ cách báo cũ). Chưa xem hết ⇒ chữ màu cam, không để trông như "sạch".
+    const pv = d.phamVi;
+    const stText = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…")
+      : pv ? `${pv.daXemHet ? `Đã xem toàn bộ ${pv.tongTin} tin (từ ${pv.tuNgay})` : `Chưa xem tin trước ${pv.chiTietTu}`} · ${gio(d.luc)}`
+      : `${d.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${d.soTin} tin gần nhất`} · ${gio(d.luc)}`;
     const lechModel = d.ai?.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model);
-    const st = `<div class="st" title="${esc(chiTiet)}"><span class="dot${s.loading ? " busy" : ""}"></span><span>${esc(stText)}</span>
+    const st = `<div class="st" title="${esc(chiTiet + (pv ? ` · AI xem chi tiết ${pv.soChiTiet} tin từ ${pv.chiTietTu}${pv.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}` : ""))}"><span class="dot${s.loading ? " busy" : ""}"${pv && !pv.daXemHet ? ' style="background:#EF9F27"' : ""}></span><span${pv && !pv.daXemHet && !s.loading ? ' style="color:#854F0B;font-weight:600"' : ""}>${esc(stText)}</span>
       <select id="task" title="Loại phiên này (Trợ lý đoán, thầy đổi được)">${TASKS.map((t) => `<option value="${esc(t)}" ${t === f.tacVu ? "selected" : ""}>Phiên này: ${esc(t)}</option>`).join("")}</select></div>
       ${lechModel ? `<div class="st" style="color:#854F0B">Nơi bán AI báo đã chạy ${esc(d.ai.modelThat)} (yêu cầu ${esc(d.ai.model)})</div>` : ""}
       ${s.loi ? `<div class="st err">${esc(s.loi)}</div>` : ""}`;
@@ -265,6 +301,7 @@
       const viec = c.phien_moi?.viec || [];
       if (viec.length) body += `<div class="who" data-k="pm" title="Bấm để xem câu gốc">Cần làm: ${viec.map((x) => `<b>${esc(TEN_VIEC[x.luong] || TEN_VIEC[x.nhom] || x.nhom)}</b>${x.tom_tat ? ` <span class="sub">(${esc(x.tom_tat)})</span>` : ""}`).join(" · ")}
         ${(c.phien_moi.ghi_chu_luat || []).length ? `<div class="sub" style="margin-top:2px" title="${esc(c.phien_moi.ghi_chu_luat.join("\n"))}">Đã áp luật Quy cách: ${esc(c.phien_moi.ghi_chu_luat.map((s) => s.split(":")[0]).join(", "))}</div>` : ""}${q("pm", viec.flatMap((x) => x.nguon || []))}</div>`;
+      body += suCoHtml(s);
       if (cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
       {
         const sub = dt.bai ? String(dt.bai).split(/:\s*/).slice(1).join(": ") : "";
@@ -335,6 +372,8 @@
   function bind(s) {
     root.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { readForm(s); s.tab = b.dataset.tab; render(); });
     root.querySelectorAll("[data-k]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q, .vt-ed")) return; const k = el.dataset.k; s.open[k] = !s.open[k]; render(); });
+    root.querySelectorAll("[data-sc]").forEach((el) => el.onclick = (e) => { if (e.target.closest(".q")) return; const k = "sc" + el.dataset.sc; s.open[k] = !s.open[k]; render(); });
+    const scAll = $("#scAll"); if (scAll) scAll.onclick = () => { s.scAll = !s.scAll; render(); };
     const vtEdit = $("#vtEdit");
     if (vtEdit) vtEdit.onclick = async () => {
       s.vtOpen = !s.vtOpen; s.vtLoi = ""; render();

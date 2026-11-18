@@ -8,6 +8,7 @@ import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
+import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -34,15 +35,29 @@ async function tin(convId, force) {
   tinCache.set(convId, { at: Date.now(), data });
   return data;
 }
-function nguonChiTiet(list, codes) {
+function nguonChiTiet(list, codes, ghiChu = []) {
   const out = {};
   for (const code of new Set((codes || []).map(String))) {
-    const i = Number(code.replace(/\D/g, "")) - 1; const m = list[i];
+    const i = Number(code.replace(/\D/g, "")) - 1;
+    // 19/11: mã g… = Ghi chú nội bộ Pancake (vai "note").
+    if (code.startsWith("g")) { const g = ghiChu[i]; if (g) out[code] = { t: g.t, vai: "note", text: `[Ghi chú · ${g.nguoi}] ${g.text.slice(0, 240)}` }; continue; }
+    const m = list[i];
     if (m) out[code] = { t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + m.text.slice(0, 240) };
   }
   return out;
 }
-const allCodes = (card) => JSON.stringify(card).match(/"m\d+"/g)?.map((s) => s.replace(/"/g, "")) ?? [];
+const allCodes = (card) => JSON.stringify(card).match(/"[mg]\d+"/g)?.map((s) => s.replace(/"/g, "")) ?? [];
+
+// 19/11: câu học viên mang dấu hiệu không hài lòng (code dò, cả phần cũ lẫn khung chi tiết) mà KHÔNG trùng ngày với sự cố AI đã xếp
+// ⇒ hiện riêng "dấu hiệu chưa xếp loại" để thầy tự xem. Lưới an toàn khi AI bỏ sót.
+function dauHieuChuaXep(kho, list, toiDa, suCoTatCa) {
+  const dm = (s) => String(s || "").match(/\d{1,2}\/\d{1,2}/)?.[0]?.split("/").map((x) => x.padStart(2, "0")).join("/") ?? "";
+  const daXep = new Set(suCoTatCa.map((x) => dm(x.ngay)));
+  const tat = [...(kho?.dauHieu ?? []), ...dauHieu(list.slice(-toiDa))].filter((x) => !daXep.has(dm(x.t)));
+  const theoNgay = new Map();
+  for (const x of tat) { const k = x.t.split(" ")[0]; if (!theoNgay.has(k)) theoNgay.set(k, []); theoNgay.get(k).push(x); }
+  return [...theoNgay].map(([ngay, ds]) => ({ ngay, so: ds.length, mau: ds.slice(0, 3).map((x) => ({ t: x.t, vai: "hv", text: x.text })) }));
+}
 
 // P1: vị trí bài trong giáo trình do CODE tra từ danh mục (không lưu vào thẻ, để sửa danh mục là thẻ cũ cũng cập nhật).
 // Bản giáo trình đang dùng là cấu hình: đổi bản = thêm file data/giao-trinh/<bản>.json + đổi GIAO_TRINH_BAN.
@@ -78,8 +93,10 @@ async function theBoiCanh(convId, force) {
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
   const t0 = Date.now();
-  log(`đang tóm tắt ${maskId(convId)} (${list.length} tin)…`);
-  const r = await goiAI("tomTat", promptThe(list, meta.gender), { maxTokens: 3000 });
+  // 19/11: bảo đảm phần chat cũ hơn khung chi tiết đã được tóm (một lần, lưu lại); báo phạm vi đọc thật.
+  const ls = await capNhatLichSuCu(convId, list, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) });
+  log(`đang tóm tắt ${maskId(convId)} (${ls.toiDa}/${list.length} tin chi tiết${ls.kho ? `, + tóm ${ls.kho.soTinCu} tin cũ` : ""})…`);
+  const r = await goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: ls.kho, ghiChu: meta.ghiChu }), { maxTokens: 3500 });
   const card = docJSON(r.text);
   // Xưng hô: dùng kết quả đếm của code, ghi đè đoán của AI (AI từng gọi sai "chị" khi thầy gọi "em").
   const xh = xungHo(list, meta.gender);
@@ -100,7 +117,9 @@ async function theBoiCanh(convId, force) {
   if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của thầy (${cuoi.t}). Học viên chưa nhắn gì thêm.` };
   // v0.4 (DL-021): danh sách việc theo 7 nhóm chính thức + áp luật đã khóa trong Quy cách V1.0.
   xuLyPhien(card);
-  const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card)), hv: { gioiTinh: meta.gender ?? null },
+  const suCoCu = ls.kho?.suCo ?? [];
+  const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
+    phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, [...suCoCu, ...(card.su_co || [])]),
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
     tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,
     ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
@@ -111,12 +130,19 @@ async function theBoiCanh(convId, force) {
 
 async function hoi(convId, cauHoi) {
   const { list, meta } = await tin(convId);
-  const r = await goiAI("hoiNhanh", promptHoi(list, meta.gender, cauHoi), { maxTokens: 800 });
+  const coDu = list.length < DOC_GAN;
+  const kho0 = docKho(convId);
+  const kho = kho0 && (coDu || kho0.denUtc >= list[0].utc) ? kho0 : null;
+  const toiDa = khungChiTiet(list, kho, coDu);
+  const r = await goiAI("hoiNhanh", promptHoi(list, meta.gender, cauHoi, { toiDa, kho, ghiChu: meta.ghiChu }), { maxTokens: 800 });
   const j = docJSON(r.text);
   log(`hỏi nhanh ${maskId(convId)}: $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
-  // v0.2: code tự ghi phạm vi, để "không thấy" không bị hiểu thành "chưa từng".
-  const pv = tuNgayAI(list);
-  return { traLoi: `${j.tra_loi || ""}${pv ? ` (trong phạm vi chat từ ${pv})` : ""}`, nguon: nguonChiTiet(list, j.nguon) };
+  // v0.2 + 19/11: code tự ghi phạm vi THẬT đã đọc, để "không thấy" không bị hiểu thành "không có".
+  const tu = tuNgayAI(list, toiDa);
+  const pv = coDu && !kho ? ` (đã xem toàn bộ chat, từ ${tu})`
+    : kho ? ` (chi tiết: chat từ ${tu}; phần trước đó, từ ${kho.tuNgay}, chỉ có bản tóm sự cố)`
+    : ` ⚠ Trợ lý mới đọc chat từ ${tu}. Phần trước đó CHƯA đọc nên có thể bỏ sót.`;
+  return { traLoi: `${j.tra_loi || ""}${pv}`, nguon: nguonChiTiet(list, j.nguon, meta.ghiChu) };
 }
 
 async function viet(convId, form) {

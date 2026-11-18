@@ -49,7 +49,12 @@ export async function layTinNhan(convId, max = 240) {
   while (count < max) {
     const url = `https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(PAGE_ID)}/conversations/${encodeURIComponent(convId)}/messages?page_access_token=${encodeURIComponent(TOKEN)}` + (count ? `&current_count=${count}` : "");
     const body = await get(url);
-    if (!count) meta = { gender: body?.gender ?? body?.customers?.[0]?.gender ?? null, name: body?.conv_from?.name ?? null };
+    if (!count) meta = { gender: body?.gender ?? body?.customers?.[0]?.gender ?? null, name: body?.conv_from?.name ?? null,
+      // 19/11: Ghi chú nội bộ Pancake (toàn thời gian, do nhân viên viết) đi kèm lượt đọc đầu, không tốn thêm lượt gọi. Bỏ ghi chú đã xoá.
+      ghiChu: (Array.isArray(body?.notes) ? body.notes : []).filter((n) => n && !n.removed_at && n.message)
+        .map((n) => { const x = Number(n.created_at); const d = new Date(x > 1e12 ? x : x * 1000);
+          return { t: isNaN(d) ? "" : vnTime(d.toISOString().replace("Z", "")), nguoi: n.created_by?.fb_name || "nhân viên", text: stripHtml(n.message).slice(0, 600) }; })
+        .sort((a, b) => a.t.split(" ")[0].split("/").reverse().join("").localeCompare(b.t.split(" ")[0].split("/").reverse().join(""))) };
     const arr = Array.isArray(body?.messages) ? body.messages : [];
     let added = 0;
     for (const m of arr) {

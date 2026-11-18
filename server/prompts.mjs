@@ -12,7 +12,14 @@ export function lichSu(list, toiDa = 160) {
 
 /** v0.2: ngày bắt đầu của phần lịch sử AI thật sự nhìn thấy (để nói rõ phạm vi, không để AI kết luận "chưa từng"). */
 export const tuNgayAI = (list, toiDa = 160) => String(list.slice(-toiDa)[0]?.t || "").split(" ")[0];
-const PHAM_VI = (list) => `PHẠM VI: lịch sử dưới đây chỉ gồm ${Math.min(list.length, 160)} tin gần nhất, bắt đầu từ ${tuNgayAI(list) || "(không rõ)"}. Chuyện trước ngày đó bạn KHÔNG thấy: không được kết luận "chưa từng", "lần đầu", "chưa bao giờ".`;
+// 19/11: khung chi tiết đổi được (toiDa). Phần cũ hơn khung: hoặc có BẢN TÓM SỰ CỐ (coTomCu) hoặc AI KHÔNG thấy gì.
+const PHAM_VI = (list, toiDa = 160, coTomCu = false) => `PHẠM VI: lịch sử chi tiết dưới đây gồm ${Math.min(list.length, toiDa)} tin gần nhất, bắt đầu từ ${tuNgayAI(list, toiDa) || "(không rõ)"}. ${coTomCu
+  ? "Phần trước ngày đó chỉ có BẢN TÓM SỰ CỐ CŨ bên dưới (không đầy đủ chi tiết)."
+  : "Chuyện trước ngày đó bạn KHÔNG thấy"}: không được kết luận "chưa từng", "lần đầu", "chưa bao giờ".`;
+
+/** 19/11: các khối bối cảnh thêm — Ghi chú nội bộ Pancake (mã g1…) và bản tóm sự cố của phần lịch sử cũ. */
+export const ghiChuText = (ghiChu) => (ghiChu || []).map((g, i) => `g${i + 1} | ${g.t} | ${g.nguoi} | ${g.text.replace(/\n+/g, " / ")}`).join("\n");
+export const suCoCuText = (kho) => (kho?.suCo || []).map((x) => `- ${x.ngay} · ${x.loai} · ${x.tom_tat}${x.cach_xu_ly ? ` · thầy đã: ${x.cach_xu_ly}` : ""} · ${x.trang_thai}`).join("\n");
 
 /** Xưng hô bằng CODE, không để AI đoán: đếm cách THẦY gọi học viên trong các tin gần nhất (đây là cách Trợ lý phải dùng),
  *  và cách HV tự xưng. Tệp theo SRC-12: thầy gọi em/bạn → trẻ; chị/cô → Nữ già; anh/chú → Nam già; mẹ/ba/bé → Trẻ em/Phụ huynh. */
@@ -80,6 +87,12 @@ export function kiemNguon(card, list) {
   const lay = (codes) => (codes || []).map((c) => list[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean);
   for (const muc of [card.dang_tap, card.lan_truoc, card.can_luu_y]) {
     if (muc && Array.isArray(muc.nguon) && muc.nguon.length && !lay(muc.nguon).length) muc.nguonYeu = true;
+  }
+  // 19/11: sự cố trong khung chi tiết. Nguồn g… (ghi chú) không kiểm ở đây; nguồn m… phải tồn tại.
+  card.su_co = Array.isArray(card.su_co) ? card.su_co.filter((x) => x && x.tom_tat) : [];
+  for (const x of card.su_co) {
+    const m = (x.nguon || []).filter((c) => /^m\d+$/.test(String(c)));
+    if (!(x.nguon || []).length || (m.length && !lay(m).length && m.length === (x.nguon || []).length)) x.nguonYeu = true;
   }
   for (const e of card.loi_cu || []) {
     const tin = lay(e.nguon); const kw = tuKhoa(e.ten);
@@ -176,15 +189,15 @@ export function xuLyPhien(card) {
   return card;
 }
 
-export function promptThe(list, gioiTinh) {
+export function promptThe(list, gioiTinh, ctx = {}) {
   const ps = phienGanNhat(list);
   const nhan = ["PHIÊN GẦN NHẤT", "PHIÊN TRƯỚC ĐÓ", "PHIÊN TRƯỚC NỮA"];
   const fmt = (i) => `m${i + 1} | ${list[i].t} | ${list[i].vai === "gv" ? "GV" : "HV"} | ${list[i].clip ? "[clip] " : ""}${list[i].text.replace(/\n+/g, " / ")}`;
   const phienText = ps.length ? [...ps].reverse().map((p, idx) => `### ${nhan[idx]} (${p.ngay})\n${[...p.hv, ...p.chen, ...p.gv].sort((a, b) => a - b).map(fmt).join("\n")}`).join("\n\n") : "(Không tách được buổi sửa nào: chưa có lượt HV gửi clip rồi GV trả lời)";
-  return promptTheGoc(list, gioiTinh, phienText);
+  return promptTheGoc(list, gioiTinh, phienText, ctx);
 }
 
-function promptTheGoc(list, gioiTinh, phienText) {
+function promptTheGoc(list, gioiTinh, phienText, { toiDa = 160, kho = null, ghiChu = [] } = {}) {
   return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Đọc lịch sử chat dưới đây giữa học viên (HV) và giáo viên (GV, xưng "thầy"). Hôm nay là ${HOM_NAY()}.
 Trả về DUY NHẤT một JSON theo đúng mẫu:
 {"xung_ho":{"cap":"chị – thầy","tep":"Nữ trẻ|Nam trẻ|Nữ già|Nam già|Trẻ em/Phụ huynh|Chưa rõ","can_cu":"...","nguon":["m1"]},
@@ -193,6 +206,7 @@ Trả về DUY NHẤT một JSON theo đúng mẫu:
 "loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["m1"]}],
 "can_luu_y":{"noi_dung":"...","goi_y":"...","da_qua":false,"nguon":["m1"]} hoặc null,
 "canh_bao_lap":"... hoặc null",
+"su_co":[{"ngay":"dd/mm/yyyy","loai":"Phàn nàn dịch vụ|Lỗi truy cập tài liệu/video|Chờ phản hồi lâu|Đòi quyền lợi/hoàn phí/gia hạn|Thái độ bực bội/thất vọng|Dọa bỏ học|Khác","tom_tat":"...","cach_xu_ly":"... hoặc null","trang_thai":"Đã xử lý xong|Chưa rõ đã xử lý","muc_do":"cao|vừa|nhẹ","nguon":["m1"]}],
 "phien_moi":{"viec":[{"nhom":"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA","luong":"GIAI_DAP|XU_LY_VAN_DE|null","dau_hieu":"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null","tom_tat":"một dòng: HV cần gì","nguon":["m1"]}],"ly_do":"..."}}
 Quy tắc bắt buộc:
 - Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
@@ -204,6 +218,7 @@ Quy tắc bắt buộc:
   · lan_truoc = PHIÊN GẦN NHẤT: GV giao gì, khen gì.
   · loi_cu = chỉ lỗi GV nêu trong các buổi gần nhất VÀ thuộc bài vẫn đang tập (hoặc GV dặn rõ là tiếp tục để ý ở bài sau). Nếu ở phiên gần nhất GV cho qua bài và không nêu lỗi nào cần theo dõi → loi_cu = []. KHÔNG liệt kê lỗi của bài đã xong.
   · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
+- su_co: MỌI sự cố/rủi ro trong quan hệ với học viên có trong lịch sử chi tiết hoặc GHI CHÚ NỘI BỘ, KHÔNG giới hạn 45 ngày: HV phàn nàn về dịch vụ/thầy/thời gian chờ, lỗi mở link/Drive/video, đòi quyền lợi/hoàn phí/gia hạn, bực bội/thất vọng/mỉa mai, dọa bỏ học. Lời than nhẹ về việc tập của chính HV ("khó quá", "em tập mãi chưa được") KHÔNG phải sự cố. tom_tat kể đúng điều HV nói (1–2 câu), không tô nhẹ. trang_thai "Đã xử lý xong" CHỈ khi chat cho thấy HV xác nhận đã ổn; còn lại "Chưa rõ đã xử lý". muc_do cao khi HV nói trải nghiệm tệ, dọa bỏ, đòi quyền lợi. Nguồn từ ghi chú dùng mã g…. KHÔNG chép lại sự cố đã có trong SỰ CỐ CŨ. Không có thì [].
 - can_luu_y: chuyện đời sống đáng kể (bệnh, mổ, tang, thai sản, biến cố, tin vui lớn, nản bỏ học, bảo lưu vì lý do riêng). Chỉ ghi nếu xảy ra trong 45 ngày gần đây HOẶC vẫn đang ảnh hưởng. Nếu chuyện đã kết thúc (ví dụ đã hết bảo lưu, HV đã quay lại học bình thường) thì da_qua = true. Kể ngắn diễn tiến và thái độ HV; phần thái độ là nhận định nên dùng "có vẻ". Không có thì null.
 - canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
 - phien_moi.viec: liệt kê MỌI việc thầy cần làm cho lượt yêu cầu MỚI NHẤT của HV (một lượt có thể có nhiều việc; nhiều câu hỏi cùng loại trong một lượt là MỘT việc). 7 nhóm:
@@ -218,7 +233,13 @@ Quy tắc bắt buộc:
   dau_hieu: chỉ ghi khi đúng, còn lại null. LOI_DANG_SUA = câu hỏi về chính lỗi/bài đang sửa; VAN_HANH_DON_GIAN = hỏi xác nhận vận hành đơn giản (vd Chủ nhật có gửi bài được không); SAU_DONG_NHAC = liên quan chọn/gửi 6 dòng nhạc; KHAC_PHUC_TRUY_CAP = cần gửi lại link/tài liệu vì không truy cập được; NHAN_XET_DAU_VAO = hỏi về nhận xét kỹ thuật của video đầu vào.
   tom_tat: kể lại đúng điều HV nói/cần, KHÔNG gợi ý thầy nên xử lý thế nào. Bảo lưu và Tâm sự không ghép.
 - Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
-- ${PHAM_VI(list)}
+- ${PHAM_VI(list, toiDa, !!kho)}
+
+GHI CHÚ NỘI BỘ (Pancake, nhân viên viết; mã g…):
+${ghiChuText(ghiChu) || "(không có)"}
+
+SỰ CỐ CŨ (đã tóm từ phần lịch sử trước khung chi tiết; chỉ để biết, KHÔNG chép lại vào su_co):
+${kho ? suCoCuText(kho) || "(phần cũ không có sự cố)" : "(không có phần cũ hoặc chưa đọc)"}
 
 MANH MỐI TÊN BÀI (code dò các cụm IN HOA trong tin của thầy, mới nhất trước; có thể lẫn chữ không phải tên bài):
 ${manhMoiBai(list).join("\n") || "(không thấy)"}
@@ -226,18 +247,24 @@ ${manhMoiBai(list).join("\n") || "(không thấy)"}
 CÁC BUỔI SỬA GẦN NHẤT (đã tách sẵn, mới nhất trước):
 ${phienText}
 
-TOÀN BỘ LỊCH SỬ GẦN ĐÂY (mã | ngày giờ VN | người gửi | nội dung), dùng cho xưng hô, chuyện đời sống, phân loại tin mới nhất:
-${lichSu(list)}`;
+TOÀN BỘ LỊCH SỬ GẦN ĐÂY (mã | ngày giờ VN | người gửi | nội dung), dùng cho xưng hô, chuyện đời sống, sự cố, phân loại tin mới nhất:
+${lichSu(list, toiDa)}`;
 }
 
-export function promptHoi(list, gioiTinh, cauHoi) {
+export function promptHoi(list, gioiTinh, cauHoi, { toiDa = 160, kho = null, ghiChu = [] } = {}) {
   return `Bạn trả lời câu hỏi của giáo viên về MỘT học viên, chỉ dựa trên lịch sử chat dưới đây. Hôm nay ${HOM_NAY()}.
-Quy tắc: trả lời 1–3 câu, tiếng Việt đời thường; ghi mã tin (m…) làm nguồn. Không tìm thấy thì nói "Không thấy trong lịch sử chat" (không được nói là chưa từng có). Không viết tin nhắn gửi học viên (nếu được nhờ, nói: "Thầy dùng nút Viết câu trả lời bên dưới nhé"). Không nhận xét lỗi trong video (nói: "Em chưa xem được video, thầy xem clip giúp em").
-${PHAM_VI(list)}
+Quy tắc: trả lời 1–3 câu, tiếng Việt đời thường; ghi mã tin (m…) hoặc mã ghi chú (g…) làm nguồn. Câu hỏi về chuyện cũ: xem cả SỰ CỐ CŨ và TÓM LƯỢC CŨ (nói rõ "theo bản tóm phần chat cũ"). Không tìm thấy thì nói "Không thấy" (không được nói là chưa từng có; phạm vi đã đọc sẽ được ghi thêm tự động). Không viết tin nhắn gửi học viên (nếu được nhờ, nói: "Thầy dùng nút Viết câu trả lời bên dưới nhé"). Không nhận xét lỗi trong video (nói: "Em chưa xem được video, thầy xem clip giúp em").
+${PHAM_VI(list, toiDa, !!kho)}
 Trả về DUY NHẤT JSON: {"tra_loi":"...","nguon":["m1"]}
+GHI CHÚ NỘI BỘ (Pancake):
+${ghiChuText(ghiChu) || "(không có)"}
+SỰ CỐ CŨ (tóm từ chat trước khung chi tiết):
+${kho ? suCoCuText(kho) || "(không có sự cố)" : "(chưa đọc phần cũ)"}
+TÓM LƯỢC CŨ:
+${(kho?.tomLuoc || []).map((x) => `- ${x}`).join("\n") || "(không có)"}
 Giới tính theo hồ sơ: ${gioiTinh || "không có"}
 LỊCH SỬ CHAT:
-${lichSu(list)}
+${lichSu(list, toiDa)}
 CÂU HỎI: ${String(cauHoi).slice(0, 500)}`;
 }
 
@@ -299,4 +326,27 @@ export function docJSON(text) {
   const s = String(text); const a = s.indexOf("{"), b = s.lastIndexOf("}");
   if (a < 0 || b <= a) throw new Error("AI không trả JSON");
   return JSON.parse(s.slice(a, b + 1));
+}
+
+
+/** 19/11: tóm một đoạn lịch sử CŨ (ngoài khung chi tiết) thành sự cố + tóm lược. Mã tin c1… tính từ `dau` để ghép nhiều đoạn. */
+export function promptLichSuCu(doan, dau = 0, ghiChu = []) {
+  const dong = doan.map((m, i) => {
+    const media = [m.clip && "[gửi clip video]", m.anh && "[gửi ảnh]", m.sticker && "[sticker]"].filter(Boolean).join(" ");
+    return `c${dau + i + 1} | ${m.t} | ${m.vai === "gv" ? "GV (thầy)" : "HV"} | ${media}${media && m.text ? " " : ""}${m.text.replace(/\n+/g, " / ")}`;
+  }).join("\n");
+  return `Bạn đọc một đoạn lịch sử chat CŨ giữa học viên piano online (HV) và giáo viên (GV, xưng "thầy") của Thầy Minh Piano, để giáo viên sau này không bị bất ngờ.
+Trả về DUY NHẤT JSON:
+{"su_co":[{"ngay":"dd/mm/yyyy","loai":"Phàn nàn dịch vụ|Lỗi truy cập tài liệu/video|Chờ phản hồi lâu|Đòi quyền lợi/hoàn phí/gia hạn|Thái độ bực bội/thất vọng|Dọa bỏ học|Bảo lưu/tạm dừng|Biến cố đời sống|Khác","tom_tat":"...","cach_xu_ly":"... hoặc null","trang_thai":"Đã xử lý xong|Chưa rõ đã xử lý","muc_do":"cao|vừa|nhẹ","nguon":["c1"]}],
+"tom_luoc":"2–3 câu: giai đoạn này HV học bài gì, nhịp gửi bài, thái độ chung"}
+Quy tắc:
+- su_co gồm MỌI chuyện sau: HV phàn nàn về dịch vụ/thầy/thời gian chờ; lỗi mở link/Drive/video/tài liệu; đòi quyền lợi, hoàn phí, gia hạn; bực bội, thất vọng, mỉa mai; dọa bỏ học; xin bảo lưu/tạm dừng; biến cố đời sống lớn (bệnh, tang, thai sản…).
+- Lời than nhẹ về việc tập của chính HV ("khó quá", "tập mãi chưa được") KHÔNG phải sự cố.
+- tom_tat kể ĐÚNG điều HV nói, 1–2 câu, không tô nhẹ, không thêm. Gộp các tin cùng một chuyện trong cùng đợt thành MỘT sự cố.
+- trang_thai "Đã xử lý xong" CHỈ khi chat cho thấy HV xác nhận đã ổn; còn lại "Chưa rõ đã xử lý".
+- muc_do cao khi HV nói trải nghiệm tệ, mất thời gian, dọa bỏ, đòi quyền lợi; vừa khi bực bội rõ; nhẹ khi chỉ báo lỗi kỹ thuật một lần.
+- Mỗi sự cố ghi mã tin (c…) làm nguồn, tối đa 4 mã, ưu tiên câu HV nói rõ nhất. Không có sự cố thì su_co = [].
+- Chỉ dùng thông tin trong đoạn chat. Không đoán.
+${ghiChu.length ? `GHI CHÚ NỘI BỘ (để hiểu bối cảnh, không trích làm nguồn):\n${ghiChuText(ghiChu)}\n` : ""}ĐOẠN CHAT CŨ (mã | ngày giờ VN | người gửi | nội dung):
+${dong}`;
 }
