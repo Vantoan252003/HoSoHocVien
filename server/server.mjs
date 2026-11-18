@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien } from "./prompts.mjs";
+import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -43,13 +44,36 @@ function nguonChiTiet(list, codes) {
 }
 const allCodes = (card) => JSON.stringify(card).match(/"m\d+"/g)?.map((s) => s.replace(/"/g, "")) ?? [];
 
+// P1: vị trí bài trong giáo trình do CODE tra từ danh mục (không lưu vào thẻ, để sửa danh mục là thẻ cũ cũng cập nhật).
+// Bản giáo trình đang dùng là cấu hình: đổi bản = thêm file data/giao-trinh/<bản>.json + đổi GIAO_TRINH_BAN.
+const BAN_GT = env.GIAO_TRINH_BAN || "nlcb-7";
+const CHON = join(ROOT, "data-private", "vi-tri-chon"); mkdirSync(CHON, { recursive: true });
+const fileChon = (convId) => join(CHON, encodeURIComponent(convId) + ".json");
+function ganViTri(out, convId) {
+  const chon = existsSync(fileChon(convId)) ? JSON.parse(readFileSync(fileChon(convId), "utf8")) : null;
+  try { return { ...out, viTri: traViTri(BAN_GT, out.card?.dang_tap?.bai, out.card?.dang_tap?.trang, chon) }; }
+  catch (e) { log(`lỗi tra vị trí giáo trình: ${e.message}`); return out; }
+}
+function chonViTri(convId, ma) {
+  const file = join(CACHE, encodeURIComponent(convId) + ".json");
+  if (!existsSync(file)) throw new Error("Chưa có thẻ bối cảnh cho hội thoại này");
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  if (ma === null || ma === "") { if (existsSync(fileChon(convId))) writeFileSync(fileChon(convId), "null"); }
+  else {
+    if (ma !== "ngoai" && !danhSachChon(BAN_GT).nhom.some((g) => g.muc.some((m) => m.ma === ma))) throw new Error("Mã bài không có trong danh mục");
+    // Gắn với tên bài AI đang đọc: khi học viên sang bài mới (tên bài đổi), lựa chọn này tự hết hiệu lực.
+    writeFileSync(fileChon(convId), JSON.stringify({ ban: BAN_GT, ma, baiLuc: String(saved.card?.dang_tap?.bai || ""), luc: new Date().toISOString() }));
+  }
+  return ganViTri(saved, convId).viTri;
+}
+
 async function theBoiCanh(convId, force) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
   // v0.2: luôn "liếc" tin mới nhất trên Pancake (1 lượt gọi). Không có tin mới ⇒ dùng thẻ đã lưu, không gọi AI.
   if (!force && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const { newestId } = await liecTinMoi(convId);
-    if (newestId && saved.latestId === newestId) return { ...saved, card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() };
+    if (newestId && saved.latestId === newestId) return ganViTri({ ...saved, card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
   }
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
@@ -82,7 +106,7 @@ async function theBoiCanh(convId, force) {
     ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
   writeFileSync(file, JSON.stringify(out));
   log(`thẻ bối cảnh ${maskId(convId)}: ${list.length} tin, ${out.ai.giay}s, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
-  return out;
+  return ganViTri(out, convId);
 }
 
 async function hoi(convId, cauHoi) {
@@ -124,7 +148,8 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
-    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet)$/);
+    if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
+    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri)$/);
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);
     if (!thuocPageLon(convId)) return send(res, 400, { loi: "Hội thoại không thuộc Page lớn (bản thử chỉ hỗ trợ Page lớn)" });
@@ -132,6 +157,7 @@ http.createServer(async (req, res) => {
     const body = await readBody(req);
     if (m[2] === "hoi") return send(res, 200, await hoi(convId, body.cauHoi || ""));
     if (m[2] === "viet") return send(res, 200, await viet(convId, body.form || {}));
+    if (m[2] === "vi-tri") return send(res, 200, { viTri: chonViTri(convId, body.ma ?? null) });
   } catch (e) {
     const msg = e.code === "het_han_muc_ngay" ? e.message : e.code === "tu_choi" ? "AI từ chối yêu cầu này" : String(e.message || e).slice(0, 200);
     log(`lỗi: ${msg}`);
