@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI } from "../lib/ai.mjs";
 import { layTinNhan } from "./pancake.mjs";
-import { promptLichSuCu, docJSON } from "./prompts.mjs";
+import { promptLichSuCu, docJSON, chuanLuuY } from "./prompts.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KHO = join(ROOT, "data-private", "lich-su-cu");
@@ -17,9 +17,10 @@ export const KHUNG_MIN = 160;   // AI xem chi tiết ít nhất ngần này tin 
 export const KHUNG_MAX = 220;   // vượt ngưỡng này thì tóm bớt phần cũ nhất cho gọn
 const DOAN = 250;               // số tin mỗi lượt tóm phần cũ
 const DOC_HET = 5000;           // trần an toàn khi đọc toàn bộ lịch sử
+const PHIEN_BAN = 2;            // 2 (19/11): tóm cả chuyện đời sống + cột mốc/tin vui ⇒ kho bản cũ được tóm lại một lần
 
 const file = (convId) => join(KHO, encodeURIComponent(convId) + ".json");
-export const docKho = (convId) => (existsSync(file(convId)) ? JSON.parse(readFileSync(file(convId), "utf8")) : null);
+export const docKho = (convId) => { const k = existsSync(file(convId)) ? JSON.parse(readFileSync(file(convId), "utf8")) : null; return k && k.ver === PHIEN_BAN ? k : null; };
 const ngay = (m) => String(m?.t || "").split(" ")[0];
 
 // Lưới an toàn do CODE dò (không thay AI): câu học viên mang dấu hiệu không hài lòng / sự cố dịch vụ.
@@ -40,9 +41,9 @@ async function tomDoan(msgs, ghiChu) {
   const kq = await Promise.all(doan.map(async ({ dau, tin }) => {
     const r = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu), { maxTokens: 3000 });
     const j = docJSON(r.text);
-    const suCo = (Array.isArray(j.su_co) ? j.su_co : []).map((x) => ({
-      ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat || ""), cach_xu_ly: x.cach_xu_ly || null,
-      trang_thai: /xong/i.test(x.trang_thai || "") ? "Đã xử lý xong" : "Chưa rõ đã xử lý", muc_do: ["cao", "vừa", "nhẹ"].includes(x.muc_do) ? x.muc_do : "vừa",
+    const suCo = (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
+      ...chuanLuuY({ ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat), cach_xu_ly: x.cach_xu_ly || null,
+        tinh_trang: x.tinh_trang ?? x.trang_thai ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }),
       nguon: (x.nguon || []).map((c) => msgs[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean).slice(0, 4)
         .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) })),
     })).filter((x) => x.tom_tat);
@@ -53,7 +54,7 @@ async function tomDoan(msgs, ghiChu) {
 
 function ghiKho(convId, kho, moi, tin, tuUtc) {
   const out = {
-    ver: 1, tuUtc: kho?.tuUtc ?? tuUtc, tuNgay: kho?.tuNgay ?? ngay(tin[0]),
+    ver: PHIEN_BAN, tuUtc: kho?.tuUtc ?? tuUtc, tuNgay: kho?.tuNgay ?? ngay(tin[0]),
     denUtc: tin.at(-1).utc, denNgay: ngay(tin.at(-1)), soTinCu: (kho?.soTinCu ?? 0) + tin.length,
     suCo: [...(kho?.suCo ?? []), ...moi.suCo], tomLuoc: [...(kho?.tomLuoc ?? []), ...moi.tomLuoc],
     dauHieu: [...(kho?.dauHieu ?? []), ...dauHieu(tin)],

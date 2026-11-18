@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
-import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien } from "./prompts.mjs";
+import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
@@ -117,6 +117,8 @@ async function theBoiCanh(convId, force) {
   if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của thầy (${cuoi.t}). Học viên chưa nhắn gì thêm.` };
   // v0.4 (DL-021): danh sách việc theo 7 nhóm chính thức + áp luật đã khóa trong Quy cách V1.0.
   xuLyPhien(card);
+  // 19/11 (bản 2): AI không còn trả can_luu_y riêng; bước Viết nháp lấy chuyện đời sống/tin vui gần nhất từ danh sách CẦN LƯU Ý.
+  card.can_luu_y = canLuuYChoViet([...(card.su_co || []), ...(ls.kho?.suCo || [])]);
   const suCoCu = ls.kho?.suCo ?? [];
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
     phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, [...suCoCu, ...(card.su_co || [])]),

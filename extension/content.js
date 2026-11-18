@@ -194,30 +194,59 @@
     return rows.length ? `<div class="q">${rows.join("")}</div>` : `<div class="q">Không có câu gốc kèm theo.</div>`;
   }
 
-  // 19/11: khối SỰ CỐ ĐÃ TỪNG CÓ — gộp sự cố phần chat cũ (đã tóm) + trong khung chi tiết; không giới hạn 45 ngày.
-  // Không có sự cố: chỉ nói "không thấy" KÈM phạm vi đã xem; chưa xem hết thì cảnh báo màu cam.
+  // 19/11 (bản 2, quản lý duyệt): khối CẦN LƯU Ý — sự cố dịch vụ, chuyện đời sống (bệnh, tang, chia tay…), bảo lưu,
+  // cột mốc/tin vui lớn, cả ý ngầm. Mặc định CHỈ HIỆN 1 MỤC: mục quan trọng nhất trong 30 ngày qua; 30 ngày không có gì
+  // thì hiện mục gần nhất. Còn lại bấm "Xem thêm / Thu gọn". Không có gì: nói "không thấy" KÈM phạm vi đã xem.
   const MUC = { cao: 0, "vừa": 1, "nhẹ": 2 };
+  const PIN_NGAY = 30;
   const gon = (t, n = 120) => (String(t).length > n ? String(t).slice(0, n).replace(/\s+\S*$/, "") + "…" : String(t));
   const ngaySo = (s) => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/); return m ? (+(m[3] || 0)) * 1e4 + +m[2] * 100 + +m[1] : 0; };
-  function suCoHtml(s) {
+  const soNgayTruoc = (s) => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return null;
+    const d = new Date(+m[3], +m[2] - 1, +m[1]); const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((h - d) / 864e5); };
+  const chuaXong = (x) => !/xử lý xong|đã qua/i.test(x.tinh_trang ?? x.trang_thai ?? "") && x.loai !== "Cột mốc/tin vui lớn";
+  function pillTT(x) {
+    if (x.loai === "Cột mốc/tin vui lớn") return `<span class="pill p-green">tin vui</span>`;
+    const tt = x.tinh_trang ?? x.trang_thai ?? "";
+    const tot = /xử lý xong|đã qua/i.test(tt);
+    const nhan = /xử lý xong/i.test(tt) ? "đã xử lý" : /đã qua/i.test(tt) ? "đã qua" : /còn ảnh hưởng/i.test(tt) ? "còn ảnh hưởng" : /đã xử lý/i.test(tt) ? "chưa rõ đã xử lý" : "chưa rõ";
+    return `<span class="pill ${tot ? "p-green" : "p-red"}">${esc(nhan)}</span>`;
+  }
+  function luuYHtml(s) {
     const d = s.data, c = d.card || {}, pv = d.phamVi;
     if (!pv) return "";
-    const ds = [...(d.suCoCu || []).map((x) => ({ ...x, cauGoc: x.nguon })), ...(c.su_co || []).map((x) => ({ ...x, maNguon: x.nguon }))]
-      // Nặng trước: mức cao > vừa > nhẹ, rồi chưa rõ đã xử lý trước đã xử lý, rồi mới nhất trước.
-      .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (/xong/.test(a.trang_thai || "") - /xong/.test(b.trang_thai || "")) || ngaySo(b.ngay) - ngaySo(a.ngay));
+    const tat = [...(d.suCoCu || []).map((x) => ({ ...x, cauGoc: x.nguon })), ...(c.su_co || []).map((x) => ({ ...x, maNguon: x.nguon }))]
+      .map((x) => ({ ...x, cach: soNgayTruoc(x.ngay) }));
+    const gan = tat.filter((x) => x.cach !== null && x.cach <= PIN_NGAY)
+      // Trong 30 ngày: nặng trước (cao > vừa > nhẹ), chưa xong trước, mới nhất trước.
+      .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (chuaXong(b) - chuaXong(a)) || ngaySo(b.ngay) - ngaySo(a.ngay));
+    // Xa hơn 30 ngày: gần nhất trước. Nếu 30 ngày qua không có gì, mục được hiện là chuyện GẦN NHẤT CÒN CHƯA XONG và mức vừa trở lên
+    // (vd vụ phàn nàn chưa rõ đã xử lý), không phải một lần bảo lưu đã qua; không có mục như vậy mới lấy mục gần nhất bất kỳ.
+    const xa = tat.filter((x) => !gan.includes(x)).sort((a, b) => ngaySo(b.ngay) - ngaySo(a.ngay) || (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1));
+    if (!gan.length) {
+      const i = xa.findIndex((x) => chuaXong(x) && (MUC[x.muc_do] ?? 1) <= 1);
+      if (i > 0) xa.unshift(...xa.splice(i, 1));
+    }
+    const ds = [...gan, ...xa];
     const dh = d.dauHieuChuaXep || [];
     if (!ds.length && !dh.length) {
-      return pv.daXemHet ? `<div class="note" style="padding-top:4px">Không thấy sự cố dịch vụ trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
-        : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên từng có sự cố hay không.${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
+      return pv.daXemHet ? `<div class="note" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).</div>`
+        : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
     }
-    const hien = s.scAll ? ds : ds.slice(0, 3);
-    const dong = hien.map((x, i) => `<div class="sc" data-sc="${i}" title="Bấm để xem đầy đủ và câu gốc"><span class="sub">${esc(String(x.ngay).replace(/\/\d{4}$/, ""))}</span> · <b${x.muc_do === "cao" ? ' style="color:#A32D2D"' : ""}>${esc(x.loai)}</b>: ${esc(s.open["sc" + i] ? x.tom_tat : gon(x.tom_tat))}
-      <span class="pill ${/xong/.test(x.trang_thai || "") ? "p-green" : "p-red"}">${esc(/xong/.test(x.trang_thai || "") ? "đã xử lý" : "chưa rõ đã xử lý")}</span>${yeu(x)}
-      ${s.open["sc" + i] ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}</div>`).join("");
-    const them = ds.length > 3 ? `<button type="button" class="ic" id="scAll" style="padding:0;min-height:20px">${s.scAll ? "Thu gọn" : `Xem thêm ${ds.length - 3} sự cố`}</button>` : "";
-    const dhHtml = dh.length ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có dấu hiệu không hài lòng, chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
+    const hien = s.scAll ? ds : ds.slice(0, 1);
+    const dong = hien.map((x, i) => {
+      const mo = s.open["sc" + i];
+      const khi = x.cach === null ? "" : x.cach <= 0 ? " · hôm nay" : ` · ${x.cach} ngày trước`;
+      return `<div class="sc" data-sc="${i}" title="Bấm để xem đầy đủ và câu gốc"><span class="sub">${esc(String(x.ngay).replace(/\/\d{4}$/, ""))}${esc(khi)}</span> · <b${x.muc_do === "cao" ? ' style="color:#A32D2D"' : ""}>${esc(x.loai)}</b>: ${esc(mo ? x.tom_tat : gon(x.tom_tat))}
+      ${pillTT(x)}${yeu(x)}${mo && x.goi_y ? `<div class="sb" style="margin-top:3px;color:#633806"><b>Nên:</b> ${esc(x.goi_y)}</div>` : ""}
+      ${mo ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}</div>`;
+    }).join("");
+    const conLai = ds.length - 1 + (dh.length ? 1 : 0);
+    const soGan = Math.max(0, gan.length - 1);
+    const them = conLai > 0 ? `<button type="button" class="ic" id="scAll" style="padding:0;min-height:20px">${s.scAll ? "Thu gọn" : `Xem thêm ${conLai} mục${soGan ? ` (${soGan} trong 30 ngày qua)` : ""}`}</button>` : "";
+    const dhHtml = dh.length && s.scAll ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có dấu hiệu không hài lòng, chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
       ${s.open.scdh ? quotesObj(dh.flatMap((x) => x.mau)) : ""}</div>` : "";
-    return `<div class="blk b-red" style="cursor:default"><div class="lb">SỰ CỐ ĐÃ TỪNG CÓ${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}</div>`;
+    const ghiChuKhung = !gan.length && ds.length ? ` · 30 ngày qua không có chuyện mới` : "";
+    return `<div class="blk b-red" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}</div>`;
   }
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
@@ -301,8 +330,8 @@
       const viec = c.phien_moi?.viec || [];
       if (viec.length) body += `<div class="who" data-k="pm" title="Bấm để xem câu gốc">Cần làm: ${viec.map((x) => `<b>${esc(TEN_VIEC[x.luong] || TEN_VIEC[x.nhom] || x.nhom)}</b>${x.tom_tat ? ` <span class="sub">(${esc(x.tom_tat)})</span>` : ""}`).join(" · ")}
         ${(c.phien_moi.ghi_chu_luat || []).length ? `<div class="sub" style="margin-top:2px" title="${esc(c.phien_moi.ghi_chu_luat.join("\n"))}">Đã áp luật Quy cách: ${esc(c.phien_moi.ghi_chu_luat.map((s) => s.split(":")[0]).join(", "))}</div>` : ""}${q("pm", viec.flatMap((x) => x.nguon || []))}</div>`;
-      body += suCoHtml(s);
-      if (cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
+      body += luuYHtml(s);
+      if (!d.phamVi && cl && !cl.da_qua) body += `<div class="blk b-amber" data-k="cl"><div class="lb">CẦN LƯU Ý</div>${esc(cl.noi_dung)}${yeu(cl)}${cl.goi_y ? `<div class="sb" style="margin-top:3px"><b>Nên:</b> ${esc(cl.goi_y)}</div>` : ""}${q("cl", cl.nguon)}</div>`;
       {
         const sub = dt.bai ? String(dt.bai).split(/:\s*/).slice(1).join(": ") : "";
         const lau = Number(dt.so_ngay) >= 21 || Number(dt.so_phien) >= 4;
@@ -313,7 +342,7 @@
         : `<div class="blk b-gray" style="cursor:default"><div class="lb">LẦN TRƯỚC</div><span class="sub">Chưa có lần sửa trước</span></div>`;
       if ((c.loi_cu || []).length) body += `<div class="blk b-red" data-k="lc"><div class="lb">LỖI CŨ</div>${c.loi_cu.map((e) => `<div>${esc(e.ten)}<span class="pill ${/xác nhận hết/.test(e.trang_thai || "") ? "p-green" : "p-red"}">${esc(e.trang_thai)}</span>${yeu(e)}</div>`).join("")}${q("lc", c.loi_cu.flatMap((e) => e.nguon || []))}</div>`;
       if (c.canh_bao_lap) body += `<div class="blk b-red" style="cursor:default"><div class="lb">CÂN NHẮC BÁO CASE KHÓ</div>${esc(c.canh_bao_lap)}</div>`;
-      if (cl && cl.da_qua) body += `<div class="note" data-k="cl" style="cursor:pointer;padding-top:0">Chuyện đã qua: ${esc(cl.noi_dung)}${q("cl", cl.nguon)}</div>`;
+      if (!d.phamVi && cl && cl.da_qua) body += `<div class="note" data-k="cl" style="cursor:pointer;padding-top:0">Chuyện đã qua: ${esc(cl.noi_dung)}${q("cl", cl.nguon)}</div>`;
       if (/Sửa bài/.test(f.tacVu)) body += `<div class="go"><button class="pri" data-tab="viet">Soạn trả lời →</button></div>`;
       const pron = String(c.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
       body += `<hr><div class="ask" style="margin-top:8px"><form id="askf"><input id="askq" placeholder="Hỏi về ${esc(pron)} này…" value="${esc(s.ask?.q || "")}"><button>Hỏi</button></form>
