@@ -38,7 +38,7 @@ const kr = pk.hoiThoai.flatMap((h) => h.msgs.filter((m) => m.vai === "gv" && !m.
 const krTuDong = kr.filter((m) => m.att.includes("ad_click") || m.att.includes("template")).length;
 const dem = (arr, f) => Object.entries(arr.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
 const bang = (rows) => rows.map((r) => `| ${r.join(" | ")} |`).join("\n");
-const ds = (arr) => arr.map((k) => `| ${k.stt} | ${k.gv} | ${k.ca} | ${k.hv} | ${k.nhom} | ${k.wu} | ${k.tin ? `${nhanNguoi(k.tin.nguoiGui)} · ${k.tin.caThat} · ${k.tin.tuLuc}` : "-"} | ${k.cach || "-"} |`).join("\n");
+const ds = (arr) => arr.map((k) => `| ${k.stt} | ${k.gv} | ${k.ca} | ${k.hv} | ${k.nhom} | ${k.wu} | ${k.tin ? `${nhanNguoi(k.tin.nguoiGui)} · ${k.tin.caThat} · ${k.tin.tuLuc}${k.tin.trongGioDK === false && !k.lamThem ? " · ⚑ ngoài giờ ĐK" : ""}` : "-"} | ${k.cach || "-"} |`).join("\n");
 const HDR = "| STT sổ cái | GV sổ cái | Ca sổ cái | Học viên | Nhóm | WU | Tin tìm thấy (người gửi · ca · lúc) | Cách khớp |\n|---|---|---|---|---|---|---|---|";
 
 const md = `# Đối chiếu hồi cứu ngày ${NGAY} — Giai đoạn A (không dùng AI)
@@ -81,7 +81,7 @@ ${bang([["GV · ca", "Sổ cái (việc / WU)", "A1 đúng GV+ca (việc / WU)",
 ## 4. Nguyên nhân các chỗ lệch (để quản lý phân định)
 
 - **Làm thêm sau 0 giờ (${lamThem.length} việc, đã tính đúng ca Tối theo DL-024):** ${dem(lamThem, (k) => k.gv).map(([k, n]) => `${k} ${n}`).join(", ")}.
-- **Việc của đúng GV nhưng tin nằm ngoài giờ đăng ký** (không tính làm thêm sau 0 giờ): ${ngoaiGio.length}/${coTinDung.length} việc. ${dem(ngoaiGio, (k) => `${k.gv} lúc ${gioTxt(k.tin.gio)} (đăng ký ${khoang(LICH.gio[k.gv] || [])})`).map(([k, n]) => `${k}: ${n}`).join("; ")}. Có thể GV đổi giờ mà không sửa lịch, hoặc lịch chép từ ảnh bị sai. **Câu hỏi quy ước:** làm trong giờ không đăng ký (cùng ngày) thì xử lý thế nào?
+- **Việc của đúng GV nhưng tin nằm ngoài giờ đăng ký** (không tính làm thêm sau 0 giờ): ${ngoaiGio.length}/${coTinDung.length} việc. ${dem(ngoaiGio, (k) => `${k.gv} lúc ${gioTxt(k.tin.gio)} (đăng ký ${khoang(LICH.gio[k.gv] || [])})`).map(([k, n]) => `${k}: ${n}`).join("; ")}. Theo DL-026: **vẫn tính, gắn cờ "ngoài giờ đăng ký"** để quản lý xem (có thể GV đổi giờ mà không sửa lịch, hoặc lịch chép từ ảnh bị sai). Danh sách ở mục 8.
 
 - **Lệch ca còn lại (A2, ${A2.length} việc):** ${A2.map((k) => `${k.gv}: sổ cái ${k.ca} → tin lúc ${k.tin.tuLuc} (ca ${k.tin.caThat}) — ${k.ghiChuCa || ""}`).join("; ")}.
 - **Người khác gửi (B, ${B.length} việc)** — theo người gửi: ${dem(B, (k) => (String(k.tin.nguoiGui).startsWith("ngoài sổ") ? VT[tenTK(k.tin.nguoiGui)] || "chưa rõ vai trò" : "GV khác")).map(([k, n]) => `${k} ${n}`).join(", ")}. Chi tiết: ${B_coTin.length} việc GV sổ cái có tin trong cùng hội thoại (thường là câu mẫu Râu ria giống nhau giữa các GV ⇒ code chưa phân định được cụm nào) và ${B_khongCo.length} việc GV sổ cái **không gửi tin nào** trong hội thoại đó cả ngày (${dem(B_khongCo, (k) => k.nhom).map(([k, n]) => `${k} ${n}`).join(", ")}). Với **Check trình độ**, phần việc của GV nằm ở **Ghi chú (Note) + bàn giao Sales**, không phải tin nhắn ⇒ bộ thu cần đọc thêm Ghi chú Pancake.
@@ -118,6 +118,10 @@ ${ds(B_khongCo)}
 ### B. Người khác gửi — GV sổ cái có tin trong hội thoại (chưa phân định được cụm)
 ${HDR}
 ${ds(B_coTin)}
+
+### Cờ "ngoài giờ đăng ký" (vẫn tính, DL-026)
+${HDR}
+${ds(ngoaiGio)}
 
 ### A3. Check trình độ — GV sổ cái là người phụ trách check trong ca
 ${HDR}
