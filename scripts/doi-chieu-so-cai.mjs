@@ -125,6 +125,11 @@ for (const d of dongInfo) {
     const ds = cums.filter((v) => gvCua(v.tk) === gvSC && v.ca === caSC);
     if (ds.length) { chon = ds[0]; cach = d.coTrich ? "tên HV + GV + ca (lời GV không khớp đủ)" : "tên HV + GV + ca (sổ cái không có câu trích)"; }
   }
+  if (!chon) {
+    // Không có tin mang tên GV, nhưng có tin KHÔNG RÕ NGƯỜI GỬI (thường là trả lời từ Meta/Messenger, không qua Pancake) đúng hội thoại, đúng ca.
+    const ds = cums.filter((v) => v.tk === KR && v.ca === caSC && v.msgs.some((m) => !m.att.includes("ad_click") && !m.att.includes("template")));
+    if (ds.length) { chon = ds[0]; cach = "tên HV + ca, tin không rõ người gửi (có thể trả lời từ Meta)"; }
+  }
   let loai;
   if (!chon) {
     if (cach.startsWith("MƠ HỒ")) loai = "D. MƠ HỒ: CÂU TRÍCH KHỚP NHIỀU NƠI";
