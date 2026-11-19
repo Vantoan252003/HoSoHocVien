@@ -124,3 +124,10 @@ test("Lưới rộng (chỉ để chọn đoạn) bắt cách nói nhẹ + lời
   assert.equal(cauNghiVan(gv("thầy xin lỗi, tin nhắn của em bị trôi mất")), false);
   assert.equal(cauNghiVan(hv("em đi du lịch vui lắm")), false);
 });
+
+test("Ngày của mục lấy theo câu gốc mới nhất, không theo ngày AI ghi", async () => {
+  const { ngayTheoNguon } = await import("../server/lich-su-cu.mjs");
+  const x = { ngay: "11/11/2026", nguon: [{ t: "11/11/2026 09:00" }, { t: "14/11/2026 03:54" }] };
+  assert.equal(ngayTheoNguon(x).ngay, "14/11/2026");
+  assert.equal(ngayTheoNguon({ ngay: "01/01/2026", nguon: [] }).ngay, "01/01/2026");
+});

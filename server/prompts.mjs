@@ -32,7 +32,8 @@ const LUAT_LUU_Y = (ma) => `  · CÂU HỎI GỐC: chuyện gì trong lịch s�
     - Cột mốc/tin vui lớn: thi đậu (nhất là sau nhiều lần trượt), hoàn thành Grade, biểu diễn, đạt giải, khoe thầy thành tích; cả tin vui lớn ngoài piano (cưới, sinh con, đỗ đại học, lên chức). Tiến bộ bình thường trong bài KHÔNG tính.
     - Đọc cả Ý NGẦM: HV không nói thẳng nhưng có dấu hiệu đáng kể (nhắc thoáng qua "nhà có chuyện", "dạo này mệt quá", giọng nản dần, im lâu rồi quay lại xin lỗi…). Ghi khi đủ căn cứ, phần nhận định dùng "có vẻ".
     - KHÔNG tính: lời than nhẹ về việc tập của chính HV ("khó quá", "tập mãi chưa được"), xã giao, cảm ơn.
-  · tom_tat kể ĐÚNG điều HV nói, 1–2 câu, không tô nhẹ, không thêm. Các tin cùng một chuyện trong cùng đợt gộp thành MỘT mục.
+  · tom_tat kể ĐÚNG điều HV nói, 1–2 câu, không tô nhẹ, không thêm. Các tin cùng một chuyện trong cùng đợt gộp thành MỘT mục. **Một đợt HV nhắn liền nhau (một lần tâm sự / góp ý dài) dù nói nhiều ý vẫn là MỘT mục**: chọn loại phản ánh điều quan trọng nhất cho cách thầy nhắn lần tới, gói các ý còn lại vào tom_tat. KHÔNG tách một đợt thành nhiều mục khác loại.
+  · ngay = ngày của tin gốc quan trọng nhất (code sẽ tự đối chiếu lại theo mã nguồn).
   · tinh_trang: sự cố dịch vụ ⇒ "Đã xử lý xong" CHỈ khi HV xác nhận đã ổn, còn lại "Chưa rõ đã xử lý". Đời sống/bảo lưu ⇒ "Đã qua" khi chat cho thấy đã ổn hoặc đã học lại bình thường, "Còn ảnh hưởng" khi còn tiếp diễn, còn lại "Chưa rõ". Cột mốc/tin vui và Quay lại học/chuyển giai đoạn ⇒ null.
   · muc_do: cao = trải nghiệm tệ, dọa bỏ, đòi quyền lợi, biến cố sức khoẻ/tang/mất mát lớn, cột mốc rất lớn (vd đậu sau nhiều lần trượt); vừa = bực bội rõ, chuyện gia đình/tình cảm, nản kéo dài, tin vui đáng kể; nhẹ = báo lỗi kỹ thuật một lần, bảo lưu vì đi chơi.
   · goi_y: 1 câu cách thầy nên ứng xử ở lần nhắn tới (vd "hỏi thăm sức khoẻ trước khi vào bài", "chúc mừng cột mốc này"), hoặc null.

@@ -235,11 +235,21 @@
       .map((x) => ({ ...x, cach: soNgayTruoc(x.ngay) }));
     // Được xét ghim: trong 30 ngày, HOẶC còn tác động dù đã lâu — chuyện "còn ảnh hưởng", hoặc phàn nàn dịch vụ MỨC CAO
     // (kể cả đã xử lý xong: quản lý 19/11 "dù đã xử xong vẫn là cái cần lưu tâm"). Bài học Casey Khuc: không để tin vui gần đây che mất vụ phàn nàn lớn.
-    // Thứ tự trong nhóm ghim vẫn là: mức cao trước → chưa xong trước → mới nhất trước.
     const conTacDong = (x) => dangAnhHuong(x) || (nhomCua(x.loai) === "Dịch vụ" && x.muc_do === "cao");
+    // 19/11 (ca Hanh Quyen Le): "quan trọng nhất" = chuyện sẽ quyết định cách thầy nhắn ở lần tới. Xếp theo BẬC rồi mới tới thời gian:
+    //   bậc 0: đang ảnh hưởng (mức vừa trở lên), ví dụ đợt xả nản về bài luyện ngón 14/11;
+    //   bậc 1: chưa xong (mức vừa trở lên), phàn nàn dịch vụ mức cao (kể cả đã xử lý), cột mốc lớn mức cao;
+    //   bậc 2: còn lại (đã qua, nhẹ, tin vui thường).
+    // Trong cùng bậc: MỚI NHẤT trước, rồi nặng trước. (Trước đây xếp "mức cao" lên đầu ⇒ ghim nhầm 12/11 thay cho đợt xả 14/11.)
+    const bac = (x) => {
+      const nang = (MUC[x.muc_do] ?? 1) <= 1;
+      if (dangAnhHuong(x) && nang) return 0;
+      if ((chuaXong(x) && nang) || (nhomCua(x.loai) === "Dịch vụ" && x.muc_do === "cao") || (TICH_CUC.has(x.loai) && x.muc_do === "cao")) return 1;
+      return 2;
+    };
     const gan = tat.filter((x) => (x.cach !== null && x.cach <= PIN_NGAY) || conTacDong(x))
-      // Trong 30 ngày: nặng trước (cao > vừa > nhẹ), chưa xong trước, mới nhất trước.
-      .sort((a, b) => (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1) || (chuaXong(b) - chuaXong(a)) || ngaySo(b.ngay) - ngaySo(a.ngay));
+      // Mới nhất theo GIỜ PHÚT câu gốc (lucGoc); dữ liệu cũ chưa có thì theo ngày.
+      .sort((a, b) => bac(a) - bac(b) || String(b.lucGoc || ngaySo(b.ngay) * 1e4).localeCompare(String(a.lucGoc || ngaySo(a.ngay) * 1e4)) || (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1));
     // Xa hơn 30 ngày: gần nhất trước. Nếu 30 ngày qua không có gì, mục được hiện là chuyện GẦN NHẤT CÒN CHƯA XONG và mức vừa trở lên
     // (vd vụ phàn nàn chưa rõ đã xử lý), không phải một lần bảo lưu đã qua; không có mục như vậy mới lấy mục gần nhất bất kỳ.
     const xa = tat.filter((x) => !gan.includes(x)).sort((a, b) => ngaySo(b.ngay) - ngaySo(a.ngay) || (MUC[a.muc_do] ?? 1) - (MUC[b.muc_do] ?? 1));

@@ -9,7 +9,7 @@ import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
-import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan } from "./lich-su-cu.mjs";
+import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -87,7 +87,9 @@ function chonViTri(convId, ma) {
 
 // Ghép danh sách CẦN LƯU Ý: chỉ bỏ trùng GIỮA hai nguồn (mục quét gần trùng ngày + loại với mục đã tóm ở vùng giáp ranh).
 // KHÔNG gộp các mục trong cùng một nguồn: cùng ngày có thể có hai vụ khác nhau (Casey 04/08: một vụ "vừa", một vụ "cao").
-function ghepLuuY(muCu, muGan) {
+function ghepLuuY(muCuGoc, muGanGoc) {
+  // Ngày theo câu gốc, áp cả cho dữ liệu đã lưu trước khi có luật này.
+  const muCu = muCuGoc.map(ngayTheoNguon), muGan = muGanGoc.map(ngayTheoNguon);
   const daCo = new Set(muCu.map((x) => x.ngay + "|" + x.loai));
   return [...muCu, ...muGan.filter((x) => !daCo.has(x.ngay + "|" + x.loai))];
 }

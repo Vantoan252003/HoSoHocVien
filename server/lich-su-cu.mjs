@@ -60,6 +60,13 @@ export function khungChiTiet(list, kho, coDuLichSu) {
 const GV_TOI_DA = 300;
 const nenTin = (msgs) => msgs.filter((m) => String(m.text || "").trim()).map((m) => (m.vai === "gv" && m.text.length > GV_TOI_DA ? { ...m, text: m.text.slice(0, GV_TOI_DA) + "…" } : m));
 
+// 19/11: ngày của mục lấy theo CÂU GỐC (mới nhất trong các nguồn), không để AI tự ghi (ca Hanh Quyen: AI ghi 11/11 cho đợt 14/11).
+export const ngayTheoNguon = (x) => {
+  // Kèm lucGoc = "yyyymmddHHMM" của câu gốc mới nhất: để giao diện biết trong CÙNG MỘT NGÀY chuyện nào xảy ra sau cùng.
+  const ds = (x.nguon || []).map((n) => String(n.t || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}))?/)).filter(Boolean)
+    .map((m) => ({ m, k: m[3] + m[2] + m[1] + (m[4] || "00") + (m[5] || "00") })).sort((a, b) => a.k.localeCompare(b.k));
+  return ds.length ? { ...x, ngay: ds.at(-1).m.slice(1, 4).join("/"), lucGoc: ds.at(-1).k } : x;
+};
 // 19/11 (cách 5): học viên chat RẤT dài ⇒ tóm CHỌN LỌC. Code dò các tin có dấu hiệu (phàn nàn, tạm dừng, sức khoẻ, tang, tin vui…)
 // và tin HV dài (thường là bộc bạch / feedback), lấy kèm ±6 tin xung quanh làm ngữ cảnh; phần còn lại không gửi AI.
 // Bật khi phần cũ (đã nén) > NGUONG_CHON_LOC tin, HOẶC khi ước tiền tóm đầy đủ vượt quá 70% hạn mức còn lại của học viên hôm nay.
@@ -88,7 +95,7 @@ export async function tomDoan(msgsGoc, ghiChu) {
         tinh_trang: x.tinh_trang ?? x.trang_thai ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }),
       nguon: (x.nguon || []).map((c) => msgs[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean).slice(0, 4)
         .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) })),
-    })).filter((x) => x.tom_tat);
+    })).filter((x) => x.tom_tat).map(ngayTheoNguon);
     const r = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu), { maxTokens: 3000 });
     const j = docJSON(r.text);
     let suCo = docKq(j), usd = r.usd;
@@ -221,7 +228,7 @@ export async function quetLuuY(convId, list, kho, { ghiChu = [], log = () => {} 
       .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) }));
     const docKq = (j) => (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
       ...chuanLuuY({ ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat), cach_xu_ly: x.cach_xu_ly || null,
-        tinh_trang: x.tinh_trang ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }), nguon: cau(x.nguon) }));
+        tinh_trang: x.tinh_trang ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }), nguon: cau(x.nguon) })).map(ngayTheoNguon);
     const r = await goiAI("lichSuCu", promptQuetLuuY(daCo, nguCanh, moi, ghiChu), { maxTokens: 3000 });
     let j = docJSON(r.text), usd = r.usd;
     let them = docKq(j);
