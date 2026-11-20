@@ -9,7 +9,11 @@ import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
-import { capNhatLichSuCu, docKho, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
+import { SO_TAY, chonCaMau, caMauText } from "./ref-sua-bai.mjs";
+import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
+// 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
+const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
+const refChoViet = (card, form) => ({ soTay: SO_TAY, caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap })) });
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -97,8 +101,10 @@ function ghepLuuY(muCuGoc, muGanGoc) {
 // (kể cả trạng thái được cập nhật, và sửa các thẻ lưu lúc còn lỗi gộp nhầm).
 function lamMoiLuuY(saved, convId) {
   if (!saved.phamVi) return saved; // thẻ đời cũ, chưa có khối CẦN LƯU Ý
-  const suCoCu = ghepLuuY(docKho(convId)?.suCo ?? [], docLuuY(convId)?.ds ?? []);
-  return suCoCu.length || !saved.suCoCu?.length ? { ...saved, suCoCu } : saved;
+  const suCoCu = ghepLuuY(khoHienThi(convId)?.suCo ?? [], docLuuY(convId)?.ds ?? []);
+  // Trạng thái đọc nền là của LÚC NÀY, không phải lúc lưu thẻ (trước đây thẻ lưu "đang đọc" mãi dù việc nền đã hỏng).
+  const phamVi = saved.phamVi.daXemHet && !saved.phamVi.banCu ? saved.phamVi : { ...saved.phamVi, dangDocCu: dangDocNen(convId), loiNen: loiNen(convId) };
+  return suCoCu.length || !saved.suCoCu?.length ? { ...saved, suCoCu, phamVi } : { ...saved, phamVi };
 }
 
 // 19/11 (giảm chi phí): tin mới kể từ thẻ đã lưu có "đáng kể" không. Đáng kể = học viên gửi clip/ảnh, nhắn dài (> 40 ký tự),
@@ -117,20 +123,40 @@ async function theBoiCanh(convId, force) {
   // v0.2: luôn "liếc" tin mới nhất trên Pancake (1 lượt gọi). Không có tin mới ⇒ dùng thẻ đã lưu, không gọi AI.
   if (!force && existsSync(file)) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
+    // 20/11: thẻ lưu lúc chưa đọc đủ chat cũ (hoặc đang dùng bản tóm cũ) ⇒ bản mới đã xong thì làm lại thẻ;
+    // không có việc nền nào đang chạy hay hẹn thử lại thì cũng làm lại để khởi động đọc nền. Ngoài ra dùng thẻ đã lưu như cũ.
+    const chuaDu = saved.phamVi && (!saved.phamVi.daXemHet || saved.phamVi.banCu);
+    // Làm lại thẻ hỏng (vd hết hạn mức chi) ⇒ vẫn hiện thẻ đã lưu như cũ, không thay bằng lỗi.
+    if (chuaDu && (docKho(convId) || canKhoiDongLaiNen(convId))) {
+      try { return await theBoiCanhLamMoi(convId); } catch (e) { log(`${maskId(convId)}: làm lại thẻ chưa được (${String(e.message || e).slice(0, 120)}), dùng thẻ đã lưu`); }
+    }
     const liec = await liecTinMoi(convId);
     if (liec.newestId && saved.latestId === liec.newestId) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
     // 19/11 (giảm chi phí): có tin mới nhưng toàn tin vặt ("dạ", "ok", tin của thầy) ⇒ giữ thẻ, không gọi AI.
     const tm = tinMoiSau(saved.latestId, liec);
     if (tm && !tm.dangKe) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, tinMoiNhe: tm.so, kiemLuc: new Date().toISOString() }, convId);
   }
+  return theBoiCanhLamMoi(convId);
+}
+
+async function theBoiCanhLamMoi(convId) {
+  const file = join(CACHE, encodeURIComponent(convId) + ".json");
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
   const t0 = Date.now();
   // 19/11: bảo đảm phần chat cũ hơn khung chi tiết đã được tóm (một lần, lưu lại); báo phạm vi đọc thật.
   const ls = await capNhatLichSuCu(convId, list, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) });
-  log(`đang tóm tắt ${maskId(convId)} (${ls.toiDa}/${list.length} tin chi tiết${ls.kho ? `, + tóm ${ls.kho.soTinCu} tin cũ` : ""})…`);
+  // 20/11: chưa có kho bản mới nhưng còn kho bản cũ nối liền với các tin gần ⇒ phạm vi vẫn là toàn bộ chat, ghi rõ "bản tóm cũ".
+  const khoCu = ls.kho ? null : docKhoCu(convId);
+  if (khoCu && list.length && khoCu.denUtc >= list[0].utc) {
+    ls.phamVi = { ...ls.phamVi, daXemHet: true, tongTin: khoCu.soTinCu + list.filter((m) => m.utc > khoCu.denUtc).length, tuNgay: khoCu.tuNgay, coTomCu: true,
+      banCu: { denNgay: khoCu.denNgay } };
+  }
+  ls.phamVi.loiNen = loiNen(convId);
+  const khoDung = ls.kho ?? khoCu;
+  log(`đang tóm tắt ${maskId(convId)} (${ls.toiDa}/${list.length} tin chi tiết${khoDung ? `, + tóm ${khoDung.soTinCu} tin cũ${khoCu ? " (bản tóm cũ)" : ""}` : ""})…`);
   const luCu = docLuuY(convId);
-  const khoBoiCanh = ls.kho || luCu ? { ...(ls.kho ?? {}), suCo: [...(ls.kho?.suCo ?? []), ...(luCu?.ds ?? [])] } : null;
+  const khoBoiCanh = khoDung || luCu ? { ...(khoDung ?? {}), suCo: [...(khoDung?.suCo ?? []), ...(luCu?.ds ?? [])] } : null;
   const [r, lu] = await Promise.all([
     goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: khoBoiCanh, ghiChu: meta.ghiChu }), { maxTokens: 3500 }),
     quetLuuY(convId, list, ls.kho, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) }),
@@ -160,7 +186,7 @@ async function theBoiCanh(convId, force) {
   delete card.su_co;
   // Chỉ bỏ trùng GIỮA hai nguồn (mục quét gần trùng ngày + loại với mục đã tóm ở vùng giáp ranh).
   // KHÔNG gộp các mục trong cùng một nguồn: cùng ngày có thể có hai vụ khác nhau (Casey 04/08: một vụ "vừa", một vụ "cao").
-  const suCoCu = ghepLuuY(docKho(convId)?.suCo ?? lu.kho?.suCo ?? [], lu.ds);
+  const suCoCu = ghepLuuY(khoHienThi(convId)?.suCo ?? lu.kho?.suCo ?? [], lu.ds);
   card.can_luu_y = canLuuYChoViet(suCoCu);
   if (lu.loi) ls.phamVi.loiLuuY = lu.loi;
   const out = { card, latestId, soTin: list.length, nguon: nguonChiTiet(list, allCodes(card), meta.ghiChu), hv: { gioiTinh: meta.gender ?? null },
@@ -187,7 +213,7 @@ function theBoiCanhMotLan(convId, force) {
 async function hoi(convId, cauHoi) {
   const { list, meta } = await tin(convId);
   const coDu = list.length < DOC_GAN;
-  const kho0 = docKho(convId);
+  const kho0 = khoHienThi(convId);
   const kho = kho0 && (coDu || kho0.denUtc >= list[0].utc) ? kho0 : null;
   const toiDa = khungChiTiet(list, kho, coDu);
   const lu = docLuuY(convId);
@@ -215,7 +241,9 @@ async function viet(convId, form) {
       if (!tm || tm.dangKe) return { canCapNhat: true, soTinMoi: tm ? tm.so : "nhiều" };
     }
   }
-  const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat), { maxTokens: 2500 });
+  // 20/11: sổ tay + ca mẫu REF SỬA BÀI. CHƯA BẬT cho GV (REF_SUA_BAI=1 mới bật) cho tới khi founder chấm mù xong.
+  const ref = env.REF_SUA_BAI === "1" ? refChoViet(saved?.card, form) : null;
+  const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat, ref), { maxTokens: 2500 });
   const bubbles = (docJSON(r.text).bubbles || []).map(String).map((s) => s.trim()).filter(Boolean);
   if (!bubbles.length) throw new Error("AI chưa viết được, thử lại");
   log(`viết nháp ${maskId(convId)}: ${bubbles.length} bong bóng, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);

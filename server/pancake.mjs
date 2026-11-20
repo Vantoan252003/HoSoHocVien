@@ -75,6 +75,8 @@ export async function layTinNhan(convId, max = 240) {
         vai: isGV ? "gv" : "hv", nguoi: isGV ? (f.admin_name || "Trang") : "HV",
         // v0.2: học viên gửi link Drive/YouTube/TikTok… cũng tính là gửi clip
         clip: att.includes("video") || (!isGV && LINK_CLIP.test(text)), anh: att.includes("photo"), sticker: att.includes("sticker"),
+        // 19/11: sticker LIKE (ngón cái Messenger) nghiêng về lạnh, khác sticker vui ⇒ tách riêng (Framework Chemistry).
+        like: (m.attachments ?? []).some((a) => a?.type === "sticker" && String(a.url || "").includes("369239263222822")),
         text,
       });
     }

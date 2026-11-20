@@ -24,6 +24,9 @@ const file = (convId) => join(KHO, encodeURIComponent(convId) + ".json");
 const fileLuuY = (convId) => join(KHO_LUU_Y, encodeURIComponent(convId) + ".json");
 export const docLuuY = (convId) => { const k = existsSync(fileLuuY(convId)) ? JSON.parse(readFileSync(fileLuuY(convId), "utf8")) : null; return k && k.ver === 1 ? k : null; };
 export const docKho = (convId) => { const k = existsSync(file(convId)) ? JSON.parse(readFileSync(file(convId), "utf8")) : null; return k && k.ver === PHIEN_BAN ? k : null; };
+// 20/11 (ca Hoang Hoang): kho BẢN CŨ (trước lần nâng phiên bản) vẫn dùng để HIỂN THỊ trong lúc chờ đọc lại.
+// Trước đây bản cũ bị bỏ hẳn ⇒ đọc lại hỏng thì giao diện mất sạch 19 chuyện cũ (con trai mất, mẹ mất).
+export const docKhoCu = (convId) => { if (!existsSync(file(convId))) return null; const k = JSON.parse(readFileSync(file(convId), "utf8")); return k && k.ver !== PHIEN_BAN && Array.isArray(k.suCo) ? k : null; };
 const ngay = (m) => String(m?.t || "").split(" ")[0];
 
 // Lưới an toàn do CODE dò (không thay AI): câu học viên mang dấu hiệu không hài lòng / sự cố dịch vụ.
@@ -81,31 +84,45 @@ export function chonLoc(msgs) {
   return [...giu].sort((a, b) => a - b).map((i) => msgs[i]);
 }
 
-export async function tomDoan(msgsGoc, ghiChu) {
+// 20/11: chạy nền thì chia đoạn nhỏ hơn, chờ lâu hơn, gọi tối đa vài đoạn một lúc và thử lại riêng đoạn bị chậm
+// (trước đây 5 đoạn 400 tin gọi cùng lúc, một đoạn quá giờ là hỏng cả lượt).
+async function goiCoThuLai(viec, prompt, opt, lan = 2) {
+  for (let i = 1; ; i++) {
+    try { return await goiAI(viec, prompt, opt); }
+    catch (e) { if (e.code !== "ai_cham" || i >= lan) throw e; }
+  }
+}
+async function chayGioiHan(viecs, toiDa) {
+  const kq = new Array(viecs.length); let k = 0;
+  await Promise.all(Array.from({ length: Math.min(toiDa, viecs.length) }, async () => { while (k < viecs.length) { const i = k++; kq[i] = await viecs[i](); } }));
+  return kq;
+}
+export async function tomDoan(msgsGoc, ghiChu, { doanTin = DOAN, choGiay, songSong = Infinity } = {}) {
   const nen = nenTin(msgsGoc);
   const uocDayDu = uocTinhUsd("lichSuCu", nen.reduce((s, m) => s + String(m.text).length + 40, 0)) + Math.ceil(nen.length / DOAN) * uocTinhUsd("lichSuCu", 9000, 0);
   const canChonLoc = nen.length > NGUONG_CHON_LOC || uocDayDu > 0.7 * conLaiHoiThoai();
   const msgs = canChonLoc ? chonLoc(nen) : nen;
   const doan = [];
-  for (let i = 0; i < msgs.length; i += DOAN) doan.push({ dau: i, tin: msgs.slice(i, i + DOAN) });
-  // Các đoạn độc lập ⇒ gọi song song cho nhanh.
-  const kq = await Promise.all(doan.map(async ({ dau, tin }) => {
+  for (let i = 0; i < msgs.length; i += doanTin) doan.push({ dau: i, tin: msgs.slice(i, i + doanTin) });
+  const opt = { maxTokens: 3000, ...(choGiay ? { choGiay } : {}) };
+  // Các đoạn độc lập ⇒ gọi song song cho nhanh (chạy nền thì giới hạn số đoạn gọi cùng lúc).
+  const kq = await chayGioiHan(doan.map(({ dau, tin }) => async () => {
     const docKq = (j) => (Array.isArray(j.su_co) ? j.su_co : []).filter((x) => x && x.tom_tat).map((x) => ({
       ...chuanLuuY({ ngay: String(x.ngay || ""), loai: String(x.loai || "Khác"), tom_tat: String(x.tom_tat), cach_xu_ly: x.cach_xu_ly || null,
         tinh_trang: x.tinh_trang ?? x.trang_thai ?? null, muc_do: x.muc_do, goi_y: x.goi_y || null }),
       nguon: (x.nguon || []).map((c) => msgs[Number(String(c).replace(/\D/g, "")) - 1]).filter(Boolean).slice(0, 4)
         .map((m) => ({ t: m.t, vai: m.vai, text: (m.clip ? "[clip] " : "") + String(m.text).slice(0, 240) })),
     })).filter((x) => x.tom_tat).map(ngayTheoNguon);
-    const r = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu), { maxTokens: 3000 });
+    const r = await goiCoThuLai("lichSuCu", promptLichSuCu(tin, dau, ghiChu), opt);
     const j = docJSON(r.text);
     let suCo = docKq(j), usd = r.usd;
     const goiY = maNghiVan(tin, suCo, "c", dau);
     if (goiY.length) { // AI có lúc bỏ sót ⇒ hỏi lại một lần, chỉ thẳng các tin nghi vấn
-      const r2 = await goiAI("lichSuCu", promptLichSuCu(tin, dau, ghiChu, goiY), { maxTokens: 3000 });
+      const r2 = await goiCoThuLai("lichSuCu", promptLichSuCu(tin, dau, ghiChu, goiY), opt);
       suCo = gopKhongTrung(suCo, docKq(docJSON(r2.text))); usd += r2.usd;
     }
     return { suCo, tomLuoc: j.tom_luoc ? `${ngay(tin[0])}–${ngay(tin.at(-1))}: ${String(j.tom_luoc)}` : null, usd, model: r.modelThat || r.model };
-  }));
+  }), songSong);
   return { suCo: kq.flatMap((k) => k.suCo), tomLuoc: kq.map((k) => k.tomLuoc).filter(Boolean), usd: kq.reduce((s, k) => s + k.usd, 0), model: kq[0]?.model,
     chonLoc: canChonLoc ? { tong: nen.length, doc: msgs.length } : null };
 }
@@ -149,10 +166,7 @@ export async function capNhatLichSuCu(convId, list, { ghiChu = [], log = () => {
     }
     // Chưa có kho mà còn tin cũ hơn 240 tin, hoặc kho bị hở ⇒ đọc toàn bộ lịch sử và tóm phần cũ — CHẠY NỀN (19/11):
     // học viên chat rất dài (vd 4.228 tin) mất hơn 2 phút; thẻ hiện trước với "đang đọc phần chat cũ", lần mở sau có đủ.
-    if (!nenDangChay.has(convId)) {
-      const p = docToanBo(convId, kho, ghiChu, log).catch((e) => log(`chưa tóm được lịch sử cũ: ${String(e.message || e).slice(0, 160)}`)).finally(() => nenDangChay.delete(convId));
-      nenDangChay.set(convId, p);
-    }
+    if (!nenDangChay.has(convId)) chayNen(convId, kho, ghiChu, log);
     const r = ketQua(list, null, coDu);
     r.phamVi.dangDocCu = true;
     return r;
@@ -166,6 +180,31 @@ export async function capNhatLichSuCu(convId, list, { ghiChu = [], log = () => {
 }
 
 const nenDangChay = new Map();
+// 20/11: đọc nền hỏng ⇒ tự thử lại sau ít phút (tối đa 3 lượt), không đợi thầy bấm ↻. Ghi lại lỗi để giao diện báo rõ.
+const NEN_THU_TOI_DA = 3, NEN_CHO_PHUT = 4;
+const loiNenMap = new Map(); // convId -> { lan, loi, luc, thuLaiLuc }
+export const loiNen = (convId) => loiNenMap.get(convId) ?? null;
+function chayNen(convId, kho, ghiChu, log, lan = 1) {
+  const p = docToanBo(convId, kho, ghiChu, log)
+    .then(() => loiNenMap.delete(convId))
+    .catch((e) => {
+      const loi = String(e.message || e).slice(0, 160);
+      const conThu = lan < NEN_THU_TOI_DA && e.code !== "het_han_muc_ngay" && e.code !== "het_han_muc_hoi_thoai";
+      log(`chưa tóm được lịch sử cũ (lượt ${lan}/${NEN_THU_TOI_DA}): ${loi}${conThu ? ` · tự thử lại sau ${NEN_CHO_PHUT} phút` : ""}`);
+      const thuLaiLuc = conThu ? new Date(Date.now() + NEN_CHO_PHUT * 60e3).toISOString() : null;
+      loiNenMap.set(convId, { lan, loi, luc: new Date().toISOString(), thuLaiLuc, hetHanMuc: !!e.code?.startsWith?.("het_han_muc") });
+      if (conThu) setTimeout(() => { if (!nenDangChay.has(convId) && !docKho(convId)) chayNen(convId, docKho(convId), ghiChu, log, lan + 1); }, NEN_CHO_PHUT * 60e3).unref?.();
+    })
+    .finally(() => { if (nenDangChay.get(convId) === p) nenDangChay.delete(convId); });
+  nenDangChay.set(convId, p);
+  return p;
+}
+/** Thẻ lưu sẵn còn báo "chưa đọc đủ" mà không có việc nền nào đang chạy hay hẹn thử lại ⇒ nên làm lại thẻ để khởi động đọc nền. */
+// Đã hỏng đủ 3 lượt thì chờ 30 phút mới thử lại, tránh mỗi lần mở khung lại tốn tiền gọi AI.
+export const canKhoiDongLaiNen = (convId) => { const l = loiNenMap.get(convId);
+  // Hết hạn mức chi: chờ sang ngày mới (giờ VN) mới thử lại.
+  const cungNgay = l && new Date(Date.parse(l.luc) + 7 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  return !nenDangChay.has(convId) && !docKho(convId) && !(l && (l.thuLaiLuc || (l.hetHanMuc && cungNgay) || Date.now() - Date.parse(l.luc) < 30 * 60e3)); };
 async function docToanBo(convId, kho, ghiChu, log) {
   const t0 = Date.now();
   const { list: tatCa } = await layTinNhan(convId, DOC_HET);
@@ -173,11 +212,13 @@ async function docToanBo(convId, kho, ghiChu, log) {
   const cat = Math.max(0, tatCa.length - KHUNG_MIN);
   const tin = tatCa.slice(0, cat).filter((m) => !kho || m.utc > kho.denUtc);
   if (!tin.length) return;
-  const moi = await tomDoan(tin, ghiChu);
+  const moi = await tomDoan(tin, ghiChu, { doanTin: 200, choGiay: 150, songSong: 3 });
   ghiKho(convId, kho, moi, tin, tatCa[0].utc);
   log(`(nền) đọc toàn bộ ${tatCa.length} tin, tóm ${tin.length} tin cũ${moi.chonLoc ? ` (CHỌN LỌC ${moi.chonLoc.doc}/${moi.chonLoc.tong} tin có chữ)` : ""}: ${Math.round((Date.now() - t0) / 100) / 10}s, $${moi.usd.toFixed(5)}`);
 }
 export const dangDocNen = (convId) => nenDangChay.has(convId);
+/** Chờ việc tóm chat cũ đang chạy nền xong (dùng cho script; máy chủ thì không chờ). */
+export const choNen = (convId) => nenDangChay.get(convId) ?? Promise.resolve();
 
 function ketQua(list, kho, coDu) {
   const toiDa = khungChiTiet(list, kho, coDu);

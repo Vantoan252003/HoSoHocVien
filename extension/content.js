@@ -214,14 +214,33 @@
   const TICH_CUC = new Set(["Cột mốc/tin vui lớn", "Quay lại học/chuyển giai đoạn"]);
   const nhomCua = (loai) => TICH_CUC.has(loai) ? "Cột mốc"
     : loai === "Sức khoẻ/tai nạn/nhập viện" ? "Sức khoẻ"
-    : ["Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng"].includes(loai) ? "Đời sống"
+    : ["Tang/mất mát", "Gia đình/tình cảm", "Tâm lý/nản/áp lực", "Bảo lưu/tạm dừng", "Biến cố đời sống"].includes(loai) ? "Đời sống"
     : loai === "Khác" ? "Khác" : "Dịch vụ";
   const ttCua = (x) => x.tinh_trang ?? x.trang_thai ?? "";
   const dangAnhHuong = (x) => /còn ảnh hưởng/i.test(ttCua(x));
   const chuaXong = (x) => !/xử lý xong|đã qua/i.test(ttCua(x)) && !TICH_CUC.has(x.loai);
+  // 20/11 (quản lý duyệt, ca Hoang Hoang): chuyện LỚN của đời học viên không có hạn — mất người thân, bệnh nặng, mổ lớn…
+  // Luôn hiện ở dạng thu gọn (tối đa 2 dòng, chuyện tang trước), xếp trên phàn nàn dịch vụ. Tang: không bao giờ hết hạn;
+  // chuyện lớn khác (mức cao): trong 1 năm, hoặc chưa "đã qua".
+  // Chỉ những cách nói chắc chắn là tang (không dùng "đã mất"/"mất rồi": dễ nhầm với "mất bài", "mất 2 tuần").
+  const TANG = /qua đời|từ trần|tạ thế|đám tang|tang lễ|đám ma|mất đột ngột|bất ngờ mất|\bmất\b (mẹ|bố|cha|chồng|vợ|con trai|con gái|ông nội|ông ngoại|bà nội|bà ngoại|người thân)/i;
+  const laTang = (x) => x.loai === "Tang/mất mát" || (!TICH_CUC.has(x.loai) && TANG.test(x.tom_tat || ""));
+  const laChuyenLon = (x) => {
+    const nhom = nhomCua(x.loai);
+    if (nhom !== "Đời sống" && nhom !== "Sức khoẻ" && !laTang(x)) return false;
+    if (laTang(x)) return true;
+    return x.muc_do === "cao" && ((x.cach !== null && x.cach <= 365) || !/đã qua/i.test(ttCua(x)));
+  };
   function pillTT(x) {
     if (TICH_CUC.has(x.loai)) return `<span class="pill p-green">mốc đáng ghi nhận</span>`;
+    // Chuyện tang không có "đã xử lý": luôn nhớ.
+    if (laTang(x)) return `<span class="pill p-red">nhớ lâu dài</span>`;
     const tt = ttCua(x);
+    // Chuyện đời sống không dùng nhãn của sự cố dịch vụ ("đã xử lý", "chưa rõ đã xử lý dứt điểm").
+    if (nhomCua(x.loai) !== "Dịch vụ" && nhomCua(x.loai) !== "Khác") {
+      const n = /xử lý xong|đã qua/i.test(tt) ? "đã qua" : /còn ảnh hưởng/i.test(tt) ? "đang ảnh hưởng" : "chưa rõ";
+      return `<span class="pill ${n === "đã qua" ? "p-green" : "p-red"}">${n}</span>`;
+    }
     const tot = /xử lý xong|đã qua/i.test(tt);
     const nhan = /xử lý xong/i.test(tt) ? "đã xử lý" : /đã qua/i.test(tt) ? "đã qua" : /còn ảnh hưởng/i.test(tt) ? "đang ảnh hưởng" : /đã xử lý/i.test(tt) ? "chưa rõ đã xử lý dứt điểm" : "chưa rõ";
     return `<span class="pill ${tot ? "p-green" : "p-red"}">${esc(nhan)}</span>`;
@@ -257,7 +276,13 @@
       const i = xa.findIndex((x) => chuaXong(x) && (MUC[x.muc_do] ?? 1) <= 1);
       if (i > 0) xa.unshift(...xa.splice(i, 1));
     }
-    const ds = [...gan, ...xa];
+    const ds0 = [...gan, ...xa];
+    // Chuyện lớn lên đầu (tối đa 2), sau đó mới tới mục ghim theo luật cũ. Tang trước, và trong các mục tang thì CŨ NHẤT trước:
+    // lần đầu nhắc là chính sự việc (29/03 mẹ mất, 02/04 con trai mất); các mục sau chỉ nhắc lại ("hơn 100 ngày kể từ khi…").
+    // Chuyện lớn khác: mới nhất trước.
+    const lon = tat.filter(laChuyenLon).sort((a, b) => (laTang(b) - laTang(a)) || (laTang(a) ? ngaySo(a.ngay) - ngaySo(b.ngay) : ngaySo(b.ngay) - ngaySo(a.ngay))).slice(0, 2);
+    const ds = [...lon, ...ds0.filter((x) => !lon.includes(x))];
+    const soThuGon = Math.min(ds.length, lon.length + 1);
     const dh = d.dauHieuChuaXep || [];
     // Lượt quét CẦN LƯU Ý trên các tin gần bị lỗi ⇒ nói rõ, không để trông như "không có gì".
     if (!ds.length && !dh.length && pv.loiLuuY) return `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>${esc(pv.loiLuuY)}</div>`;
@@ -265,7 +290,7 @@
       return pv.daXemHet ?`<div class="note" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${esc(pv.tongTin)} tin (từ ${esc(pv.tuNgay)}).${chonLocHtml(pv)}</div>`
         : `<div class="blk b-amber" style="cursor:default"><div class="lb">CHƯA KIỂM HẾT</div>${pv.dangDocCu ? `Trợ lý đang đọc phần chat cũ trước ${esc(pv.chiTietTu)} (chạy nền, học viên chat dài có thể mất vài phút). Bấm ↻ sau ít phút để xem đủ.` : `Trợ lý chưa xem chat trước ${esc(pv.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.`}${pv.loi ? `<div class="sb" style="margin-top:3px">${esc(pv.loi)}</div>` : ""}</div>`;
     }
-    const hien = s.scAll ? ds : ds.slice(0, 1);
+    const hien = s.scAll ? ds : ds.slice(0, soThuGon);
     const dong = hien.map((x, i) => {
       const mo = s.open["sc" + i];
       const khi = x.cach === null ? "" : x.cach <= 0 ? " · hôm nay" : ` · ${x.cach} ngày trước`;
@@ -275,15 +300,20 @@
       ${pillTT(x)}${cn}${yeu(x)}${mo && x.goi_y ? `<div class="sb" style="margin-top:3px;color:#633806"><b>Nên:</b> ${esc(x.goi_y)}</div>` : ""}
       ${mo ? (x.cauGoc ? quotesObj(x.cauGoc) : quotes(s, x.maNguon)) : ""}${mo && x.capNhat?.nguon?.length ? `<div class="sub" style="margin-top:4px">Căn cứ cập nhật trạng thái:</div>${quotesObj(x.capNhat.nguon)}` : ""}</div>`;
     }).join("");
-    const conLai = ds.length - 1 + (dh.length ? 1 : 0);
-    const soGan = Math.max(0, gan.length - 1);
+    const conLai = ds.length - soThuGon + (dh.length ? 1 : 0);
+    const soGan = gan.filter((x) => !ds.slice(0, soThuGon).includes(x)).length;
     const them = conLai > 0 ? `<button type="button" class="ic" id="scAll" style="padding:0;min-height:20px">${s.scAll ? "Thu gọn" : `Xem thêm ${conLai} mục${soGan ? ` (${soGan} trong 30 ngày qua)` : ""}`}</button>` : "";
     const dhHtml = dh.length && s.scAll ? `<div class="sc" data-sc="dh"><span class="sub">Câu học viên có thể cần lưu ý, Trợ lý chưa xếp loại:</span> ${dh.map((x) => `${esc(x.ngay)} (${x.so} câu)`).join(", ")}
       ${s.open.scdh ? quotesObj(dh.flatMap((x) => x.mau)) : ""}</div>` : "";
     const ghiChuKhung = !gan.length && ds.length ? ` · 30 ngày qua không có chuyện mới` : "";
+    // 20/11: chưa đọc đủ chat cũ ⇒ dòng VÀNG rõ ràng ở đầu khối (trước đây chỉ là chữ nhỏ trên tiêu đề, khối trông như đã kiểm đủ).
+    const ln = pv.loiNen;
+    const canhBao = !pv.daXemHet
+      ? `<div style="background:#FAEEDA;color:#633806;border-radius:6px;padding:5px 7px;margin:2px 0 6px;font-weight:600">⚠ Chưa đọc đủ chat cũ trước ${esc(pv.chiTietTu)}: có thể còn chuyện quan trọng chưa hiện ở đây.${pv.dangDocCu ? " Trợ lý đang đọc (chạy nền), bấm ↻ sau ít phút." : ""}${ln ? `<div style="font-weight:400;margin-top:2px">Lần đọc gần nhất bị lỗi: ${esc(ln.loi)}${ln.thuLaiLuc ? ` Sẽ tự thử lại lúc ${esc(new Date(ln.thuLaiLuc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }))}.` : ""}</div>` : ""}</div>`
+      : pv.banCu ? `<div class="sub" style="margin:0 0 4px">Chat cũ (đến ${esc(pv.banCu.denNgay)}) đang dùng bản tóm trước đây; Trợ lý ${pv.dangDocCu ? "đang đọc lại bản mới" : ln ? `đọc lại bản mới chưa được (${esc(ln.loi)})` : "sẽ đọc lại bản mới"}.</div>` : "";
     // Mục được ghim là cột mốc tích cực ⇒ khối màu xanh trung tính, tránh cảm giác "đỏ = chuyện xấu".
     const mauKhoi = ds.length && TICH_CUC.has(ds[0].loai) ? "b-green" : "b-red";
-    return `<div class="blk ${mauKhoi}" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}${pv.daXemHet ? "" : pv.dangDocCu ? ` · đang đọc phần chat trước ${esc(pv.chiTietTu)}, bấm ↻ sau ít phút` : ` · chưa xem chat trước ${esc(pv.chiTietTu)}`}</div>${dong}${dhHtml}${them}${pv.loiLuuY ? `<div class="sb" style="color:#854F0B;margin-top:3px">${esc(pv.loiLuuY)}</div>` : ""}${chonLocHtml(pv)}</div>`;
+    return `<div class="blk ${mauKhoi}" style="cursor:default"><div class="lb">CẦN LƯU Ý${esc(ghiChuKhung)}</div>${canhBao}${dong}${dhHtml}${them}${pv.loiLuuY ? `<div class="sb" style="color:#854F0B;margin-top:3px">${esc(pv.loiLuuY)}</div>` : ""}${chonLocHtml(pv)}</div>`;
   }
 
   // P1: vị trí bài trong giáo trình. Một dòng ngắn; chi tiết (bản sách, trang PDF) khi rê chuột; ✎ để thầy chọn tay.
@@ -339,7 +369,7 @@
     const n = h.nhan;
     const theoMau = Object.entries(h.theoMau || {}).map(([k, v]) => `${MAU_HC[k]}: ${v}`).join(" · ");
     const dangSua = !n || s.hcSua;
-    return `<div class="hc"><div class="lb" title="${esc(theoMau)}">HIỆU CHUẨN CHEMISTRY · chỉ máy quản lý · đã gán ${esc(h.daGan)}/${esc(h.mucTieu)}</div>
+    return `<div class="hc"><div class="lb" title="${esc(theoMau)}">${h.blind ? `BLIND TEST ${esc(h.blind)} · gán theo cảm nhận, Claude đã khoá dự đoán` : "HIỆU CHUẨN CHEMISTRY · chỉ máy quản lý"} · đã gán ${esc(h.daGan)}/${esc(h.mucTieu)}</div>
       ${dangSua ? `<div class="seg hc-seg">${Object.entries(MAU_HC).map(([k, v]) => `<button type="button" data-hc="${k}" aria-pressed="${n?.mau === k}">${v}</button>`).join("")}</div>
         <input id="hcLyDo" style="margin-top:5px" placeholder="Lý do ngắn (không bắt buộc), bấm màu để lưu" value="${esc(s.hcLyDo ?? n?.lyDo ?? "")}">
         ${s.hcLoi ? `<div class="err">${esc(s.hcLoi)}</div>` : ""}`
@@ -383,7 +413,7 @@
     const stText = s.loading ? (s.kiem ? "Đang kiểm tin mới…" : "Đang đọc lại…")
       : pv ? `${pv.daXemHet ? `Đã xem toàn bộ ${pv.tongTin} tin (từ ${pv.tuNgay})` : `Chưa xem tin trước ${pv.chiTietTu}`} · ${gio(d.luc)}${d.tinMoiNhe ? ` · +${d.tinMoiNhe} tin ngắn, chưa cần đọc lại` : ""}`
       : `${d.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${d.soTin} tin gần nhất`} · ${gio(d.luc)}`;
-    const lechModel = d.ai?.modelThat && !String(d.ai.modelThat).startsWith(d.ai.model);
+    const lechModel = d.ai?.modelThat && !String(d.ai.modelThat).replace(/^.*\//, "").startsWith(String(d.ai.model).replace(/^.*\//, ""));
     const st = `<div class="st" title="${esc(chiTiet + (pv ? ` · AI xem chi tiết ${pv.soChiTiet} tin từ ${pv.chiTietTu}${pv.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}` : ""))}"><span class="dot${s.loading ? " busy" : ""}"${pv && !pv.daXemHet ? ' style="background:#EF9F27"' : ""}></span><span${pv && !pv.daXemHet && !s.loading ? ' style="color:#854F0B;font-weight:600"' : ""}>${esc(stText)}</span>
       <select id="task" title="Loại phiên này (Trợ lý đoán, thầy đổi được)">${TASKS.map((t) => `<option value="${esc(t)}" ${t === f.tacVu ? "selected" : ""}>Phiên này: ${esc(t)}</option>`).join("")}</select></div>
       ${lechModel ? `<div class="st" style="color:#854F0B">Nơi bán AI báo đã chạy ${esc(d.ai.modelThat)} (yêu cầu ${esc(d.ai.model)})</div>` : ""}

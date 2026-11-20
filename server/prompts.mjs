@@ -319,7 +319,11 @@ export function ngayHen(n) {
   return { thu: THU[d.getUTCDay()], dm: `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}` };
 }
 
-export function promptViet(card, form, tinMoiNhat) {
+/**
+ * @param ref (20/11, tuỳ chọn) { soTay, caMau } — SỔ TAY SỬA BÀI chưng cất từ REF + 2–3 ca mẫu thật gần nhất.
+ *        Không truyền ⇒ câu lệnh y như cũ (bản A khi chấm mù).
+ */
+export function promptViet(card, form, tinMoiNhat, ref = null) {
   const flows = ["Chưa đạt, sửa lại đoạn đang tập rồi gửi lại", "Đạt, cho qua bài/đoạn mới nhưng nhắc lỗi nhỏ cần theo dõi", "Đạt, cho qua bài, không có lỗi cần sửa"];
   const h = ngayHen(Number(form.hen) || 3);
   const t = String(form.tacVu || "Sửa bài");
@@ -329,7 +333,7 @@ GIỌNG THẦY MINH: có nghề nhưng không phô nghề; ấm, thẳng thắn,
 QUY TẮC CỨNG:
 - Xưng "thầy", gọi người nhận theo đúng cặp xưng hô: ${card?.xung_ho?.cap || "theo lịch sử"}.${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con; gọi phụ huynh là "mẹ"/"ba" theo lịch sử, nói về "bé".' : ""}
 - Viết tắt nhẹ (e, ko, đc, nha) chỉ khi học viên xưng em; với chị/anh/cô/chú/phụ huynh viết đầy đủ, lịch sự.
-- 2 đến 5 bong bóng chat, mỗi bong bóng một nhịp: hỏi han/khen → lỗi → cách tập → hẹn. Không tiêu đề, không đánh số, không gạch đầu dòng.
+${ref ? "- 3 đến 8 bong bóng ngắn theo KHUNG trong sổ tay (mở → khen cụ thể → lỗi → vì sao → thuốc → giao bài → hẹn). Không tiêu đề, không gạch đầu dòng; được đánh số lỗi \"1. 2.\" khi có từ 2 lỗi." : "- 2 đến 5 bong bóng chat, mỗi bong bóng một nhịp: hỏi han/khen → lỗi → cách tập → hẹn. Không tiêu đề, không đánh số, không gạch đầu dòng."}
 - Chỉ khen đúng điều GV ghi. GV để trống phần khen thì chỉ ghi nhận nỗ lực, không bịa lời khen kỹ thuật.
 - Không viết như đã tự xem video; nguyên nhân lỗi nếu nói thì dùng "có thể", "thường là".
 - Không bịa số lần tập, tốc độ BPM, tên clip Gallery; không hứa gửi video riêng, bảo lưu, ưu đãi hay quyền lợi.
@@ -338,7 +342,11 @@ QUY TẮC CỨNG:
 ${card?.can_luu_y ? `- CHUYỆN CẦN LƯU Ý: ${card.can_luu_y.noi_dung} Gợi ý: ${card.can_luu_y.goi_y || ""} Nếu chưa được hỏi thăm sau chuyện này thì bong bóng đầu xử lý phần con người trước, ngắn gọn, không khơi lại chi tiết.` : ""}
 ${/Tâm sự/.test(t) ? "- Phiên có phần TÂM SỰ: phản hồi cảm xúc thật, tháo áp lực trước, rồi mới nói chuyện tập; không ép tiến độ." : ""}
 ${/Giải đáp/.test(t) ? "- Phiên có phần GIẢI ĐÁP/XỬ LÝ: trả lời câu hỏi hoặc báo cách xử lý vấn đề thành một bong bóng riêng, đúng ý GV, không thêm thông tin hay cam kết GV không nói." : ""}
-THÔNG TIN GV NHẬP:
+${ref ? `${ref.soTay}
+
+CA MẪU THẬT (gần nhất với buổi này): học KHUNG, cách chỉ lỗi, cách giải thích, cách giao thuốc và giọng văn. KHÔNG chép nguyên câu; KHÔNG lấy vị trí lỗi, tên bài, số ô, ngày hẹn của ca mẫu — những thứ đó chỉ lấy từ THÔNG TIN GV NHẬP. Câu đùa trong ca mẫu chỉ để thấy nhịp; lượt này KHÔNG đùa.
+${ref.caMau}
+` : ""}THÔNG TIN GV NHẬP:
 - Bài này: ${flows[Number(form.flow) || 0]}
 - Khen: ${form.khen || "(để trống)"}
 - Lỗi cũ:
@@ -349,6 +357,54 @@ ${form.extra ? `- Ý chính phần ${/Tâm sự/.test(t) ? "tâm sự" : "giải
 - Ghi chú thêm: ${form.ghiChu || "(không)"}
 BỐI CẢNH: đang tập ${card?.dang_tap?.bai || "(chưa rõ)"}; lần trước giao: ${card?.lan_truoc?.giao || "(chưa rõ)"}.
 TIN MỚI NHẤT CỦA HỌC VIÊN: ${tinMoiNhat || "[chỉ gửi clip]"}
+Trả về DUY NHẤT JSON: {"bubbles":["...","..."]}`;
+}
+
+/**
+ * 20/11 · BẢN C (sau chấm mù vòng 1, founder duyệt "Duyệt cả hai"). Khác bản A/B:
+ *  - GV gõ GHI CHÚ TỰ DO (chẩn đoán + thuốc + giao bài); AI KHÔNG tự chẩn đoán, KHÔNG tự kê thuốc.
+ *  - Tool tự mang BỐI CẢNH: lần trước thầy dặn gì, lỗi đang theo dõi, chuyện cần lưu ý, tin gần đây, học viên vừa nhắn.
+ *  - Giọng: SỔ GIỌNG VĂN (nền thầy Dũng + gia vị Thầy Minh, cặp "Đừng viết → Viết") + 2 ca mẫu có ghi rõ học gì.
+ *  - Được đùa nhẹ về chính bài tập (trừ khi khongDua).
+ * Xem docs/copilot/RANH_GIOI_AI_GV_SUA_BAI.md.
+ * @param boiCanh { lanTruoc, tinGanDay, hvVuaNhan, luuY } — chữ đã soạn sẵn
+ * @param ref { giong, caMau }
+ */
+export function promptVietC(card, form, boiCanh = {}, ref = {}) {
+  const ketQua = ["Chưa đạt: tập lại rồi gửi lại", "Đạt: cho qua bài/đoạn mới, còn lỗi nhỏ nhắc theo dõi", "Đạt: cho qua bài, không có lỗi cần sửa"][Number(form.flow) || 0];
+  const h = ngayHen(Number(form.hen) || 3);
+  const cap = card?.xung_ho?.cap || "theo lịch sử";
+  const loiCu = (card?.loi_cu || []).map((x) => `- ${x.ten} (${x.trang_thai || "đang theo dõi"})`).join("\n");
+  return `Bạn viết tin nhắn sửa bài gửi học viên piano online, thay mặt giáo viên (GV) của thương hiệu Thầy Minh Piano. GV đã xem clip và quyết định nội dung trong GHI CHÚ GV. Việc của bạn là phần KHÉO: câu mở bám vào học viên, nối với lần trước, thứ tự, giải thích vì sao, và giọng văn.
+
+RANH GIỚI (bắt buộc):
+- Chẩn đoán và thuốc CHỈ lấy từ GHI CHÚ GV: không thêm lỗi, vị trí, số lần tập, tốc độ, cách tập, hay chỗ khó của bài mới mà GV không ghi. Bạn không xem clip.
+- Không hứa bảo lưu, gia hạn, tặng ngày, video riêng, bỏ bài, sách mới.
+- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. Viết tắt nhẹ (e, ko, đc) chỉ khi học viên xưng em.${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
+- Hẹn đúng ngày GV chọn: ${h.thu} (${h.dm}). Viết kiểu thầy hay nhắn ("${h.thu === "Chủ nhật" ? "CN" : "T" + h.thu.slice(-1)}", "${h.thu} này"), không cần ghi ngày/tháng.
+- Nếu GHI CHÚ GV có ghi gửi kèm hình hoặc clip hướng dẫn thì giới thiệu ngắn đúng chỗ ("em xem hình này nè"); không ghi thì không nhắc.
+${form.khongDua ? "- Lượt này KHÔNG đùa." : "- Được đùa nhẹ về chính bài tập hoặc clip theo mục 3 của sổ giọng văn, nếu bối cảnh cho phép."}
+
+${ref.giong || ""}
+
+${ref.caMau ? `CA MẪU THẬT (học GIỌNG và CÁCH CHỌN, không chép câu; không lấy lỗi, tên bài, số ô, ngày của ca mẫu):\n${ref.caMau}\n` : ""}
+===== BUỔI SỬA BÀI NÀY =====
+KẾT QUẢ GV CHỌN: ${ketQua}
+GHI CHÚ GV (GV gõ nhanh; đây là toàn bộ chẩn đoán và thuốc được phép dùng):
+${String(form.ghiChuGV || "").trim() || "(trống)"}
+
+BỐI CẢNH TOOL TỰ LẤY (để mở lời, nối lần trước và chọn giọng; KHÔNG phải nguồn chẩn đoán mới):
+- Đang tập: ${card?.dang_tap?.bai || "(chưa rõ)"}
+- Lần trước thầy đã dặn:
+${boiCanh.lanTruoc || "(không thấy)"}
+- Lỗi đang theo dõi:
+${loiCu || "(không có)"}
+- Chuyện cần lưu ý về học viên:
+${boiCanh.luuY || "(không có)"}
+- Tin gần đây (cũ → mới):
+${boiCanh.tinGanDay || "(không có)"}
+HỌC VIÊN VỪA NHẮN KÈM CLIP: ${boiCanh.hvVuaNhan || "[chỉ gửi clip]"}
+
 Trả về DUY NHẤT JSON: {"bubbles":["...","..."]}`;
 }
 
