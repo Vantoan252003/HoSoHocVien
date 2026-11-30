@@ -4,19 +4,16 @@ import { notifications } from '@mantine/notifications'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStudent, useWrite } from '../api/hooks'
-import type { EnrollmentDetail, PersonDetail, ReservationView } from '../api/types'
+import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } from '../api/types'
 import { Loading } from '../components/bits'
 import { Pill } from '../components/Pill'
-import { EditModal, ExtraModal, GmailModal, ReservationModal } from '../features/StudentModals'
+import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot } from '../features/FormSua'
 import { copyText, fmt, fmtS, pancakeUrl } from '../lib/format'
 import { useSession } from '../session'
 import { Ava } from '../shell/Ava'
 
-type HopThoai =
-  | { t: 'edit' | 'gmail' | 'extra'; h: EnrollmentDetail }
-  | { t: 'resEdit'; h: EnrollmentDetail; r: ReservationView }
-  | { t: 'reqEdit'; h: EnrollmentDetail; req: { id: number; kind: string; days: number; reason: string } }
-  | null
+/** Form đang mở (S.fHS bản gốc): mỗi lúc một form, gắn vào một mã khoá */
+type HopThoai = { kind: 'hs' | 'them' | 'gm'; id: number; sua?: ExtraRequest } | null
 
 const bao = (message: string) => notifications.show({ message })
 const hienSDT = (x: string) => (x.length === 10 ? x.slice(0, 4) + ' ' + x.slice(4, 7) + ' ' + x.slice(7) : x)
@@ -104,7 +101,7 @@ function BangCong({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void })
                 </>
               ) : (
                 <>
-                  <button className="lk" onClick={() => mo({ t: 'reqEdit', h, req: x })}>Sửa</button>
+                  <button className="lk" onClick={() => mo({ kind: 'them', id: h.id, sua: x })}>Sửa</button>
                   <button className="lk do" onClick={() => datHoi(x.id)}>Thu hồi</button>
                 </>
               )}
@@ -167,21 +164,24 @@ function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong
 }
 
 /** Bảng các đợt bảo lưu (bangDot bản gốc) */
-function BangDot({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void }) {
+function BangDot({ h }: { h: EnrollmentDetail }) {
   const [xoaId, datXoa] = useState<number | null>(null)
+  const [suaId, datSua] = useState<number | null>(null)
   return (
     <table className="dot">
       <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>
       <tbody>
-        {h.reservations.map((r) => r.id === xoaId ? (
+        {h.reservations.map((r) => r.id === suaId ? (
+          <tr key={r.id}><td colSpan={5}><FormSuaDot h={h} r={r} dong={() => datSua(null)} /></td></tr>
+        ) : r.id === xoaId ? (
           <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => datXoa(null)} /></td></tr>
         ) : (
           <tr key={r.id}>
             <td>{r.index}</td><td>{fmtS(r.s)}</td><td>{fmtS(r.e)}</td><td>{r.days}</td>
             <td>
               <Pill tone={r.tone}>{r.state}</Pill>{r.edited && <> <Pill tone="warn">đã sửa</Pill></>}{' '}
-              {!r.pending && <button className="lk" onClick={() => { datXoa(null); mo({ t: 'resEdit', h, r }) }}>Sửa</button>}{' '}
-              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => datXoa(r.id)}>Xoá</button>
+              {!r.pending && <button className="lk" onClick={() => { datXoa(null); datSua(r.id) }}>Sửa</button>}{' '}
+              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => { datSua(null); datXoa(r.id) }}>Xoá</button>
             </td>
           </tr>
         ))}
@@ -191,7 +191,7 @@ function BangDot({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void }) 
 }
 
 /** Một lần đăng ký trong cột "Các lần đăng ký" */
-function LanDangKy({ h, nay, mo }: { h: EnrollmentDetail; nay: boolean; mo: (x: HopThoai) => void }) {
+function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs: HopThoai; mo: (x: HopThoai) => void }) {
   const { role } = useSession()
   return (
     <div className={`reg${nay ? ' nay' : ''}`}>
@@ -212,17 +212,21 @@ function LanDangKy({ h, nay, mo }: { h: EnrollmentDetail; nay: boolean; mo: (x: 
       )}
       <div className="soan-n" style={{ marginTop: 6 }}>
         {!h.sd
-          ? <button className="btn phu" onClick={() => mo({ t: 'edit', h })}>Điền ngày bắt đầu học</button>
-          : <button className="lk" onClick={() => mo({ t: 'extra', h })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
-        <button className="lk" onClick={() => mo({ t: 'edit', h })}>Sửa hồ sơ</button>
+          ? <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
+          : <button className="lk" onClick={() => mo({ kind: 'them', id: h.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
+        <button className="lk" onClick={() => mo({ kind: 'hs', id: h.id })}>Sửa hồ sơ</button>
       </div>
+      {fhs?.id === h.id && fhs.kind === 'hs' && <FormHoSo key={'hs' + h.id} h={h} dong={() => mo(null)} doiGmail={() => mo({ kind: 'gm', id: h.id })} />}
+      {fhs?.id === h.id && fhs.kind === 'them' && (
+        <FormCongNgay key={'th' + h.id + (fhs.sua?.id ?? '')} h={h} sua={fhs.sua} dong={() => mo(null)} suaXin={(x) => mo({ kind: 'them', id: h.id, sua: x })} />
+      )}
       {h.allowRes && h.reservations.length > 0 && (
         <>
           <div className="han" aria-label="Bảo lưu đã dùng">
             <span>Bảo lưu</span><HanO dung={h.resUsed} max={h.resMax} donVi="ngày" />
             <span className="han-o"><span><b>{h.reservations.length}</b> đợt</span></span>
           </div>
-          <BangDot h={h} mo={mo} />
+          <BangDot h={h} />
         </>
       )}
       {h.renewal.result && <div className="meta">Kết quả: <b>{h.renewal.result}</b>{h.renewal.why ? ' · ' + h.renewal.why : ''}</div>}
@@ -353,14 +357,18 @@ export function StudentPage() {
           </div>
         </div>
         <div className="nut-hv">
-          {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ t: 'gmail', h: c })}>Đổi Gmail</button>}
+          {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ kind: 'gm', id: c.id })}>Đổi Gmail</button>}
           {gv && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
-          {role === 'ql' && c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ t: 'extra', h: c })}>+ Cộng ngày</button>}
-          <button className="btn phu" onClick={() => mo({ t: 'edit', h: c })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
+          {role === 'ql' && c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })}>+ Cộng ngày</button>}
+          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
           <button className="btn phu" onClick={toiGhiChu}>Ghi chú</button>
         </div>
       </div>
+      {hop?.kind === 'gm' && (() => {
+        const g = d.enrollments.find((e) => e.id === hop.id) || c
+        return <FormDoiGmail key={'gm' + g.id} d={d} c={g} dong={dong} />
+      })()}
 
       <div className="tk">
         <div className="card"><span className="meta">Gói hiện tại</span><b>{k.goi} · {k.course || '—'}</b><span><span className="ma-kh lon">{k.code}</span></span></div>
@@ -375,7 +383,7 @@ export function StudentPage() {
         <div className="cot">
           <section className="card c-dk">
             <h3>Các lần đăng ký</h3>
-            {d.enrollments.map((h) => <LanDangKy key={h.id} h={h} nay={h.id === c.id} mo={mo} />)}
+            {d.enrollments.map((h) => <LanDangKy key={h.id} h={h} nay={h.id === c.id} fhs={hop} mo={mo} />)}
           </section>
           <section className="card c-tl">
             <h3>Dòng thời gian</h3>
@@ -392,12 +400,6 @@ export function StudentPage() {
         </div>
       </div>
 
-      {/* Các form sửa: tạm vẫn là hộp nổi, sẽ chuyển thành form nằm ngay trong trang như bản gốc */}
-      {hop?.t === 'edit' && <EditModal h={hop.h} opened onClose={dong} />}
-      {hop?.t === 'gmail' && <GmailModal h={hop.h} opened onClose={dong} />}
-      {hop?.t === 'extra' && <ExtraModal h={hop.h} opened onClose={dong} />}
-      {hop?.t === 'resEdit' && <ReservationModal h={hop.h} res={hop.r} opened onClose={dong} />}
-      {hop?.t === 'reqEdit' && <ExtraModal h={hop.h} request={hop.req} opened onClose={dong} />}
     </>
   )
 }

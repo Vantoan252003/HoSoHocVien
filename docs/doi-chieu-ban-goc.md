@@ -119,8 +119,8 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.7 Trang một học viên
 
-**Bố cục: đã làm lại y bản gốc** (đầu trang + hàng nút, 3 thẻ số, Các lần đăng ký, Dòng thời gian, Tiến độ học, Ghi chú).
-Còn lại: **các form sửa vẫn là hộp nổi** (Sửa hồ sơ, Cộng ngày, Đổi Gmail, Sửa đợt bảo lưu). Bản gốc mở form ngay trong trang, kèm ô ngày có nút nhanh (Hôm nay, Ngày mai, Thứ Hai tới) và ô số ngày (7, 10, 14…). Làm ô ngày một lần rồi dùng chung cho Hồ sơ mới và Bảo lưu.
+**Đã làm lại y bản gốc**, cả bố cục lẫn 4 form sửa nằm ngay trong trang (1/12/2026, đã thử lưu từng form trên bản số liệu giả).
+Ô ngày (`components/OngNgay.tsx`: gõ 28/11 hay 2811, nút 📅, nút nhanh, dòng "Thứ Ba · ngày mai") và ô số ngày (7, 10, 14…) làm một lần, dùng lại cho Hồ sơ mới và Bảo lưu.
 
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
@@ -132,12 +132,12 @@ Còn lại: **các form sửa vẫn là hộp nổi** (Sửa hồ sơ, Cộng ng
 | Tiến độ học | ✅ | |
 | Ghi chú + Thêm | ✅ | |
 | Bảng đợt bảo lưu, thanh hạn mức 45/90, Xoá đợt (form trong bảng) | ✅ | |
-| Sửa hồ sơ · Điền ngày bắt đầu học (form trong trang) | 🟡 | Đang là hộp nổi |
-| Sửa đợt bảo lưu (form trong bảng) | 🟡 | Đang là hộp nổi |
-| + Cộng ngày học (QL cộng thẳng, vai khác gửi đề nghị), form trong trang | 🟡 | Đang là hộp nổi |
-| Đổi Gmail (form trong trang, lịch sử các lần đổi) | 🟡 | Đang là hộp nổi |
+| Sửa hồ sơ · Điền ngày bắt đầu học (form trong trang) | ✅ | Chưa có dòng gợi ý "Sheet Sales: … / Pancake tự nhận ra: …" dưới ô SĐT |
+| Sửa đợt bảo lưu (form trong bảng, số ngày ăn khớp với ngày) | ✅ | |
+| + Cộng ngày học (QL cộng thẳng, vai khác gửi đề nghị), cảnh báo đề nghị đang chờ, form trong trang | ✅ | |
+| Đổi Gmail (form trong trang, lịch sử các lần đổi) | ✅ | |
 | Đổi Gmail **chạy thật trên Drive** (Đọc Drive trước, Chạy thật) | ❌ | Cần tiện ích và máy chủ Trợ lý |
-| Xoá hồ sơ thành đề nghị xoá (nằm trong form Sửa hồ sơ) | 🟡 | Làm cùng form Sửa hồ sơ |
+| Xoá hồ sơ thành đề nghị xoá (nằm trong form Sửa hồ sơ) | ✅ | |
 | Phiếu đánh giá trong hộp Tiến độ | ❌ | |
 | Thẻ học viên gửi sang Pancake | ❌ | Cần tiện ích |
 
