@@ -46,6 +46,20 @@ def tasks(db: Session = Depends(get_db), me: Me = Depends(current_user), w: Worl
     return views.task_board(w, T, holds)
 
 
+@router.get("/nhac-tra-bai")
+def nhac_tra_bai(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Nhắc trả bài (máy chủ Trợ lý dựng). Kèm học viên ứng với từng mã gốc để bấm sang hồ sơ."""
+    o = tro_ly.nhac_tra_bai()
+    if not o:
+        return None
+    by_base: dict[str, dict] = {}
+    for h in w.E.values():
+        s = w.summary(h, T)
+        by_base.setdefault(s["baseCode"], s)
+    ds = [{**x, "hv": next((by_base[m] for m in (x.get("ma") or []) if m in by_base), None)} for x in (o.get("ds") or [])]
+    return {**o, "ds": ds}
+
+
 @router.get("/search")
 def search(q: str = Query(""), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
     return [{**w.summary(h, T), "gmail": h.gmail} for h in w.search(q)]

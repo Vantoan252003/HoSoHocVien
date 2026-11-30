@@ -58,20 +58,27 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.2 Việc hôm nay (CSKH)
 
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử cùng số liệu giả: chữ từng mục khớp, tin gửi tiện ích khớp từng ký tự).
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Hàng lọc: Còn tồn · Nhắc kích hoạt · Nhắc học · Sắp hết hạn · Hết hạn hôm nay · Hết bảo lưu · Video gỡ/cấp | 🟡 | Bản mới chia nhóm nhưng không có hàng lọc như bản gốc |
-| Nhóm "Còn tồn" và "Hôm nay", mỗi dòng: tên, mã, gói, việc, hạn | ✅ | |
-| Soạn tin (phím tắt mẫu theo xưng hô) · Chép tin · Chép tin & mở hội thoại | ✅ | |
-| Đánh dấu hoàn thành · Đã nhắc · Hoàn tác | ✅ | |
-| Đèn xanh: máy thấy tin nhắc trên Pancake | ✅ | |
-| "Ngày bảo lưu sai? Sửa" | ❌ | |
-| "Mở Pancake, chép tên" | 🟡 | |
-| Chép danh sách tên của một nhóm | ❌ | |
-| Quyền xem video: Chép Gmail · Giữ · Hoàn tác | ✅ | |
-| **Nhắc trả bài**: 6 tin cuối, Câu gợi ý, Tạm ngưng 14 ngày, Ngưng nhắc, Mở khoá, Chốt lượt | ❌ | Cần tiện ích Trợ lý |
-| Gửi danh sách việc CSKH sang tiện ích | ❌ | Cần tiện ích |
-| "Xem việc ngày mai →" | 🟡 | Bản mới chỉ có nút đổi ngày |
+| Ô tìm học viên, kết quả hiện ngay dưới | ✅ | |
+| Hàng thẻ mục: Còn tồn · Nhắc kích hoạt · Nhắc học · Sắp hết hạn · Hết hạn hôm nay · Hết bảo lưu · Nhắc trả bài · Video gỡ/cấp; bấm thẻ nào chỉ hiện mục đó | ✅ | Giữ mục đang chọn khi rời tab rồi quay lại |
+| Thứ tự việc theo thứ tự hồ sơ trong sheet | ✅ | Máy chủ thôi xếp lại theo tên |
+| Dòng việc: tên (bấm xem hồ sơ), nút Pancake, mã · gói, đèn, "Để lại hôm nay" | ✅ | |
+| Soạn tin ngay trong dòng: phím tắt, xưng hô (nhớ cho lần sau), kiểu A/B/C, Chép tin, Mở Pancake chép tên / Chép tin & mở hội thoại | ✅ | |
+| Đã nhắc · Đánh dấu hoàn thành (không bắt buộc) · Hoàn tác · "tự đánh dấu" viền đứt, chấm vàng khi máy chưa thấy tin | ✅ | Hoàn tác chỉ cho dấu bấm tay; dấu "đã nhắc" lấy từ sheet không có nút (bản gốc có nhưng chỉ xoá tạm trong trình duyệt) |
+| Kết quả gia hạn dưới việc nhắc hết hạn đã xong | ✅ | |
+| Chú thích đèn "Máy đọc Pancake ngày…" | ✅ | Hiện khi có dữ liệu đèn của Trợ lý |
+| Quản lý: "Tự đánh dấu hoàn thành, máy chưa thấy tin" | ✅ | |
+| "Ngày bảo lưu sai? Sửa" → mở sẵn form sửa đợt trong hồ sơ | ✅ | |
+| Chép danh sách tên của một nhóm | ✅ | |
+| Đang chờ kích hoạt (đếm ngược 6 tháng) · Đã quá hạn 6 tháng · Đếm ngược 7 ngày | ✅ | |
+| Quyền xem video: Máy gỡ / Máy cấp hôm nay, Chép Gmail, Giữ lại / Không cấp, Hoàn tác, Không gỡ N người | ✅ | Chưa nối Drive thật (như bản gốc) |
+| Hôm nay hết việc · "Xem việc ngày mai →" | ✅ | Nút ngày mai chỉ hiện khi được đổi ngày |
+| **Nhắc trả bài**: Cần xem tay / An toàn, máy tự đọc câu gốc, 6 tin cuối, Câu riêng, Câu gợi ý, Để mai, Tạm ngưng 14 ngày, Ngưng nhắc, Mở khoá, Chốt lượt | ✅ | Danh sách đọc file nhac-tra-bai.json của Trợ lý qua máy chủ; mọi việc ghi đi qua tiện ích (tin nhac-tb) như bản gốc. Mới thử bằng file giả + tiện ích giả |
+| Gửi danh sách việc CSKH sang tiện ích (20 giây/lần) | ✅ | Chưa có phiếu đánh giá kèm theo (Phiếu đánh giá chưa làm) |
+| Nút Phiếu đánh giá dưới việc nhắc lần 2 | ❌ | Chờ làm Phiếu đánh giá |
 
 ### 2.3 Tổng quan
 

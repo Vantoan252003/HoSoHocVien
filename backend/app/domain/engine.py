@@ -467,7 +467,7 @@ class World:
         done = bool(man) or (L["color"] == "xanh" if L else dv is not None)
         bo = tro_ly.live()["nt_bo"].get(tid)
         v = {
-            "id": f"{h.id}|{key}", "key": key, "group": t["group"], "kind": self.kind_of(key), "day": iso(D), "text": t["text"],
+            "id": f"{h.id}|{key}", "key": key, "oldId": tid, "group": t["group"], "kind": self.kind_of(key), "day": iso(D), "text": t["text"],
             "overdue": overdue, "done": done, "doneOn": iso(dv) if dv is not None and dv >= 0 else None,
             "manual": man, "light": L, "enrollment": self.summary(h, T),
             "leftToday": {"reason": bo.get("lydo", ""), "by": bo.get("ai", "")} if bo and bo.get("ngay") == T and not done else None,
@@ -499,8 +499,7 @@ class World:
                         v = self.task_view(h, t, D, T, True)
                         if not v["done"] or (v["manual"] and v["manual"]["on"] == iso(T)):
                             overdue.append(v)
-        today.sort(key=lambda v: (v["enrollment"]["fb"].lower(), v["key"]))
-        overdue.sort(key=lambda v: (v["day"], v["enrollment"]["fb"].lower()))
+        # như bản gốc (dsViec): giữ thứ tự hồ sơ trong sheet, không xếp lại theo tên
         cache["tasks"] = {"today": today, "overdue": overdue}
         return cache["tasks"]
 

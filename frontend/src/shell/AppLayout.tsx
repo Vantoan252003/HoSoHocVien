@@ -6,6 +6,8 @@ import { ROLE_TABS, TABS, tabOfPath, type TabKey } from './tabs'
 import { ThongBao } from './ThongBao'
 import { TIN_HE_THONG } from './tinHeThong'
 import { TopBar } from './TopBar'
+import { GuiViecCSKH } from '../tro-ly/GuiViecCSKH'
+import { useTroLy } from '../tro-ly/useTroLy'
 
 function TabRow({ cur }: { cur: TabKey | undefined }) {
   const { role } = useSession()
@@ -30,8 +32,10 @@ function TabRow({ cur }: { cur: TabKey | undefined }) {
 export function AppLayout() {
   const loc = useLocation()
   const tab = tabOfPath(loc.pathname)
+  const { co: troLy } = useTroLy()
   return (
     <>
+      {troLy && <GuiViecCSKH />}
       <TopBar />
       <ThongBao heThong={TIN_HE_THONG} daDangNhap />
       <main className="wrap">

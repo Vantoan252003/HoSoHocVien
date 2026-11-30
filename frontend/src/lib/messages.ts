@@ -19,6 +19,9 @@ export const KIEU: Record<string, Kieu[]> = {
   bl: [{ k: '', ten: '', sc: { '*': 'hhbl' } }],
 }
 
+/** Kiểu tin người dùng đã chọn cho từng việc (theo Task.id); dùng chung với tin gửi sang Trợ lý */
+export const KIEU_CHON: Record<string, string> = {}
+
 export const defaultKieu = (v: Task) => (v.kind === 'l1' && v.msg.regType === 'renewal' ? 'C' : KIEU[v.kind]?.[0].k ?? '')
 
 // Đổi "em" / "anh/chị/em" trong phím tắt sang xưng hô đã chọn

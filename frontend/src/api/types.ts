@@ -41,6 +41,8 @@ export type Light = { color: 'xam' | 'xanh' | 'cho' | 'vang' | 'do'; text: strin
 export interface Task {
   id: string
   key: string
+  /** Khoá việc theo cách bản cũ / tiện ích Trợ lý ghi: "<mã khoá>|l1@<số ngày>" */
+  oldId: string
   group: 'hoc' | 'khoa' | 'kh' | 'bl'
   kind: 'hoc' | 'l1' | 'l2' | 'kh' | 'bl'
   day: string
@@ -75,7 +77,38 @@ export interface TaskBoard {
   activationCountdown: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string }[]
   activationOverdue: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string }[]
   expiryCountdown: { enrollment: EnrollmentSummary; end: string; left: number; remindedL1: boolean; renewed: boolean }[]
-  lights: { read: string | null; from: string | null; to: string | null }
+  lights: { read: string | null; from: string | null; to: string | null } | null
+  /** Việc CSKH tự đánh dấu mà máy chưa thấy tin trên Pancake (chỉ quản lý xem) */
+  selfMarked: { enrollment: EnrollmentSummary; key: string; by: string; at: number | null }[]
+}
+
+/** Nhắc trả bài: file nhac-tra-bai.json máy chủ Trợ lý dựng sẵn (giữ đúng tên trường của bản gốc) */
+export interface NtbDauHieu { muc: string; nhan: string; n?: number; goi?: string; viec?: string }
+export interface NtbNguoi {
+  conv: string
+  ma: string[]
+  ten?: string
+  nhom: 'ton' | 'nay' | 'da' | 'khong'
+  tre?: number
+  im: number
+  cau: { ma: string; s?: unknown; i?: unknown }
+  dh?: NtbDauHieu[]
+  canh?: string[]
+  gianGC: string[]
+  an?: string
+  ev?: { ai: string; k: string; n: number }[]
+  kq?: { rieng?: boolean; ai?: string }
+  khoa?: { loai?: string; den?: string; nguon?: string; ai?: string; lydo?: string }
+  hv: EnrollmentSummary | null
+}
+export interface Ntb {
+  luc: number
+  ds: NtbNguoi[]
+  dem: { ton: number; nay: number; da: number; khong: number }
+  luot?: { ds: { conv: string }[]; ai: string; luc: number } | null
+  quetLuc?: number
+  chuaQuet?: number
+  dangHoc?: number
 }
 
 export interface PersonRow {

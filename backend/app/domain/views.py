@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models as M
+from . import tro_ly
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
 from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start
 
@@ -280,6 +281,18 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
             hh.append({"enrollment": w.summary(h, T), "end": iso(e), "left": e - T, "remindedL1": v["done"],
                        "renewed": w.renewals(T)[h.id][0] == "Đã gia hạn"})
     hh.sort(key=lambda x: x["end"])
+    # Quản lý kiểm (tuKhaiHop bản gốc): việc CSKH tự đánh dấu mà máy chưa thấy tin trên Pancake
+    L = tro_ly.live()
+    by_code = {h.code: h for h in w.E.values()}
+    self_marked = []
+    for tid, x in (L["nt"] or {}).items():
+        code, _, k = tid.partition("|")
+        h = by_code.get(code)
+        xn = (L["xn"] or {}).get(tid) or {}
+        if h is None or x.get("tl") or xn.get("tt") == "xanh":
+            continue
+        self_marked.append({"enrollment": w.summary(h, T), "key": k, "by": x.get("ai") or "", "at": x.get("luc")})
+    self_marked.sort(key=lambda r: -(r["at"] or 0))
     lights = None
     if w.has_signals:
         lights = {"read": iso(w.den_read), "from": iso(w.den_from), "to": iso(w.den_to)}
@@ -287,6 +300,7 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
         "today": iso(T), "overdue": overdue, "groups": {"kh": grp("kh"), "hoc": grp("hoc"), "l1": l1, "l2": l2, "bl": grp("bl")},
         "video": video, "activationCountdown": [r for r in kh_rows if r["left"] >= 0],
         "activationOverdue": [r for r in kh_rows if r["left"] < 0], "expiryCountdown": hh, "lights": lights,
+        "selfMarked": self_marked,
     }
 
 

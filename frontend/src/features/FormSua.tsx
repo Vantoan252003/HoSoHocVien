@@ -277,7 +277,7 @@ export function FormSuaDot({ h, r, dong }: { h: EnrollmentDetail; r: Reservation
     { ok: (x) => `Đã sửa đợt bảo lưu. Kết thúc khoá mới: ${x.endNew}.` })
 
   return (
-    <div className="soan">
+    <div className="soan" id="formSua">
       <b>Sửa đợt {r.index}</b>
       <div className="fld" style={{ marginTop: 8 }}><label htmlFor="sb-s">Từ ngày</label><OngNgay id="sb-s" value={f.s} onChange={(v) => doi('s', v)} /></div>
       <div className="fld"><label htmlFor="sb-n">Số ngày</label><OSoNgay id="sb-n" value={f.n} onChange={(v) => doi('n', v)} /></div>

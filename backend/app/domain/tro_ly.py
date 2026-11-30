@@ -245,3 +245,23 @@ def thong_bao() -> list[dict]:
 def status() -> dict:
     d = folder()
     return {"connected": d is not None, "server": alive() if d is not None else False, "files": live()["meta"]}
+
+
+# ------------------------------------------------------------------ Nhắc trả bài (nhac-tra-bai.json)
+_ntb: dict[str, Any] = {"mt": 0.0, "o": None}
+
+
+def nhac_tra_bai() -> dict | None:
+    """Danh sách Nhắc trả bài máy chủ Trợ lý dựng sẵn (học viên đang học, lâu không tương tác). Chỉ đọc."""
+    d = folder()
+    if d is None:
+        return None
+    p = d / "nhac-tra-bai.json"
+    mt = _mtime(p)
+    if not mt:
+        return None
+    if mt != _ntb["mt"]:
+        o = _read(p)
+        if isinstance(o, dict):
+            _ntb["mt"], _ntb["o"] = mt, o
+    return _ntb["o"]

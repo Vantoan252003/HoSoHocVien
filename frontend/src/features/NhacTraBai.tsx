@@ -1,0 +1,203 @@
+// Nhắc trả bài, y chang nhomNTB bản gốc. Danh sách do máy chủ Trợ lý dựng (nhac-tra-bai.json, đọc qua /nhac-tra-bai).
+// Mọi việc ghi (chốt lượt, tạm ngưng, ngưng, mở khoá, đọc 6 tin cuối) đi qua tiện ích Trợ lý bằng tin "nhac-tb",
+// đúng như bản gốc. Web không gửi tin: khung Trợ lý trên Pancake mở từng người, điền sẵn câu, CSKH bấm Enter gửi.
+import { useQueryClient } from '@tanstack/react-query'
+import { Fragment, useEffect, useReducer } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { Ntb, NtbNguoi } from '../api/types'
+import { bao, GoiY, PK_ICON } from '../components/GocUi'
+import { pancakeUrl } from '../lib/format'
+import { congNgay } from '../lib/ngay'
+import { useSession } from '../session'
+import { Ava } from '../shell/Ava'
+import { hoi } from '../tro-ly/kenh'
+
+type Chon = { kieu: 'mau' | 'rieng' | 'bo' | 'cho'; txt: string }
+type TinGoc = { ai: string; n: number; t?: string; hl?: [number, number][]; clip?: boolean; anh?: boolean; tim?: boolean }
+type Xem = { dang?: boolean; loi?: string; ds?: TinGoc[]; cu?: TinGoc[] }
+
+// Trạng thái giữ qua các lần vẽ, như biến toàn cục của bản gốc
+const MO = { da: false, khong: false, so: 30 }
+const CHO: Record<string, boolean> = {}
+const CHON: Record<string, Chon> = {}
+const XEM: Record<string, Xem> = {}
+const XEM_MO: Record<string, boolean> = {}
+let CHOT = false
+let xemDang = 0
+const nguoiNghe = new Set<() => void>()
+const ve = () => nguoiNghe.forEach((f) => f())
+
+const nhan = (x: NtbNguoi): [string, string] => x.nhom === 'ton' ? [`Tồn ${x.tre} ngày`, 'p-bad'] : x.nhom === 'nay' ? ['Hôm nay', 'p-warn'] : x.nhom === 'da' ? ['Đã nhắc', 'p-ok']
+  : x.khoa && x.khoa.loai === 'tam' ? ['Tạm ngưng tới ' + x.khoa.den, 'p-warn'] : ['Ngưng nhắc', 'p-bad']
+const canXem = (x: NtbNguoi) => !!((x.dh ? x.dh.length : x.canh && x.canh.length) || x.gianGC.length)
+const chonCua = (x: NtbNguoi) => CHON[x.conv] || (CHON[x.conv] = { kieu: canXem(x) ? 'cho' : 'mau', txt: '' })
+const K: Record<string, string> = { mau: 'nhắc mẫu', clip: 'clip', anh: 'ảnh', tim: 'thả tim', hoi: 'hỏi', tin: 'nhắn' }
+const gio = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+
+/** Tô đúng chữ máy nhận ra trong câu gốc */
+function To({ t, hl }: { t: string; hl?: [number, number][] }) {
+  if (!hl || !hl.length) return <>{t}</>
+  const out: React.ReactNode[] = []
+  let i = 0
+  hl.slice().sort((a, b) => a[0] - b[0]).forEach(([a, b], j) => {
+    if (a < i) return
+    out.push(t.slice(i, a), <mark key={j}>{t.slice(a, b)}</mark>)
+    i = b
+  })
+  out.push(t.slice(i))
+  return <>{out}</>
+}
+const Tin = ({ z }: { z: TinGoc }) => (
+  <div className={`ntb-tin${z.ai === 'HV' ? ' hv' : ''}`}>
+    <span className="meta">{z.ai} · {z.n ? z.n + ' ngày trước' : 'hôm nay'}{z.clip ? ' · clip' : z.anh ? ' · ảnh' : z.tim ? ' · thả tim' : ''}</span>{' '}
+    {z.t ? <To t={z.t} hl={z.hl} /> : <span className="meta">(không có chữ)</span>}
+  </div>
+)
+
+export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
+  const [, lam] = useReducer((n: number) => n + 1, 0)
+  const qc = useQueryClient()
+  const nav = useNavigate()
+  const { user, meta } = useSession()
+  const ai = user ? `${user.name} · ${user.id}` : ''
+  const T = meta?.today || ''
+  useEffect(() => { nguoiNghe.add(lam); return () => { nguoiNghe.delete(lam) } }, [])
+  const taiLai = () => qc.invalidateQueries({ queryKey: ['ntb'] })
+
+  // Đọc câu gốc trên Pancake (chỉ đọc, không lưu), mỗi lần một hội thoại
+  const xemTai = (conv: string) => {
+    if (!troLy || XEM[conv]) return
+    XEM[conv] = { dang: true }
+    xemDang++
+    hoi('nhac-tb', { path: 'xem', body: { conv } }).then((k) => {
+      xemDang--
+      XEM[conv] = k.loi ? { loi: k.loi } : { ds: (k.ds as TinGoc[]) || [], cu: (k.cu as TinGoc[]) || [] }
+      ve()
+      xemTiep()
+    })
+  }
+  const xemTiep = () => {
+    if (xemDang || !troLy) return
+    const x = ntb.ds.find((y) => (y.nhom === 'ton' || y.nhom === 'nay') && canXem(y) && y.dh && y.dh.length && !XEM[y.conv])
+    if (x) xemTai(x.conv)
+  }
+  useEffect(() => { xemTiep() })
+
+  const gui = (path: 'luat', body: Record<string, unknown>) => {
+    const conv = String(body.conv)
+    CHO[conv] = true
+    ve()
+    hoi('nhac-tb', { path, body: { ...body, ai } }).then((k) => { delete CHO[conv]; bao(k.loi || 'Đã cập nhật.'); taiLai().then(ve) })
+  }
+  const chotGui = () => {
+    const can = ntb.ds.filter((x) => x.nhom === 'ton' || x.nhom === 'nay')
+    const ds = can.filter(canXem).concat(can.filter((x) => !canXem(x))).map((x) => {
+      const c = chonCua(x)
+      return c.kieu === 'mau' ? { conv: x.conv, kieu: 'mau', s: x.cau.s, i: x.cau.i } : c.kieu === 'rieng' && c.txt.trim() ? { conv: x.conv, kieu: 'rieng', txt: c.txt.trim() } : null
+    }).filter(Boolean)
+    CHOT = false
+    bao('Đang chốt lượt…')
+    lam()
+    hoi('nhac-tb', { path: 'luot', body: { ai, ds } }).then((k) => { bao(k.loi || `Đã chốt lượt ${k.n} người. Vào Pancake bấm Bắt đầu lượt nhắc.`); taiLai() })
+  }
+  const doiChon = (x: NtbNguoi, f: (c: Chon) => void) => { f(chonCua(x)); CHOT = false; lam() }
+
+  const bang = (x: NtbNguoi, xem: boolean) => {
+    const v = XEM[x.conv], mo = XEM_MO[x.conv]
+    const nut = troLy ? <button className="lk" onClick={() => {
+      XEM_MO[x.conv] = !XEM_MO[x.conv]
+      if (XEM_MO[x.conv] && (!XEM[x.conv] || XEM[x.conv].loi)) { delete XEM[x.conv]; xemTai(x.conv) }
+      lam()
+    }}>{mo ? 'Ẩn tin' : '6 tin cuối'}</button> : null
+    let goc: React.ReactNode = null
+    if (xem && v && v.ds) { const co = (v.cu || []).concat(v.ds.filter((z) => z.hl && z.hl.length)); goc = co.map((z, i) => <Tin key={i} z={z} />) }
+    else if (xem && v && v.dang) goc = <div className="meta">Đang đọc câu gốc trên Pancake…</div>
+    const ds = mo && v ? (v.dang ? <div className="meta">Đang đọc…</div> : v.loi ? <div className="meta">{v.loi}</div> : <div className="ntb-ds">{(v.ds || []).map((z, i) => <Tin key={i} z={z} />)}</div>) : null
+    const dong = x.ev && x.ev.length ? (
+      <div className="ntb-ev">{x.ev.slice().reverse().map((e, i) => <Fragment key={i}>{i > 0 && <i>→</i>}<span className={e.ai === 'HV' ? 'hv' : ''}>{e.ai} {K[e.k] || ''} · {e.n}</span></Fragment>)}</div>
+    ) : null
+    return xem ? <>{goc}{dong}<div className="meta">{nut}</div>{ds}</> : <><div className="meta">{x.an || ''} {nut}</div>{ds}</>
+  }
+
+  const hang = (x: NtbNguoi) => {
+    const [n, c] = nhan(x), hv = x.hv, ten = x.ten || hv?.fb || x.ma.join(', ')
+    const due = x.nhom === 'ton' || x.nhom === 'nay', ch = due ? chonCua(x) : null
+    const xem = due && canXem(x)
+    const canh = <>
+      {x.dh ? x.dh.map((d, i) => <span key={'d' + i} className={`ntb-dh ${d.muc}`}>{d.nhan}{d.n ? ` · ${d.n} ngày trước` : ''}</span>)
+        : (x.canh || []).map((t, i) => <div key={'c' + i} className="meta" style={{ color: 'var(--danger-fg)' }}>⚠ {t}</div>)}
+      {x.gianGC.map((t, i) => <div key={'g' + i} className="meta" style={{ color: 'var(--warn-fg)' }}>Ghi chú Pancake: {t}</div>)}
+    </>
+    const goi = xem && x.dh ? (x.dh.find((d) => d.goi) || {}).goi : null
+    const viec = xem && x.dh ? [...new Set(x.dh.map((d) => d.viec).filter(Boolean))] : []
+    const mau = `/${x.cau.ma}`
+    let giua: React.ReactNode
+    if (x.nhom === 'da') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.kq && x.kq.rieng ? 'câu riêng' : mau}{x.kq && x.kq.ai ? ' · ' + x.kq.ai : ''}</span></>
+    else if (x.nhom === 'khong') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.khoa?.nguon === 'gc' ? 'theo ghi chú Pancake' : x.khoa?.ai || ''}{x.khoa?.lydo ? ' · ' + x.khoa.lydo : ''}</span></>
+    else if (ch) giua = <>
+      <span className={`pill ${c}`}>{n}</span>{' '}
+      <span className="xh ntb-ch">
+        {([['mau', mau], ['rieng', 'Câu riêng'], ['bo', 'Để mai']] as const).map(([k, t]) => (
+          <button key={k} className={ch.kieu === k && !(k === 'rieng' && goi && ch.txt === goi) ? 'on' : ''} title={k === 'bo' ? 'Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn' : undefined}
+            onClick={() => doiChon(x, (cc) => { cc.kieu = k })}>{t}</button>
+        ))}
+        {goi && <button className={ch.kieu === 'rieng' && ch.txt === goi ? 'on' : ''} onClick={() => doiChon(x, (cc) => { cc.kieu = 'rieng'; cc.txt = goi })}>Câu gợi ý</button>}
+        {viec.includes('tam14') && troLy && <button onClick={() => gui('luat', { conv: x.conv, loai: 'tam', den: congNgay(T, 14), lydo: 'CSKH duyệt lượt: ' + (x.dh || []).map((d) => d.nhan).join(', ') })}>Tạm ngưng 14 ngày</button>}
+        {viec.includes('ngung') && troLy && <button onClick={() => gui('luat', { conv: x.conv, loai: 'khong', lydo: 'CSKH duyệt lượt: học viên khó chịu khi bị nhắc' })}>Ngưng nhắc</button>}
+      </span>
+      {ch.kieu === 'cho' && <span className="meta" style={{ color: 'var(--danger-fg)' }}> chưa chọn</span>}
+      {viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
+      <div>{canh}</div>{bang(x, xem)}
+      {ch.kieu === 'rieng' && <textarea className="ntb-txt" rows={2} placeholder="Câu nhắc riêng cho người này (máy điền sẵn trên Pancake, CSKH tự gửi)" value={ch.txt}
+        onChange={(e) => { ch.txt = e.currentTarget.value; lam() }} />}
+    </>
+    const mo = x.nhom === 'khong' && troLy && !CHO[x.conv]
+      ? <button className="btn phu" onClick={() => gui('luat', { conv: x.conv, loai: x.khoa?.nguon === 'gc' ? 'van' : 'xoa' })}>Mở khoá</button> : null
+    return (
+      <div className="row" key={x.conv}>
+        <div>{hv ? <button className="ten" onClick={() => nav(`/hoc-vien/${hv.studentId}`)}>{ten}</button> : <b>{ten}</b>}
+          <a className="pk-mo" href={pancakeUrl(x.conv)} target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">{PK_ICON}</a>
+          <div className="meta">{x.ma.join(' · ')} · im {x.im} ngày</div></div>
+        <div className="viec">{giua}</div><div className="nut2">{mo}</div>
+      </div>
+    )
+  }
+
+  const ds = (k: NtbNguoi['nhom']) => ntb.ds.filter((x) => x.nhom === k)
+  const d = ntb.dem, can = ds('ton').concat(ds('nay'))
+  const xem = can.filter(canXem), an = can.filter((x) => !canXem(x)), so = MO.so
+  const chon = can.map((x) => [x, chonCua(x)] as const)
+  const guiDS = chon.filter(([, c]) => c.kieu === 'mau' || (c.kieu === 'rieng' && c.txt.trim()))
+  const chua = chon.filter(([, c]) => c.kieu === 'cho' || (c.kieu === 'rieng' && !c.txt.trim())).length
+  const L = ntb.luot
+  const daL = L ? L.ds.filter((it) => ntb.ds.find((z) => z.conv === it.conv)?.nhom === 'da').length : 0
+  const tenAi = L ? String(L.ai).split(' · ')[0] : ''
+
+  return (
+    <section className="nhom" id="n-ntb">
+      <h2>Nhắc trả bài <span className="n">{can.length}</span><GoiY t="Học viên đang học, 5 ngày không tương tác. Chọn câu cho từng người rồi Chốt lượt: khung Trợ lý trên Pancake sẽ mở lần lượt từng người, điền sẵn câu, CSKH bấm Enter gửi. Gửi xong máy tự ghi đã nhắc: phím tắt thì nhảy câu, câu riêng thì giữ câu cũ." /></h2>
+      {L && (
+        <div className="ntb-luot"><b>Đã chốt lượt hôm nay · {L.ds.length} người</b>{' '}
+          <span className="meta"><span className="ten-ava"><Ava ten={tenAi} px={15} />{L.ai}</span> chốt lúc {gio(L.luc)} · đã gửi {daL}/{L.ds.length}. Vào Pancake, khung Trợ lý bấm <b>Bắt đầu lượt nhắc</b>.</span></div>
+      )}
+      {xem.length > 0 && <><p className="sub" style={{ color: 'var(--danger-fg)' }}>📌 Cần xem tay · {xem.length}</p><div className="list">{xem.map(hang)}</div></>}
+      {an.length > 0 && <>
+        <p className="sub">An toàn, gửi phím tắt · {an.length}</p><div className="list">{an.slice(0, so).map(hang)}</div>
+        {an.length > so && <button className="lk" onClick={() => { MO.so += 30; lam() }}>Xem thêm {Math.min(30, an.length - so)} người</button>}
+      </>}
+      {!can.length && <div className="trong-list">Không còn ai cần nhắc.</div>}
+      {can.length > 0 && troLy && (
+        <div className="ntb-chot">{CHOT ? <>
+          <span>Chốt lượt <b>{guiDS.length}</b> người: {guiDS.filter(([, c]) => c.kieu === 'mau').length} phím tắt, {guiDS.filter(([, c]) => c.kieu === 'rieng').length} câu riêng{chua ? ` · ${chua} người chưa chọn sẽ không vào lượt` : ''}.</span>
+          <button className="btn" onClick={chotGui}>Xác nhận chốt</button><button className="lk" onClick={() => { CHOT = false; lam() }}>Thôi</button>
+        </> : <>
+          <button className="btn" disabled={!guiDS.length} onClick={() => { CHOT = true; lam() }}>{L ? 'Chốt lại lượt' : 'Chốt lượt nhắc'} · {guiDS.length} người</button>
+          {chua > 0 && <span className="meta">{chua} người cần xem chưa chọn</span>}
+        </>}</div>
+      )}
+      {d.da > 0 && <><p className="sub">Đã nhắc hôm nay · {d.da} <button className="lk" onClick={() => { MO.da = !MO.da; lam() }}>{MO.da ? 'Ẩn' : 'Xem'}</button></p>{MO.da && <div className="list">{ds('da').map(hang)}</div>}</>}
+      {d.khong > 0 && <><p className="sub">Đang khoá · {d.khong} <button className="lk" onClick={() => { MO.khong = !MO.khong; lam() }}>{MO.khong ? 'Ẩn' : 'Xem'}</button></p>{MO.khong && <div className="list">{ds('khong').map(hang)}</div>}</>}
+      <p className="meta" style={{ marginTop: 6 }}>{ntb.quetLuc ? `Máy quét Pancake lúc ${gio(ntb.quetLuc)}` : 'Chưa quét Pancake'}{ntb.chuaQuet ? ` · còn ${ntb.chuaQuet}/${ntb.dangHoc} hội thoại chưa quét` : ''}</p>
+    </section>
+  )
+}

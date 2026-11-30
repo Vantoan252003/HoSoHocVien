@@ -1,285 +1,348 @@
-// Việc hôm nay của CSKH.
-import { Accordion, ActionIcon, Badge, Box, Button, Card, Chip, Group, Paper, SimpleGrid, Stack, Table, Text, Title, Tooltip } from '@mantine/core'
-import { IconCheck, IconCircleCheck, IconMessage, IconPlayerPause, IconArrowBackUp } from '@tabler/icons-react'
-import { useMemo, useState } from 'react'
-import { useTasks, useWrite } from '../api/hooks'
-import type { Task, VideoItem } from '../api/types'
-import { Empty, Loading, PancakeLink, PersonLine } from '../components/bits'
-import { ComposeModal } from '../features/ComposeModal'
-import { SearchBox } from '../components/SearchBox'
-import { fmt, fmtDow, fmtS, fmtTime, LIGHT_COLOR } from '../lib/format'
-import { ReasonModal } from '../features/StudentModals'
+// Việc hôm nay của CSKH, y chang renderCSKH bản gốc (demo/ho-so-hoc-vien-thu.html):
+// ô tìm, hàng thẻ mục (bấm thẻ nào chỉ hiện mục đó), từng nhóm việc với khung soạn tin ngay trong dòng,
+// danh sách đếm ngược, quyền xem video, Nhắc trả bài.
+import { useDebouncedValue } from '@mantine/hooks'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useNtb, useSearch, useTasks, useWrite } from '../api/hooks'
+import type { EnrollmentSummary, Task, TaskBoard, VideoItem } from '../api/types'
+import { Loading } from '../components/bits'
+import { bao, GoiY, moPancakeChepTen, NutPK } from '../components/GocUi'
+import { Pill } from '../components/Pill'
+import { NhomNTB } from '../features/NhacTraBai'
+import { copyText, fmt, fmtS } from '../lib/format'
+import { compose, KIEU_CHON, XUNG } from '../lib/messages'
+import { congNgay } from '../lib/ngay'
 import { useSession } from '../session'
+import { ROLE_TABS } from '../shell/tabs'
+import { useTroLy } from '../tro-ly/useTroLy'
 
-const GROUPS: { key: 'kh' | 'hoc' | 'l1' | 'l2' | 'bl'; label: string; color: string }[] = [
-  { key: 'kh', label: 'Nhắc kích hoạt', color: 'grape' },
-  { key: 'hoc', label: 'Nhắc học', color: 'blue' },
-  { key: 'l1', label: 'Nhắc lần 1', color: 'orange' },
-  { key: 'l2', label: 'Nhắc lần 2', color: 'red' },
-  { key: 'bl', label: 'Hết bảo lưu', color: 'violet' },
-]
-const GROUP_OF: Record<string, string> = { kh: 'Nhắc kích hoạt', hoc: 'Nhắc học', l1: 'Nhắc lần 1', l2: 'Nhắc lần 2', bl: 'Hết bảo lưu' }
+/** Giữ lựa chọn khi rời tab rồi quay lại (như biến S của bản gốc) */
+const nho: { muc: string; q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string> } = { muc: '', q: '', mo: null, tin: {}, kieu: KIEU_CHON }
 
-function LightDot({ t }: { t: Task }) {
-  if (!t.light) return null
+const MAU_NHOM: Record<string, string> = { hoc: 'hoc', khoa: 'khoa', bl: 'bl' }
+const TK_TEN: Record<string, string> = { kh: 'Nhắc kích hoạt', hoc: 'Nhắc học', l1: 'Nhắc lần 1', l2: 'Nhắc lần 2', bl: 'Hết bảo lưu' }
+const con = (a: Task[]) => a.filter((v) => !v.done).length
+const chepDS = (ds: string[], loai: string) => {
+  const u = [...new Set(ds.filter(Boolean))]
+  copyText(u.join(', ')).then((ok) => bao(ok ? `Đã chép ${u.length} ${loai}, cách nhau bằng dấu phẩy.` : 'Không chép được.'))
+}
+
+/** Cột tên ở đầu mỗi dòng: tên (bấm xem hồ sơ), nút Pancake, mã · gói */
+function CotTen({ e, goi = true }: { e: EnrollmentSummary; goi?: boolean }) {
+  const nav = useNavigate()
   return (
-    <Tooltip label={t.light.text} withArrow>
-      <Box w={10} h={10} style={{ borderRadius: 99, flex: 'none', background: `var(--mantine-color-${LIGHT_COLOR[t.light.color]}-6)`, opacity: t.light.color === 'cho' ? 0.5 : 1 }} />
-    </Tooltip>
+    <div>
+      <button className="ten" onClick={() => nav(`/hoc-vien/${e.studentId}`)}>{e.fb}</button>
+      <NutPK e={e} />
+      <div className="meta">{e.code}{goi && ` · ${e.goi}`}</div>
+    </div>
   )
 }
 
-function DoneBadge({ t }: { t: Task }) {
-  const who = t.manual?.by.split(' · ')[0]
-  if (t.light?.color === 'xanh') // máy thấy tin trên Pancake
-    return <Tooltip label={t.light.text} multiline w={280}><Badge color="teal" leftSection={<IconCircleCheck size={12} />}>Đã hoàn thành</Badge></Tooltip>
-  if (t.manual?.via === 'pancake')
-    return <Badge color="teal" leftSection={<IconCircleCheck size={12} />}>Đã hoàn thành · gửi qua Trợ lý ({who})</Badge>
-  if (t.manual)
-    return (
-      <Tooltip label="Máy chưa thấy tin trên Pancake. Thấy tin thì tự thành “Đã hoàn thành”." disabled={!t.light}>
-        <Badge color="gray" variant="outline" style={{ borderStyle: 'dashed' }}
-          leftSection={t.light ? <Box w={7} h={7} className="nhap-nhay" style={{ borderRadius: 99, background: 'var(--mantine-color-yellow-5)' }} /> : <IconCheck size={12} />}>
-          Đã hoàn thành · {who} tự đánh dấu
-        </Badge>
-      </Tooltip>
-    )
-  return <Badge color="teal" leftSection={<IconCircleCheck size={12} />}>Đã hoàn thành{t.doneOn ? ` ${fmtS(t.doneOn)}` : ''}</Badge>
-}
-
-function TaskRow({ t, onCompose, onLeave }: { t: Task; onCompose: (t: Task) => void; onLeave: (t: Task) => void }) {
-  const { role, day } = useSession()
-  const canMark = role === 'cskh' || role === 'ql'
-  const mark = useWrite<void, { via: string; note?: string }>(() => ({ path: '/tasks/mark', body: { enrollmentId: t.enrollment.id, key: t.key } }), { ok: (r) => r.note ? 'Đã đánh dấu. ' + r.note : 'Đã đánh dấu hoàn thành (lưu chung với Trợ lý).' })
-  const undo = useWrite<void>(() => ({ path: '/tasks/undo', body: { enrollmentId: t.enrollment.id, key: t.key } }), { ok: 'Đã bỏ dấu.' })
-  return (
-    <Paper withBorder radius="md" p="sm" style={{ opacity: t.done ? 0.65 : 1 }}>
-      <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
-          <PersonLine e={t.enrollment} />
-          <Group gap={8} wrap="nowrap">
-            <LightDot t={t} />
-            <Text fz="sm" c="dimmed" truncate>
-              {t.overdue && <Badge size="xs" color="red" variant="light" mr={6}>Tồn {fmtS(t.day)}</Badge>}
-              {t.text}
-              {t.renewal?.result && ` · ${t.renewal.result}`}
-            </Text>
-          </Group>
-          {t.light && !t.done && <Text fz="xs" c="dimmed">{t.light.text}</Text>}
-          {t.leftToday && <Text fz="xs" c="orange">Để lại hôm nay: {t.leftToday.reason} · {t.leftToday.by.split(' · ')[0]}</Text>}
-        </Stack>
-        <Group gap={6} wrap="nowrap">
-          <PancakeLink conv={t.enrollment.pancake?.conv} />
-          {!t.done && <Button size="xs" variant="light" leftSection={<IconMessage size={14} />} onClick={() => onCompose(t)}>Soạn tin</Button>}
-          {t.done ? (
-            <Group gap={4} wrap="nowrap">
-              <DoneBadge t={t} />
-              {t.manual && t.manual.via !== 'pancake' && canMark && (
-                <Tooltip label="Bỏ dấu hoàn thành">
-                  <ActionIcon size="sm" variant="subtle" color="gray" loading={undo.isPending} onClick={() => undo.mutate()}><IconArrowBackUp size={14} /></ActionIcon>
-                </Tooltip>
-              )}
-            </Group>
-          ) : canMark ? (
-            <>
-              {!day && !t.leftToday && <Button size="xs" variant="subtle" color="gray" onClick={() => onLeave(t)}>Để lại</Button>}
-              <Tooltip label="Chỉ bấm khi đã gửi mà máy chưa thấy tin">
-                <Button size="xs" variant="default" style={{ borderStyle: 'dashed' }} leftSection={<IconCheck size={14} />} loading={mark.isPending} onClick={() => mark.mutate()}>
-                  Đánh dấu hoàn thành
-                </Button>
-              </Tooltip>
-            </>
-          ) : null}
-        </Group>
-      </Group>
-    </Paper>
-  )
-}
-
-function VideoList({ items, kind }: { items: VideoItem[]; kind: 'go' | 'give' | 'keep' }) {
-  const { role } = useSession()
-  const hold = useWrite<{ key: string; on: boolean }>((v) => ({ path: v.on ? '/video-holds' : '/video-holds/undo', body: { key: v.key } }))
-  if (!items.length) return <Empty>Không có ai.</Empty>
-  return (
-    <Table verticalSpacing={6} fz="sm">
-      <Table.Tbody>
-        {items.map((v, i) => (
-          <Table.Tr key={(v.key || '') + i} style={{ opacity: v.held ? 0.55 : 1 }}>
-            <Table.Td><PersonLine e={v.enrollment} /></Table.Td>
-            <Table.Td c="dimmed">{v.why}</Table.Td>
-            {kind !== 'keep' && <Table.Td><Text fz="xs" className="mono">{v.gmail}</Text></Table.Td>}
-            {kind !== 'keep' && (role === 'cskh' || role === 'ql') && (
-              <Table.Td w={120} ta="right">
-                <Button size="compact-xs" variant={v.held ? 'light' : 'subtle'} color="gray" leftSection={<IconPlayerPause size={12} />}
-                  onClick={() => hold.mutate({ key: v.key!, on: !v.held })}>
-                  {v.held ? 'Bỏ tạm giữ' : 'Tạm giữ'}
-                </Button>
-              </Table.Td>
-            )}
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
-  )
-}
-
-function TroLyStatus() {
+/** Khung soạn tin trong dòng việc */
+function Soan({ v }: { v: Task }) {
   const { meta } = useSession()
-  const t = meta?.troLy
-  if (!t?.connected) return <Badge color="gray" variant="light">Chưa nối Trợ lý</Badge>
+  const nav = useNavigate()
+  const [xung, datXung] = useState(v.msg.salutation)
+  const [kieu, datKieu] = useState<string | undefined>(nho.kieu[v.id])
+  const [sua, datSua] = useState<string | undefined>(nho.tin[v.id])
+  const luuXung = useWrite<string>((x) => ({ path: `/students/${v.enrollment.studentId}/salutation`, body: { value: x } }), { silent: true })
+  if (!meta) return null
+  const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
+  const tin = sua ?? c.text
+  const pk = !!v.enrollment.pancake
+  const anh = c.hasImage ? `Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ /${c.shortcut} trên Pancake. ` : ''
+  const boSua = () => { delete nho.tin[v.id]; datSua(undefined) }
+  const chep = (mo: boolean) => copyText(tin).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : !mo ? 'Đã chép tin.' : `Đã chép tin. Bản thật sẽ mở hội thoại của ${v.enrollment.fb} trên Pancake để dán và gửi.`))
   return (
-    <Tooltip multiline w={320} label={t.server
-      ? 'Đèn và dấu “Đã hoàn thành” lấy từ máy chủ Trợ lý (đọc Pancake 30 phút/lần). Dấu bấm tay lưu chung với bản cũ.'
-      : 'Máy chủ Trợ lý đang tắt: vẫn xem được lần đọc gần nhất, dấu bấm tay chỉ lưu ở bản mới.'}>
-      <Group gap={6}>
-        <Box w={8} h={8} style={{ borderRadius: 99, background: `var(--mantine-color-${t.server ? 'teal' : 'orange'}-6)` }} />
-        <Text fz="xs" c="dimmed">Trợ lý {t.server ? 'đã nối' : 'đang tắt'} · máy đọc Pancake lúc {fmtTime(t.files.xn?.luc)}</Text>
-      </Group>
-    </Tooltip>
+    <div className="soan">
+      <div className="soan-h">
+        {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Câu mẫu giả · chờ SOP</span>}
+        <span className="xh">Xưng hô: {XUNG.map((x) => (
+          <button key={x} className={(xung || 'bạn') === x ? 'on' : ''} onClick={() => { datXung(x); boSua(); luuXung.mutate(x) }}>{x}</button>
+        ))}{!xung && <span className="meta">chọn một lần, lần sau tự nhớ</span>}</span>
+      </div>
+      {c.kieu && (
+        <div className="xh" style={{ marginBottom: 8 }}>Kiểu: {c.kieu.map((k) => (
+          <button key={k.k} className={c.chosen === k.k ? 'on' : ''} onClick={() => { nho.kieu[v.id] = k.k; datKieu(k.k); boSua() }}>{k.k} · {k.ten}</button>
+        ))}</div>
+      )}
+      <textarea id="tin" rows={c.shortcut ? 6 : 3} value={tin} autoFocus onChange={(e) => { nho.tin[v.id] = e.currentTarget.value; datSua(e.currentTarget.value) }} />
+      <div className="soan-n">
+        {pk ? (
+          <>
+            <button className="btn" onClick={() => chep(false)}>Chép tin</button>
+            <button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button>
+            <span className="meta">{anh}Gửi xong, máy tự thấy và báo xanh.</span>
+          </>
+        ) : (
+          <>
+            <button className="btn" onClick={() => chep(true)}>Chép tin &amp; mở hội thoại</button>
+            <button className="btn phu" onClick={() => chep(false)}>Chỉ chép</button>
+            <span className="meta">{anh}Gửi xong trên Pancake, quay lại bấm "Đã nhắc".</span>
+          </>
+        )}
+        {v.group === 'bl' && v.key.startsWith('bl:') && (
+          <button className="lk" onClick={() => nav(`/hoc-vien/${v.enrollment.studentId}?sua-dot=${v.key.slice(3)}`)}>Ngày bảo lưu sai? Sửa</button>
+        )}
+      </div>
+    </div>
   )
 }
+
+/** Một dòng việc (hangViec bản gốc) */
+function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | null; datMo: (id: string | null) => void }) {
+  const L = v.light
+  const xong = v.done
+  const dangMo = mo === v.id && !xong
+  const tk = v.manual
+  const ai = tk?.by || ''
+  const danhDau = useWrite<void, { via: string; note?: string }>(() => ({ path: '/tasks/mark', body: { enrollmentId: v.enrollment.id, key: v.key } }), { ok: (r) => r.note ? 'Đã đánh dấu. ' + r.note : '' })
+  const hoanTac = useWrite<void>(() => ({ path: '/tasks/undo', body: { enrollmentId: v.enrollment.id, key: v.key } }))
+  const nutHoan = tk && tk.via !== 'pancake' ? <button className="lk" onClick={() => hoanTac.mutate()}>Hoàn tác</button> : null
+  const nhac = () => { if (mo === v.id) datMo(null); danhDau.mutate() }
+  const nutSoan = <button className="btn phu" onClick={() => datMo(dangMo ? null : v.id)}>{dangMo ? 'Đóng' : 'Soạn tin'}</button>
+
+  const nut = L?.color === 'xanh' ? <span className="da">✓ Đã hoàn thành</span>
+    : tk?.via === 'pancake' ? <><span className="da">✓ Đã hoàn thành</span><span className="meta"> · gửi qua Trợ lý ({ai})</span></>
+    : tk ? <><span className="xntay">Đã hoàn thành · {ai} tự đánh dấu{L && <i className="rung" title="Máy chưa thấy tin này trên Pancake, máy sẽ đọc lại" />}</span> {nutHoan}</>
+    : !L && xong ? <span className="da">✓ Đã hoàn thành</span>
+    : L ? (
+      <div className="nut2">{nutSoan}
+        <span className="dd-o"><button className="dd" onClick={nhac} disabled={danhDau.isPending} title="Gửi trên Pancake thì máy tự thấy, không cần bấm. Chỉ bấm khi đã nhắc cách khác.">Đánh dấu hoàn thành</button><small>Không bắt buộc</small></span>
+      </div>
+    ) : (
+      <div className="nut2">{nutSoan}<button className="btn" onClick={nhac} disabled={danhDau.isPending}>Đã nhắc</button></div>
+    )
+
+  return (
+    <div className={`row${xong ? ' xong' : ''}`} data-mau={sot ? MAU_NHOM[v.group] : undefined}>
+      <CotTen e={v.enrollment} />
+      <div className="viec">
+        {sot ? <><b>{fmtS(v.day)}</b> · {v.text}</> : v.text}
+        {L && <div className={`den den-${L.color}`}><i />{L.text}</div>}
+        {v.leftToday && !xong && <div className="meta">Để lại hôm nay: {v.leftToday.reason} · {v.leftToday.by}</div>}
+      </div>
+      <div>{nut}</div>
+      {xong && v.group === 'khoa' && (
+        <div className="kqgh">Kết quả: <b>{v.renewal?.result || 'chưa có'}</b>{v.renewal?.why && <> <span className="meta">{v.renewal.why}</span></>}</div>
+      )}
+      {dangMo && <Soan v={v} />}
+    </div>
+  )
+}
+
+const MAU_SEC: Record<string, string> = { 'n-hoc': 'hoc', 'n-l1': 'khoa', 'n-l2': 'khoa', 'n-bl': 'bl' }
+
+function Nhom({ id, ten, sub, ds, sot, mo, datMo }: { id: string; ten: string; sub?: string; ds: Task[]; sot?: boolean; mo: string | null; datMo: (id: string | null) => void }) {
+  return (
+    <section className={`nhom${sot ? ' sot' : ''}`} id={id} data-mau={MAU_SEC[id]}>
+      <h2>{ten} <span className="n">{con(ds)}</span>{sub && <GoiY t={sub} />}
+        {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.map((v) => v.enrollment.fb), 'tên')}>Chép danh sách tên</button>}
+      </h2>
+      <div className="list">
+        {ds.length ? ds.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : <div className="trong-list">Hôm nay không có ai.</div>}
+      </div>
+    </section>
+  )
+}
+
+/** Dòng của danh sách đếm ngược (dongDem) */
+function DongDem({ e, phai, children }: { e: EnrollmentSummary; phai: React.ReactNode; children: React.ReactNode }) {
+  return <div className="row"><CotTen e={e} /><div className="viec">{children}</div><div className="dem-phai">{phai}</div></div>
+}
+
+function DemKH({ d }: { d: TaskBoard }) {
+  const T = d.today
+  const ds = d.activationCountdown, qua = d.activationOverdue
+  return (
+    <section className="nhom" id="n-kh-dem">
+      <h2>Đang chờ kích hoạt <span className="n">{ds.length}</span><GoiY t="Mọi khoá chưa có ngày bắt đầu, xếp theo hạn gần nhất. Điền ngày bắt đầu trong hồ sơ thì khoá rời khỏi danh sách này." /></h2>
+      <div className="list">
+        {ds.length ? ds.map((x) => (
+          <DongDem key={x.enrollment.id} e={x.enrollment} phai={x.left <= 31 ? <span className="pill p-warn">còn {x.left} ngày</span> : <span className="meta">còn {x.left} ngày</span>}>
+            Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}
+            <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>
+          </DongDem>
+        )) : <div className="trong-list">Không có khoá nào chờ kích hoạt.</div>}
+      </div>
+      {qua.length > 0 && (
+        <details className="go-bo"><summary>Đã quá hạn 6 tháng {qua.length} khoá</summary>
+          <div className="list">{qua.map((x) => (
+            <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className="meta">quá {-x.left} ngày</span>}>Hạn kích hoạt {fmt(x.deadline)} · đăng ký {fmtS(x.rd)}</DongDem>
+          ))}</div>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function DemHH({ d }: { d: TaskBoard }) {
+  const ds = d.expiryCountdown
+  return (
+    <section className="nhom" id="n-l1-dem" data-mau="khoa">
+      <h2>Đếm ngược 7 ngày <span className="n">{ds.length}</span><GoiY t="Mọi khoá còn 1 tới 7 ngày nữa hết hạn. Ngày hết hạn chuyển sang thẻ Hết hạn hôm nay." /></h2>
+      <div className="list">
+        {ds.length ? ds.map((x) => (
+          <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className={`pill ${x.left <= 2 ? 'p-bad' : 'p-warn'}`}>còn {x.left} ngày</span>}>
+            Hết hạn <b>{fmt(x.end)}</b><div className="meta">{x.remindedL1 ? 'Đã nhắc lần 1' : 'Chưa nhắc lần 1'}{x.renewed ? ' · đã gia hạn' : ''}</div>
+          </DongDem>
+        )) : <div className="trong-list">Không có khoá nào sắp hết hạn.</div>}
+      </div>
+    </section>
+  )
+}
+
+function NhomGo({ d }: { d: TaskBoard }) {
+  const giu = useWrite<{ key: string; on: boolean }>((x) => ({ path: x.on ? '/video-holds' : '/video-holds/undo', body: { key: x.key } }))
+  const { go, give, keep } = d.video
+  const dong = (r: VideoItem, loai: 'go' | 'cap') => {
+    const gm = (r.gmail || '').trim()
+    return (
+      <div className={`row${r.held ? ' xong' : ''}`} key={r.key}>
+        <CotTen e={r.enrollment} />
+        <div className="viec">{r.why} · {gm || <span className="go-thieu">chưa có Gmail</span>}</div>
+        <div>{r.held
+          ? <><span className="meta">{loai === 'go' ? 'Giữ lại' : 'Không cấp'}</span> <button className="lk" onClick={() => giu.mutate({ key: r.key!, on: false })}>Hoàn tác</button></>
+          : <button className="lk" onClick={() => giu.mutate({ key: r.key!, on: true })}>{loai === 'go' ? 'Giữ lại' : 'Không cấp'}</button>}</div>
+      </div>
+    )
+  }
+  const khoi = (ten: string, ds: VideoItem[], loai: 'go' | 'cap', trong: string) => (
+    <>
+      <div className="go-dau"><b>{ten}</b> <span className="n">{ds.filter((r) => !r.held).length}</span>
+        {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.filter((r) => !r.held).map((r) => (r.gmail || '').trim()), 'Gmail')}>Chép Gmail</button>}
+      </div>
+      <div className="list">{ds.length ? ds.map((r) => dong(r, loai)) : <div className="trong-list">{trong}</div>}</div>
+    </>
+  )
+  return (
+    <section className="nhom" id="n-go">
+      <h2>Quyền xem video<GoiY t="Máy tự gỡ: 1 ngày sau khi bắt đầu bảo lưu, 1 ngày sau khi hết hạn (kể cả khi khoá mới chưa kích hoạt). Máy tự cấp: 1 ngày trước khi hết bảo lưu, ngày bắt đầu khoá gia hạn, và ngày bắt đầu của học viên hẹn học từ 7 ngày sau đăng ký (hẹn gần hơn thì Sales cấp lúc chốt)." /></h2>
+      {khoi('Máy gỡ hôm nay', go, 'go', 'Hôm nay không gỡ ai.')}
+      {khoi('Máy cấp hôm nay', give, 'cap', 'Hôm nay không cấp cho ai.')}
+      <div className="go-chan"><span className="meta">Bản thử, chưa nối Drive: máy chưa gỡ hay cấp thật. Trong lúc chờ, làm tay bằng nút Chép Gmail.</span></div>
+      {keep.length > 0 && (
+        <details className="go-bo"><summary>Không gỡ {keep.length} người</summary>
+          <div className="list">{keep.map((r, i) => (
+            <div className="row" key={r.enrollment.id + ':' + i}><CotTen e={r.enrollment} /><div className="viec meta">{r.why}</div><div /></div>
+          ))}</div>
+        </details>
+      )}
+    </section>
+  )
+}
+
+/** Quản lý kiểm: việc tự đánh dấu hoàn thành mà máy chưa thấy tin (tuKhaiHop) */
+function TuKhaiHop({ d }: { d: TaskBoard }) {
+  const ds = d.selfMarked || []
+  if (!ds.length) return null
+  const luc = (ms: number | null) => (ms ? new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+  return (
+    <details className="tk-hop"><summary>Tự đánh dấu hoàn thành, máy chưa thấy tin trên Pancake: <b>{ds.length}</b> việc</summary>
+      <div className="list">{ds.map((r, i) => (
+        <div className="row" key={r.enrollment.id + r.key + i}>
+          <CotTen e={r.enrollment} goi={false} />
+          <div className="viec">{TK_TEN[r.key.replace(/[@\d].*$/, '')] || r.key} · {r.by} tự đánh dấu · {luc(r.at)}</div><div />
+        </div>
+      ))}</div>
+    </details>
+  )
+}
+
+/** Ô tìm học viên và kết quả ngay dưới (veKQ) */
+function TimNhanh() {
+  const nav = useNavigate()
+  const { role } = useSession()
+  const [q, datQ] = useState(nho.q)
+  const [dq] = useDebouncedValue(q, 150)
+  const r = useSearch(dq)
+  const co = dq.trim().length >= 2
+  return (
+    <>
+      <div className="search"><input id="q" placeholder="Tìm học viên: mã khoá, tên Facebook, Gmail hoặc SĐT" value={q} autoComplete="off"
+        onChange={(e) => { nho.q = e.currentTarget.value; datQ(e.currentTarget.value) }} /></div>
+      <div className="kq" id="kq">
+        {co && r.data && (
+          <div className="list">{r.data.length ? r.data.slice(0, 6).map((h) => (
+            <button key={h.id} onClick={() => nav(`/hoc-vien/${h.studentId}`)}>
+              <b>{h.fb}</b><span className="meta">{h.code} · {h.goi}</span><span style={{ marginLeft: 'auto' }}><Pill tone={h.tone}>{h.status}</Pill></span>
+            </button>
+          )) : (
+            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Thử mã khoá, Gmail hoặc SĐT.
+              {ROLE_TABS[role].includes('moi') && <> <button className="lk" onClick={() => nav('/ho-so-moi')}>Tạo hồ sơ mới →</button></>}</div>
+          )}</div>
+        )}
+      </div>
+    </>
+  )
+}
+
+type Muc = { k: string; n: number; t?: string; do?: boolean; mau?: string; video?: boolean }
 
 export function TasksPage() {
   const q = useTasks()
-  const [filter, setFilter] = useState<string[]>([])
-  const [compose, setCompose] = useState<Task | null>(null)
-  const [leave, setLeave] = useState<Task | null>(null)
-  const leaveW = useWrite<{ t: Task; reason: string }>((v) => ({ path: '/tasks/leave', body: { enrollmentId: v.t.enrollment.id, key: v.t.key, reason: v.reason } }), { ok: 'Đã ghi để lại hôm nay.' })
+  const { meta, isQl, setDay } = useSession()
+  const { co: troLy } = useTroLy()
+  const ntbQ = useNtb(true)
+  const [muc, datMuc] = useState(nho.muc)
+  const [mo, datMoRaw] = useState(nho.mo)
+  const datMo = (id: string | null) => { nho.mo = id; datMoRaw(id) }
   const d = q.data
-
-  const today = useMemo(() => (d ? GROUPS.flatMap((g) => d.groups[g.key]) : []), [d])
   if (!d) return <Loading />
-  const shown = (ts: Task[]) => (filter.length ? ts.filter((t) => filter.includes(t.kind)) : ts)
-  const left = today.filter((t) => !t.done).length
-  const overdueLeft = d.overdue.filter((t) => !t.done).length
+  const ntb = ntbQ.data || null
+
+  const g = d.groups
+  const sot = d.overdue
+  const hom = [...g.kh, ...g.hoc, ...g.l1, ...g.l2, ...g.bl]
+  const soGo = d.video.go.filter((r) => !r.held).length, soCap = d.video.give.filter((r) => !r.held).length
+  const MUC = ([
+    sot.length ? { k: 'sot', n: con(sot), do: true, t: 'Còn tồn' } : null,
+    { k: 'kh', n: con(g.kh), t: 'Nhắc kích hoạt' },
+    { k: 'hoc', n: con(g.hoc), mau: 'hoc', t: 'Nhắc học' },
+    { k: 'l1', n: con(g.l1), mau: 'khoa', t: 'Sắp hết hạn' },
+    { k: 'l2', n: con(g.l2), mau: 'khoa', t: 'Hết hạn hôm nay' },
+    { k: 'bl', n: con(g.bl), mau: 'bl', t: 'Hết bảo lưu' },
+    ntb ? { k: 'ntb', n: ntb.dem.ton + ntb.dem.nay, t: 'Nhắc trả bài' } : null,
+    { k: 'go', n: soGo + soCap, video: true },
+  ] as (Muc | null)[]).filter((m): m is Muc => !!m)
+  const M = MUC.some((m) => m.k === muc) ? muc : (MUC.find((m) => m.n > 0) || MUC[0]).k
+  nho.muc = M
+  const chon = (k: string) => { nho.muc = k; datMuc(k) }
+  const DEN = ['sot', 'hoc', 'l1', 'l2', 'bl', 'kh'].includes(M)
+  const L = d.lights
+  const p = { mo, datMo }
 
   return (
-    <Stack gap="lg">
-      <SearchBox w="100%" placeholder="Tìm học viên: mã khoá, tên Facebook, Gmail hoặc SĐT" />
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Title order={2}>Việc hôm nay</Title>
-          <Text c="dimmed">{fmtDow(d.today)} · còn {left}/{today.length} việc hôm nay{overdueLeft ? `, ${overdueLeft} việc tồn` : ''}</Text>
+    <>
+      <TimNhanh />
+      <div className="sum" role="group" aria-label="Chọn việc">
+        {MUC.map((m) => (
+          <button key={m.k} type="button" className={`chip${m.do ? ' do' : ''}${m.n ? '' : ' xong'}`} data-mau={m.mau} aria-pressed={m.k === M} onClick={() => chon(m.k)}>
+            {m.video ? <>Video: gỡ <b>{soGo}</b> · cấp <b>{soCap}</b></> : <>{m.t} <b>{m.n}</b></>}
+          </button>
+        ))}
+      </div>
+      {L && DEN && (
+        <div className="chude"><span>Máy đọc Pancake ngày {fmtS(L.read)}, cho việc {fmtS(L.from)}–{fmtS(L.to)}:</span>
+          {([['xanh', 'đã nhắc'], ['vang', 'cần xem lại'], ['do', 'chưa nhắc'], ['cho', 'chưa tới lúc']] as const).map(([m, t]) => <span key={m} className={`den den-${m}`}><i />{t}</span>)}
         </div>
-        <TroLyStatus />
-      </Group>
-
-      <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="sm">
-        {GROUPS.map((g) => {
-          const ts = d.groups[g.key]
-          const on = filter.includes(g.key)
-          return (
-            <Card key={g.key} padding="sm" style={{ cursor: 'pointer', outline: on ? `2px solid var(--mantine-color-${g.color}-5)` : undefined }}
-              onClick={() => setFilter(on ? filter.filter((x) => x !== g.key) : [...filter, g.key])}>
-              <Text fz="xs" fw={600} c={g.color} tt="uppercase" lts={0.3}>{g.label}</Text>
-              <Group gap={6} align="baseline"><Text fz={26} fw={700}>{ts.filter((t) => !t.done).length}</Text><Text fz="xs" c="dimmed">/ {ts.length}</Text></Group>
-            </Card>
-          )
-        })}
-      </SimpleGrid>
-      {filter.length > 0 && (
-        <Chip.Group multiple value={filter} onChange={setFilter}>
-          <Group gap={6}>{filter.map((k) => <Chip key={k} value={k} size="xs" checked>{GROUP_OF[k]} ✕</Chip>)}</Group>
-        </Chip.Group>
       )}
-
-      <Card>
-        <Title order={4} mb="sm">Hôm nay</Title>
-        {shown(today).length === 0 ? <Empty>Hôm nay không có việc nhắc nào{filter.length ? ' trong nhóm đã chọn' : ''}.</Empty> : (
-          <Stack gap="md">
-            {GROUPS.filter((g) => !filter.length || filter.includes(g.key)).map((g) => d.groups[g.key].length > 0 && (
-              <Stack gap={6} key={g.key}>
-                <Text fz="sm" fw={700} c={g.color}>{g.label} · {d.groups[g.key].length}</Text>
-                {d.groups[g.key].map((t) => <TaskRow key={t.id} t={t} onCompose={setCompose} onLeave={setLeave} />)}
-              </Stack>
-            ))}
-          </Stack>
-        )}
-      </Card>
-
-      {d.overdue.length > 0 && (
-        <Card>
-          <Title order={4} mb="sm">Việc tồn <Text span c="dimmed" fz="sm">(7 ngày qua chưa xong)</Text></Title>
-          <Stack gap={6}>{shown(d.overdue).map((t) => <TaskRow key={t.id + t.day} t={t} onCompose={setCompose} onLeave={setLeave} />)}</Stack>
-        </Card>
+      {DEN && isQl && <TuKhaiHop d={d} />}
+      {M === 'sot' && <Nhom id="n-sot" ten="Còn tồn" sub={L ? 'Việc mấy ngày trước mà máy chưa thấy tin nhắc.' : 'Lẽ ra phải nhắc mấy ngày trước nhưng chưa ai bấm "Đã nhắc".'} ds={sot} sot {...p} />}
+      {DEN && !con(sot) && !con(hom) && (
+        <div className="het-viec"><b>Hôm nay hết việc.</b>{hom.length + sot.length ? ` Đã xong ${hom.length + sot.length} việc.` : ''}{' '}
+          {meta?.allowDateTravel && <button className="lk" onClick={() => setDay(congNgay(d.today, 1))}>Xem việc ngày mai →</button>}
+        </div>
       )}
-
-      <Card>
-        <Title order={4} mb={4}>Quyền xem video (Drive)</Title>
-        <Text fz="xs" c="dimmed" mb="sm">Danh sách theo luật đã chốt. Bản này chỉ hiện việc cần làm, chưa tự cấp/gỡ quyền trên Drive.</Text>
-        <Accordion variant="separated" multiple defaultValue={['go', 'give']}>
-          <Accordion.Item value="give">
-            <Accordion.Control>Cấp quyền <Badge ml={6} color="teal">{d.video.give.filter((v) => !v.held).length}</Badge></Accordion.Control>
-            <Accordion.Panel><VideoList items={d.video.give} kind="give" /></Accordion.Panel>
-          </Accordion.Item>
-          <Accordion.Item value="go">
-            <Accordion.Control>Gỡ quyền <Badge ml={6} color="red">{d.video.go.filter((v) => !v.held).length}</Badge></Accordion.Control>
-            <Accordion.Panel><VideoList items={d.video.go} kind="go" /></Accordion.Panel>
-          </Accordion.Item>
-          <Accordion.Item value="keep">
-            <Accordion.Control>Giữ quyền (có khoá khác đang chạy) <Badge ml={6} color="gray">{d.video.keep.length}</Badge></Accordion.Control>
-            <Accordion.Panel><VideoList items={d.video.keep} kind="keep" /></Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      </Card>
-
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <Card>
-          <Title order={4} mb="sm">Sắp hết hạn <Text span c="dimmed" fz="sm">(14 ngày tới)</Text></Title>
-          {d.expiryCountdown.length === 0 ? <Empty>Không có ai.</Empty> : (
-            <Table fz="sm" verticalSpacing={6}><Table.Tbody>
-              {d.expiryCountdown.map((x) => (
-                <Table.Tr key={x.enrollment.id}>
-                  <Table.Td><PersonLine e={x.enrollment} showStatus={false} /></Table.Td>
-                  <Table.Td w={90}>{fmtS(x.end)}</Table.Td>
-                  <Table.Td w={90}><Badge color={x.left <= 3 ? 'red' : 'orange'} variant="light">còn {x.left} ngày</Badge></Table.Td>
-                  <Table.Td w={110}>{x.renewed ? <Badge color="teal">Đã gia hạn</Badge> : x.remindedL1 ? <Badge color="gray">Đã nhắc 1</Badge> : null}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody></Table>
-          )}
-        </Card>
-        <Card>
-          <Title order={4} mb="sm">Chưa kích hoạt <Text span c="dimmed" fz="sm">(hạn 6 tháng)</Text></Title>
-          {d.activationCountdown.length === 0 ? <Empty>Không ai sắp tới hạn kích hoạt.</Empty> : (
-            <Table fz="sm" verticalSpacing={6}><Table.Tbody>
-              {d.activationCountdown.map((x) => (
-                <Table.Tr key={x.enrollment.id}>
-                  <Table.Td><PersonLine e={x.enrollment} showStatus={false} /></Table.Td>
-                  <Table.Td>ĐK {fmtS(x.rd)}</Table.Td>
-                  <Table.Td>hạn {fmt(x.deadline)}</Table.Td>
-                  <Table.Td><Badge color={x.left <= 7 ? 'red' : 'grape'} variant="light">còn {x.left} ngày</Badge></Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody></Table>
-          )}
-          {d.activationOverdue.length > 0 && (
-            <Accordion mt="sm" variant="contained">
-              <Accordion.Item value="qua">
-                <Accordion.Control><Text fz="sm">Đã quá hạn kích hoạt · {d.activationOverdue.length} người</Text></Accordion.Control>
-                <Accordion.Panel>
-                  <Table fz="sm" verticalSpacing={4}><Table.Tbody>
-                    {d.activationOverdue.map((x) => (
-                      <Table.Tr key={x.enrollment.id}>
-                        <Table.Td><PersonLine e={x.enrollment} showStatus={false} /></Table.Td>
-                        <Table.Td c="dimmed">ĐK {fmt(x.rd)} · hạn {fmt(x.deadline)}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody></Table>
-                </Accordion.Panel>
-              </Accordion.Item>
-            </Accordion>
-          )}
-        </Card>
-      </SimpleGrid>
-
-      <ComposeModal task={compose} onClose={() => setCompose(null)} />
-      {leave && (
-        <ReasonModal opened onClose={() => setLeave(null)} title={`Để lại hôm nay · ${leave.enrollment.fb}`} confirm="Để lại" color="orange" loading={leaveW.isPending}
-          label="Vì sao để lại? (VD: học viên đang nhắn chuyện khác, hẹn mai)" onConfirm={(reason) => leaveW.mutate({ t: leave, reason }, { onSuccess: () => setLeave(null) })}>
-          <Text fz="sm">Không tính là xong: người này vẫn nằm trong việc tồn ngày mai. Lý do lưu ở máy chủ Trợ lý, bản cũ cũng thấy.</Text>
-        </ReasonModal>
-      )}
-    </Stack>
+      {M === 'kh' && <><Nhom id="n-kh" ten="Nhắc kích hoạt hôm nay" sub="Khoá chưa hẹn ngày học phải bắt đầu trong 6 tháng kể từ ngày đăng ký. Máy nhắc vào ngày đầu của tháng chứa hạn." ds={g.kh} {...p} /><DemKH d={d} /></>}
+      {M === 'hoc' && <Nhom id="n-hoc" ten="Nhắc học" sub="Học viên đã hẹn ngày, bắt đầu học hôm nay." ds={g.hoc} {...p} />}
+      {M === 'l1' && <><Nhom id="n-l1" ten="Nhắc lần 1 hôm nay" sub="Còn 7 ngày nữa hết hạn." ds={g.l1} {...p} /><DemHH d={d} /></>}
+      {M === 'l2' && <Nhom id="n-l2" ten="Hết hạn hôm nay" sub="Nhắc lần 2 đúng ngày hết hạn." ds={g.l2} {...p} />}
+      {M === 'bl' && <Nhom id="n-bl" ten="Nhắc hết hạn bảo lưu" sub="Học viên hết bảo lưu hôm nay, mời học lại." ds={g.bl} {...p} />}
+      {M === 'ntb' && ntb && <NhomNTB ntb={ntb} troLy={troLy} />}
+      {M === 'go' && <NhomGo d={d} />}
+    </>
   )
 }

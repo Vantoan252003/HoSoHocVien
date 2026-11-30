@@ -1,8 +1,8 @@
 // Trang một học viên: chép theo renderNguoi của bản gốc (demo/ho-so-hoc-vien-thu.html).
 // Bố cục, chữ, class giữ nguyên để dùng chung styles/goc.css. Số liệu tính ở máy chủ (/api/students/:id).
 import { notifications } from '@mantine/notifications'
-import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStudent, useWrite } from '../api/hooks'
 import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } from '../api/types'
 import { Loading } from '../components/bits'
@@ -166,7 +166,15 @@ function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong
 /** Bảng các đợt bảo lưu (bangDot bản gốc) */
 function BangDot({ h }: { h: EnrollmentDetail }) {
   const [xoaId, datXoa] = useState<number | null>(null)
-  const [suaId, datSua] = useState<number | null>(null)
+  // Từ Việc hôm nay bấm "Ngày bảo lưu sai? Sửa" thì mở sẵn form sửa đợt đó (suabltu bản gốc)
+  const [hoi, datHoi] = useSearchParams()
+  const tu = Number(hoi.get('sua-dot'))
+  const [suaId, datSua] = useState<number | null>(h.reservations.some((r) => r.id === tu) ? tu : null)
+  useEffect(() => {
+    if (!h.reservations.some((r) => r.id === tu)) return
+    datHoi((p) => { p.delete('sua-dot'); return p }, { replace: true })
+    window.setTimeout(() => document.getElementById('formSua')?.scrollIntoView({ block: 'center' }), 50)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <table className="dot">
       <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>

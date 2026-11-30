@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notifications } from '@mantine/notifications'
 import { api, ApiError } from './client'
-import type { Approvals, Overview, PeopleList, PersonDetail, Recent, Staff, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes } from './types'
+import type { Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Staff, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes } from './types'
 
 export const useTabs = (o: { enabled?: boolean } = {}) =>
   useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
 export const useTasks = () => useQuery({ queryKey: ['tasks'], queryFn: () => api<TaskBoard>('/tasks'), refetchInterval: 60_000 })
+export const useNtb = (enabled: boolean) => useQuery({ queryKey: ['ntb'], queryFn: () => api<Ntb | null>('/nhac-tra-bai'), refetchInterval: 60_000, enabled })
 export const useMissingCodes = () => useQuery({ queryKey: ['missing-codes'], queryFn: () => api<MissingCodes>('/missing-codes'), refetchInterval: 120_000 })
 export const useStudents = (p: Record<string, string | number>) => {
   const qs = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)])).toString()
