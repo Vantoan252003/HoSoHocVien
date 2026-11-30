@@ -176,12 +176,15 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.9 Cộng ngày hàng loạt (Quản lý)
 
-| Bản gốc | Tính năng |
-|---|---|
-| Loại (Nghỉ lễ, Bảo trì, Đền bù, Tặng thêm), số ngày, lý do | ✅ |
-| Cộng cho ai: theo khoảng ngày (có lọc gói) / dán danh sách mã | ✅ |
-| Xem trước, Cộng ngày | ✅ |
-| Đã cộng hàng loạt + Hoàn tác | ✅ |
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử: chữ khớp từng chữ ở xem trước, nút, câu báo sau khi cộng và hoàn tác).
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Loại (Nghỉ lễ · Bảo trì · Đền bù · Tặng thêm), số ngày, lý do (câu ví dụ theo loại) | ✅ | |
+| Cộng cho ai: đang học trong khoảng ngày (chọn gói, bỏ qua người bảo lưu suốt khoảng) hoặc dán mã khoá | ✅ | |
+| Xem trước: số học viên, ngày kết thúc cũ → mới, "Xem thêm"; báo trùng lý do, mã không thấy, chưa kích hoạt | ✅ | Thứ tự theo sheet như bản gốc |
+| "Cộng 3 ngày cho N học viên" (không hỏi lại) | ✅ | |
+| Đã cộng hàng loạt: Hoàn tác | ✅ | Bản gốc chỉ nhớ trong lần mở trang; bản mới nhớ luôn, hoàn tác lúc nào cũng được |
 
 ### 2.10 Nhân sự & mã (Quản lý)
 

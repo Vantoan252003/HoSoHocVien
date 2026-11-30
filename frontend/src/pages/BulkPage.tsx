@@ -1,116 +1,121 @@
-// Cộng ngày hàng loạt (quản lý): theo khoảng ngày đang học, hoặc dán danh sách mã.
-import { Alert, Button, Card, Checkbox, Grid, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
-import { DateInput } from '@mantine/dates'
+// Tab Cộng ngày hàng loạt (quản lý): chép theo renderCong của bản gốc (demo/ho-so-hoc-vien-thu.html).
+// Trái: loại, số ngày, lý do, cộng cho ai (khoảng ngày hoặc dán mã). Phải: xem trước. Dưới: các đợt đã cộng, Hoàn tác.
+// Máy chủ chọn học viên (bulk/check) đúng luật chonCong; trang chỉ vẽ và gửi.
 import { useDebouncedValue } from '@mantine/hooks'
-import { modals } from '@mantine/modals'
 import { useState } from 'react'
 import { useBatches, usePreview, useWrite } from '../api/hooks'
 import type { EnrollmentSummary } from '../api/types'
-import { Empty, PersonLine } from '../components/bits'
-import { fmt, fmtS, isoOf } from '../lib/format'
-import { useSession } from '../session'
+import { bao } from '../components/GocUi'
+import { OngNgay } from '../components/OngNgay'
+import { LOAI_THEM } from '../lib/messages'
+import { fmt } from '../lib/format'
+import { Ava } from '../shell/Ava'
 
-const toDate = (iso: string | null | undefined) => (iso ? new Date(iso + 'T00:00:00') : null)
 interface BulkOut { error: string; count: number; days: number | null; rows: (EnrollmentSummary & { end: string | null; endNew: string | null })[]; dup: number; missing: string[]; inactive: string[] }
+const GOI = ['20W', '12W', '8W']
+
+/** Giữ lại khi đổi tab (S.cl bản gốc) */
+const nho = {
+  f: { loai: 'Nghỉ lễ', ngay: '', lydo: '', cach: 'khoang' as 'khoang' | 'ma', tu: '', den: '', goi: { '20W': true, '12W': true, '8W': true } as Record<string, boolean>, boBL: false, ma: '', n: 8 },
+}
+type F = typeof nho.f
+
+const AvaAi = ({ ai }: { ai: string }) => <span className="ten-ava"><Ava ten={String(ai).split(' · ')[0]} px={16} />{ai}</span>
 
 export function BulkPage() {
-  const { meta } = useSession()
-  const kinds = Object.keys(meta?.extraKinds || {})
-  const [f, setF] = useState({ kind: 'Nghỉ lễ', days: null as number | null, reason: '', mode: 'range' as 'range' | 'codes', from: meta?.today ?? null, to: meta?.today ?? null, packages: ['20W', '12W', '8W'], skipReserved: false, codes: '' })
-  const [df] = useDebouncedValue(f, 300)
-  const pv = usePreview<BulkOut>(['bulk'], '/bulk/check', df)
-  const apply = useWrite<void, { count: number }>(() => ({ path: '/bulk', body: f }), { ok: (r) => `Đã cộng ${f.days} ngày cho ${r.count} hồ sơ.` })
-  const batches = useBatches()
-  const undo = useWrite<number, { count: number }>((id) => ({ path: `/bulk/${id}/undo` }), { ok: (r) => `Đã hoàn tác cho ${r.count} hồ sơ.` })
-  const k = pv.data
-  const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
-  const ready = k && !k.error && k.count > 0 && f.days && f.days >= 1 && f.reason.trim()
+  const [f, datF0] = useState<F>(nho.f)
+  const datF = (p: Partial<F>) => datF0((o) => { const v = { ...o, n: 8, ...p }; nho.f = v; return v })
+  const n = +f.ngay, okN = Number.isInteger(n) && n >= 1 && n <= 365 && f.ngay !== ''
+  const body = {
+    kind: f.loai, days: okN ? n : null, reason: f.lydo, mode: f.cach === 'khoang' ? 'range' : 'codes', from: f.tu || null, to: f.den || null,
+    packages: GOI.filter((g) => f.goi[g]), skipReserved: f.boBL, codes: f.ma, limit: f.n,
+  }
+  const [db] = useDebouncedValue(body, 150)
+  const r = usePreview<BulkOut>(['bulk'], '/bulk/check', db).data
+  const luu = useWrite<void, { count: number }>(() => ({ path: '/bulk', body: { ...body, reason: f.lydo.trim() } }))
+  const lo = useBatches()
+  const hoan = useWrite<number, { count: number }>((id) => ({ path: `/bulk/${id}/undo` }), { ok: (x) => `Đã hoàn tác cho ${x.count} học viên.` })
+  const so = r && !r.error ? r.count : 0
+  const duoc = okN && !!f.lydo.trim() && so > 0
+  const cong = () => {
+    if (!duoc || luu.isPending) return
+    luu.mutate(undefined, {
+      onSuccess: (x) => {
+        bao(`Đã cộng ${n} ngày cho ${x.count} học viên.`)
+        datF({ ngay: '', lydo: '', ma: '' })
+      },
+    })
+  }
 
   return (
-    <Stack gap="lg">
-      <div>
-        <Title order={2}>Cộng ngày hàng loạt</Title>
-        <Text c="dimmed">VD: nghỉ Tết, Pancake lỗi mấy ngày… Cộng cho mọi khoá đang chạy trong khoảng ngày, hoặc theo danh sách mã.</Text>
-      </div>
-      <Grid gutter="lg">
-        <Grid.Col span={{ base: 12, md: 5 }}>
-          <Card>
-            <Stack gap="sm">
-              <SimpleGrid cols={2}>
-                <Select label="Loại" value={f.kind} onChange={(v) => set({ kind: v || f.kind })} data={kinds} allowDeselect={false} />
-                <NumberInput label="Số ngày" min={1} max={365} value={f.days ?? ''} onChange={(v) => set({ days: typeof v === 'number' ? v : null })} />
-              </SimpleGrid>
-              <TextInput label="Lý do" placeholder={meta?.extraKinds[f.kind]} value={f.reason} onChange={(e) => set({ reason: e.currentTarget.value })} />
-              <SegmentedControl value={f.mode} onChange={(v) => set({ mode: v as 'range' | 'codes' })} data={[{ value: 'range', label: 'Theo khoảng ngày' }, { value: 'codes', label: 'Theo danh sách mã' }]} />
-              {f.mode === 'range' ? (
-                <>
-                  <SimpleGrid cols={2}>
-                    <DateInput label="Từ ngày" valueFormat="DD/MM/YYYY" value={toDate(f.from)} onChange={(d) => set({ from: isoOf(d) })} />
-                    <DateInput label="Đến ngày" valueFormat="DD/MM/YYYY" value={toDate(f.to)} onChange={(d) => set({ to: isoOf(d) })} />
-                  </SimpleGrid>
-                  <Checkbox.Group label="Gói" value={f.packages} onChange={(v) => set({ packages: v })}>
-                    <Group mt={4}>{['20W', '12W', '8W'].map((p) => <Checkbox key={p} value={p} label={p} />)}</Group>
-                  </Checkbox.Group>
-                  <Checkbox label="Bỏ qua người đang bảo lưu trong khoảng này" checked={f.skipReserved} onChange={(e) => set({ skipReserved: e.currentTarget.checked })} />
-                </>
-              ) : (
-                <Textarea label="Danh sách mã khoá" description="Mỗi dòng một mã, hoặc cách nhau bằng dấu phẩy" autosize minRows={5} value={f.codes} onChange={(e) => set({ codes: e.currentTarget.value })} />
+    <>
+      <div className="grid2">
+        <div className="card">
+          <div className="fld"><span className="lbl">Loại</span>
+            <div className="seg sm" style={{ flexWrap: 'wrap' }}>{Object.keys(LOAI_THEM).map((x) => (
+              <button key={x} className={f.loai === x ? 'on' : ''} onClick={() => datF({ loai: x })}>{x}</button>
+            ))}</div>
+          </div>
+          <div className="two fld">
+            <div><label htmlFor="cl-n">Số ngày</label><input type="number" min={1} max={365} id="cl-n" value={f.ngay} onChange={(e) => datF({ ngay: e.currentTarget.value })} /></div>
+            <div><label htmlFor="cl-l">Lý do</label><input id="cl-l" value={f.lydo} placeholder={LOAI_THEM[f.loai]} onChange={(e) => datF({ lydo: e.currentTarget.value })} /></div>
+          </div>
+          <div className="fld"><span className="lbl">Cộng cho ai</span>
+            <div className="seg sm">
+              <button className={f.cach === 'khoang' ? 'on' : ''} onClick={() => datF({ cach: 'khoang' })}>Ai đang học trong khoảng ngày</button>
+              <button className={f.cach === 'ma' ? 'on' : ''} onClick={() => datF({ cach: 'ma' })}>Dán danh sách mã khoá</button>
+            </div>
+          </div>
+          {f.cach === 'khoang' ? (
+            <>
+              <div className="two fld">
+                <div><label htmlFor="cl-tu">Từ ngày</label><OngNgay id="cl-tu" value={f.tu} onChange={(v) => datF({ tu: v })} /></div>
+                <div><label htmlFor="cl-den">Đến ngày</label><OngNgay id="cl-den" value={f.den} onChange={(v) => datF({ den: v })} /></div>
+              </div>
+              <div className="fld"><span className="lbl">Gói</span>
+                <div className="xh">{GOI.map((g) => <button key={g} className={f.goi[g] ? 'on' : ''} onClick={() => datF({ goi: { ...f.goi, [g]: !f.goi[g] } })}>{g}</button>)}</div>
+              </div>
+              <label className="check"><input type="checkbox" checked={f.boBL} onChange={(e) => datF({ boBL: e.currentTarget.checked })} /> Bỏ qua học viên bảo lưu suốt khoảng ngày này</label>
+            </>
+          ) : (
+            <div className="fld"><label htmlFor="cl-ma">Mã khoá</label>
+              <textarea id="cl-ma" rows={4} value={f.ma} placeholder="Dán mã khoá, cách nhau bằng dấu phẩy hoặc xuống dòng. VD: A05101, A05102" onChange={(e) => datF({ ma: e.currentTarget.value })} /></div>
+          )}
+          <button className="btn lon" id="clLuu" disabled={!duoc || luu.isPending} onClick={cong}>{so && okN ? `Cộng ${n} ngày cho ${so} học viên` : 'Cộng ngày'}</button>
+        </div>
+        <aside className="card" id="clXem">
+          <h3>Xem trước</h3>
+          {!r ? null : r.error ? <p className="meta">{r.error}</p> : (
+            <>
+              <p style={{ margin: '0 0 8px' }}>Sẽ cộng <b>{okN ? n : '?'} ngày {f.loai.toLowerCase()}</b> cho <b>{r.count}</b> học viên.</p>
+              {r.dup > 0 && <div className="canh">{r.dup} học viên đã có lý do "{f.lydo.trim()}", bỏ qua để không cộng hai lần.</div>}
+              {r.missing.length > 0 && <div className="canh">Không thấy mã: {r.missing.join(', ')}</div>}
+              {r.inactive.length > 0 && <div className="canh">{r.inactive.length} học viên chưa kích hoạt, chưa cộng được: {r.inactive.join(', ')}</div>}
+              <div className="list">{r.rows.length ? r.rows.map((h) => (
+                <div key={h.id} className="row" style={{ gridTemplateColumns: '1fr auto' }}>
+                  <div><b>{h.fb}</b><div className="meta">{h.code} · {h.goi}</div></div>
+                  <div className="meta" style={{ textAlign: 'right' }}>{fmt(h.end)}{okN && <> → <b>{fmt(h.endNew)}</b></>}</div>
+                </div>
+              )) : <div className="trong-list">Không có học viên nào.</div>}</div>
+              {r.count > r.rows.length && (
+                <div style={{ textAlign: 'center', marginTop: 8 }}><button className="lk" onClick={() => datF({ n: f.n + 40 })}>Xem thêm ({r.count - r.rows.length})</button></div>
               )}
-              <Button size="md" color="orange" disabled={!ready} loading={apply.isPending}
-                onClick={() => modals.openConfirmModal({
-                  title: 'Cộng ngày hàng loạt',
-                  children: <Text fz="sm">Cộng <b>{f.days} ngày</b> {f.kind.toLowerCase()} cho <b>{k?.count} hồ sơ</b>? Có thể hoàn tác cả đợt sau.</Text>,
-                  labels: { confirm: 'Cộng ngày', cancel: 'Thôi' },
-                  onConfirm: () => apply.mutate(),
-                })}>
-                Cộng cho {k?.count ?? 0} hồ sơ
-              </Button>
-            </Stack>
-          </Card>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 7 }}>
-          <Card>
-            <Title order={4} mb="sm">Sẽ cộng cho {k?.count ?? 0} hồ sơ</Title>
-            {k?.error && <Alert color="red" variant="light" mb="sm">{k.error}</Alert>}
-            {!!k?.missing.length && <Alert color="yellow" variant="light" mb="sm">Không thấy mã: {k.missing.join(', ')}</Alert>}
-            {!!k?.inactive.length && <Alert color="gray" variant="light" mb="sm">Bỏ qua (không còn chạy): {k.inactive.join(', ')}</Alert>}
-            {!!k?.dup && <Text fz="xs" c="dimmed" mb="sm">{k.dup} mã bị trùng đã gộp.</Text>}
-            {!k?.rows.length ? <Empty>Chưa có hồ sơ nào khớp.</Empty> : (
-              <Table fz="sm" verticalSpacing={4}><Table.Tbody>
-                {k.rows.map((r) => (
-                  <Table.Tr key={r.id}>
-                    <Table.Td><PersonLine e={r} /></Table.Td>
-                    <Table.Td w={150} c="dimmed">{fmt(r.end)}{r.endNew ? ` → ${fmt(r.endNew)}` : ''}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody></Table>
-            )}
-            {k && k.count > k.rows.length && <Text fz="xs" c="dimmed" mt="xs">… và {k.count - k.rows.length} hồ sơ nữa.</Text>}
-          </Card>
-        </Grid.Col>
-      </Grid>
-      <Card>
-        <Title order={4} mb="sm">Các đợt đã cộng</Title>
-        {!batches.data?.length ? <Empty>Chưa cộng đợt nào trên web.</Empty> : (
-          <Table fz="sm"><Table.Tbody>
-            {batches.data.map((b) => (
-              <Table.Tr key={b.id}>
-                <Table.Td>{fmtS(b.on)}</Table.Td>
-                <Table.Td>+{b.days} ngày {b.kind.toLowerCase()}</Table.Td>
-                <Table.Td>{b.reason}</Table.Td>
-                <Table.Td>{b.count} hồ sơ</Table.Td>
-                <Table.Td c="dimmed">{b.by.split(' · ')[0]}</Table.Td>
-                <Table.Td ta="right">
-                  <Button size="compact-xs" variant="subtle" color="red" onClick={() => modals.openConfirmModal({
-                    title: 'Hoàn tác đợt cộng ngày', children: <Text fz="sm">Bỏ {b.days} ngày đã cộng cho {b.count} hồ sơ?</Text>,
-                    labels: { confirm: 'Hoàn tác', cancel: 'Thôi' }, confirmProps: { color: 'red' }, onConfirm: () => undo.mutate(b.id),
-                  })}>Hoàn tác</Button>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody></Table>
-        )}
-      </Card>
-    </Stack>
+            </>
+          )}
+        </aside>
+      </div>
+      {!!lo.data?.length && (
+        <section className="nhom">
+          <h2>Đã cộng hàng loạt <span className="n">{lo.data.length}</span></h2>
+          <div className="list">{lo.data.map((l) => (
+            <div key={l.id} className="row">
+              <div><b>{l.days} ngày {l.kind.toLowerCase()}</b><div className="meta">{l.reason}</div></div>
+              <div className="viec">{l.count} học viên · <AvaAi ai={l.by} /> · {fmt(l.on)}</div>
+              <div><button className="lk" disabled={hoan.isPending} onClick={() => hoan.mutate(l.id)}>Hoàn tác</button></div>
+            </div>
+          ))}</div>
+        </section>
+      )}
+    </>
   )
 }

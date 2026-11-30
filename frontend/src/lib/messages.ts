@@ -61,3 +61,11 @@ export function compose(v: Task, templates: Record<string, Template>, kieuChoice
   }
   return { text: texts[v.kind] || '', shortcut: null, hasImage: false, kieu: null, chosen: '' }
 }
+
+/** Loại cộng ngày và câu ví dụ, theo ghi chú có thật trong sheet (LOAI_THEM bản gốc) */
+export const LOAI_THEM: Record<string, string> = {
+  'Nghỉ lễ': 'VD: Nghỉ Tết 2027',
+  'Bảo trì': 'VD: Pancake lỗi 3 ngày, GV không sửa bài được',
+  'Đền bù': 'VD: Xử lý khủng hoảng ngày 9/10',
+  'Tặng thêm': 'VD: Hoàn thành challenge 2',
+}

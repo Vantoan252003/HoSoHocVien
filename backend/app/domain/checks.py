@@ -367,5 +367,4 @@ def pick_bulk(w: World, f: dict) -> dict:
                 (r["inactive"] if h.sd is None else cand).append(h)
     for h in cand:
         (r["dup"] if why and any(fold(x.reason).strip() == why for x in h.extras) else r["targets"]).append(h)
-    r["targets"].sort(key=lambda h: h.end() or 0)
-    return r
+    return r  # giữ thứ tự sheet như chonCong bản gốc

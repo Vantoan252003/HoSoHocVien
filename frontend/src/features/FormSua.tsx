@@ -8,14 +8,9 @@ import { warnText, type EnrollmentDetail, type ExtraRequest, type PersonDetail, 
 import { OngNgay, OSoNgay } from '../components/OngNgay'
 import { fmt, fmtS } from '../lib/format'
 import { congNgay, hienNgay, thuHaiToi, tuIso } from '../lib/ngay'
+import { LOAI_THEM } from '../lib/messages'
 import { useSession } from '../session'
 
-const LOAI_THEM: Record<string, string> = {
-  'Nghỉ lễ': 'VD: Nghỉ Tết 2027',
-  'Bảo trì': 'VD: Pancake lỗi 3 ngày, GV không sửa bài được',
-  'Đền bù': 'VD: Xử lý khủng hoảng ngày 9/10',
-  'Tặng thêm': 'VD: Hoàn thành challenge 2',
-}
 const ten1 = (ai: string) => String(ai).split(' · ')[0]
 
 const Loi = ({ children, sat = '-6px 0 10px' }: { children: React.ReactNode; sat?: string }) => <div className="err" style={{ margin: sat }}>{children}</div>
