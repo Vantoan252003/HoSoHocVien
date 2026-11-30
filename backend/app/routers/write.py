@@ -293,7 +293,8 @@ def approve_res(rid: int, db: Session = Depends(get_db), me: Me = Depends(requir
     log(db, T, me, h.code, "reservation-approve", f"duyệt bảo lưu vượt quyền đợt {idx}: {r.start_on:%d/%m}–{r.end_on:%d/%m}, tổng {h.tla() + days}/{RES_MAX} ngày")
     done(db)
     return {"ok": True, "endNew": fmt((h.end() or 0) + days), "s": r.start_on.isoformat(), "e": r.end_on.isoformat(),
-            "newEndIso": n2d((h.end() or 0) + days).isoformat(), "enrollmentId": h.id}
+            "newEndIso": n2d((h.end() or 0) + days).isoformat(), "enrollmentId": h.id,
+            "salutation": (db.get(M.Student, h.sid).salutation if h.sid else None)}  # để soạn tin báo học viên (hangVua bản gốc)
 
 
 @router.post("/reservations/{rid}/reject")

@@ -164,13 +164,15 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.8 Chờ duyệt (Quản lý)
 
-| Bản gốc | Tính năng |
-|---|---|
-| Đề nghị cộng ngày: Duyệt / Không duyệt | ✅ |
-| Xin bảo lưu quá 90 ngày: Duyệt / Không duyệt kèm lý do | ✅ |
-| Đã bảo lưu quá 90 ngày | ✅ |
-| Đề nghị xoá hồ sơ: Duyệt xoá / Không duyệt | ✅ |
-| Vừa duyệt: Chép tin, Mở Pancake, Ẩn | ❌ |
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử với cùng các đề nghị giả: chữ khớp từng chữ, kể cả câu báo sau khi duyệt và tin báo học viên).
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Đề nghị xoá hồ sơ: Duyệt xoá / Không duyệt, các dòng cảnh báo đỏ | ✅ | |
+| Vừa duyệt: tin báo học viên sửa được, Chép tin, Mở Pancake chép tên, Ẩn | ✅ | Giữ lại khi đổi tab, mất khi tải lại trang (như bản gốc) |
+| Đề nghị cộng ngày: Duyệt / Không duyệt kèm lý do | ✅ | |
+| Xin bảo lưu quá 90 ngày: Duyệt / Không duyệt kèm lý do | ✅ | |
+| Đã bảo lưu quá 90 ngày | ✅ | |
 
 ### 2.9 Cộng ngày hàng loạt (Quản lý)
 

@@ -402,7 +402,7 @@ def approvals(db: Session, w: World, T: int) -> dict:
             continue
         warn = []
         if h.via == "sheet":
-            warn.append("Có trong sheet Hồ sơ: cần xoá cả dòng trên sheet, nếu không hồ sơ sẽ hiện lại ở lần nạp sau.")
+            warn.append("Có trong sheet Hồ sơ: cần xoá cả dòng trên sheet, nếu không hồ sơ sẽ hiện lại ở lần cập nhật sau.")
         if h.res or h.extras:
             warn.append("Hồ sơ đã có " + ", ".join(t for t in [f"{len(h.res)} đợt bảo lưu" if h.res else "", "cộng ngày" if h.extras else ""] if t) + ".")
         dels.append({"id": r.id, "reason": r.reason, "by": r.requested_by, "on": iso(d2n(r.requested_on)), "regLabel": REG_LABEL[h.reg_type],
