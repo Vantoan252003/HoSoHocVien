@@ -1,6 +1,20 @@
+:root {
+  --app-bg: light-dark(#f3f7f5, #19201d);
+  --app-glow-1: light-dark(rgba(61, 154, 122, 0.14), rgba(61, 154, 122, 0.12));
+  --app-glow-2: light-dark(rgba(80, 150, 210, 0.10), rgba(80, 150, 210, 0.06));
+}
+
 body {
-  background: light-dark(#eceee9, #151815);
+  background:
+    radial-gradient(1100px 520px at 8% -12%, var(--app-glow-1), transparent 62%),
+    radial-gradient(900px 460px at 100% -8%, var(--app-glow-2), transparent 60%),
+    var(--app-bg);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: light-dark(#a9d9c6, #276a55);
 }
 
 .pre-wrap {
