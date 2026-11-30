@@ -5,3 +5,8 @@
 data-private/
 node_modules/
 .DS_Store
+# Thư viện Python tải về (không phải code của mình)
+.py-lib/
+scripts/xuat-hoa-don/py/
+# Khoá do máy tạo cho Apps Script
+apps-script/**/bi-mat.js

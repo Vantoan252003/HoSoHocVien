@@ -18,8 +18,10 @@ export function napDanhMuc(ban) {
   if (cache.has(ban)) return cache.get(ban);
   if (!/^[a-z0-9-]+$/.test(ban)) throw new Error("Tên bản giáo trình không hợp lệ");
   const raw = JSON.parse(readFileSync(join(DIR, ban + ".json"), "utf8"));
-  const pdf = (t) => { const l = raw.lech_pdf.find((x) => t >= x.tu && t <= x.den); return l ? t + l.cong : null; };
+  // Bản lần 8 có 2 cuốn (Grade 1, Grade 2-3), mỗi cuốn đánh số trang riêng: mục có "sach" thì dùng độ lệch PDF của cuốn đó.
+  const lechCua = (m) => (m.sach && raw.sach && raw.sach[m.sach] ? raw.sach[m.sach].lech_pdf : raw.lech_pdf);
   const muc = raw.muc.map((m) => {
+    const pdf = (t) => { const l = lechCua(m).find((x) => t >= x.tu && t <= x.den); return l ? t + l.cong : null; };
     const bh = m.bai_hoc ? raw.bai_hoc[m.bai_hoc] : null;
     const ch = bh ? bh.chuong : null;
     const grade = m.grade ?? (ch ? raw.chuong[ch].grade : null);
@@ -28,7 +30,7 @@ export function napDanhMuc(ban) {
     const viTri = [grade ? `Grade ${grade}` : null, ch ? `Chương ${ch}` : null, bh ? `Bài học ${m.bai_hoc}` : loai === "tong_hop" ? "Luyện tập tổng hợp" : loai === "de_thi" ? "Đề thi" : null, tr].filter(Boolean).join(" · ");
     const trangPdf = m.trang ? [pdf(m.trang[0]), pdf(m.trang[1])] : null;
     return { ...m, loai, grade, chuong: ch, viTri, trangPdf,
-      chiTiet: [raw.ten_ban, trangPdf ? `trang PDF ${trangPdf[0] === trangPdf[1] ? trangPdf[0] : trangPdf.join("–")}` : "không có trang trong sách", m.giam_tai ? "bài giảm tải" : null, m.ghi_chu || null].filter(Boolean).join(" · "),
+      chiTiet: [raw.ten_ban + (m.sach && raw.sach?.[m.sach] ? " · " + raw.sach[m.sach].ten : ""), trangPdf ? `trang PDF ${trangPdf[0] === trangPdf[1] ? trangPdf[0] : trangPdf.join("–")}` : "không có trang trong sách", m.giam_tai ? "bài giảm tải" : null, m.ghi_chu || null].filter(Boolean).join(" · "),
       ten_bo: [...new Set([m.ten, ...(m.ten_khac || [])].map(chuan))] };
   });
   const out = { ...raw, muc, theoMa: new Map(muc.map((m) => [m.ma, m])) };

@@ -50,6 +50,45 @@ export async function liecTinMoi(convId) {
   return { newestId: arr[0]?.id ?? null, idsMoiTruoc: arr.map((m) => m.id), tinMoi };
 }
 
+/** 21/11 (chuẩn bị sẵn thẻ): mã các hội thoại Page lớn có cập nhật từ `tuGiay` (giây Unix). CHỈ ĐỌC.
+ *  Đi lùi theo mốc `until` như scripts/thu-ngay.mjs; tối đa `toiDa` hội thoại để một lượt không kéo quá lâu. */
+export async function hoiThoaiVuaCapNhat(tuGiay, toiDa = 200) {
+  const ids = new Map(); let until = Math.floor(Date.now() / 1000) + 60; let dung = 0;
+  while (ids.size < toiDa) {
+    const b = await get(`https://pages.fm/api/public_api/v2/pages/${encodeURIComponent(PAGE_ID)}/conversations?fields=id,updated_at&since=${tuGiay}&until=${until}&page_access_token=${encodeURIComponent(TOKEN)}`);
+    const all = (b?.conversations ?? []).filter((c) => c?.id);
+    if (!all.length) break;
+    const moi = all.filter((c) => !ids.has(c.id));
+    for (const c of moi) ids.set(c.id, c.updated_at);
+    if (!moi.length) { if (++dung > 3) break; until -= 1; continue; }
+    dung = 0;
+    const minT = Math.min(...all.map((c) => Math.floor(new Date(String(c.updated_at).replace(/(\.\d+)?$/, "Z")).getTime() / 1000)));
+    until = Math.min(until - 1, minT);
+    if (until < tuGiay) break;
+  }
+  return [...ids.keys()];
+}
+
+/** 23/11 (quét đêm): hội thoại Page lớn có cập nhật từ `tuGiay`, kèm loại và lúc cập nhật, mới → cũ. CHỈ ĐỌC. */
+export async function danhSachHoiThoai(tuGiay, toiDa = 8000) {
+  const ds = new Map(); let until = Math.floor(Date.now() / 1000) + 60; let dung = 0;
+  while (ds.size < toiDa) {
+    const b = await get(`https://pages.fm/api/public_api/v2/pages/${encodeURIComponent(PAGE_ID)}/conversations?fields=id,type,updated_at&since=${tuGiay}&until=${until}&page_access_token=${encodeURIComponent(TOKEN)}`);
+    const all = (b?.conversations ?? []).filter((c) => c?.id);
+    if (!all.length) break;
+    const moi = all.filter((c) => !ds.has(c.id));
+    for (const c of moi) ds.set(c.id, { id: c.id, type: c.type ?? null, updated_at: c.updated_at });
+    if (!moi.length) { if (++dung > 3) break; until -= 1; continue; }
+    dung = 0;
+    const minT = Math.min(...all.map((c) => Math.floor(new Date(String(c.updated_at).replace(/(\.\d+)?$/, "Z")).getTime() / 1000)));
+    until = Math.min(until - 1, minT);
+    if (until < tuGiay) break;
+  }
+  // 23/11: Pancake trả cả hội thoại cũ hơn `since` ⇒ lọc lại theo updated_at (giờ UTC, không có "Z").
+  const moc = new Date(tuGiay * 1000).toISOString().slice(0, 19);
+  return [...ds.values()].filter((c) => String(c.updated_at) >= moc);
+}
+
 /** Lấy tối đa `max` tin gần nhất, trả theo thứ tự cũ → mới. */
 export async function layTinNhan(convId, max = 240) {
   const seen = new Map(); let count = 0; let meta = {};

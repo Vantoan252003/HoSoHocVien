@@ -235,6 +235,10 @@ export function xuLyPhien(card) {
   return card;
 }
 
+
+// 23/11: mẫu JSON + luật của thẻ bối cảnh, dùng chung cho lúc làm thẻ từ đầu và lúc cập nhật dần.
+const MAU_VA_LUAT_THE = "Trả về DUY NHẤT một JSON theo đúng mẫu:\n{\"xung_ho\":{\"cap\":\"chị – thầy\",\"tep\":\"Nữ trẻ|Nam trẻ|Nữ già|Nam già|Trẻ em/Phụ huynh|Chưa rõ\",\"can_cu\":\"...\",\"nguon\":[\"m1\"]},\n\"dang_tap\":{\"bai\":\"tên bài hoặc null\",\"trang\":\"tr.xx NLCB hoặc null nếu chat không nói\",\"bat_dau\":\"dd/mm hoặc null\",\"so_ngay\":0,\"so_phien\":0,\"nguon\":[\"m1\"]},\n\"lan_truoc\":{\"ngay\":\"dd/mm\",\"giao\":\"...\",\"khen\":\"... hoặc null\",\"nguon\":[\"m1\"]} hoặc null,\n\"loi_cu\":[{\"ten\":\"...\",\"so_phien_lap\":0,\"trang_thai\":\"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết\",\"nguon\":[\"m1\"]}],\n\"canh_bao_lap\":\"... hoặc null\",\n\"phien_moi\":{\"viec\":[{\"nhom\":\"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA\",\"luong\":\"GIAI_DAP|XU_LY_VAN_DE|null\",\"dau_hieu\":\"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null\",\"tom_tat\":\"một dòng: HV cần gì\",\"nguon\":[\"m1\"]}],\"ly_do\":\"...\"}}\nQuy tắc bắt buộc:\n- Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.\n- Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ ở mục DỮ LIỆU HỘI THOẠI NÀY; không có thì ghi \"Chưa rõ\", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.\n- QUAN TRỌNG VỀ THỜI GIAN: học viên đi qua nhiều bài theo thời gian. Chỉ những gì thuộc BÀI ĐANG TẬP mới là \"hiện tại\". Bài GV đã cho qua / HV đã xong là CHUYỆN CŨ, không đưa vào lỗi cũ.\n- dang_tap, lan_truoc, loi_cu: dựa CHỦ YẾU vào mục \"CÁC BUỔI SỬA GẦN NHẤT\" bên dưới (đã tách sẵn).\n  · dang_tap.bai = (các) bài/bài tập HV đang tập theo PHIÊN GẦN NHẤT; nhiều mục thì ghép bằng \" + \". Phải ghi TÊN BÀI THẬT (vd \"JE COMMENCE (tr.1): 10 ô cuối\"). Nếu phiên gần nhất chỉ nói chung chung (\"bài mới\", \"bài phần 1\", \"10 ô cuối của bài\"…) thì LẦN NGƯỢC các phiên trước và mục MANH MỐI TÊN BÀI để tìm tên bài GV giao gần nhất mà chưa cho qua. Chỉ ghi null khi cả lịch sử không có tên bài.\n  · bat_dau = ngày GV GIAO bài đó lần đầu (thường ở phiên cũ hơn), KHÔNG phải ngày phiên gần nhất. \"Giao bài mới\" nghĩa là GV bảo chuyển sang bài khác (\"qua bài\", \"mình tập bài X\"). Câu kiểu \"bài mới mình vỡ tốt\" là khen bài HV đang tập, KHÔNG phải giao bài mới.\n  · lan_truoc = PHIÊN GẦN NHẤT: GV giao gì, khen gì.\n  · loi_cu = chỉ lỗi GV nêu trong các buổi gần nhất VÀ thuộc bài vẫn đang tập (hoặc GV dặn rõ là tiếp tục để ý ở bài sau). Nếu ở phiên gần nhất GV cho qua bài và không nêu lỗi nào cần theo dõi → loi_cu = []. KHÔNG liệt kê lỗi của bài đã xong.\n  · trang_thai lỗi: \"GV đã xác nhận hết\" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi \"lặp nhiều lần\"; còn lại \"đang theo dõi\". Tối đa 3 lỗi.\n- canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.\n- phien_moi.viec: liệt kê MỌI việc thầy cần làm cho lượt yêu cầu MỚI NHẤT của HV (một lượt có thể có nhiều việc; nhiều câu hỏi cùng loại trong một lượt là MỘT việc). 7 nhóm:\n  · SUA_BAI: HV đang học gửi bài/clip nhờ đánh giá theo lộ trình. HV chỉ gửi clip, không nói gì ⇒ SUA_BAI.\n  · CHECK: video đầu vào để đánh giá năng lực, chỉ định điểm bắt đầu (người mới, chưa vào lộ trình).\n  · TAM_SU: biến cố, tâm lý đáng kể, mất động lực đáng kể, hoặc niềm vui lớn. Lời than nhẹ không tính.\n  · GD_XLVD + luong GIAI_DAP: câu hỏi kiến thức/học thuật cần giải thích (kể cả khi trả lời ngắn được), tư vấn ngoài bài (vd chọn đàn).\n  · GD_XLVD + luong XU_LY_VAN_DE: sự cố/trở ngại cần thầy làm thêm việc ngoài việc trả lời (chưa nhận mail/tài liệu, không mở được link, sai tài khoản, gửi nhầm…). Quy tắc: thầy phải làm thêm việc gì ngoài việc trả lời ⇒ XU_LY_VAN_DE.\n  · BAO_LUU: HV xin tạm dừng/gia hạn thời gian học, dù không dùng chữ \"bảo lưu\".\n  · GUI_TL: bàn giao video khoá học, quyền truy cập theo quy trình đăng ký (HV mới đăng ký/đóng phí).\n  · RAU_RIA: xã giao, cảm ơn, xác nhận vận hành đơn giản, chọn 6 dòng nhạc.\n  dau_hieu: chỉ ghi khi đúng, còn lại null. LOI_DANG_SUA = câu hỏi về chính lỗi/bài đang sửa; VAN_HANH_DON_GIAN = hỏi xác nhận vận hành đơn giản (vd Chủ nhật có gửi bài được không); SAU_DONG_NHAC = liên quan chọn/gửi 6 dòng nhạc; KHAC_PHUC_TRUY_CAP = cần gửi lại link/tài liệu vì không truy cập được; NHAN_XET_DAU_VAO = hỏi về nhận xét kỹ thuật của video đầu vào.\n  tom_tat: kể lại đúng điều HV nói/cần, KHÔNG gợi ý thầy nên xử lý thế nào. Bảo lưu và Tâm sự không ghép.\n- Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.\n";
+
 export function promptThe(list, gioiTinh, ctx = {}) {
   const ps = phienGanNhat(list);
   const nhan = ["PHIÊN GẦN NHẤT", "PHIÊN TRƯỚC ĐÓ", "PHIÊN TRƯỚC NỮA"];
@@ -245,37 +249,7 @@ export function promptThe(list, gioiTinh, ctx = {}) {
 
 function promptTheGoc(list, gioiTinh, phienText, { toiDa = 160, kho = null, ghiChu = [] } = {}) {
   return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Đọc lịch sử chat dưới đây giữa học viên (HV) và giáo viên (GV, xưng "thầy"). Ngày hôm nay và giới tính theo hồ sơ nằm ở mục DỮ LIỆU HỘI THOẠI NÀY.
-Trả về DUY NHẤT một JSON theo đúng mẫu:
-{"xung_ho":{"cap":"chị – thầy","tep":"Nữ trẻ|Nam trẻ|Nữ già|Nam già|Trẻ em/Phụ huynh|Chưa rõ","can_cu":"...","nguon":["m1"]},
-"dang_tap":{"bai":"tên bài hoặc null","trang":"tr.xx NLCB hoặc null nếu chat không nói","bat_dau":"dd/mm hoặc null","so_ngay":0,"so_phien":0,"nguon":["m1"]},
-"lan_truoc":{"ngay":"dd/mm","giao":"...","khen":"... hoặc null","nguon":["m1"]} hoặc null,
-"loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["m1"]}],
-"canh_bao_lap":"... hoặc null",
-"phien_moi":{"viec":[{"nhom":"SUA_BAI|CHECK|TAM_SU|GD_XLVD|BAO_LUU|GUI_TL|RAU_RIA","luong":"GIAI_DAP|XU_LY_VAN_DE|null","dau_hieu":"LOI_DANG_SUA|VAN_HANH_DON_GIAN|SAU_DONG_NHAC|KHAC_PHUC_TRUY_CAP|NHAN_XET_DAU_VAO|null","tom_tat":"một dòng: HV cần gì","nguon":["m1"]}],"ly_do":"..."}}
-Quy tắc bắt buộc:
-- Chỉ dùng thông tin có trong chat. Mỗi mục ghi mã tin (m…) làm nguồn. Không có thông tin thì ghi null, KHÔNG đoán.
-- Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính theo hồ sơ ở mục DỮ LIỆU HỘI THOẠI NÀY; không có thì ghi "Chưa rõ", KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
-- QUAN TRỌNG VỀ THỜI GIAN: học viên đi qua nhiều bài theo thời gian. Chỉ những gì thuộc BÀI ĐANG TẬP mới là "hiện tại". Bài GV đã cho qua / HV đã xong là CHUYỆN CŨ, không đưa vào lỗi cũ.
-- dang_tap, lan_truoc, loi_cu: dựa CHỦ YẾU vào mục "CÁC BUỔI SỬA GẦN NHẤT" bên dưới (đã tách sẵn).
-  · dang_tap.bai = (các) bài/bài tập HV đang tập theo PHIÊN GẦN NHẤT; nhiều mục thì ghép bằng " + ". Phải ghi TÊN BÀI THẬT (vd "JE COMMENCE (tr.1): 10 ô cuối"). Nếu phiên gần nhất chỉ nói chung chung ("bài mới", "bài phần 1", "10 ô cuối của bài"…) thì LẦN NGƯỢC các phiên trước và mục MANH MỐI TÊN BÀI để tìm tên bài GV giao gần nhất mà chưa cho qua. Chỉ ghi null khi cả lịch sử không có tên bài.
-  · bat_dau = ngày GV GIAO bài đó lần đầu (thường ở phiên cũ hơn), KHÔNG phải ngày phiên gần nhất. "Giao bài mới" nghĩa là GV bảo chuyển sang bài khác ("qua bài", "mình tập bài X"). Câu kiểu "bài mới mình vỡ tốt" là khen bài HV đang tập, KHÔNG phải giao bài mới.
-  · lan_truoc = PHIÊN GẦN NHẤT: GV giao gì, khen gì.
-  · loi_cu = chỉ lỗi GV nêu trong các buổi gần nhất VÀ thuộc bài vẫn đang tập (hoặc GV dặn rõ là tiếp tục để ý ở bài sau). Nếu ở phiên gần nhất GV cho qua bài và không nêu lỗi nào cần theo dõi → loi_cu = []. KHÔNG liệt kê lỗi của bài đã xong.
-  · trang_thai lỗi: "GV đã xác nhận hết" chỉ khi GV nói rõ; xuất hiện từ 3 buổi trở lên ghi "lặp nhiều lần"; còn lại "đang theo dõi". Tối đa 3 lỗi.
-- canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
-- phien_moi.viec: liệt kê MỌI việc thầy cần làm cho lượt yêu cầu MỚI NHẤT của HV (một lượt có thể có nhiều việc; nhiều câu hỏi cùng loại trong một lượt là MỘT việc). 7 nhóm:
-  · SUA_BAI: HV đang học gửi bài/clip nhờ đánh giá theo lộ trình. HV chỉ gửi clip, không nói gì ⇒ SUA_BAI.
-  · CHECK: video đầu vào để đánh giá năng lực, chỉ định điểm bắt đầu (người mới, chưa vào lộ trình).
-  · TAM_SU: biến cố, tâm lý đáng kể, mất động lực đáng kể, hoặc niềm vui lớn. Lời than nhẹ không tính.
-  · GD_XLVD + luong GIAI_DAP: câu hỏi kiến thức/học thuật cần giải thích (kể cả khi trả lời ngắn được), tư vấn ngoài bài (vd chọn đàn).
-  · GD_XLVD + luong XU_LY_VAN_DE: sự cố/trở ngại cần thầy làm thêm việc ngoài việc trả lời (chưa nhận mail/tài liệu, không mở được link, sai tài khoản, gửi nhầm…). Quy tắc: thầy phải làm thêm việc gì ngoài việc trả lời ⇒ XU_LY_VAN_DE.
-  · BAO_LUU: HV xin tạm dừng/gia hạn thời gian học, dù không dùng chữ "bảo lưu".
-  · GUI_TL: bàn giao video khoá học, quyền truy cập theo quy trình đăng ký (HV mới đăng ký/đóng phí).
-  · RAU_RIA: xã giao, cảm ơn, xác nhận vận hành đơn giản, chọn 6 dòng nhạc.
-  dau_hieu: chỉ ghi khi đúng, còn lại null. LOI_DANG_SUA = câu hỏi về chính lỗi/bài đang sửa; VAN_HANH_DON_GIAN = hỏi xác nhận vận hành đơn giản (vd Chủ nhật có gửi bài được không); SAU_DONG_NHAC = liên quan chọn/gửi 6 dòng nhạc; KHAC_PHUC_TRUY_CAP = cần gửi lại link/tài liệu vì không truy cập được; NHAN_XET_DAU_VAO = hỏi về nhận xét kỹ thuật của video đầu vào.
-  tom_tat: kể lại đúng điều HV nói/cần, KHÔNG gợi ý thầy nên xử lý thế nào. Bảo lưu và Tâm sự không ghép.
-- Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
-
+${MAU_VA_LUAT_THE}
 ===== DỮ LIỆU HỘI THOẠI NÀY =====
 Hôm nay là ${HOM_NAY()}. Giới tính theo hồ sơ: ${gioiTinh || "không có"}.
 ${PHAM_VI(list, toiDa, !!kho)}
@@ -294,6 +268,39 @@ ${phienText}
 
 TOÀN BỘ LỊCH SỬ GẦN ĐÂY (mã | ngày giờ VN | người gửi | nội dung), dùng cho xưng hô, chuyện đời sống, sự cố, phân loại tin mới nhất:
 ${lichSu(list, toiDa)}`;
+}
+
+/**
+ * 23/11 (founder duyệt "bộ nhớ"): CẬP NHẬT DẦN thẻ bối cảnh. Không đọc lại 240 tin: AI nhận THẺ CŨ (mã nguồn đã đổi theo
+ * danh sách tin hiện tại) + vài tin ngay trước + CÁC TIN MỚI, rồi trả lại thẻ đầy đủ cùng mẫu. Code vẫn kiểm xưng hô,
+ * đếm ngày/phiên, kiểm nguồn như lúc làm từ đầu. Thẻ cập nhật dần được viết lại từ đầu định kỳ (xem server.mjs).
+ * @param tuViTri vị trí (0-based) của tin mới đầu tiên trong `list`
+ */
+export function promptCapNhatThe(theCu, list, tuViTri, gioiTinh, { ghiChu = [] } = {}) {
+  const fmt = (i) => `m${i + 1} | ${list[i].t} | ${list[i].vai === "gv" ? "GV" : "HV"} | ${list[i].clip ? "[clip] " : ""}${list[i].anh ? "[ảnh] " : ""}${String(list[i].text).replace(/\n+/g, " / ").slice(0, 900)}`;
+  const truoc = []; for (let i = Math.max(0, tuViTri - 15); i < tuViTri; i++) truoc.push(fmt(i));
+  const moi = []; for (let i = tuViTri; i < list.length; i++) moi.push(fmt(i));
+  return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Bạn đang giữ THẺ BỐI CẢNH của một học viên (HV), làm từ lịch sử chat trước đây. Từ lúc đó đã có THÊM TIN MỚI. Việc của bạn: CẬP NHẬT thẻ cho đúng với tin mới, rồi trả lại thẻ ĐẦY ĐỦ.
+${MAU_VA_LUAT_THE}
+Quy tắc khi cập nhật:
+- Mục nào tin mới KHÔNG làm thay đổi thì giữ NGUYÊN như thẻ cũ, kể cả mã nguồn.
+- Tin mới có GV trả lời một buổi sửa (giao bài, khen, nêu lỗi) ⇒ VIẾT LẠI lan_truoc theo đúng buổi đó (giao, khen, nguồn lấy từ tin mới), kể cả khi cùng ngày với lan_truoc cũ: buổi sau thay buổi trước; dang_tap đổi nếu GV cho qua hoặc giao bài khác; loi_cu bỏ lỗi của bài đã qua, thêm lỗi GV vừa nêu, lỗi cũ GV nói đã hết thì ghi "GV đã xác nhận hết".
+- phien_moi LUÔN tính lại theo lượt yêu cầu MỚI NHẤT của HV trong tin mới.
+- Mã nguồn chỉ dùng mã có trong thẻ cũ hoặc trong hai khối tin dưới đây. Không bịa mã.
+
+===== DỮ LIỆU =====
+Hôm nay là ${HOM_NAY()}. Giới tính theo hồ sơ: ${gioiTinh || "không có"}.
+GHI CHÚ NỘI BỘ (Pancake, nhân viên viết; mã g…):
+${ghiChuText(ghiChu) || "(không có)"}
+
+THẺ CŨ (JSON):
+${JSON.stringify(theCu)}
+
+VÀI TIN NGAY TRƯỚC (đã có trong thẻ cũ, chỉ để hiểu mạch):
+${truoc.join("\n") || "(không có)"}
+
+TIN MỚI (mã | ngày giờ VN | người gửi | nội dung):
+${moi.join("\n")}`;
 }
 
 export function promptHoi(list, gioiTinh, cauHoi, { toiDa = 160, kho = null, ghiChu = [] } = {}) {
@@ -343,8 +350,11 @@ ${card?.can_luu_y ? `- CHUYỆN CẦN LƯU Ý: ${card.can_luu_y.noi_dung} Gợi 
 ${/Tâm sự/.test(t) ? "- Phiên có phần TÂM SỰ: phản hồi cảm xúc thật, tháo áp lực trước, rồi mới nói chuyện tập; không ép tiến độ." : ""}
 ${/Giải đáp/.test(t) ? "- Phiên có phần GIẢI ĐÁP/XỬ LÝ: trả lời câu hỏi hoặc báo cách xử lý vấn đề thành một bong bóng riêng, đúng ý GV, không thêm thông tin hay cam kết GV không nói." : ""}
 ${ref ? `${ref.soTay}
-
-CA MẪU THẬT (gần nhất với buổi này): học KHUNG, cách chỉ lỗi, cách giải thích, cách giao thuốc và giọng văn. KHÔNG chép nguyên câu; KHÔNG lấy vị trí lỗi, tên bài, số ô, ngày hẹn của ca mẫu — những thứ đó chỉ lấy từ THÔNG TIN GV NHẬP. Câu đùa trong ca mẫu chỉ để thấy nhịp; lượt này KHÔNG đùa.
+${ref.giong ? `
+${ref.giong}
+(Sổ giọng văn ở trên là giọng và cách khéo; khi khác sổ tay thì theo SỔ GIỌNG VĂN. Mọi chẩn đoán, vị trí, số ô, tên bài, cách tập vẫn CHỈ lấy từ THÔNG TIN GV NHẬP.)
+` : ""}
+CA MẪU THẬT (gần nhất với buổi này): học KHUNG, cách chỉ lỗi, cách giải thích, cách giao thuốc và giọng văn. KHÔNG chép nguyên câu; KHÔNG lấy vị trí lỗi, tên bài, số ô, ngày hẹn của ca mẫu — những thứ đó chỉ lấy từ THÔNG TIN GV NHẬP. ${ref.giong ? "Đùa chỉ theo mục 3 của sổ giọng văn, khi bối cảnh cho phép." : "Câu đùa trong ca mẫu chỉ để thấy nhịp; lượt này KHÔNG đùa."}
 ${ref.caMau}
 ` : ""}THÔNG TIN GV NHẬP:
 - Bài này: ${flows[Number(form.flow) || 0]}
@@ -418,7 +428,7 @@ export function kiemTra(bubbles, card, hen) {
   res.push([all.includes(h.dm) || all.includes(h.thu.toLowerCase()) || (chu && all.includes(chu)) || (h.thu === "Chủ nhật" && all.includes("chủ nhật")), `Có hẹn ${h.thu} ${h.dm}`]);
   res.push([!/(\b[2-9]\d|\b\d{3,})\s*lần|bpm/.test(all), "Không bịa số lần tập, tốc độ"]);
   res.push([!/video riêng|quay riêng|tặng|miễn phí|bảo đảm|chắc chắn sẽ hết/.test(all), "Không hứa vượt thẩm quyền"]);
-  res.push([bubbles.length >= 2 && bubbles.length <= 5, "Từ 2 đến 5 bong bóng"]);
+  res.push([bubbles.length >= 2 && bubbles.length <= 9, "Từ 2 đến 9 bong bóng"]); // 22/11: sổ giọng bản C viết 4–9 bong bóng ngắn
   return res;
 }
 

@@ -1,8 +1,8 @@
 {
   "ban": "nlcb-7",
   "ten_ban": "NLCB tái bản lần 7",
-  "nguon": "SÁCH BÀI TẬP NLCB (Tái bản lần 7).pdf — mục lục (PDF tr.1–4) + bảng Bài tập đầu mỗi chương (PDF tr.13–15, 27–28, 56, 64–65, 92). Trích 19/11/2026, CHƯA DUYỆT.",
-  "trang_duyet": { "nguoi_duyet": null, "ngay_duyet": null },
+  "nguon": "SÁCH BÀI TẬP NLCB (Tái bản lần 7).pdf — mục lục (PDF tr.1–4) + bảng Bài tập đầu mỗi chương (PDF tr.13–15, 27–28, 56, 64–65, 92). Trích 19/11/2026, Thầy Minh duyệt 28/11/2026.",
+  "trang_duyet": { "nguoi_duyet": "Thầy Minh", "ngay_duyet": "2026-11-28" },
   "lech_pdf": [
     { "tu": 0, "den": 10, "cong": 16 },
     { "tu": 11, "den": 36, "cong": 18 },

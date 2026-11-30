@@ -6,14 +6,29 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env, theoHoiThoai } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
-import { promptThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
+import { doiMaThe, dieuKienDan as dieuKienDanGoc } from "./the-cap-nhat-dan.mjs";
+import { promptThe, promptCapNhatThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
+import { batChuanBiSan } from "./chuan-bi-san.mjs";
+import { batQuetDem } from "./quet-dem.mjs";
 import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
-import { SO_TAY, chonCaMau, caMauText } from "./ref-sua-bai.mjs";
-import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
+import { hoSoTuPancake } from "./ho-so-tu-pancake.mjs";
+import { theHocVien } from "./the-hoc-vien.mjs";
+import { dongBoHoSo, trangThaiDongBo, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
+import { quyenVideo } from "./quyen-video.mjs";
+import { inPhieuLuong } from "./phieu-luong.mjs";
+import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB } from "./nhac-tra-bai.mjs";
+import { dangNhap, phienCua, maThu } from "./dang-nhap.mjs";
+import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
+import { nhacTay } from "./nhac-tay.mjs";
+import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
+import { batThieuMa } from "./thieu-ma.mjs";
+import { SO_TAY, GIONG, chonCaMau, caMauText } from "./ref-sua-bai.mjs";
+import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, choNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
 // 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
-const refChoViet = (card, form) => ({ soTay: SO_TAY, caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap })) });
+// 22/11 (founder "nối vào luôn"): thêm SỔ GIỌNG VĂN bản C (có luật từ nguồn ref 21–22/11 và lời chấm vòng 2); ca mẫu ghi rõ học gì.
+const refChoViet = (card, form) => ({ soTay: SO_TAY, giong: GIONG, caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap }), { banC: true }) });
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -128,7 +143,7 @@ async function theBoiCanh(convId, force) {
     const chuaDu = saved.phamVi && (!saved.phamVi.daXemHet || saved.phamVi.banCu);
     // Làm lại thẻ hỏng (vd hết hạn mức chi) ⇒ vẫn hiện thẻ đã lưu như cũ, không thay bằng lỗi.
     if (chuaDu && (docKho(convId) || canKhoiDongLaiNen(convId))) {
-      try { return await theBoiCanhLamMoi(convId); } catch (e) { log(`${maskId(convId)}: làm lại thẻ chưa được (${String(e.message || e).slice(0, 120)}), dùng thẻ đã lưu`); }
+      try { return await theBoiCanhLamMoi(convId, { tuDau: true }); } catch (e) { log(`${maskId(convId)}: làm lại thẻ chưa được (${String(e.message || e).slice(0, 120)}), dùng thẻ đã lưu`); }
     }
     const liec = await liecTinMoi(convId);
     if (liec.newestId && saved.latestId === liec.newestId) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
@@ -136,11 +151,21 @@ async function theBoiCanh(convId, force) {
     const tm = tinMoiSau(saved.latestId, liec);
     if (tm && !tm.dangKe) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, tinMoiNhe: tm.so, kiemLuc: new Date().toISOString() }, convId);
   }
-  return theBoiCanhLamMoi(convId);
+  // 23/11: bấm Đọc lại (force) ⇒ làm từ đầu; còn lại được cập nhật dần nếu đủ điều kiện.
+  return theBoiCanhLamMoi(convId, { tuDau: !!force });
 }
 
-async function theBoiCanhLamMoi(convId) {
+// 23/11 (founder duyệt "bộ nhớ"): CẬP NHẬT DẦN thẻ thay vì để AI đọc lại 240 tin mỗi lần có tin mới.
+// Viết lại TỪ ĐẦU khi: bấm Đọc lại; thẻ chưa có danh sách mã tin (thẻ đời cũ); quá 30 tin mới; đã cập nhật dần
+// THE_CAP_NHAT_DAN_TOI_DA lần (mặc định 6) hoặc quá THE_CAP_NHAT_DAN_NGAY ngày (mặc định 7) kể từ lần viết từ đầu;
+// và mỗi đêm (quet-dem.mjs) viết lại các thẻ đã cập nhật dần trong ngày ⇒ sai lệch không cộng dồn quá 1 ngày.
+const DAN_TOI_DA = Number(env.THE_CAP_NHAT_DAN_TOI_DA || 6);
+const DAN_NGAY = Number(env.THE_CAP_NHAT_DAN_NGAY || 7);
+const dieuKienDan = (saved, list) => dieuKienDanGoc(saved, list, { toiDa: DAN_TOI_DA, ngay: DAN_NGAY });
+
+async function theBoiCanhLamMoi(convId, { tuDau = false } = {}) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
+  const saved = !tuDau && existsSync(file) ? (() => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; } })() : null;
   // Có tin mới (hoặc chưa có thẻ, hoặc bấm Đọc lại) ⇒ đọc ĐỦ lịch sử như cũ (240 tin), bỏ qua bộ nhớ tạm.
   const { list, meta, latestId } = await tin(convId, true);
   const t0 = Date.now();
@@ -157,11 +182,26 @@ async function theBoiCanhLamMoi(convId) {
   log(`đang tóm tắt ${maskId(convId)} (${ls.toiDa}/${list.length} tin chi tiết${khoDung ? `, + tóm ${khoDung.soTinCu} tin cũ${khoCu ? " (bản tóm cũ)" : ""}` : ""})…`);
   const luCu = docLuuY(convId);
   const khoBoiCanh = khoDung || luCu ? { ...(khoDung ?? {}), suCo: [...(khoDung?.suCo ?? []), ...(luCu?.ds ?? [])] } : null;
-  const [r, lu] = await Promise.all([
-    goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: khoBoiCanh, ghiChu: meta.ghiChu }), { maxTokens: 3500 }),
-    quetLuuY(convId, list, ls.kho, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) }),
-  ]);
-  const card = docJSON(r.text);
+  let dan = dieuKienDan(saved, list);
+  const luP = quetLuuY(convId, list, ls.kho, { ghiChu: meta.ghiChu, log: (s) => log(`${maskId(convId)}: ${s}`) });
+  let r = null, card = null;
+  if (dan) {
+    const { can_luu_y, ...con } = saved.card; // can_luu_y do code tính lại từ danh sách CẦN LƯU Ý
+    const cu = doiMaThe({ ...con, phien_moi: { viec: con.phien_moi?.viec ?? [], ly_do: con.phien_moi?.ly_do ?? null } }, saved.ids, list);
+    try {
+      r = await goiAI("tomTat", promptCapNhatThe(cu, list, dan.tuViTri, meta.gender, { ghiChu: meta.ghiChu }), { maxTokens: 3000 });
+      card = { ...cu, ...docJSON(r.text) };
+      // Chốt an toàn (23/11, chạy thử thấy AI giữ nguyên buổi cũ): tin mới có GV trả lời một buổi (≥2 tin GV có chữ)
+      // mà lan_truoc y nguyên thẻ cũ ⇒ coi như cập nhật hỏng, làm từ đầu.
+      const gvMoi = list.slice(dan.tuViTri).filter((m) => m.vai === "gv" && m.text.length > 30).length;
+      if (gvMoi >= 2 && JSON.stringify(card.lan_truoc ?? null) === JSON.stringify(cu.lan_truoc ?? null)) throw new Error("lan_truoc chưa theo buổi GV mới trả lời");
+    } catch (e) { log(`${maskId(convId)}: cập nhật dần chưa được (${String(e.message || e).slice(0, 100)}), làm thẻ từ đầu`); dan = null; }
+  }
+  if (!card) {
+    r = await goiAI("tomTat", promptThe(list, meta.gender, { toiDa: ls.toiDa, kho: khoBoiCanh, ghiChu: meta.ghiChu }), { maxTokens: 3500 });
+    card = docJSON(r.text);
+  }
+  const lu = await luP;
   // Xưng hô: dùng kết quả đếm của code, ghi đè đoán của AI (AI từng gọi sai "chị" khi thầy gọi "em").
   const xh = xungHo(list, meta.gender);
   if (xh) card.xung_ho = { cap: xh.cap, tep: xh.tep, can_cu: xh.can_cu, nguon: xh.nguonTin.map((m) => "m" + (list.indexOf(m) + 1)), tuCode: true };
@@ -193,9 +233,11 @@ async function theBoiCanhLamMoi(convId) {
     phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, suCoCu),
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
     tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,
-    ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10 } };
+    ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10, cach: dan ? "cập nhật dần" : "từ đầu" },
+    // 23/11: mã tin theo thứ tự lượt đọc (để lần sau đổi mã nguồn khi cập nhật dần) + số lần đã cập nhật dần kể từ lần làm từ đầu.
+    ids: list.map((m) => m.id), capNhatDan: dan ? { lan: dan.lan, tuLuc: dan.tuLuc } : null };
   writeFileSync(file, JSON.stringify(out));
-  log(`thẻ bối cảnh ${maskId(convId)}: ${list.length} tin, ${out.ai.giay}s, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
+  log(`thẻ bối cảnh ${maskId(convId)} (${dan ? `cập nhật dần lần ${dan.lan}, ${dan.soMoi} tin mới` : "từ đầu"}): ${list.length} tin, ${out.ai.giay}s, ${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
   return ganViTri(out, convId);
 }
 
@@ -208,6 +250,22 @@ function theBoiCanhMotLan(convId, force) {
   const p = theoHoiThoai(convId, () => theBoiCanh(convId, force)).finally(() => dangLam.delete(k));
   dangLam.set(k, p);
   return p;
+}
+
+// 30/11 (founder duyệt): thầy bấm vào ca ĐÃ CÓ thẻ ⇒ không bắt ngồi chờ. Chờ tối đa 4 giây (đủ cho lượt liếc Pancake khi
+// không có tin mới); quá 4 giây (đang đọc tin mới bằng AI, hoặc làm lại thẻ chưa đủ) ⇒ trả NGAY thẻ đã lưu kèm dangCapNhat,
+// việc cập nhật vẫn chạy tiếp (dùng chung theBoiCanhMotLan nên không làm trùng); khung Trợ lý tự hỏi lại cho tới khi xong.
+// Chưa có thẻ hoặc bấm Đọc lại ⇒ chờ như cũ. Viết nháp vẫn tự chặn khi thẻ chưa theo kịp tin mới (canCapNhat trong viet).
+const CHO_KHUNG_MS = 4000;
+async function theChoKhung(convId, force) {
+  const file = join(CACHE, encodeURIComponent(convId) + ".json");
+  if (force || !existsSync(file)) return theBoiCanhMotLan(convId, force);
+  let saved; try { saved = JSON.parse(readFileSync(file, "utf8")); } catch { return theBoiCanhMotLan(convId, force); }
+  const p = theBoiCanhMotLan(convId, false).then((r) => ({ r }), (e) => ({ e }));
+  const xong = await Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), CHO_KHUNG_MS))]);
+  if (xong) { if (xong.e) throw xong.e; return xong.r; }
+  p.then((x) => { if (x.e) log(`${maskId(convId)}: cập nhật ngầm chưa được (${String(x.e.message || x.e).slice(0, 120)}), khung vẫn hiện thẻ đã lưu`); });
+  return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, dangCapNhat: true, kiemLuc: new Date().toISOString() }, convId);
 }
 
 async function hoi(convId, cauHoi) {
@@ -241,7 +299,7 @@ async function viet(convId, form) {
       if (!tm || tm.dangKe) return { canCapNhat: true, soTinMoi: tm ? tm.so : "nhiều" };
     }
   }
-  // 20/11: sổ tay + ca mẫu REF SỬA BÀI. CHƯA BẬT cho GV (REF_SUA_BAI=1 mới bật) cho tới khi founder chấm mù xong.
+  // 20/11: sổ tay + ca mẫu REF SỬA BÀI, bật bằng REF_SUA_BAI=1. 22/11: founder cho bật luôn, kèm sổ giọng bản C.
   const ref = env.REF_SUA_BAI === "1" ? refChoViet(saved?.card, form) : null;
   const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat, ref), { maxTokens: 2500 });
   const bubbles = (docJSON(r.text).bubbles || []).map(String).map((s) => s.trim()).filter(Boolean);
@@ -262,11 +320,36 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
-    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri|chemistry)$/);
+    // 28/11: đăng nhập mã 6 số (dùng chung Đăng ký ca / Hồ sơ học viên). Log chỉ ghi tên nhân sự, không ghi mã.
+    if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
+    if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: maThu() });
+    if (url.pathname === "/api/toi" && req.method === "POST") { const r = phienCua((await readBody(req)).phien); return send(res, r ? 200 : 401, r || { loi: "Phiên đăng nhập đã hết, nhập lại mã." }); }
+    // 28/11: đồng bộ sheet Hồ sơ thật (tiện ích tải sheet trong Chrome rồi gửi file về; máy chủ dựng lại dữ liệu). Một chiều, không ghi sheet.
+    // 28/11: pilot cấp / gỡ quyền xem video Drive (web Hồ sơ → tiện ích → đây → Apps Script của thầy)
+    // 29/11: quản lý xuất phiếu lương mỗi GV một file PDF (web Đăng ký ca gửi trang phiếu đã dựng, máy in bằng Chrome không giao diện)
+    if (url.pathname === "/api/phieu-luong" && req.method === "POST") { let b; try { b = JSON.parse((await docThan(req, 40e6)).toString("utf8")); } catch { return send(res, 400, { loi: "Dữ liệu phiếu lỗi" }); } const r = await inPhieuLuong(b, log); return send(res, r.loi ? 400 : 200, r); }
+    // 29/11 thầy: danh sách cần nhắc trả bài (CSKH). Chỉ đọc bộ đệm + ghi trạng thái CSKH đánh dấu; không gửi gì lên Pancake.
+    if (url.pathname === "/api/nhac-tra-bai" && req.method === "GET") return send(res, 200, dsNhacTB());
+    if (url.pathname === "/api/nhac-tra-bai/danh-dau" && req.method === "POST") { const b = await readBody(req); const r = danhDauTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} đánh dấu ${b.kq === "da" ? "đã nhắc" : "chưa nhắc"}`); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/nhac-tra-bai/luot" && req.method === "POST") { const b = await readBody(req); const r = luotTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} chốt lượt ${r.n} người`); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/nhac-tra-bai/luat" && req.method === "POST") { const b = await readBody(req); const r = luatTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} đặt ${b.loai}`); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/nhac-tra-bai/xem" && req.method === "POST") { const b = await readBody(req); const r = await xemTinTB(b); return send(res, r.loi ? 400 : 200, r); } // 30/11: 5 tin cuối, chỉ đọc, không lưu
+    if (url.pathname === "/api/nhac-tay" && req.method === "POST") { const b = await readBody(req); const r = nhacTay(b); if (!r.loi) { log(`hồ sơ: ${b.ai || "CSKH"} ${b.kq === "da" ? "xác nhận tay đã nhắc" : b.kq === "gui" ? "Trợ lý thấy đã gửi" : b.kq === "bo" ? `để lại: ${String(b.lydo || "").trim().slice(0, 200)}` : "bỏ xác nhận tay"} ${b.k}`); if (b.kq === "da") kiemXacNhan(b.ma, log); } return send(res, r.loi ? 400 : 200, r); } // 30/11: dấu bấm tay CSKH lưu máy chủ
+    // 30/11: phiếu đánh giá cuối khoá (AI viết theo giọng thầy từ lời sửa GV trên Pancake). Chỉ ghi file trong data-private.
+    if (url.pathname === "/api/quyen-video" && req.method === "POST") { const r = await quyenVideo(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/ca/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileCa(buf); if (loi) return send(res, 400, { loi }); const r = await dongBoCa(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi && !("dang" in r) ? 400 : 200, r); }
+    if (url.pathname === "/api/sales/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileSales(buf); if (loi) return send(res, 400, { loi }); const r = await dongBoSales(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") return send(res, 200, trangThaiDongBo());
+    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFile(buf); if (loi) return send(res, 400, { loi }); dongBoHoSo(buf, ai, log); return send(res, 202, { ...trangThaiDongBo(), dang: true }); }
+    const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri|chemistry|ho-so|the-hv)$/);
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);
+    // 28/11: thẻ học viên (dữ liệu Hồ sơ trên máy, mọi Page). Dò mã trong ghi chú Pancake chỉ khi chưa nối sẵn, và chỉ Page lớn.
+    if (m[2] === "the-hv") { const r = await theHocVien(convId, thuocPageLon(convId) ? async () => (await hoSoTuPancake(convId)).ma : null); log(`thẻ học viên ${maskId(convId)}: ${r.the ? r.the.length + " mã (" + r.nguon + ")" : "chưa có dữ liệu"}`); return send(res, 200, r); }
     if (!thuocPageLon(convId)) return send(res, 400, { loi: "Hội thoại không thuộc Page lớn (bản thử chỉ hỗ trợ Page lớn)" });
-    if (m[2] === "the") return send(res, 200, await theBoiCanhMotLan(convId, url.searchParams.get("doc_lai") === "1"));
+    // 27/11: gom thông tin học viên để web Hồ sơ học viên điền sẵn (chỉ đọc, không AI)
+    if (m[2] === "ho-so") { const r = await hoSoTuPancake(convId); log(`gom hồ sơ ${maskId(convId)}: ${r.gmail.length} gmail, ${r.sdt.length} sđt, ${r.ma.length} mã`); return send(res, 200, r); }
+    if (m[2] === "the") return send(res, 200, await theChoKhung(convId, url.searchParams.get("doc_lai") === "1"));
     // 19/11: dòng gán màu hiệu chuẩn lấy riêng, không chờ thẻ (thẻ có thể đang đọc lâu hoặc lỗi chi tiêu).
     if (m[2] === "chemistry" && req.method === "GET") return send(res, 200, { hieuChuan: thongTinHieuChuan(convId) });
     const body = await readBody(req);
@@ -288,3 +371,24 @@ http.createServer(async (req, res) => {
     return send(res, 500, { loi: msg });
   }
 }).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · tóm tắt ${env.AI_MODEL_TOM_TAT} · viết ${env.AI_MODEL_VIET_NHAP} · hỏi ${env.AI_MODEL_HOI_NHANH} · chỉ đọc Pancake`));
+vietSanPhieuDG(log); // 30/11 thầy: máy tự xác nhận Nhắc 1 trên Pancake, viết phiếu đánh giá ngày trước hết hạn (cố định)
+batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
+batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
+
+// 21/11: chuẩn bị sẵn thẻ cho ca vừa gửi clip (bật bằng CHUAN_BI_SAN=1). Dùng đúng đường làm thẻ của khung Trợ lý.
+function daCoThe(convId, newestId) {
+  const f = join(CACHE, encodeURIComponent(convId) + ".json");
+  if (!newestId || !existsSync(f)) return false;
+  try { return JSON.parse(readFileSync(f, "utf8")).latestId === newestId; } catch { return false; }
+}
+// Học viên đọc lần đầu: thẻ đầu làm khi phần chat cũ chưa tóm xong ⇒ chờ việc nền xong rồi làm lại ngay,
+// để GV mở ra là có thẻ ĐỦ lịch sử, không phải chờ làm lại lúc mở.
+async function lamTheSan(convId) {
+  const r = await theBoiCanhMotLan(convId, false);
+  if (r?.phamVi && (!r.phamVi.daXemHet || r.phamVi.banCu)) { await choNen(convId); return theBoiCanhMotLan(convId, false); }
+  return r;
+}
+batChuanBiSan({ lamThe: lamTheSan, daCoThe, log });
+// 23/11 ("bộ nhớ"): quét đêm (bật bằng QUET_DEM=1) — làm thẻ cho học viên chưa có, viết lại từ đầu thẻ đã cập nhật dần.
+batQuetDem({ lamTuDau: (id) => theBoiCanhMotLan(id, true), lamTheMoi: lamTheSan, cache: CACHE,
+  trangThaiFile: join(ROOT, "data-private", "quet-dem.json"), log });
