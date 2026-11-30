@@ -1,0 +1,218 @@
+# Đối chiếu bản gốc và kế hoạch làm "y chang"
+
+Cập nhật: 30/11/2026. Thầy đã chốt **hướng B**: giao diện làm bằng React (chia trang, chia thành phần, có điều hướng thật) nhưng **bám y chang bản gốc** về màu, bố cục, thứ tự tab, thứ tự khung và nút.
+
+## 1. Bản gốc là bản mẫu chuẩn
+
+| Bản gốc | File nguồn (trên máy thầy) |
+|---|---|
+| Hồ sơ học viên | `VIBECODE TEAM SB/demo/ho-so-hoc-vien-thu.html` (số liệu giả) |
+| Đăng ký ca | `VIBECODE TEAM SB/demo/dang-ky-ca-mo-phong.html` (số liệu giả) |
+| Tiện ích Trợ lý (Pancake) | `VIBECODE TEAM SB/copilot/extension/` |
+| Máy chủ Trợ lý (cổng 8787) | `VIBECODE TEAM SB/copilot/server/` |
+
+Nguyên tắc:
+
+- Có chỗ nào bản mới khác bản gốc thì **bản gốc đúng**, trừ khi thầy chốt khác.
+- Mỗi màn hình làm xong phải chụp đặt cạnh bản gốc (cùng vai, cùng ngày, cùng cỡ màn hình) và so từng khung. Ảnh so sánh lưu ở `docs/so-sanh/`.
+- Chỉ so trên **bản thử, số liệu giả**. Không đưa ảnh hay file có dữ liệu thật lên GitHub.
+- Chép **bộ màu và CSS của bản gốc** (biến `--bg`, `--surface`, `--accent`, `--t-hoc`, `--t-bl`… cả sáng lẫn tối, font Be Vietnam Pro). Không dùng màu và kiểu mặc định của Mantine.
+
+Ký hiệu trong các bảng dưới:
+
+- ✅ bản mới đã có tính năng
+- 🟡 có nhưng thiếu hoặc khác cách làm
+- ❌ chưa có
+
+Cột **Giao diện** cho biết đã giống bản gốc chưa. Hiện **mọi màn hình đều ❌** vì giao diện đang dùng kiểu Mantine.
+
+## 2. Hồ sơ học viên
+
+### 2.1 Khung chung (mọi tab)
+
+| Thành phần trong bản gốc | Tính năng | Giao diện | Ghi chú |
+|---|---|---|---|
+| Thanh trên: "HỒ SƠ HỌC VIÊN" + "Team GV Sửa Bài Piano Online" | ✅ | ❌ | |
+| Nút đổi vai CSKH · GV · Quản lý · Sales (chỉ Quản lý thấy) | 🟡 | ❌ | Bản mới giấu trong menu tên, bản gốc để ngay trên thanh |
+| Đổi ngày ‹ Thứ… › + "về hôm nay" | ✅ | ❌ | |
+| Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ❌ | ❌ | Bản mới chỉ có chữ cái đầu |
+| Link "Đăng ký ca →" | ❌ | ❌ | |
+| Đăng xuất | ✅ | ❌ | |
+| Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ❌ | ❌ | Đọc `thong-bao.json` |
+| Hàng tab dạng viên, có số đếm | ✅ | ❌ | Bản gốc đặt hàng tab dưới dải thông báo, không đặt trên thanh trên |
+| Ô tìm học viên (mã, tên, Gmail, SĐT từ 6 số) | 🟡 | ❌ | Bản mới đặt trên thanh trên, bản gốc đặt trong trang |
+| Nút nổi "Hỏi nhanh" (phím `/`, trả lời ngay trên máy) | ❌ | ❌ | |
+| Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ❌ | Mã bản mới chưa dùng chung với Đăng ký ca |
+| Toast báo nhỏ | ✅ | ❌ | |
+
+Thứ tự tab theo vai (giữ đúng như bản gốc):
+
+| Vai | Tab |
+|---|---|
+| CSKH | Việc hôm nay · Tổng quan · Hồ sơ mới / Gia hạn · Học viên |
+| GV | Hồ sơ mới / Gia hạn · Bảo lưu · Học viên |
+| Sales | Hồ sơ mới / Gia hạn · Học viên |
+| Quản lý | Chờ duyệt · Cộng ngày hàng loạt · Hồ sơ mới / Gia hạn · Học viên · Tổng quan · Nhân sự & mã |
+
+Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân sự". Phải đổi lại đúng tên gốc.
+
+### 2.2 Việc hôm nay (CSKH)
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Hàng lọc: Còn tồn · Nhắc kích hoạt · Nhắc học · Sắp hết hạn · Hết hạn hôm nay · Hết bảo lưu · Video gỡ/cấp | 🟡 | Bản mới chia nhóm nhưng không có hàng lọc như bản gốc |
+| Nhóm "Còn tồn" và "Hôm nay", mỗi dòng: tên, mã, gói, việc, hạn | ✅ | |
+| Soạn tin (phím tắt mẫu theo xưng hô) · Chép tin · Chép tin & mở hội thoại | ✅ | |
+| Đánh dấu hoàn thành · Đã nhắc · Hoàn tác | ✅ | |
+| Đèn xanh: máy thấy tin nhắc trên Pancake | ✅ | |
+| "Ngày bảo lưu sai? Sửa" | ❌ | |
+| "Mở Pancake, chép tên" | 🟡 | |
+| Chép danh sách tên của một nhóm | ❌ | |
+| Quyền xem video: Chép Gmail · Giữ · Hoàn tác | ✅ | |
+| **Nhắc trả bài**: 6 tin cuối, Câu gợi ý, Tạm ngưng 14 ngày, Ngưng nhắc, Mở khoá, Chốt lượt | ❌ | Cần tiện ích Trợ lý |
+| Gửi danh sách việc CSKH sang tiện ích | ❌ | Cần tiện ích |
+| "Xem việc ngày mai →" | 🟡 | Bản mới chỉ có nút đổi ngày |
+
+### 2.3 Tổng quan
+
+| Bản gốc | Tính năng |
+|---|---|
+| Hôm nay (đăng ký mới, gia hạn, bắt đầu học, hết hạn) | ✅ |
+| Hết hạn trong 7 ngày tới | ✅ |
+| Tháng …/… (tới hôm nay) | ✅ |
+| Theo trạng thái, bấm để mở danh sách | ✅ |
+
+### 2.4 Hồ sơ mới / Gia hạn
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Loại: Đăng ký lần đầu / Gia hạn, chọn hồ sơ cũ | ✅ | |
+| Các ô: tên FB, SĐT, họ tên, lộ trình, Gmail, gói, khoá, mã khoá, ngày đăng ký, ngày bắt đầu | ✅ | |
+| Xem trước: ngày hết hạn, dòng ghi chú Pancake (Chép) | ✅ | |
+| Cảnh báo trùng và nút "Chuyển sang Gia hạn" | 🟡 | Cần đối chiếu kỹ |
+| Hồ sơ mới hôm nay | ✅ | |
+| Thiếu mã khoá trên Pancake + "Tìm trên Pancake" | 🟡 | Bản mới chép được nhưng chưa báo cho tiện ích |
+| **Điền từ Pancake** (Sales bấm trên Pancake, form tự điền) | ❌ | Cần tiện ích |
+| Lưu xong gửi mã khoá và ghi chú về Pancake | ❌ | Cần tiện ích |
+
+### 2.5 Bảo lưu (GV)
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Chọn học viên, xem thông tin | ✅ | |
+| Đợt bảo lưu mới: tính ngày, tin mẫu, Chốt bảo lưu | ✅ | |
+| Đề xuất từ Pancake: Bảo lưu · Bỏ qua · Hiện lại · xem thêm tin | ✅ | |
+| Phiếu đánh giá đính kèm đề xuất | ❌ | |
+
+### 2.6 Học viên (danh sách)
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Hàng lọc theo trạng thái, có số đếm (Tất cả, Đang học, Sắp hết hạn…) | 🟡 | Bản mới dùng ô chọn, bản gốc dùng hàng nút |
+| Tìm · lọc gói (Mọi gói/20W/12W/8W) · lọc khoá · sắp xếp | ✅ | |
+| Tỉ lệ gia hạn | ✅ | |
+| Bảng: học viên, gói, trạng thái, kết thúc, còn lại, bảo lưu | ✅ | |
+| Xem thêm (40 dòng một lần) | 🟡 | Bản mới chia trang |
+
+### 2.7 Trang một học viên
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Đầu trang: tên, xưng hô, SĐT (Chép số), Quay lại | ✅ | |
+| Các lần đăng ký | ✅ | |
+| Dòng thời gian | ✅ | |
+| Tiến độ học | ✅ | |
+| Ghi chú (của sheet cũ, Pancake) + Thêm | ✅ | |
+| Sửa hồ sơ · Điền ngày bắt đầu học | ✅ | |
+| Đổi Gmail | ✅ | |
+| Đổi Gmail **chạy thật trên Drive** (Đọc Drive trước, Chạy thật) | ❌ | Cần tiện ích và máy chủ Trợ lý |
+| Xoá hồ sơ thành đề nghị xoá | ✅ | |
+| + Cộng ngày học (Quản lý cộng thẳng, vai khác gửi đề nghị) | ✅ | |
+| Bảo lưu: thêm đợt, sửa, xoá đợt | ✅ | |
+| Thẻ học viên gửi sang Pancake | ❌ | Cần tiện ích |
+
+### 2.8 Chờ duyệt (Quản lý)
+
+| Bản gốc | Tính năng |
+|---|---|
+| Đề nghị cộng ngày: Duyệt / Không duyệt | ✅ |
+| Xin bảo lưu quá 90 ngày: Duyệt / Không duyệt kèm lý do | ✅ |
+| Đã bảo lưu quá 90 ngày | ✅ |
+| Đề nghị xoá hồ sơ: Duyệt xoá / Không duyệt | ✅ |
+| Vừa duyệt: Chép tin, Mở Pancake, Ẩn | ❌ |
+
+### 2.9 Cộng ngày hàng loạt (Quản lý)
+
+| Bản gốc | Tính năng |
+|---|---|
+| Loại (Nghỉ lễ, Bảo trì, Đền bù, Tặng thêm), số ngày, lý do | ✅ |
+| Cộng cho ai: theo khoảng ngày (có lọc gói) / dán danh sách mã | ✅ |
+| Xem trước, Cộng ngày | ✅ |
+| Đã cộng hàng loạt + Hoàn tác | ✅ |
+
+### 2.10 Nhân sự & mã (Quản lý)
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Danh sách nhân sự theo vai | ✅ | |
+| Cấp mã mới, Chép | ✅ | Mã chưa dùng chung với Đăng ký ca |
+
+## 3. Cầu nối với tiện ích Trợ lý
+
+Bản gốc nói chuyện với tiện ích bằng tin nhắn trong trang (`window.postMessage`). Tiện ích hiện **chỉ chạy trên địa chỉ `127.0.0.1:8765`**, tức bản gốc.
+
+| Tin nhắn | Việc | Bản mới |
+|---|---|---|
+| `hoi-tro-ly` / `tro-ly-co` | Hỏi xem có tiện ích không | ❌ |
+| `xin-tu-pancake`, `tu-pancake`, `tu-pancake-moi` | Nhận thông tin học viên từ Pancake để điền form | ❌ |
+| `ve-pancake`, `ho-so-tu-luu` | Lưu xong, gửi mã và ghi chú về Pancake | ❌ |
+| `the-hv`, `the-hv-xoa`, `xem-hv` | Thẻ học viên trên Pancake | ❌ |
+| `cho-ma` | Khoá chưa có mã, nhắc điền trên Pancake | ❌ |
+| `nhac-tb` / `nhac-tb-kq` | Nhắc trả bài và đánh dấu nhắc tay | 🟡 Bản mới chỉ gửi nhắc tay thẳng tới máy chủ |
+| `viec-cskh` | Gửi danh sách việc CSKH | ❌ |
+| `quyen-video` / `quyen-video-kq` | Cấp hoặc gỡ quyền xem video trên Drive | ❌ |
+| `phieu-luong` / `phieu-luong-kq` | Phiếu lương (Đăng ký ca) | ❌ |
+
+Cách làm: viết một khối riêng trong React (vd `src/tro-ly/`) giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa. Trong `extension/manifest.json` chỉ cần thêm địa chỉ của bản mới vào chỗ tiện ích được phép chạy.
+
+## 4. Đăng ký ca
+
+Đây là một công cụ lớn ngang Hồ sơ học viên: khoảng 2.200 dòng code, có cả tính lương. **Bản mới chưa có gì**, mọi dòng dưới đây đều ❌.
+
+| Vai | Tab (theo đúng thứ tự gốc) |
+|---|---|
+| GV | Đăng ký · Lịch làm · Kết quả |
+| Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
+
+Các phần chính:
+
+- Lưới đăng ký giờ kéo chọn như bảng tính, gửi lịch, xin đổi giờ, thêm GV tăng ca.
+- Lịch làm.
+- Kết quả: thu nhập theo ngày, thưởng giờ theo tuần, thu nhập khác, khấu trừ.
+- Sổ cái, phiếu lương, xuất Excel.
+- Vi phạm.
+- Cấp bậc theo quý: nhắc bắt buộc tới khi chốt.
+- Lượt check trình độ.
+- Nhận xét theo ngày.
+- Hỏi nhanh riêng.
+
+Dùng chung với Hồ sơ: danh sách nhân sự, mã đăng nhập (vào một bên thì sang bên kia không phải nhập lại), ảnh đại diện, dải thông báo.
+
+Muốn dùng chung thật thì Đăng ký ca phải là **các trang trong cùng ứng dụng, cùng địa chỉ**, cùng bảng nhân sự và cùng phiên đăng nhập.
+
+## 5. Thứ tự làm
+
+Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh khớp bản gốc, và thầy xem duyệt. Trong suốt quá trình, team vẫn dùng bản gốc.
+
+1. **Bộ màu và khung chung.** Chép biến màu và CSS gốc, làm lại thanh trên, dải thông báo, hàng tab, đăng nhập, tên tab đúng gốc. Phần này mọi màn hình đều dùng nên làm trước.
+2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡.
+3. **Cầu nối tiện ích Trợ lý** (mục 3), rồi thêm địa chỉ bản mới vào tiện ích.
+4. **Hỏi nhanh.**
+5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện.
+6. **Chuyển hẳn:** nạp sheet lần cuối, từ đó chỉ sửa trên web.
+
+## 6. Việc cần chốt
+
+- **Cả team vào bằng cách nào?** Bản mới hiện chỉ chạy trên máy này (`127.0.0.1`). Cần một máy chủ chung, hoặc mở trong mạng nội bộ. Tiện ích cũng phải trỏ tới địa chỉ đó.
+- **Mã đăng nhập chung.** Khi gộp Đăng ký ca thì cấp lại mã một lần cho cả hai.
+- **Bản gốc vẫn đang được sửa.** Thầy thêm gì vào bản gốc thì ghi lại để bổ sung vào bảng này, hoặc từ nay sửa thẳng trên bản mới.
