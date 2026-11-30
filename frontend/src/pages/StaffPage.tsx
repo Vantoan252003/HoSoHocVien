@@ -1,51 +1,61 @@
-// Nhân sự & mã đăng nhập (quản lý). Mã chỉ hiện một lần lúc cấp lại.
-import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Table, Text, Title } from '@mantine/core'
-import { modals } from '@mantine/modals'
+// Tab Nhân sự & mã đăng nhập (quản lý): chép theo renderNS của bản gốc (demo/ho-so-hoc-vien-thu.html).
+// Khác bản gốc một chỗ, cố ý: máy chỉ giữ mã đã mã hoá nên không có nút "Hiện mã". Mã mới chỉ hiện một lần, ngay trên dòng vừa cấp.
 import { useState } from 'react'
 import { useStaff, useWrite } from '../api/hooks'
-import { Loading } from '../components/bits'
-import { ROLE_LABEL } from '../lib/format'
+import { bao } from '../components/GocUi'
+import { copyText } from '../lib/format'
+import { Ava } from '../shell/Ava'
+
+const AI: Record<string, string> = { cskh: 'CSKH', gv: 'GV', ql: 'Quản lý', sales: 'Sales' }
 
 export function StaffPage() {
   const q = useStaff()
-  const [shown, setShown] = useState<{ name: string; code: string } | null>(null)
-  const reset = useWrite<{ id: string; name: string }, { code: string }>((v) => ({ path: `/staff/${v.id}/reset-code` }))
-  if (!q.data) return <Loading />
+  /** Đang hỏi "Cấp mã mới cho …?" (hoiCapNS) */
+  const [hoi, datHoi] = useState<string | null>(null)
+  /** Người vừa cấp mã và mã mới (vuaCapNS) — chỉ giữ trên trang này, đổi tab là mất */
+  const [vua, datVua] = useState<{ id: string; code: string } | null>(null)
+  const cap = useWrite<string, { code: string }>((id) => ({ path: `/staff/${id}/reset-code` }))
+  if (!q.data) return <p className="meta">Đang tải…</p>
+
   return (
-    <Stack gap="lg">
-      <div>
-        <Title order={2}>Nhân sự</Title>
-        <Text c="dimmed">Mỗi người đăng nhập bằng mã 6 số riêng. Máy chỉ giữ dạng mã hoá, không xem lại được mã cũ: quên thì cấp mã mới.</Text>
+    <div className="card">
+      <div className="mhead" style={{ margin: 0 }}><h2>Nhân sự &amp; mã đăng nhập</h2></div>
+      <p className="meta">Mỗi người có một <b>mã nhân sự</b> cố định, ghi vào nhật ký, dùng chung cho Hồ sơ học viên và Đăng ký ca. <b>Mã đăng nhập</b> 6 số là bí mật, mỗi người tự giữ; cấp mã mới thì mã cũ hết dùng ở cả 2 công cụ.</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="dot">
+          <thead><tr><th>Mã NS</th><th>Tên</th><th>Hồ sơ học viên</th><th>Đăng ký ca</th><th>Mã đăng nhập</th><th /></tr></thead>
+          <tbody>{q.data.map((p) => {
+            if (hoi === p.id) {
+              return (
+                <tr key={p.id} className="hoi">
+                  <td colSpan={5}>Cấp mã mới cho {p.name}? Mã cũ hết dùng ngay, ở cả 2 công cụ.</td>
+                  <td>
+                    <button className="btn" disabled={cap.isPending} onClick={() => cap.mutate(p.id, {
+                      onSuccess: (r) => { datHoi(null); datVua({ id: p.id, code: r.code }); bao(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) },
+                    })}>Cấp mã mới</button>{' '}
+                    <button className="lk" onClick={() => datHoi(null)}>Thôi</button>
+                  </td>
+                </tr>
+              )
+            }
+            const moi = vua?.id === p.id ? vua.code : null
+            return (
+              <tr key={p.id} className={moi ? 'moi' : undefined} style={p.active ? undefined : { opacity: 0.5 }} title={p.active ? undefined : 'Đã nghỉ'}>
+                <td><b>{p.id}</b></td>
+                <td><span className="ten-ava"><Ava ten={p.name} px={20} />{p.name}</span></td>
+                <td>{p.role ? AI[p.role] : '—'}</td>
+                <td>{p.shiftRole ? (p.shiftRole === 'ql' ? 'Quản lý' : 'GV') : '—'}</td>
+                <td><span className="k">{moi ? moi.slice(0, 3) + ' ' + moi.slice(3) : '••• •••'}</span></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {moi && <><button className="lk" onClick={() => copyText(moi).then((ok) => bao(ok ? 'Đã chép mã. Gửi riêng cho người đó.' : 'Không chép được.'))}>Chép</button> · </>}
+                  <button className="lk" onClick={() => datHoi(p.id)}>Cấp mã mới</button>
+                </td>
+              </tr>
+            )
+          })}</tbody>
+        </table>
       </div>
-      {shown && (
-        <Alert color="teal" title={`Mã mới của ${shown.name}`} withCloseButton onClose={() => setShown(null)}>
-          <Group gap="sm"><Text fz={28} fw={700} className="mono" lts={4}>{shown.code}</Text>
-            <CopyButton value={shown.code}>{({ copied, copy }) => <Button size="xs" variant="light" onClick={copy}>{copied ? 'Đã chép' : 'Chép'}</Button>}</CopyButton></Group>
-          <Text fz="sm" mt={4}>Gửi riêng cho người đó. Đóng hộp này là không xem lại được nữa. Mã cũ đã hết dùng.</Text>
-        </Alert>
-      )}
-      <Card>
-        <Table verticalSpacing="sm" fz="sm">
-          <Table.Thead><Table.Tr><Table.Th>Mã NS</Table.Th><Table.Th>Tên</Table.Th><Table.Th>Vai trên Hồ sơ</Table.Th><Table.Th>Ca</Table.Th><Table.Th /></Table.Tr></Table.Thead>
-          <Table.Tbody>
-            {q.data.map((p) => (
-              <Table.Tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}>
-                <Table.Td className="mono">{p.id}</Table.Td>
-                <Table.Td fw={600}>{p.name}</Table.Td>
-                <Table.Td>{p.role ? <Badge color={p.role === 'ql' ? 'reu' : 'gray'}>{ROLE_LABEL[p.role]}</Badge> : <Text c="dimmed" fz="xs">chưa mở</Text>}</Table.Td>
-                <Table.Td c="dimmed">{p.shiftRole || '—'}</Table.Td>
-                <Table.Td ta="right">
-                  <Button size="compact-xs" variant="subtle" onClick={() => modals.openConfirmModal({
-                    title: `Cấp mã mới cho ${p.name}?`, children: <Text fz="sm">Mã cũ sẽ hết dùng, người đó bị đăng xuất.</Text>,
-                    labels: { confirm: 'Cấp mã mới', cancel: 'Thôi' },
-                    onConfirm: () => reset.mutate({ id: p.id, name: p.name }, { onSuccess: (r) => setShown({ name: p.name, code: r.code }) }),
-                  })}>Cấp mã mới</Button>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Card>
-    </Stack>
+      <p className="meta" style={{ marginTop: 10 }}>Máy chỉ giữ mã đã mã hoá, nên không xem lại được mã cũ: ai quên mã thì cấp mã mới. Mã mới chỉ hiện một lần ở dòng vừa cấp, rời trang là không xem lại được.</p>
+    </div>
   )
 }

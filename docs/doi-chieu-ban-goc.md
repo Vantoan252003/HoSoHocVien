@@ -191,10 +191,13 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.10 Nhân sự & mã (Quản lý)
 
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử: bảng, chữ, hỏi lại trên dòng, câu báo khớp).
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Danh sách nhân sự theo vai | ✅ | |
-| Cấp mã mới, Chép | ✅ | Mã chưa dùng chung với Đăng ký ca |
+| Bảng: Mã NS · Tên (ava) · Hồ sơ học viên · Đăng ký ca · Mã đăng nhập | ✅ | |
+| Cấp mã mới: hỏi lại ngay trên dòng, xong hiện mã mới + Chép | ✅ | |
+| Nút "Hiện mã" (xem mã của mọi người) | 🟡 cố ý | Máy chỉ giữ mã đã mã hoá cho an toàn, nên không xem lại được mã cũ. Ai quên mã thì cấp mã mới; mã mới hiện một lần ở dòng vừa cấp |
 
 ## 3. Cầu nối với tiện ích Trợ lý
 
