@@ -196,7 +196,7 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
 | Bảng: Mã NS · Tên (ava) · Hồ sơ học viên · Đăng ký ca · Mã đăng nhập | ✅ | |
-| Cấp mã mới: hỏi lại ngay trên dòng, xong hiện mã mới + Chép | ✅ | |
+| Cấp mã mới: hỏi lại ngay trên dòng, xong hiện mã mới + Chép | ✅ | Đăng ký ca chưa có trong bản mới; khi làm sẽ dùng chung bảng nhân sự và mã này |
 | Nút "Hiện mã" (xem mã của mọi người) | 🟡 cố ý | Máy chỉ giữ mã đã mã hoá cho an toàn, nên không xem lại được mã cũ. Ai quên mã thì cấp mã mới; mã mới hiện một lần ở dòng vừa cấp |
 
 ## 3. Cầu nối với tiện ích Trợ lý
@@ -257,7 +257,7 @@ Muốn dùng chung thật thì Đăng ký ca phải là **các trang trong cùng
 Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh khớp bản gốc, và thầy xem duyệt. Trong suốt quá trình, team vẫn dùng bản gốc.
 
 1. **Bộ màu và khung chung.** Chép biến màu và CSS gốc, làm lại thanh trên, dải thông báo, hàng tab, đăng nhập, tên tab đúng gốc. Phần này mọi màn hình đều dùng nên làm trước.
-2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡.
+2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡. **Xong cả 9 tab ngày 1/12/2026** (so cạnh bản thử cùng số liệu giả). Còn chờ thầy xem duyệt.
 3. **Cầu nối tiện ích Trợ lý** (mục 3), rồi thêm địa chỉ bản mới vào tiện ích.
 4. **Hỏi nhanh.**
 5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện.
@@ -268,4 +268,5 @@ Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh
 - **Cả team vào bằng cách nào?** Bản mới hiện chỉ chạy trên máy này (`127.0.0.1`). Cần một máy chủ chung, hoặc mở trong mạng nội bộ. Tiện ích cũng phải trỏ tới địa chỉ đó.
 - **Đồng bộ sheet lúc 7 giờ sáng.** Hiện tiện ích tải sheet Google mỗi sáng rồi dựng lại bản gốc, nghĩa là sheet đang là nơi giữ dữ liệu chuẩn. Khi chuyển hẳn thì tắt đồng bộ này, nếu không sheet sẽ ghi đè những gì sửa trên web. Lúc đó dùng WebSocket để ai lưu thì màn hình của người khác cập nhật ngay.
 - **Mã đăng nhập chung.** Khi gộp Đăng ký ca thì cấp lại mã một lần cho cả hai.
+- **Tiện ích Trợ lý (thư mục `copilot`) chưa có trên GitHub.** Đã chụp lại toàn bộ bản đang chạy thành một mốc trên máy (git riêng trong thư mục `copilot`, chưa có chỗ đẩy lên). Cần chốt: nhờ IT tạo một kho riêng cho tiện ích, hay gộp vào kho HoSoHocVien.
 - **Bản gốc vẫn đang được sửa.** Thầy thêm gì vào bản gốc thì ghi lại để bổ sung vào bảng này, hoặc từ nay sửa thẳng trên bản mới.
