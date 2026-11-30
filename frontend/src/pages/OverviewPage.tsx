@@ -1,85 +1,80 @@
-// Tổng quan: hôm nay, 7 ngày tới, tháng này, theo trạng thái.
-import { Badge, Card, Group, Modal, ScrollArea, SimpleGrid, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core'
-import { useState } from 'react'
+// Tab Tổng quan: chép theo renderTQ của bản gốc (thay bảng "Dữ liệu tổng quan" của sheet).
+// Bốn bảng: Hôm nay · Hết hạn trong 7 ngày tới · Tháng này · Theo trạng thái. Bấm một dòng để xem tên.
+import { Fragment, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useOverview } from '../api/hooks'
-import type { EnrollmentSummary, PeopleBucket } from '../api/types'
-import { Empty, Loading, PersonLine } from '../components/bits'
-import { fmtDow } from '../lib/format'
+import type { PeopleBucket } from '../api/types'
+import { GoiY } from '../components/GocUi'
+import { fmt, fmtS } from '../lib/format'
+import { useSession } from '../session'
 
-function Counts({ c, pk }: { c: Record<string, number>; pk: string[] }) {
-  return <Group gap={4}>{pk.map((p) => c[p] ? <Badge key={p} size="xs" variant="outline" color="gray">{p} {c[p]}</Badge> : null)}</Group>
-}
+const GG = ['20W', '12W', '8W']
+const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+const TT_LIST = ['Đang học', 'Đang bảo lưu', 'Sắp hết hạn', 'Hết hạn hôm nay', 'Đã hẹn ngày học', 'Chưa kích hoạt', 'Đã hết hạn']
+/** Dòng đang mở (S.tqMo), giữ lại khi đổi tab */
+const nho = { mo: null as string | null }
+
+const Dau = () => <thead><tr><th />{GG.map((g) => <th key={g} className="so">{g}</th>)}<th className="so">Tổng</th></tr></thead>
 
 export function OverviewPage() {
   const q = useOverview()
-  const [show, setShow] = useState<{ title: string; people: EnrollmentSummary[]; total: number } | null>(null)
-  if (!q.data) return <Loading />
+  const nav = useNavigate()
+  const homNay = useSession().meta?.today || ''
+  const [mo, datMo0] = useState(nho.mo)
+  const datMo = (v: string | null) => { nho.mo = v; datMo0(v) }
+  if (!q.data) return <p className="meta">Đang tải…</p>
   const d = q.data
-  const open = (title: string, b: PeopleBucket) => b.total && setShow({ title, people: b.people, total: b.total })
-  const todayCards: [string, PeopleBucket, string][] = [
-    ['Đăng ký mới', d.today.new, 'teal'], ['Gia hạn', d.today.renew, 'reu'], ['Bắt đầu học', d.today.start, 'blue'], ['Hết hạn', d.today.expire, 'red'],
-  ]
-  const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
+
+  const Hang = ({ ten, so, k }: { ten: ReactNode; so: number[]; k?: string }) => (
+    <tr className={k ? 'bam' : undefined} onClick={k ? () => datMo(mo === k ? null : k) : undefined}>
+      <td>{ten}</td>
+      {so.map((n, i) => <td key={i} className="so">{n || <span className="meta">0</span>}</td>)}
+      <td className="so"><b>{so.reduce((a, b) => a + b, 0)}</b></td>
+    </tr>
+  )
+  const DanhSach = ({ k, b }: { k: string; b: PeopleBucket }) => mo !== k ? null : (
+    <tr className="ds"><td colSpan={5}>{b.people.length ? b.people.map((h, i) => (
+      <Fragment key={h.id}>{i > 0 && ' · '}<button className="lk" onClick={() => nav(`/hoc-vien/${h.studentId}`)}>{h.fb}</button> <span className="meta">{h.code} · {h.goi}</span></Fragment>
+    )) : <span className="meta">Không có ai.</span>}</td></tr>
+  )
+  const dem = (c: Record<string, number>) => GG.map((g) => c[g] || 0)
+  const nhom = (ten: string, k: string, b: PeopleBucket) => <><Hang ten={ten} so={dem(b.counts)} k={k} /><DanhSach k={k} b={b} /></>
+  const ca7 = GG.map((g) => d.week.reduce((a, x) => a + (x.counts[g] || 0), 0))
+  const [y, m] = homNay.split('-')
+  const tt = Object.fromEntries(d.status.map((s) => [s.status, s]))
+  const thu = (iso: string) => THU[new Date(iso + 'T00:00:00Z').getUTCDay()]
 
   return (
-    <Stack gap="lg">
-      <Title order={2}>Tổng quan</Title>
-      <SimpleGrid cols={{ base: 2, md: 4 }}>
-        {todayCards.map(([label, b, color]) => (
-          <Card key={label} style={{ cursor: "pointer" }} onClick={() => open(`${label} hôm nay`, b)}>
-            <Text fz="xs" c="dimmed" fw={600} tt="uppercase">{label} hôm nay</Text>
-            <Text fz={30} fw={700} c={color}>{b.total}</Text>
-            <Counts c={b.counts} pk={d.packages} />
-          </Card>
-        ))}
-      </SimpleGrid>
-
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <Card>
-          <Title order={4} mb="sm">Hết hạn 7 ngày tới</Title>
-          <Table fz="sm" verticalSpacing={6}><Table.Tbody>
-            {d.week.map((w) => (
-              <Table.Tr key={w.day} style={{ cursor: w.total ? 'pointer' : undefined }} onClick={() => open(`Hết hạn ${fmtDow(w.day)}`, w)}>
-                <Table.Td w={90}>{fmtDow(w.day)}</Table.Td>
-                <Table.Td><Counts c={w.counts} pk={d.packages} /></Table.Td>
-                <Table.Td ta="right" fw={700}>{w.total}</Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody></Table>
-        </Card>
-        <Card>
-          <Title order={4} mb="sm">Tháng này</Title>
-          <Table fz="sm"><Table.Thead><Table.Tr><Table.Th /> {d.packages.map((p) => <Table.Th key={p} ta="right">{p}</Table.Th>)}<Table.Th ta="right">Tổng</Table.Th></Table.Tr></Table.Thead>
-            <Table.Tbody>
-              <Table.Tr><Table.Td>Đăng ký mới</Table.Td>{d.packages.map((p) => <Table.Td key={p} ta="right">{d.month.new[p] || 0}</Table.Td>)}<Table.Td ta="right" fw={700}>{sum(d.month.new)}</Table.Td></Table.Tr>
-              <Table.Tr><Table.Td>Gia hạn</Table.Td>{d.packages.map((p) => <Table.Td key={p} ta="right">{d.month.renew[p] || 0}</Table.Td>)}<Table.Td ta="right" fw={700}>{sum(d.month.renew)}</Table.Td></Table.Tr>
-            </Table.Tbody>
-          </Table>
-          <Text fz="xs" c="dimmed" mt="sm">Tất cả hồ sơ: {d.packages.map((p) => `${p} ${d.all[p] || 0}`).join(' · ')}</Text>
-        </Card>
-      </SimpleGrid>
-
-      <Card>
-        <Title order={4} mb="sm">Theo trạng thái <Text span fz="xs" c="dimmed">(mỗi hồ sơ một dòng)</Text></Title>
-        <SimpleGrid cols={{ base: 2, sm: 4, lg: 7 }}>
-          {d.status.map((s) => (
-            <UnstyledButton key={s.status} onClick={() => open(s.status, s)}>
-              <Text fz="xs" c="dimmed" fw={600}>{s.status}</Text>
-              <Text fz={22} fw={700}>{s.total.toLocaleString('vi')}</Text>
-              <Counts c={s.counts} pk={d.packages} />
-            </UnstyledButton>
-          ))}
-        </SimpleGrid>
-      </Card>
-
-      <Modal opened={!!show} onClose={() => setShow(null)} title={<Text fw={700}>{show?.title} · {show?.total}</Text>} size="lg">
-        {show && (show.people.length === 0 ? <Empty>Không có ai.</Empty> : (
-          <ScrollArea.Autosize mah="65vh">
-            <Stack gap={6}>{show.people.map((p) => <PersonLine key={p.id} e={p} />)}</Stack>
-            {show.total > show.people.length && <Text fz="xs" c="dimmed" mt="sm">Hiện {show.people.length} người đầu, xem đủ ở tab Học viên.</Text>}
-          </ScrollArea.Autosize>
-        ))}
-      </Modal>
-    </Stack>
+    <div className="tq">
+      <section className="card"><h3>Hôm nay {fmt(homNay)}</h3>
+        <table className="dot"><Dau /><tbody>
+          {nhom('Đăng ký mới', 'moi', d.today.new)}
+          {nhom('Gia hạn', 'gh', d.today.renew)}
+          {nhom('Bắt đầu học', 'bd', d.today.start)}
+          {nhom('Hết hạn hôm nay', 'hh', d.today.expire)}
+        </tbody></table>
+      </section>
+      <section className="card"><h3>Hết hạn trong 7 ngày tới<GoiY t="Chỉ tính học viên đang học. Bấm một dòng để xem tên." /></h3>
+        <table className="dot"><Dau /><tbody>
+          {d.week.map((x) => <Fragment key={x.day}>{nhom(`${thu(x.day)} ${fmtS(x.day)}`, 'd' + x.day, x)}</Fragment>)}
+          <Hang ten={<b>Cả 7 ngày</b>} so={ca7} />
+        </tbody></table>
+      </section>
+      <section className="card"><h3>Tháng {+m}/{y} (tới hôm nay)</h3>
+        <table className="dot"><Dau /><tbody>
+          <Hang ten="Đăng ký mới" so={dem(d.month.new)} />
+          <Hang ten="Gia hạn" so={dem(d.month.renew)} />
+        </tbody></table>
+      </section>
+      <section className="card"><h3>Theo trạng thái<GoiY t={'Đếm theo hồ sơ, giống sheet: học viên gia hạn có hồ sơ cũ ở dòng "Đã hết hạn".'} /></h3>
+        <table className="dot"><Dau /><tbody>
+          {TT_LIST.map((t) => {
+            const b = tt[t] || { counts: {}, total: 0, people: [] }
+            return t === 'Đã hết hạn' ? <Hang key={t} ten={t} so={dem(b.counts)} /> : <Fragment key={t}>{nhom(t, 'tt' + t, b)}</Fragment>
+          })}
+          <Hang ten={<b>Tất cả hồ sơ</b>} so={dem(d.all)} />
+        </tbody></table>
+      </section>
+    </div>
   )
 }

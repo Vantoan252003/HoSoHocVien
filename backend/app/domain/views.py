@@ -310,8 +310,8 @@ def overview(w: World, T: int) -> dict:
     def cnt(lst):
         return {g: sum(1 for h in lst if h.goi == g) for g in G}
 
-    def pack(lst):
-        return {"counts": cnt(lst), "total": len(lst), "people": [w.summary(h, T) for h in lst[:400]]}
+    def pack(lst, ten=True):  # bản gốc bấm dòng là hiện đủ tên, không cắt
+        return {"counts": cnt(lst), "total": len(lst), "people": [w.summary(h, T) for h in lst] if ten else []}
 
     E = list(w.E.values())
     new = [h for h in E if h.rd == T and not h.renewal]
@@ -331,7 +331,7 @@ def overview(w: World, T: int) -> dict:
         "today": {"new": pack(new), "renew": pack(ren), "start": pack(start), "expire": pack(exp)},
         "week": week,
         "month": {"new": cnt([h for h in month if not h.renewal]), "renew": cnt([h for h in month if h.renewal])},
-        "status": [{"status": s, **pack(by_status.get(s, []))} for s in STATUS_ORDER],
+        "status": [{"status": s, **pack(by_status.get(s, []), s != "Đã hết hạn")} for s in STATUS_ORDER],  # "Đã hết hạn" không mở danh sách
         "all": cnt(E), "packages": G,
     }
 

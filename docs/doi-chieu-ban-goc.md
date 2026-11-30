@@ -82,12 +82,15 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.3 Tổng quan
 
-| Bản gốc | Tính năng |
-|---|---|
-| Hôm nay (đăng ký mới, gia hạn, bắt đầu học, hết hạn) | ✅ |
-| Hết hạn trong 7 ngày tới | ✅ |
-| Tháng …/… (tới hôm nay) | ✅ |
-| Theo trạng thái, bấm để mở danh sách | ✅ |
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử: bốn bảng, chữ và cách đếm khớp; số chỉ lệch đúng mấy hồ sơ đã thêm / xoá khi thử).
+
+| Bản gốc | Tính năng | Ghi chú |
+|---|---|---|
+| Hôm nay: Đăng ký mới · Gia hạn · Bắt đầu học · Hết hạn hôm nay, chia theo gói | ✅ | |
+| Hết hạn trong 7 ngày tới (chỉ người đang học), dòng "Cả 7 ngày" | ✅ | |
+| Tháng này (tới hôm nay): Đăng ký mới · Gia hạn | ✅ | |
+| Theo trạng thái (đếm theo hồ sơ, như sheet), dòng "Tất cả hồ sơ" | ✅ | |
+| Bấm một dòng → hiện tên ngay dưới, bấm tên mở trang học viên | ✅ | Hiện đủ tên như bản gốc ("Đã hết hạn" không mở) |
 
 ### 2.4 Hồ sơ mới / Gia hạn
 
