@@ -1,96 +1,92 @@
-import { Badge, Card, Group, Pagination, ScrollArea, Select, SimpleGrid, Stack, Table, Text, TextInput, Title, UnstyledButton } from '@mantine/core'
+// Tab Học viên: chép theo renderHV + veBang của bản gốc (mỗi người một dòng, gộp mọi lần đăng ký).
+// Lọc, tìm, sắp xếp làm ở máy chủ (/api/students); giao diện chỉ vẽ.
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStudents } from '../api/hooks'
-import { CodeTag, Loading, PancakeLink, Stat, StatusBadge } from '../components/bits'
+import type { PersonRow } from '../api/types'
+import { Loading } from '../components/bits'
+import { Pill } from '../components/Pill'
 import { fmt } from '../lib/format'
 
-const PER = 50
+const MOI_LAN = 40
+const SAP_XEP = [['het', 'Sắp hết hạn trước'], ['moi', 'Đăng ký mới nhất'], ['ten', 'Tên A–Z']] as const
+const GOI = ['all', '20W', '12W', '8W']
+/** Ngày hết hạn quá bao lâu mà chưa thấy gì thì máy tính là không gia hạn (GH_KHONG_SAU bản gốc) */
+const GH_KHONG_SAU = 14
+
+type Loc = { loc: string; goi: string; khoa: string; q: string; sx: string; n: number }
+const MAC_DINH: Loc = { loc: 'all', goi: 'all', khoa: 'all', q: '', sx: 'het', n: MOI_LAN }
+// Giữ bộ lọc khi mở một học viên rồi quay lại, như bản gốc (S.hv)
+let nho: Loc = MAC_DINH
 
 export function StudentsPage() {
-  const [q, setQ] = useState('')
-  const [dq] = useDebouncedValue(q, 250)
-  const [status, setStatus] = useState('all')
-  const [goi, setGoi] = useState('all')
-  const [course, setCourse] = useState('all')
-  const [sort, setSort] = useState('het')
-  const [page, setPage] = useState(1)
+  const [o, datO] = useState<Loc>(nho)
+  const doi = (x: Partial<Loc>) => datO((cu) => (nho = { ...cu, ...x }))
+  const [q] = useDebouncedValue(o.q, 150)
+  const r = useStudents({ q, status: o.loc, goi: o.goi, course: o.khoa, sort: o.sx, offset: 0, limit: o.n })
   const nav = useNavigate()
-  const r = useStudents({ q: dq, status, goi, course, sort, offset: (page - 1) * PER, limit: PER })
   const d = r.data
-  const reset = <T,>(f: (v: T) => void) => (v: T) => { f(v); setPage(1) }
-
   if (!d) return <Loading />
+
+  const { yes: dg, no: kg, pct } = d.renewalRate
+  const coLoc = o.loc !== 'all' || o.goi !== 'all' || o.khoa !== 'all' || !!o.q
+  const mo = (p: PersonRow) => nav(`/hoc-vien/${p.studentId}`)
+
   return (
-    <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Title order={2}>Học viên</Title>
-          <Text c="dimmed">{d.total.toLocaleString('vi')} người · mỗi người một dòng, gộp mọi lần đăng ký</Text>
-        </div>
-      </Group>
-
-      <SimpleGrid cols={{ base: 2, sm: 4, lg: 8 }} spacing="sm">
+    <>
+      <div className="sum">
+        <button className={`chip ${o.loc === 'all' ? 'on' : ''}`} onClick={() => doi({ loc: 'all', n: MOI_LAN })}>Tất cả <b>{d.total}</b></button>
         {d.counts.map((c) => (
-          <Card key={c.status} padding="sm" style={{ cursor: 'pointer', outline: status === c.status ? '2px solid var(--mantine-color-reu-5)' : undefined }}
-            onClick={() => reset(setStatus)(status === c.status ? 'all' : c.status)}>
-            <Text fz="xs" c="dimmed" fw={600} truncate>{c.status}</Text>
-            <Text fz={22} fw={700}>{c.n.toLocaleString('vi')}</Text>
-          </Card>
+          <button key={c.status} className={`chip ${o.loc === c.status ? 'on' : ''}`} onClick={() => doi({ loc: c.status, n: MOI_LAN })}>
+            {c.status} <b>{c.n}</b>
+          </button>
         ))}
-        <Card padding="sm">
-          <Stat label="Tỉ lệ gia hạn" value={`${d.renewalRate.pct}%`} hint={`${d.renewalRate.yes.toLocaleString('vi')} có · ${d.renewalRate.no.toLocaleString('vi')} không`} />
-        </Card>
-      </SimpleGrid>
-
-      <Card padding="md">
-        <Group gap="sm" mb="md" wrap="wrap">
-          <TextInput leftSection={<IconSearch size={16} />} placeholder="Tìm mã khoá, tên, Gmail, SĐT…" value={q} onChange={(e) => { setQ(e.currentTarget.value); setPage(1) }} w={300} />
-          <Select w={180} value={status} onChange={(v) => reset(setStatus)(v || 'all')} allowDeselect={false}
-            data={[{ value: 'all', label: 'Mọi trạng thái' }, ...d.counts.map((c) => ({ value: c.status, label: `${c.status} (${c.n})` }))]} />
-          <Select w={120} value={goi} onChange={(v) => reset(setGoi)(v || 'all')} allowDeselect={false} data={[{ value: 'all', label: 'Mọi gói' }, '20W', '12W', '8W']} />
-          <Select w={180} value={course} onChange={(v) => reset(setCourse)(v || 'all')} allowDeselect={false} data={[{ value: 'all', label: 'Mọi khoá' }, ...d.courses]} />
-          <Select w={170} value={sort} onChange={(v) => setSort(v || 'het')} allowDeselect={false}
-            data={[{ value: 'het', label: 'Sắp hết hạn trước' }, { value: 'moi', label: 'Đăng ký mới nhất' }, { value: 'ten', label: 'Theo tên A–Z' }]} />
-          <Text fz="sm" c="dimmed" ml="auto">{d.matched.toLocaleString('vi')} kết quả</Text>
-        </Group>
-        <ScrollArea>
-          <Table highlightOnHover verticalSpacing="sm" miw={860} fz="sm" style={{ opacity: r.isFetching ? 0.6 : 1 }}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Học viên</Table.Th>
-                <Table.Th>Gói / khoá</Table.Th>
-                <Table.Th>Trạng thái</Table.Th>
-                <Table.Th>Hết hạn</Table.Th>
-                <Table.Th>Bảo lưu</Table.Th>
-                <Table.Th>Lần ĐK</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {d.rows.map((p) => (
-                <Table.Tr key={p.studentId} style={{ cursor: 'pointer' }} onClick={() => nav(`/hoc-vien/${p.studentId}`)}>
-                  <Table.Td>
-                    <UnstyledButton>
-                      <Group gap={6} wrap="nowrap"><Text fw={600} fz="sm">{p.fb}</Text><CodeTag code={p.code} /></Group>
-                      <Text fz="xs" c="dimmed">{p.gmail}</Text>
-                    </UnstyledButton>
-                  </Table.Td>
-                  <Table.Td><Badge variant="outline" color="gray" size="sm">{p.goi}</Badge> <Text span fz="xs" c="dimmed">{p.course || ''}</Text></Table.Td>
-                  <Table.Td><StatusBadge status={p.status} tone={p.tone} /></Table.Td>
-                  <Table.Td>{fmt(p.end)}{p.remaining != null && <Text fz="xs" c={p.remaining <= 7 ? 'red' : 'dimmed'}>còn {p.remaining} ngày</Text>}</Table.Td>
-                  <Table.Td>{p.goi === '20W' ? p.res : '—'}</Table.Td>
-                  <Table.Td>{p.regCount}</Table.Td>
-                  <Table.Td onClick={(e) => e.stopPropagation()}><PancakeLink conv={p.pancake?.conv} /></Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </ScrollArea>
-        {d.matched > PER && <Group justify="center" mt="md"><Pagination total={Math.ceil(d.matched / PER)} value={page} onChange={setPage} /></Group>}
-      </Card>
-    </Stack>
+      </div>
+      <div className="loc">
+        <input placeholder="Tìm tên, Gmail, SĐT, mã khoá hoặc chữ trong ghi chú" value={o.q} autoComplete="off" onChange={(e) => doi({ q: e.currentTarget.value, n: MOI_LAN })} />
+        <div className="seg sm">
+          {GOI.map((g) => (
+            <button key={g} className={o.goi === g ? 'on' : ''} onClick={() => doi({ goi: g, n: MOI_LAN })}>{g === 'all' ? 'Mọi gói' : g}</button>
+          ))}
+        </div>
+        <select aria-label="Khoá học" value={o.khoa} onChange={(e) => doi({ khoa: e.currentTarget.value, n: MOI_LAN })}>
+          <option value="all">Mọi khoá học</option>
+          {d.courses.map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+        <select aria-label="Sắp xếp" value={o.sx} onChange={(e) => doi({ sx: e.currentTarget.value })}>
+          {SAP_XEP.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+      </div>
+      <p className="meta" style={{ margin: '0 0 8px' }}
+        title={`Máy tự xác nhận: có hồ sơ mới hoặc thấy trên Pancake. Hết hạn quá ${GH_KHONG_SAU} ngày mà chưa thấy gì thì tính không gia hạn.`}>
+        Tỷ lệ gia hạn: <b>{pct}%</b> ({dg} gia hạn / {dg + kg} học viên đã hết hạn có kết quả)
+      </p>
+      <div className="list bang" style={{ opacity: r.isFetching ? 0.7 : 1 }}>
+        <div className="r hd"><div>Học viên</div><div className="c-goi">Gói</div><div>Trạng thái</div><div className="c-ed">Kết thúc</div><div className="c-con">Còn lại</div><div className="c-bl">Bảo lưu</div></div>
+        {d.rows.length ? d.rows.map((p) => (
+          <div key={p.studentId} className="r" role="button" tabIndex={0} onClick={() => mo(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mo(p) } }}>
+            <div><b>{p.fb}</b><div className="meta">{p.gmail}</div></div>
+            <div className="c-goi">{p.goi}{p.regCount > 1 && <div className="meta">{p.regCount} lần đăng ký</div>}</div>
+            <div><Pill tone={p.tone}>{p.status}</Pill></div>
+            <div className="c-ed">{fmt(p.end)}</div>
+            <div className="c-con">{p.remaining != null ? p.remaining + ' ngày' : '—'}</div>
+            <div className="c-bl">{p.res ?? '—'}</div>
+            <div className="c-mob meta">
+              {p.goi} · kết thúc {fmt(p.end)}{p.remaining != null ? ' · còn ' + p.remaining + ' ngày' : ''}{p.regCount > 1 ? ' · ' + p.regCount + ' lần đăng ký' : ''}
+            </div>
+          </div>
+        )) : (
+          <div className="trong-list">
+            Không có học viên nào khớp.{coLoc && <> <button className="lk" onClick={() => doi({ ...MAC_DINH, sx: o.sx })}>Bỏ lọc, xem tất cả</button></>}
+          </div>
+        )}
+      </div>
+      {d.matched > d.rows.length && (
+        <div style={{ textAlign: 'center', marginTop: 10 }}>
+          <button className="btn phu" onClick={() => doi({ n: o.n + MOI_LAN })}>Xem thêm ({d.matched - d.rows.length})</button>
+        </div>
+      )}
+    </>
   )
 }

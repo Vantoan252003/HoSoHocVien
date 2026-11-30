@@ -1,289 +1,403 @@
-import { ActionIcon, Alert, Anchor, Badge, Button, Card, Divider, Grid, Group, Menu, SegmentedControl, SimpleGrid, Stack, Table, Tabs, Text, Textarea, Timeline, Title, Tooltip } from '@mantine/core'
-import { IconArrowLeft, IconCalendarPlus, IconDots, IconEdit, IconMail, IconPencil, IconPlus, IconRefresh, IconTrash, IconClockPlus } from '@tabler/icons-react'
-import { useState } from 'react'
+// Trang một học viên: chép theo renderNguoi của bản gốc (demo/ho-so-hoc-vien-thu.html).
+// Bố cục, chữ, class giữ nguyên để dùng chung styles/goc.css. Số liệu tính ở máy chủ (/api/students/:id).
+import { notifications } from '@mantine/notifications'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStudent, useWrite } from '../api/hooks'
 import type { EnrollmentDetail, PersonDetail, ReservationView } from '../api/types'
-import { CodeTag, Empty, Loading, PancakeLink, Stat, StatusBadge } from '../components/bits'
-import { EditModal, ExtraModal, GmailModal, ReasonModal, ReservationModal } from '../features/StudentModals'
-import { fmt, fmtS, TONE_COLOR } from '../lib/format'
-import { XUNG } from '../lib/messages'
+import { Loading } from '../components/bits'
+import { Pill } from '../components/Pill'
+import { EditModal, ExtraModal, GmailModal, ReservationModal } from '../features/StudentModals'
+import { copyText, fmt, fmtS, pancakeUrl } from '../lib/format'
 import { useSession } from '../session'
+import { Ava } from '../shell/Ava'
 
-type Dialog =
-  | { t: 'edit' | 'gmail' | 'res' | 'extra' | 'delete'; h: EnrollmentDetail }
-  | { t: 'resEdit' | 'resDelete'; h: EnrollmentDetail; r: ReservationView }
+type HopThoai =
+  | { t: 'edit' | 'gmail' | 'extra'; h: EnrollmentDetail }
+  | { t: 'resEdit'; h: EnrollmentDetail; r: ReservationView }
   | { t: 'reqEdit'; h: EnrollmentDetail; req: { id: number; kind: string; days: number; reason: string } }
   | null
 
-function Header({ d }: { d: PersonDetail }) {
-  const s = d.student
-  const setSal = useWrite<string>((v) => ({ path: `/students/${s.id}/salutation`, body: { value: v } }), { ok: 'Đã lưu xưng hô.' })
+const bao = (message: string) => notifications.show({ message })
+const hienSDT = (x: string) => (x.length === 10 ? x.slice(0, 4) + ' ' + x.slice(4, 7) + ' ' + x.slice(7) : x)
+const ten1 = (ai: string) => String(ai).split(' · ')[0]
+
+const PK_ICON = (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+)
+const SACH = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 5.5C2 4.7 2.7 4 3.5 4H9a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H3.5A1.5 1.5 0 0 1 2 16.5z" />
+    <path d="M22 5.5c0-.8-.7-1.5-1.5-1.5H15a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h6.5a1.5 1.5 0 0 0 1.5-1.5z" />
+  </svg>
+)
+
+/** Tên người có ava nhỏ phía trước (avaAi bản gốc) */
+function AvaAi({ ai, px = 16 }: { ai: string; px?: number }) {
+  return <span className="ten-ava"><Ava ten={ten1(ai)} px={px} />{ai}</span>
+}
+
+/** Nút đi thẳng sang hội thoại Pancake (nutPKHoSo). Chỉ page lớn mới mở thẳng; còn lại mở Pancake và chép tên để tìm. */
+function NutPancake({ d }: { d: PersonDetail }) {
+  const p = d.student.pancake
+  if (p?.conv && p.page === 'LON') {
+    return <a className="pk-mo" href={pancakeUrl(p.conv)} target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">{PK_ICON}</a>
+  }
+  const ten = p?.name || d.student.fb || d.student.gmail
+  const mo = () => {
+    window.open('https://pancake.vn/hocvienlegato', 'pancake-cskh', 'noopener')
+    copyText(ten).then((ok) => bao(ok ? `Đã chép tên "${ten}". Dán vào ô tìm trên Pancake; nhiều kết quả thì chọn hội thoại có ghi chú ${d.cards.code}.` : 'Không chép được tên.'))
+  }
   return (
-    <Card>
-      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-        <Stack gap={4}>
-          <Group gap="sm"><Title order={2}>{s.fb}</Title><StatusBadge status={s.status} tone={s.tone} size="md" /></Group>
-          <Group gap="md" fz="sm" c="dimmed">
-            {s.fullName && <Text fz="sm">{s.fullName}</Text>}
-            <Text fz="sm" className="mono">{s.gmail || 'chưa có Gmail'}</Text>
-            {s.phones.length > 0 && <Text fz="sm">{s.phones.join(' · ')}</Text>}
-            <PancakeLink conv={s.pancake?.conv} label={s.pancake?.name ? `Pancake: ${s.pancake.name}` : 'Pancake'} />
-          </Group>
-          <Group gap="xs" mt={4}>
-            <Text fz="xs" c="dimmed">Xưng hô:</Text>
-            <SegmentedControl size="xs" value={s.salutation || ''} onChange={(v) => setSal.mutate(v)} data={XUNG.map((x) => ({ value: x, label: x }))} />
-            <Badge color={s.video === 'on' ? 'teal' : s.video === 'off' ? 'gray' : 'gray'} variant="dot">
-              Video: {s.video === 'on' ? 'đang có quyền' : s.video === 'off' ? 'đã gỡ quyền' : 'chưa cấp'}
-            </Badge>
-          </Group>
-        </Stack>
-        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xl">
-          <Stat label="Khoá hiện tại" value={<CodeTag code={d.cards.code} />} hint={`${d.cards.goi} · ${d.cards.course || 'chưa ghi khoá'}`} />
-          <Stat label="Hết hạn" value={<Text fz={20} fw={700}>{fmt(d.cards.end)}</Text>} hint={d.cards.remaining != null ? `còn ${d.cards.remaining} ngày` : d.cards.sd ? undefined : 'chưa kích hoạt'} />
-          <Stat label="Bắt đầu" value={<Text fz={20} fw={700}>{fmt(d.cards.sd)}</Text>} />
-          <Stat label="Số lần đăng ký" value={d.cards.regCount} hint={`lần đầu ${fmt(d.cards.firstReg)}`} />
-        </SimpleGrid>
-      </Group>
-    </Card>
+    <button className="pk-mo pk-thieu" onClick={mo}
+      title={`${p?.conv ? 'Mới thấy hội thoại ở page nhỏ' : 'Chưa nối được hội thoại'}, hồ sơ phải có hội thoại page lớn. Bấm: mở Pancake, chép tên để tìm`}>
+      {PK_ICON}
+    </button>
   )
 }
 
-function EnrollmentPanel({ h, open }: { h: EnrollmentDetail; open: (d: Dialog) => void }) {
-  const { role, isQl, meta } = useSession()
-  const nav = useNavigate()
-  const isGv = role === 'gv' || role === 'ql'
-  const withdraw = useWrite<number>((id) => ({ path: `/requests/${id}/withdraw` }), { ok: 'Đã thu hồi đề nghị.' })
-  const delExtra = useWrite<number>((id) => ({ path: `/extra-days/${id}/delete` }), { ok: 'Đã bỏ ngày cộng.' })
-  const info: [string, React.ReactNode][] = [
-    ['Loại', h.regLabel],
-    ['Gói', `${h.goi} · ${h.pkgDays} ngày`],
-    ['Khoá', h.course || '—'],
-    ['Lộ trình', h.studyPath || '—'],
-    ['Ngày đăng ký', fmt(h.rd)],
-    ['Bắt đầu học', h.sd ? fmt(h.sd) : 'Chưa kích hoạt'],
-    ['Hết hạn', <b key="e">{fmt(h.end)}</b>],
-    ['Gmail', <span key="g" className="mono">{h.gmail || '—'}</span>],
-    ['SĐT', h.phone || '—'],
-    ['Họ tên', h.fullName || '—'],
-    ['Gia hạn', h.renewal.result ? <Tooltip key="r" label={h.renewal.why} multiline w={300}><Badge color={h.renewal.result === 'Đã gia hạn' ? 'teal' : 'gray'}>{h.renewal.result}</Badge></Tooltip> : '—'],
-    ['Nguồn', h.createdVia === 'web' ? 'Tạo trên web' : 'Sheet cũ'],
-  ]
-  return (
-    <Stack gap="md" pt="md">
-      {h.deletion && <Alert color="red" variant="light" title="Đang chờ quản lý duyệt xoá">Đề nghị của {h.deletion.by} ngày {fmt(h.deletion.on)}: {h.deletion.reason}</Alert>}
-      <Group gap="xs">
-        <Button size="xs" variant="light" leftSection={<IconEdit size={14} />} onClick={() => open({ t: 'edit', h })}>Sửa hồ sơ</Button>
-        {isGv && <Button size="xs" variant="light" leftSection={<IconMail size={14} />} onClick={() => open({ t: 'gmail', h })}>Đổi Gmail</Button>}
-        {isGv && h.allowRes && <Button size="xs" variant="light" color="violet" leftSection={<IconCalendarPlus size={14} />} onClick={() => open({ t: 'res', h })}>Thêm bảo lưu</Button>}
-        <Button size="xs" variant="light" color="orange" leftSection={<IconClockPlus size={14} />} onClick={() => open({ t: 'extra', h })}>{isQl ? 'Cộng ngày' : 'Đề nghị cộng ngày'}</Button>
-        {h.current && <Button size="xs" variant="light" color="teal" leftSection={<IconRefresh size={14} />} onClick={() => nav(`/ho-so-moi?gia-han=${h.id}&hv=${h.studentId}`)}>Gia hạn</Button>}
-        {!h.deletion && (
-          <Menu position="bottom-end">
-            <Menu.Target><ActionIcon variant="subtle" color="gray"><IconDots size={16} /></ActionIcon></Menu.Target>
-            <Menu.Dropdown><Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={() => open({ t: 'delete', h })}>Đề nghị xoá hồ sơ</Menu.Item></Menu.Dropdown>
-          </Menu>
-        )}
-      </Group>
+const VIDEO = {
+  on: <Pill tone="ok">Đang có quyền xem video</Pill>,
+  off: <Pill tone="mute">Đã gỡ quyền xem video</Pill>,
+  none: <Pill tone="mute">Chưa có quyền xem video</Pill>,
+}
 
-      <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="sm" verticalSpacing="xs">
-        {info.map(([k, v]) => (
-          <div key={k}><Text fz="xs" c="dimmed">{k}</Text><Text fz="sm" component="div">{v}</Text></div>
+/** Thanh hạn mức (hanO bản gốc): 45/90 ngày, đổi màu khi gần đủ / đủ / vượt */
+function HanO({ dung, max, donVi }: { dung: number; max: number; donVi: string }) {
+  const m = dung > max ? 'lo' : dung >= max ? 'day' : dung >= max * 0.8 ? 'sap' : ''
+  const ghi = m === 'lo' ? `vượt ${dung - max} ${donVi}` : m === 'day' ? 'đã đủ hạn mức' : m === 'sap' ? `còn ${max - dung} ${donVi}` : ''
+  return (
+    <span className={`han-o ${m}`}>
+      <span><b>{dung}/{max}</b> {donVi}</span>
+      <span className="han-v" aria-hidden="true"><i style={{ width: Math.min(100, Math.round((dung / max) * 100)) + '%' }} /></span>
+      {ghi && <span className="han-ghi">{ghi}</span>}
+    </span>
+  )
+}
+
+/** Bảng "Ngày cộng thêm" (bangCong bản gốc) */
+function BangCong({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void }) {
+  const { role } = useSession()
+  const [hoiThuHoi, datHoi] = useState<number | null>(null)
+  const thuHoi = useWrite<number>((id) => ({ path: `/requests/${id}/withdraw` }), { ok: 'Đã thu hồi đề nghị.' })
+  const boThem = useWrite<number>((id) => ({ path: `/extra-days/${id}/delete` }), { ok: 'Đã bỏ ngày cộng.' })
+  const xin = h.requests.filter((x) => x.status === 'pending' || x.status === 'rejected')
+  const coCho = xin.some((x) => x.status === 'pending')
+  const dongXin = xin.map((x) => {
+    const toi = x.status === 'pending' && !!x.mine
+    return (
+      <div key={x.id} className={`cong-d cong-xin${toi ? ' cua-toi' : ''}`}>
+        <span>
+          <b>{x.kind}</b> <span className="meta">· {x.reason} · <AvaAi ai={ten1(x.by)} px={15} /> đề nghị {fmtS(x.on)}{x.edited ? `, sửa ${fmtS(x.edited)}` : ''}</span>{' '}
+          {x.status === 'rejected'
+            ? <><Pill tone="mute">Quản lý không duyệt</Pill>{x.rejectReason && <> <span className="meta">{x.rejectReason}</span></>}</>
+            : <Pill tone="warn">Chờ quản lý duyệt</Pill>}
+          {toi && (
+            <span className="cong-nut">
+              {hoiThuHoi === x.id ? (
+                <>
+                  <span className="cong-hoi">Thu hồi đề nghị này?</span>
+                  <button className="lk do" onClick={() => thuHoi.mutate(x.id, { onSuccess: () => datHoi(null) })}>Thu hồi</button>
+                  <button className="lk" onClick={() => datHoi(null)}>Không</button>
+                </>
+              ) : (
+                <>
+                  <button className="lk" onClick={() => mo({ t: 'reqEdit', h, req: x })}>Sửa</button>
+                  <button className="lk do" onClick={() => datHoi(x.id)}>Thu hồi</button>
+                </>
+              )}
+            </span>
+          )}
+        </span>
+        <span className="cong-n meta">+{x.days}</span>
+      </div>
+    )
+  })
+  if (!h.bonusRows.length) {
+    return <div className="cong"><div className="cong-h"><span>Ngày cộng thêm</span><span className="meta">không có · chỉ {h.pkgDays} ngày gói</span></div>{dongXin}</div>
+  }
+  const tong = h.bonusRows.reduce((t, x) => t + x.days, 0)
+  return (
+    <div className="cong">
+      <div className="cong-h"><span>Ngày cộng thêm</span><b>+{tong} ngày</b></div>
+      {h.bonusRows.map((x, i) => (
+        <div key={i} className="cong-d">
+          <span>
+            <b>{x.kind}</b>{x.note && <> <span className="meta">· {x.note}</span></>}
+            {x.web && <> <span className="meta">· cộng trên web</span>{role === 'ql' && x.id && !x.batch && <> <button className="lk" onClick={() => boThem.mutate(x.id!)}>Bỏ</button></>}</>}
+          </span>
+          <span className="cong-n">+{x.days}</span>
+        </div>
+      ))}
+      {dongXin}
+      <div className="cong-d cong-t">
+        <span className="meta">{h.pkgDays} ngày gói {h.goi} + {tong} ngày cộng thêm{coCho ? ' (chưa tính phần đang chờ duyệt)' : ''}</span>
+        <span className="cong-n">= {h.pkgDays + tong} ngày</span>
+      </div>
+    </div>
+  )
+}
+
+/** Xoá đợt bảo lưu nhập nhầm (formXoa bản gốc): ai cũng xoá được, bắt buộc ghi lý do, có ghi lại */
+function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong: () => void }) {
+  const [lydo, datLyDo] = useState('')
+  const xoa = useWrite<void, { endNew?: string }>(() => ({ path: `/reservations/${r.id}/delete`, body: { reason: lydo.trim() } }), { ok: 'Đã xoá đợt bảo lưu.' })
+  const giam = !r.pending && h.allowRes && h.end
+  const eMoi = giam ? new Date(Date.parse(h.end! + 'T00:00:00Z') - r.days * 864e5).toISOString().slice(0, 10) : h.end
+  return (
+    <div className="soan xoa">
+      <b>Xoá đợt {r.index}: {fmtS(r.s)}–{fmtS(r.e)} ({r.days} ngày)?</b>
+      <div className="meta" style={{ margin: '4px 0 8px' }}>
+        {r.pending ? 'Đợt này đang chờ quản lý duyệt, xoá là rút lại yêu cầu.'
+          : <>Tổng bảo lưu {h.resUsed} → {h.resUsed - r.days}/{h.resMax} ngày · kết thúc khoá {fmt(h.end)} → <b>{fmt(eMoi)}</b></>}
+      </div>
+      <div className="fld" style={{ marginBottom: 8 }}>
+        <label htmlFor="xb-l">Lý do xoá</label>
+        <input id="xb-l" autoFocus value={lydo} onChange={(e) => datLyDo(e.currentTarget.value)} placeholder="VD: tạo nhầm, học viên không nghỉ nữa" />
+      </div>
+      <div className="soan-n">
+        <button className="btn" style={{ background: 'var(--danger-fg)' }} disabled={!lydo.trim() || xoa.isPending} onClick={() => xoa.mutate(undefined, { onSuccess: dong })}>Xoá đợt này</button>
+        <button className="btn phu" onClick={dong}>Huỷ</button>
+        <span className="meta">Có ghi lại trong dòng thời gian.</span>
+      </div>
+    </div>
+  )
+}
+
+/** Bảng các đợt bảo lưu (bangDot bản gốc) */
+function BangDot({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void }) {
+  const [xoaId, datXoa] = useState<number | null>(null)
+  return (
+    <table className="dot">
+      <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>
+      <tbody>
+        {h.reservations.map((r) => r.id === xoaId ? (
+          <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => datXoa(null)} /></td></tr>
+        ) : (
+          <tr key={r.id}>
+            <td>{r.index}</td><td>{fmtS(r.s)}</td><td>{fmtS(r.e)}</td><td>{r.days}</td>
+            <td>
+              <Pill tone={r.tone}>{r.state}</Pill>{r.edited && <> <Pill tone="warn">đã sửa</Pill></>}{' '}
+              {!r.pending && <button className="lk" onClick={() => { datXoa(null); mo({ t: 'resEdit', h, r }) }}>Sửa</button>}{' '}
+              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => datXoa(r.id)}>Xoá</button>
+            </td>
+          </tr>
         ))}
-      </SimpleGrid>
-      {h.legacyBook && <Text fz="xs" c="dimmed">Sổ cũ: {h.legacyBook}</Text>}
-
-      <Grid>
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Text fw={600} fz="sm" mb={6}>Ngày được cộng <Text span c="dimmed" fz="xs">(tổng +{h.extraTotal})</Text></Text>
-          {h.bonusRows.length === 0 ? <Text fz="sm" c="dimmed">Không có.</Text> : (
-            <Table fz="sm" verticalSpacing={4}><Table.Tbody>
-              {h.bonusRows.map((b, i) => (
-                <Table.Tr key={i}>
-                  <Table.Td>{b.kind}</Table.Td>
-                  <Table.Td c="dimmed">{b.note}{b.batch ? ' · hàng loạt' : ''}{b.on ? ` · ${fmtS(b.on)}` : ''}</Table.Td>
-                  <Table.Td ta="right" fw={600}>+{b.days}</Table.Td>
-                  <Table.Td w={30}>{isQl && b.web && b.id && !b.batch && (
-                    <ActionIcon size="sm" variant="subtle" color="red" onClick={() => delExtra.mutate(b.id!)}><IconTrash size={13} /></ActionIcon>
-                  )}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody></Table>
-          )}
-          {h.requests.length > 0 && (
-            <Stack gap={6} mt="sm">
-              {h.requests.map((r) => (
-                <Alert key={r.id} color={r.status === 'rejected' ? 'red' : 'yellow'} variant="light" p="xs">
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text fz="sm">
-                      {r.status === 'rejected' ? 'Không duyệt' : 'Chờ duyệt'}: +{r.days} ngày {r.kind.toLowerCase()} ({r.reason}) · {r.by.split(' · ')[0]} {fmtS(r.on)}
-                      {r.rejectReason ? ` · lý do: ${r.rejectReason}` : ''}
-                    </Text>
-                    {r.mine && r.status === 'pending' && (
-                      <Group gap={4} wrap="nowrap">
-                        <Button size="compact-xs" variant="subtle" onClick={() => open({ t: 'reqEdit', h, req: r })}>Sửa</Button>
-                        <Button size="compact-xs" variant="subtle" color="red" onClick={() => withdraw.mutate(r.id)}>Thu hồi</Button>
-                      </Group>
-                    )}
-                  </Group>
-                </Alert>
-              ))}
-            </Stack>
-          )}
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Text fw={600} fz="sm" mb={6}>Bảo lưu {h.allowRes && <Text span c={h.resUsed > (meta?.resMax ?? 90) ? 'red' : 'dimmed'} fz="xs">(đã dùng {h.resUsed}/{h.resMax} ngày)</Text>}</Text>
-          {!h.allowRes ? <Text fz="sm" c="dimmed">Gói {h.goi} không có bảo lưu.</Text> : h.reservations.length === 0 ? <Text fz="sm" c="dimmed">Chưa bảo lưu lần nào.</Text> : (
-            <Table fz="sm" verticalSpacing={4}><Table.Tbody>
-              {h.reservations.map((r) => (
-                <Table.Tr key={r.id}>
-                  <Table.Td>Đợt {r.index}</Table.Td>
-                  <Table.Td>{fmtS(r.s)} → {fmtS(r.e)}</Table.Td>
-                  <Table.Td>{r.days} ngày</Table.Td>
-                  <Table.Td><Badge size="xs" color={TONE_COLOR[r.tone]}>{r.state}</Badge>{r.edited && <Text span fz="xs" c="dimmed"> · đã sửa</Text>}</Table.Td>
-                  <Table.Td w={60}>
-                    <Group gap={2} wrap="nowrap">
-                      {!r.pending && <ActionIcon size="sm" variant="subtle" onClick={() => open({ t: 'resEdit', h, r })}><IconPencil size={13} /></ActionIcon>}
-                      <ActionIcon size="sm" variant="subtle" color="red" onClick={() => open({ t: 'resDelete', h, r })}><IconTrash size={13} /></ActionIcon>
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody></Table>
-          )}
-        </Grid.Col>
-      </Grid>
-    </Stack>
+      </tbody>
+    </table>
   )
 }
 
-function Notes({ d }: { d: PersonDetail }) {
-  const [txt, setTxt] = useState('')
-  const add = useWrite<void>(() => ({ path: `/enrollments/${d.currentId}/notes`, body: { body: txt } }), { ok: 'Đã thêm ghi chú.' })
+/** Một lần đăng ký trong cột "Các lần đăng ký" */
+function LanDangKy({ h, nay, mo }: { h: EnrollmentDetail; nay: boolean; mo: (x: HopThoai) => void }) {
+  const { role } = useSession()
   return (
-    <Card>
-      <Title order={4} mb="sm">Ghi chú</Title>
-      <Group align="flex-end" gap="xs" mb="md" wrap="nowrap">
-        <Textarea style={{ flex: 1 }} autosize minRows={1} placeholder="Thêm ghi chú (ai cũng xem được)…" value={txt} onChange={(e) => setTxt(e.currentTarget.value)} />
-        <Button leftSection={<IconPlus size={14} />} disabled={!txt.trim()} loading={add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => setTxt('') })}>Thêm</Button>
-      </Group>
-      {d.notes.length === 0 ? <Text fz="sm" c="dimmed">Chưa có ghi chú.</Text> : (
-        <Stack gap="xs">
-          {d.notes.map((n, i) => (
-            <div key={i}>
-              <Text fz="xs" c="dimmed">{n.author}{n.on ? ` · ${fmt(n.on)}` : ''} · {n.code}</Text>
-              <Text fz="sm" className="pre-wrap">{n.body}</Text>
-            </div>
-          ))}
-        </Stack>
+    <div className={`reg${nay ? ' nay' : ''}`}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <b><span className="ma-kh">{h.code}</span> · {h.goi}</b><Pill tone={h.tone}>{h.status}</Pill>
+      </div>
+      <div className="meta">
+        {h.regLabel} · {h.course || '—'}{h.studyPath ? ' · lộ trình ' + h.studyPath : ''} · đăng ký {fmt(h.rd)}
+        {h.legacyBook && <> · <span title={`Lấy từ sổ lưu trữ ${h.legacyBook}`}>sổ {h.legacyBook}</span></>}
+        {h.merged && <> · <span title="Khác Gmail, gộp vì ghi chú Pancake nhắc cả hai mã khoá">khác Gmail</span></>}
+      </div>
+      <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : 'Chưa kích hoạt'}</div>
+      {h.sd && <BangCong h={h} mo={mo} />}
+      {h.deletion && (
+        <div className="meta" style={{ color: 'var(--danger-fg)', marginTop: 6 }}>
+          Đề nghị xoá hồ sơ · <AvaAi ai={ten1(h.deletion.by)} px={15} /> · {fmtS(h.deletion.on)} · Lý do: {h.deletion.reason} · Chờ quản lý duyệt
+        </div>
       )}
-      {d.gmailChanges.length > 0 && (
+      <div className="soan-n" style={{ marginTop: 6 }}>
+        {!h.sd
+          ? <button className="btn phu" onClick={() => mo({ t: 'edit', h })}>Điền ngày bắt đầu học</button>
+          : <button className="lk" onClick={() => mo({ t: 'extra', h })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
+        <button className="lk" onClick={() => mo({ t: 'edit', h })}>Sửa hồ sơ</button>
+      </div>
+      {h.allowRes && h.reservations.length > 0 && (
         <>
-          <Divider my="md" label="Lịch sử đổi Gmail" labelPosition="left" />
-          {d.gmailChanges.map((g, i) => (
-            <Text key={i} fz="sm"><span className="mono">{g.old || '—'}</span> → <span className="mono">{g.new}</span> <Text span c="dimmed" fz="xs">· {g.reason} · {g.by.split(' · ')[0]} {fmt(g.on)}</Text></Text>
-          ))}
+          <div className="han" aria-label="Bảo lưu đã dùng">
+            <span>Bảo lưu</span><HanO dung={h.resUsed} max={h.resMax} donVi="ngày" />
+            <span className="han-o"><span><b>{h.reservations.length}</b> đợt</span></span>
+          </div>
+          <BangDot h={h} mo={mo} />
         </>
       )}
-    </Card>
+      {h.renewal.result && <div className="meta">Kết quả: <b>{h.renewal.result}</b>{h.renewal.why ? ' · ' + h.renewal.why : ''}</div>}
+    </div>
   )
 }
 
-function Progress({ d }: { d: PersonDetail }) {
-  if (!d.progress.length) return null
+/** Một dòng thời gian. Dòng do người làm trên web có ava người đó phía trước. */
+function MocThoiGian({ x }: { x: PersonDetail['timeline'][number] }) {
+  if (x.range) {
+    const [dau, ...sau] = x.text.split(' · ')
+    return (
+      <li className={`ky${x.future ? ' toi' : ''}`}>
+        <span className="d2 ky-d"><span>{fmt(x.day)}</span><i /><span>{fmt(x.day2)}</span></span>
+        <span>
+          <b className="ky-t">{dau}</b>{sau.length ? ' · ' + sau.join(' · ') : ''} {x.code && <span className="meta">{x.code}</span>}
+          {x.pending ? ' · chờ quản lý duyệt' : ''}
+          {x.future ? ' · sắp tới' : x.ongoing ? <> · <b className="ky-t">đang bảo lưu</b></> : ''}
+        </span>
+      </li>
+    )
+  }
+  let noi: ReactNode = x.text
+  if (x.actor && x.text.startsWith(x.actor + ' ')) noi = <><AvaAi ai={x.actor} /> {x.text.slice(x.actor.length + 1)}</>
+  return <li className={x.future ? 'toi' : ''}><span className="d2">{fmt(x.day)}</span><span>{noi}{x.future ? ' · sắp tới' : ''}</span></li>
+}
+
+/** Hộp tiến độ của một mã khoá (hopTD + tienDo bản gốc) */
+function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: EnrollmentDetail }) {
+  const dangHoc = !!h?.sd
+  if (!p.curriculum && !dangHoc) return null
+  const bai = p.items.filter((e) => !e.lesson)
+  const ds = p.items.slice().sort((a, b) => b.from.localeCompare(a.from) || (a.lesson ? -1 : b.lesson ? 1 : 0))
   return (
-    <Card>
-      <Title order={4} mb="sm">Tiến độ bài học</Title>
-      <Stack gap="md">
-        {d.progress.map((p) => (
-          <div key={p.code}>
-            <Group gap="xs" mb={4}><CodeTag code={p.code} /><Text fz="xs" c="dimmed">{p.range} · {p.curriculum} · cập nhật {p.updated}</Text></Group>
-            {p.current && <Text fz="sm">Đang ở: <b>{p.current.name}</b> {p.current.loc && <Text span c="dimmed" fz="xs">({p.current.loc})</Text>}</Text>}
-            <Table fz="xs" mt={4} verticalSpacing={2}><Table.Tbody>
-              {p.items.map((it, i) => (
-                <Table.Tr key={i}><Table.Td w={110}>{it.from === it.to ? it.from : `${it.from} → ${it.to}`}</Table.Td><Table.Td>{it.name}</Table.Td><Table.Td c="dimmed">{it.n} lần</Table.Td></Table.Tr>
-              ))}
-            </Table.Tbody></Table>
-            {p.note && <Text fz="xs" c="dimmed" mt={4}>{p.note}</Text>}
-          </div>
-        ))}
-      </Stack>
-    </Card>
+    <div className={`gt-hop td-khoa${p.curriculum ? '' : ' trong'}`}>
+      <div className="gt-than">
+        <div className="td-ma"><span className="ma-kh">{p.code}</span><span className="meta">{dangHoc ? p.range : 'chưa kích hoạt'}</span></div>
+        {!p.curriculum ? (
+          <div className="td-dau"><span className="meta">{p.note}</span></div>
+        ) : (
+          <>
+            <div className="td-dau"><b className="gt-ten">{p.curriculum}</b></div>
+            {p.current && <div className="td-nay">Đang ở <b>{p.current.name}</b> <span className="meta">{p.current.loc}</span></div>}
+            {dangHoc && (!ds.length ? (
+              <div className="meta">{p.note || 'Chưa thấy bài nào trong tin GV của khoảng học này.'}</div>
+            ) : (
+              <details className="td">
+                <summary>Các bài đã qua · {bai.length} bài</summary>
+                <ol className="td-ds">
+                  {ds.map((e, i) => (
+                    <li key={i} className={e.lesson ? 'bh' : ''}>
+                      <span className="d2">{fmt(e.from)}</span>
+                      <span><b>{e.name}</b>{e.loc && <> <span className="meta">{e.loc}</span></>}{!e.lesson && e.n > 1 && <> <span className="meta">· nhắc {e.n} ngày, tới {fmtS(e.to)}</span></>}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="meta" style={{ margin: '6px 0 0' }}>Theo tin GV trên Pancake, ngày GV nhắc bài lần đầu. Cập nhật {p.updated}.</p>
+              </details>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
-function History({ d }: { d: PersonDetail }) {
-  const [all, setAll] = useState(false)
-  const items = all ? d.timeline : d.timeline.slice(0, 15)
+/** Cột Ghi chú (gc bản gốc): ghi chú trên web mới nhất trước, rồi ghi chú từ sheet cũ */
+function GhiChu({ d }: { d: PersonDetail }) {
+  const [txt, datTxt] = useState('')
+  const them = useWrite<void>(() => ({ path: `/enrollments/${d.currentId}/notes`, body: { body: txt.trim() } }), { ok: 'Đã thêm ghi chú.' })
+  const gui = () => { if (!txt.trim()) { bao('Gõ ghi chú trước đã.'); return } them.mutate(undefined, { onSuccess: () => datTxt('') }) }
   return (
-    <Card>
-      <Title order={4} mb="md">Dòng thời gian</Title>
-      <Timeline bulletSize={12} lineWidth={2} active={d.timeline.findIndex((x) => !x.future)}>
-        {items.map((x, i) => (
-          <Timeline.Item key={i} color={x.ongoing ? 'violet' : x.future ? 'gray' : 'reu'} title={<Text fz="sm" fw={500} c={x.future ? 'dimmed' : undefined}>{x.text}</Text>}>
-            <Text fz="xs" c="dimmed">{fmt(x.day)}{x.day2 ? ` → ${fmt(x.day2)}` : ''}{x.ongoing ? ' · đang diễn ra' : x.future ? ' · sắp tới' : ''}{x.pending ? ' · chờ duyệt' : ''}</Text>
-          </Timeline.Item>
-        ))}
-      </Timeline>
-      {d.timeline.length > 15 && <Anchor fz="sm" mt="sm" component="button" onClick={() => setAll(!all)}>{all ? 'Thu gọn' : `Xem cả ${d.timeline.length} mốc`}</Anchor>}
-    </Card>
+    <section className="card c-gc">
+      <h3>Ghi chú{d.notes.length > 0 && <> <span className="meta">· {d.notes.length}</span></>}</h3>
+      {d.notes.length > 0 && (
+        <ul className="gc">
+          {d.notes.map((n, i) => (
+            <li key={i}><span className="meta">{n.on ? `${fmt(n.on)} · ` : ''}{n.author} · {n.code}</span>{n.body}</li>
+          ))}
+        </ul>
+      )}
+      <div className="gc-o">
+        <textarea id="gc-moi" rows={1} aria-label="Thêm ghi chú" placeholder="Thêm ghi chú…" value={txt} onChange={(e) => datTxt(e.currentTarget.value)} />
+        <button className="btn phu" disabled={them.isPending} onClick={gui}>Thêm</button>
+      </div>
+      <p className="meta gc-cap">Gắn vào {d.cards.code}, có tên người ghi và ngày, không xoá được.</p>
+    </section>
   )
 }
 
 export function StudentPage() {
   const sid = Number(useParams().sid)
   const q = useStudent(sid)
-  const [dlg, setDlg] = useState<Dialog>(null)
-  const [tab, setTab] = useState<string | null>(null)
+  const { role, meta } = useSession()
   const nav = useNavigate()
-  const delRes = useWrite<{ id: number; reason: string }>((v) => ({ path: `/reservations/${v.id}/delete`, body: { reason: v.reason } }), { ok: 'Đã xoá đợt bảo lưu.' })
-  const askDel = useWrite<{ id: number; reason: string }>((v) => ({ path: `/enrollments/${v.id}/deletion-request`, body: { reason: v.reason } }), { ok: 'Đã gửi đề nghị xoá, chờ quản lý duyệt.' })
+  const [hop, mo] = useState<HopThoai>(null)
 
-  if (q.isError) return <Card><Empty>Không thấy học viên này (có thể đã bị xoá hoặc gộp). <Anchor component={Link} to="/hoc-vien">Về danh sách</Anchor></Empty></Card>
+  if (q.isError) return <div className="trong">Không thấy học viên này (có thể đã bị xoá hoặc gộp). <Link className="lk" to="/hoc-vien">Về danh sách</Link></div>
   if (!q.data) return <Loading />
   const d = q.data
-  const close = () => setDlg(null)
-  const active = tab && d.enrollments.some((e) => String(e.id) === tab) ? tab : String(d.currentId)
+  const s = d.student
+  const c = d.enrollments.find((e) => e.id === d.currentId) || d.enrollments[0]
+  const k = d.cards
+  const homNay = meta?.today || ''
+  const gv = role === 'gv'
+  const dong = () => mo(null)
+  const nguon = [s.phoneFromSales && 'có số từ sheet Sales', s.phoneFromPancake && 'có số Pancake tự nhận ra trong tin nhắn'].filter(Boolean).join('; ')
+  const chepSo = () => copyText(s.phones[0]).then((ok) => bao(ok ? 'Đã chép số điện thoại.' : 'Không chép được.'))
+  const toiGhiChu = () => {
+    const el = document.getElementById('gc-moi')
+    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }) }
+  }
 
   return (
-    <Stack gap="md">
-      <Group><Button variant="subtle" color="gray" size="xs" leftSection={<IconArrowLeft size={14} />} onClick={() => nav(-1)}>Quay lại</Button></Group>
-      <Header d={d} />
-      <Card>
-        <Tabs value={active} onChange={setTab} variant="pills" radius="md">
-          <Tabs.List>
-            {d.enrollments.map((e) => (
-              <Tabs.Tab key={e.id} value={String(e.id)}>
-                <Group gap={6} wrap="nowrap"><span className="mono">{e.code}</span><Badge size="xs" color={TONE_COLOR[e.tone]}>{e.status}</Badge>{e.current && <Badge size="xs" variant="outline">hiện tại</Badge>}</Group>
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          {d.enrollments.map((e) => <Tabs.Panel key={e.id} value={String(e.id)}><EnrollmentPanel h={e} open={setDlg} /></Tabs.Panel>)}
-        </Tabs>
-      </Card>
-      <Grid>
-        <Grid.Col span={{ base: 12, md: 7 }}><Stack gap="md"><Notes d={d} /><Progress d={d} /></Stack></Grid.Col>
-        <Grid.Col span={{ base: 12, md: 5 }}><History d={d} /></Grid.Col>
-      </Grid>
+    <>
+      <button className="lk" style={{ fontSize: 14, marginBottom: 10 }} onClick={() => nav(-1)}>‹ Quay lại</button>
+      <div className="card ph">
+        <div className="mhead" style={{ margin: 0 }}>
+          <div>
+            <h2>{s.fb}<NutPancake d={d} /> <Pill tone={s.tone}>{s.status}</Pill></h2>
+            <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail}{s.salutation ? ' · xưng hô: ' + s.salutation : ''} {VIDEO[s.video]}</div>
+            {s.phones.length ? (
+              <div className="sdt">
+                📞 {s.phones.map((x, i) => <span key={x}>{i > 0 && ' · '}<b>{hienSDT(x)}</b></span>)}{' '}
+                <button className="lk" onClick={chepSo}>Chép số</button>{nguon && <> <span className="meta">({nguon})</span></>}
+              </div>
+            ) : <div className="meta">Chưa có số điện thoại</div>}
+          </div>
+        </div>
+        <div className="nut-hv">
+          {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ t: 'gmail', h: c })}>Đổi Gmail</button>}
+          {gv && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
+          <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
+          {role === 'ql' && c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ t: 'extra', h: c })}>+ Cộng ngày</button>}
+          <button className="btn phu" onClick={() => mo({ t: 'edit', h: c })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
+          <button className="btn phu" onClick={toiGhiChu}>Ghi chú</button>
+        </div>
+      </div>
 
-      {dlg && (dlg.t === 'edit') && <EditModal h={dlg.h} opened onClose={close} />}
-      {dlg && dlg.t === 'gmail' && <GmailModal h={dlg.h} opened onClose={close} />}
-      {dlg && dlg.t === 'res' && <ReservationModal h={dlg.h} opened onClose={close} />}
-      {dlg && dlg.t === 'resEdit' && <ReservationModal h={dlg.h} res={dlg.r} opened onClose={close} />}
-      {dlg && dlg.t === 'extra' && <ExtraModal h={dlg.h} opened onClose={close} />}
-      {dlg && dlg.t === 'reqEdit' && <ExtraModal h={dlg.h} request={dlg.req} opened onClose={close} />}
-      {dlg && dlg.t === 'resDelete' && (
-        <ReasonModal opened onClose={close} title={`Xoá bảo lưu đợt ${dlg.r.index} (${fmtS(dlg.r.s)} → ${fmtS(dlg.r.e)})`} confirm="Xoá đợt này" loading={delRes.isPending}
-          onConfirm={(reason) => delRes.mutate({ id: dlg.r.id, reason }, { onSuccess: close })}>
-          <Text fz="sm">Hạn học sẽ lùi lại {dlg.r.days} ngày. Việc xoá được ghi vào lịch sử.</Text>
-        </ReasonModal>
-      )}
-      {dlg && dlg.t === 'delete' && (
-        <ReasonModal opened onClose={close} title={`Đề nghị xoá hồ sơ ${dlg.h.code}`} confirm="Gửi đề nghị" loading={askDel.isPending}
-          onConfirm={(reason) => askDel.mutate({ id: dlg.h.id, reason }, { onSuccess: close })}>
-          <Text fz="sm">Quản lý duyệt rồi hồ sơ mới bị xoá. Mã khoá sẽ được nhả ra để dùng lại.</Text>
-        </ReasonModal>
-      )}
-    </Stack>
+      <div className="tk">
+        <div className="card"><span className="meta">Gói hiện tại</span><b>{k.goi} · {k.course || '—'}</b><span><span className="ma-kh lon">{k.code}</span></span></div>
+        <div className="card">
+          <span className="meta">Kết thúc</span><b>{fmt(k.end)}</b>
+          <span className="meta">{k.remaining != null ? 'còn ' + k.remaining + ' ngày' : !k.sd ? 'chưa kích hoạt' : k.sd > homNay ? 'bắt đầu ' + fmt(k.sd) : 'đã qua'}</span>
+        </div>
+        <div className="card"><span className="meta">Đã đăng ký</span><b>{k.regCount} lần</b><span className="meta">từ {fmt(k.firstReg)}</span></div>
+      </div>
+
+      <div className="grid2">
+        <div className="cot">
+          <section className="card c-dk">
+            <h3>Các lần đăng ký</h3>
+            {d.enrollments.map((h) => <LanDangKy key={h.id} h={h} nay={h.id === c.id} mo={mo} />)}
+          </section>
+          <section className="card c-tl">
+            <h3>Dòng thời gian</h3>
+            <ul className="tl">{d.timeline.map((x, i) => <MocThoiGian key={i} x={x} />)}</ul>
+          </section>
+        </div>
+        <div className="cot">
+          <section className="card c-td">
+            <h3 className="h-td"><span className="gt-icon">{SACH}</span>Tiến độ học</h3>
+            {d.progress.length ? d.progress.map((p) => <HopTienDo key={p.code} p={p} h={d.enrollments.find((e) => e.code === p.code)} />)
+              : <p className="meta">Chưa có dữ liệu tiến độ.</p>}
+          </section>
+          <GhiChu d={d} />
+        </div>
+      </div>
+
+      {/* Các form sửa: tạm vẫn là hộp nổi, sẽ chuyển thành form nằm ngay trong trang như bản gốc */}
+      {hop?.t === 'edit' && <EditModal h={hop.h} opened onClose={dong} />}
+      {hop?.t === 'gmail' && <GmailModal h={hop.h} opened onClose={dong} />}
+      {hop?.t === 'extra' && <ExtraModal h={hop.h} opened onClose={dong} />}
+      {hop?.t === 'resEdit' && <ReservationModal h={hop.h} res={hop.r} opened onClose={dong} />}
+      {hop?.t === 'reqEdit' && <ExtraModal h={hop.h} request={hop.req} opened onClose={dong} />}
+    </>
   )
 }

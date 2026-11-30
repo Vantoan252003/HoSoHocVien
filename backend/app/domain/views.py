@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import models as M
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
-from .rules import PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start
+from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start
 
 
 def res_state(r, T: int) -> tuple[str, str]:
@@ -243,7 +243,8 @@ def people_list(w: World, T: int, f: dict) -> dict:
             "res": f"{c.tla()}/{RES_MAX}" if c.pkg["res"] and c.sd is not None else None, "regCount": len(p["ds"]), "code": c.code,
             "pancake": w.pk_info(c),
         })
-    courses = sorted({h.course for h in w.E.values() if h.course})
+    used = {h.course for h in w.E.values() if h.course and h.course != "—"}
+    courses = [c for c in COURSES if c in used] + sorted(used - set(COURSES))  # như bản gốc: khoá chuẩn trước
     return {"total": len(allp), "matched": len(ds), "rows": rows, "counts": [{"status": s, "n": counts.get(s, 0)} for s in STATUS_ORDER if counts.get(s)],
             "renewalRate": {"yes": yes, "no": no, "pct": round(yes * 100 / (yes + no)) if yes + no else 0}, "courses": courses}
 

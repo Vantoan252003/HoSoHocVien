@@ -6,7 +6,7 @@ Cập nhật: 30/11/2026. Thầy đã chốt **hướng B**: giao diện làm b�
 
 | Bản gốc | File nguồn (trên máy thầy) |
 |---|---|
-| Hồ sơ học viên | `VIBECODE TEAM SB/demo/ho-so-hoc-vien-thu.html` (số liệu giả) |
+| Hồ sơ học viên | `VIBECODE TEAM SB/demo/ho-so-hoc-vien-thu.html` (số liệu giả). Đây là bản mới nhất, luôn đối chiếu với file này |
 | Đăng ký ca | `VIBECODE TEAM SB/demo/dang-ky-ca-mo-phong.html` (số liệu giả) |
 | Tiện ích Trợ lý (Pancake) | `VIBECODE TEAM SB/copilot/extension/` |
 | Máy chủ Trợ lý (cổng 8787) | `VIBECODE TEAM SB/copilot/server/` |
@@ -106,29 +106,39 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.6 Học viên (danh sách)
 
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so ảnh cạnh bản thử cùng số liệu giả: khớp từng con số).
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Hàng lọc theo trạng thái, có số đếm (Tất cả, Đang học, Sắp hết hạn…) | 🟡 | Bản mới dùng ô chọn, bản gốc dùng hàng nút |
-| Tìm · lọc gói (Mọi gói/20W/12W/8W) · lọc khoá · sắp xếp | ✅ | |
-| Tỉ lệ gia hạn | ✅ | |
-| Bảng: học viên, gói, trạng thái, kết thúc, còn lại, bảo lưu | ✅ | |
-| Xem thêm (40 dòng một lần) | 🟡 | Bản mới chia trang |
+| Hàng nút lọc theo trạng thái, có số đếm (Tất cả, Đang học, Sắp hết hạn…) | ✅ | |
+| Tìm · lọc gói (Mọi gói/20W/12W/8W) · lọc khoá · sắp xếp | ✅ | Khoá chuẩn đứng trước như bản gốc |
+| Tỉ lệ gia hạn (rê chuột xem cách tính) | ✅ | |
+| Bảng: học viên, gói, trạng thái, kết thúc, còn lại, bảo lưu; trên điện thoại gộp thành một dòng | ✅ | |
+| Xem thêm (40 dòng một lần) · Bỏ lọc, xem tất cả | ✅ | |
+| Giữ bộ lọc khi mở học viên rồi quay lại | ✅ | |
 
 ### 2.7 Trang một học viên
 
+**Bố cục: đã làm lại y bản gốc** (đầu trang + hàng nút, 3 thẻ số, Các lần đăng ký, Dòng thời gian, Tiến độ học, Ghi chú).
+Còn lại: **các form sửa vẫn là hộp nổi** (Sửa hồ sơ, Cộng ngày, Đổi Gmail, Sửa đợt bảo lưu). Bản gốc mở form ngay trong trang, kèm ô ngày có nút nhanh (Hôm nay, Ngày mai, Thứ Hai tới) và ô số ngày (7, 10, 14…). Làm ô ngày một lần rồi dùng chung cho Hồ sơ mới và Bảo lưu.
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Đầu trang: tên, xưng hô, SĐT (Chép số), Quay lại | ✅ | |
-| Các lần đăng ký | ✅ | |
-| Dòng thời gian | ✅ | |
+| Đầu trang: tên, nút Pancake, trạng thái, Gmail, xưng hô, quyền xem video, SĐT (Chép số), Quay lại | ✅ | |
+| Hàng nút: Đổi Gmail · Bảo lưu (GV) · Gia hạn · + Cộng ngày (QL) · Sửa hồ sơ / Điền ngày bắt đầu · Ghi chú | ✅ | Nút Bảo lưu đưa sang tab Bảo lưu, chọn sẵn học viên khi làm lại tab đó |
+| 3 thẻ: Gói hiện tại · Kết thúc · Đã đăng ký | ✅ | |
+| Các lần đăng ký, bảng Ngày cộng thêm, đề nghị chờ duyệt (Sửa / Thu hồi) | ✅ | |
+| Dòng thời gian (đợt bảo lưu vẽ thành khoảng) | ✅ | |
 | Tiến độ học | ✅ | |
-| Ghi chú (của sheet cũ, Pancake) + Thêm | ✅ | |
-| Sửa hồ sơ · Điền ngày bắt đầu học | ✅ | |
-| Đổi Gmail | ✅ | |
+| Ghi chú + Thêm | ✅ | |
+| Bảng đợt bảo lưu, thanh hạn mức 45/90, Xoá đợt (form trong bảng) | ✅ | |
+| Sửa hồ sơ · Điền ngày bắt đầu học (form trong trang) | 🟡 | Đang là hộp nổi |
+| Sửa đợt bảo lưu (form trong bảng) | 🟡 | Đang là hộp nổi |
+| + Cộng ngày học (QL cộng thẳng, vai khác gửi đề nghị), form trong trang | 🟡 | Đang là hộp nổi |
+| Đổi Gmail (form trong trang, lịch sử các lần đổi) | 🟡 | Đang là hộp nổi |
 | Đổi Gmail **chạy thật trên Drive** (Đọc Drive trước, Chạy thật) | ❌ | Cần tiện ích và máy chủ Trợ lý |
-| Xoá hồ sơ thành đề nghị xoá | ✅ | |
-| + Cộng ngày học (Quản lý cộng thẳng, vai khác gửi đề nghị) | ✅ | |
-| Bảo lưu: thêm đợt, sửa, xoá đợt | ✅ | |
+| Xoá hồ sơ thành đề nghị xoá (nằm trong form Sửa hồ sơ) | 🟡 | Làm cùng form Sửa hồ sơ |
+| Phiếu đánh giá trong hộp Tiến độ | ❌ | |
 | Thẻ học viên gửi sang Pancake | ❌ | Cần tiện ích |
 
 ### 2.8 Chờ duyệt (Quản lý)
