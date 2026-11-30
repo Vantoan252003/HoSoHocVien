@@ -1,0 +1,115 @@
+"""Các API chỉ đọc."""
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import models as M
+from ..config import get_settings
+from ..db import get_db
+from ..deps import Me, current_user, real_today, require_ql, today, world
+from ..domain import checks, tro_ly, views
+from ..domain.engine import World
+from ..domain.rules import COURSES, EXTRA_KINDS, PACKAGES, RES_MAX, STUDY_PATHS, iso
+
+router = APIRouter(prefix="/api", tags=["Xem"])
+PHIM = json.loads((Path(__file__).resolve().parent.parent / "domain" / "phim_tat.json").read_text(encoding="utf-8"))
+
+
+@router.get("/meta")
+def meta(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return {
+        "user": {"id": me.id, "name": me.name, "role": me.role},
+        "today": iso(T), "realToday": iso(real_today()), "allowDateTravel": get_settings().allow_date_travel,
+        "packages": [{"code": k, **v} for k, v in PACKAGES.items()], "courses": COURSES, "studyPaths": STUDY_PATHS,
+        "extraKinds": EXTRA_KINDS, "resMax": RES_MAX, "templates": PHIM,
+        "troLy": tro_ly.status(),
+        "snapshot": {"sheetDay": iso(w.TS), "source": (w.snap.get("main") or {}).get("nguon"), "loadedAt": (w.snap.get("main") or {}).get("nap_luc")},
+    }
+
+
+@router.get("/tabs")
+def tabs(db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return views.tab_counts(w, T, me.role, db)
+
+
+@router.get("/tasks")
+def tasks(db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    holds = {k for (k,) in db.execute(select(M.VideoHold.task_key))}
+    return views.task_board(w, T, holds)
+
+
+@router.get("/search")
+def search(q: str = Query(""), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return [{**w.summary(h, T), "gmail": h.gmail} for h in w.search(q)]
+
+
+@router.get("/students")
+def students(
+    q: str = "", status: str = "all", goi: str = "all", course: str = "all", sort: str = "het", offset: int = 0, limit: int = Query(40, le=500),
+    me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today),
+):
+    return views.people_list(w, T, {"q": q, "status": status, "goi": goi, "course": course, "sort": sort, "offset": offset, "limit": limit})
+
+
+@router.get("/students/{sid}")
+def student(sid: int, db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    d = views.person_detail(db, w, sid, T, me.label)
+    if not d:
+        raise HTTPException(404, "Không thấy học viên")
+    return d
+
+
+@router.get("/enrollments/by-code/{code}")
+def by_code(code: str, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    h = w.by_code.get(code) or next((x for x in w.E.values() if x.base == code), None)
+    if not h:
+        raise HTTPException(404, f"Không thấy hồ sơ {code}")
+    return w.summary(h, T)
+
+
+@router.get("/enrollments/recent")
+def recent(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return views.recent(w, T)
+
+
+@router.get("/overview")
+def overview(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return views.overview(w, T)
+
+
+@router.get("/suggestions")
+def suggestions(db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    return views.suggestions(db, w, T)
+
+
+@router.get("/approvals")
+def approvals(db: Session = Depends(get_db), me: Me = Depends(require_ql), w: World = Depends(world), T: int = Depends(today)):
+    return views.approvals(db, w, T)
+
+
+@router.get("/bulk-batches")
+def batches(db: Session = Depends(get_db), me: Me = Depends(require_ql)):
+    return [{"id": b.id, "kind": b.kind, "days": b.days, "reason": b.reason, "by": b.created_by, "on": b.created_on.isoformat(), "count": b.count}
+            for b in db.scalars(select(M.BulkBatch).where(M.BulkBatch.undone_at.is_(None)).order_by(M.BulkBatch.id.desc()))]
+
+
+@router.get("/staff")
+def staff(db: Session = Depends(get_db), me: Me = Depends(require_ql)):
+    return [{"id": p.id, "name": p.name, "role": p.role, "shiftRole": p.shift_role, "active": p.active}
+            for p in db.scalars(select(M.Staff).order_by(M.Staff.sort))]
+
+
+@router.get("/missing-codes")
+def missing_codes(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Khoá mà Trợ lý thấy hội thoại Pancake chưa có mã trong ghi chú (máy soát 30 phút/lần, chỉ đọc)."""
+    L = tro_ly.live()
+    rows = []
+    for code, x in L["tm"].items():
+        h = w.by_code.get(code) or next((e for e in w.E.values() if e.base == code), None)
+        if not h or x.get("tt") != "thieu":
+            continue
+        rows.append({**w.summary(h, T), "conv": x.get("conv"), "note": checks.pancake_note_line(h.base, h.course, h.reg_type, h.goi, h.sd, h.end()), "how": x.get("cach")})
+    return {"read": (L["meta"].get("tm") or {}).get("luc"), "count": (L["meta"].get("tm") or {}).get("dem"), "rows": rows}

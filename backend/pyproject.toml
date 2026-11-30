@@ -1,0 +1,19 @@
+[project]
+name = "ho-so-hoc-vien-backend"
+version = "0.1.0"
+description = "API Hồ sơ học viên (FastAPI + MySQL)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0",
+    "pymysql>=1.1",
+    "cryptography>=42",
+    "pydantic-settings>=2.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.uv]
+package = false

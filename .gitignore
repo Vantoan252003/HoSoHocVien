@@ -1,0 +1,23 @@
+# ── dữ liệu thật & bí mật: KHÔNG BAO GIỜ đưa lên git ──
+.env
+.env.*
+!.env.example
+backend/ma-dang-nhap.txt
+sao-luu/
+*.sql
+*.sql.gz
+*.html.bak
+Ho-so-hoc-vien-*.html
+*.json.bak
+
+# ── đồ tự sinh ──
+backend/.venv/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+*.log
+.DS_Store
+.vscode/
+.idea/

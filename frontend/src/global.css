@@ -1,0 +1,19 @@
+body {
+  background: light-dark(#eceee9, #151815);
+  -webkit-font-smoothing: antialiased;
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+}
+
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+@keyframes nhap-nhay {
+  50% { opacity: 0.25; }
+}
+.nhap-nhay {
+  animation: nhap-nhay 1.6s ease-in-out infinite;
+}
