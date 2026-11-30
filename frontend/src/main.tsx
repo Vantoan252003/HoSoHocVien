@@ -15,7 +15,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { SessionProvider } from './session'
-import { cssVariablesResolver, theme } from './theme'
+import { theme } from './theme'
 
 dayjs.locale('vi')
 
@@ -25,7 +25,7 @@ const qc = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="light">
+    <MantineProvider theme={theme} defaultColorScheme="auto">
       <DatesProvider settings={{ locale: 'vi', firstDayOfWeek: 1 }}>
         <QueryClientProvider client={qc}>
           <BrowserRouter>

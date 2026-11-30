@@ -1,9 +1,8 @@
-import { Alert, Button, Card, PinInput, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Card, Center, PinInput, Stack, Text, Title } from '@mantine/core'
 import { IconLock } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { useSession } from '../session'
-import classes from './LoginPage.module.css'
 
 export function LoginPage() {
   const { login } = useSession()
@@ -28,22 +27,22 @@ export function LoginPage() {
   useEffect(() => { if (code.length === 6) submit(code) }, [code]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={classes.page}>
-      <Card className={classes.card} shadow="xl" p={36} radius="xl">
-        <Stack align="center" gap="lg">
-          <div className={classes.mark}>
-            <IconLock size={26} />
+    <Center mih="100vh" bg="light-dark(#eceee9, #151815)" p="md">
+      <Card w={380} shadow="sm" p="xl">
+        <Stack align="center" gap="md">
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--mantine-color-reu-6)', display: 'grid', placeItems: 'center', color: '#fff' }}>
+            <IconLock size={24} />
           </div>
-          <Stack gap={4} align="center">
-            <Title order={2} fz={26}>Hồ sơ học viên</Title>
-            <Text c="dimmed" fz="sm">Nhập mã 6 số của bạn để vào</Text>
+          <Stack gap={2} align="center">
+            <Title order={3}>Hồ sơ học viên</Title>
+            <Text c="dimmed" fz="sm">Nhập mã 6 số của bạn</Text>
           </Stack>
-          <PinInput length={6} type="number" mask oneTimeCode autoFocus size="lg" gap={10} value={code} onChange={setCode} disabled={busy} error={!!err} classNames={{ input: classes.pin }} />
-          {err && <Alert color="red" w="100%" variant="light" radius="md">{err}</Alert>}
-          <Button className={classes.submit} fullWidth size="md" radius="md" loading={busy} disabled={code.length !== 6} onClick={() => submit()}>Vào</Button>
-          <Text fz="xs" c="dimmed" ta="center" maw={290}>Quên mã thì nhắn quản lý cấp lại. Nhập sai 5 lần liền sẽ bị khoá 15 phút.</Text>
+          <PinInput length={6} type="number" mask oneTimeCode autoFocus size="lg" value={code} onChange={setCode} disabled={busy} error={!!err} />
+          {err && <Alert color="red" w="100%" variant="light">{err}</Alert>}
+          <Button fullWidth size="md" loading={busy} disabled={code.length !== 6} onClick={() => submit()}>Vào</Button>
+          <Text fz="xs" c="dimmed" ta="center">Quên mã thì nhắn quản lý cấp lại. Nhập sai 5 lần liền sẽ bị khoá 15 phút.</Text>
         </Stack>
       </Card>
-    </div>
+    </Center>
   )
 }
