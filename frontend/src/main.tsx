@@ -17,6 +17,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { SessionProvider } from './session'
 import { cssVariablesResolver, theme } from './theme'
+import { TroLyProvider } from './tro-ly/TroLyProvider'
 
 dayjs.locale('vi')
 
@@ -30,12 +31,14 @@ createRoot(document.getElementById('root')!).render(
       <DatesProvider settings={{ locale: 'vi', firstDayOfWeek: 1 }}>
         <QueryClientProvider client={qc}>
           <BrowserRouter>
+            <TroLyProvider>
             <SessionProvider>
               <ModalsProvider labels={{ confirm: 'Đồng ý', cancel: 'Thôi' }}>
                 <Notifications position="bottom-center" limit={3} />
                 <App />
               </ModalsProvider>
             </SessionProvider>
+            </TroLyProvider>
           </BrowserRouter>
         </QueryClientProvider>
       </DatesProvider>

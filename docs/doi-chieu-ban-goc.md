@@ -173,7 +173,17 @@ Bản gốc nói chuyện với tiện ích bằng tin nhắn trong trang (`wind
 | `quyen-video` / `quyen-video-kq` | Cấp hoặc gỡ quyền xem video trên Drive | ❌ |
 | `phieu-luong` / `phieu-luong-kq` | Phiếu lương (Đăng ký ca) | ❌ |
 
-Cách làm: viết một khối riêng trong React (vd `src/tro-ly/`) giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa. Trong `extension/manifest.json` chỉ cần thêm địa chỉ của bản mới vào chỗ tiện ích được phép chạy.
+Cách làm: khối riêng `frontend/src/tro-ly/` giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa.
+
+Tiến độ (30/11):
+
+- ✅ Tiện ích 0.5.9 chạy `nhan-ho-so.js` trên cả `127.0.0.1:3000` (bản mới) lẫn `8765` (bản gốc). Đã sửa `manifest.json`.
+- ✅ Khối `src/tro-ly/`:
+  - `tin.ts`: danh sách tin nhắn.
+  - `kenh.ts`: các hàm gửi, nghe, hỏi kèm chờ kết quả.
+  - `TroLyProvider`: biết trang có tiện ích hay không, như `TRO_LY_CO` của bản gốc.
+- ⏳ Chiều tiện ích → web (chuyển từ Pancake sang, mở một học viên): `background.js` **vẫn mở bản gốc**. Chỉ đổi sang bản mới khi bản mới đã nhận được `tu-pancake` và `xem-hv`, nếu đổi sớm thì thông tin Sales chuyển sang sẽ bị mất.
+- ⏳ Từng nút dùng tiện ích làm cùng tab của nút đó ở bước 2: Nhắc trả bài, Drive thật, thẻ học viên, điền từ Pancake.
 
 ## 4. Đăng ký ca
 
@@ -214,5 +224,6 @@ Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh
 ## 6. Việc cần chốt
 
 - **Cả team vào bằng cách nào?** Bản mới hiện chỉ chạy trên máy này (`127.0.0.1`). Cần một máy chủ chung, hoặc mở trong mạng nội bộ. Tiện ích cũng phải trỏ tới địa chỉ đó.
+- **Đồng bộ sheet lúc 7 giờ sáng.** Hiện tiện ích tải sheet Google mỗi sáng rồi dựng lại bản gốc, nghĩa là sheet đang là nơi giữ dữ liệu chuẩn. Khi chuyển hẳn thì tắt đồng bộ này, nếu không sheet sẽ ghi đè những gì sửa trên web. Lúc đó dùng WebSocket để ai lưu thì màn hình của người khác cập nhật ngay.
 - **Mã đăng nhập chung.** Khi gộp Đăng ký ca thì cấp lại mã một lần cho cả hai.
 - **Bản gốc vẫn đang được sửa.** Thầy thêm gì vào bản gốc thì ghi lại để bổ sung vào bảng này, hoặc từ nay sửa thẳng trên bản mới.
