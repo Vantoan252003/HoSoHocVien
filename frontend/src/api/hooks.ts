@@ -17,7 +17,7 @@ export const useSearch = (q: string) =>
   useQuery({ queryKey: ['search', q], queryFn: () => api<(EnrollmentSummary & { gmail: string })[]>('/search?q=' + encodeURIComponent(q)), enabled: q.trim().length >= 2 })
 export const useRecent = () => useQuery({ queryKey: ['recent'], queryFn: () => api<Recent>('/enrollments/recent') })
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/overview') })
-export const useSuggestions = () => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions') })
+export const useSuggestions = () => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000 })
 export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api<Approvals>('/approvals') })
 export const useStaff = () => useQuery({ queryKey: ['staff'], queryFn: () => api<Staff[]>('/staff') })
 export const useBatches = () =>

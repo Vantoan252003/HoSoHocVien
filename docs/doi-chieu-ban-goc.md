@@ -109,12 +109,21 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.5 Bảo lưu (GV)
 
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử cùng số liệu giả và cùng tin mẫu: chữ khớp từng chữ ở danh sách đề xuất, form, phần tính ngày, tin báo học viên và câu báo sau khi chốt).
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Chọn học viên, xem thông tin | ✅ | |
-| Đợt bảo lưu mới: tính ngày, tin mẫu, Chốt bảo lưu | ✅ | |
-| Đề xuất từ Pancake: Bảo lưu · Bỏ qua · Hiện lại · xem thêm tin | ✅ | |
-| Phiếu đánh giá đính kèm đề xuất | ❌ | |
+| Ô "Tìm học viên cần bảo lưu", chọn rồi "Đổi học viên" | ✅ | Nút "Thử nhanh" chỉ có trong bản thử, bản thật không có |
+| Cột Thông tin: trạng thái, kết thúc khoá, thanh "Đã bảo lưu x/90", bảng các đợt (🔒 đã chốt) | ✅ | |
+| Đợt bảo lưu mới: Từ ngày (Hôm nay · Ngày mai · Thứ Hai tới), Số ngày ↔ Đến ngày tự tính | ✅ | |
+| Báo lỗi: trùng đợt, sau ngày hết hạn, ngày đã qua, vượt 90 ngày (ghi lý do, "Gửi quản lý duyệt") | ✅ | Máy chủ kiểm tra, câu y bản gốc |
+| Gói không bảo lưu / chưa kích hoạt / đã hẹn ngày / hết hạn → khung đỏ, không có form | ✅ | |
+| Tin báo học viên "Câu GV hay dùng", đổi xưng hô (nhớ cho lần sau), "Mở Pancake, chép tên" | ✅ | |
+| "Chốt & chép tin gửi học viên" | ✅ | |
+| Đề xuất từ Pancake: Xin bảo lưu · Chuyện lớn · Có thể cần · GV đã báo · Không bảo lưu được · Đã bỏ qua; "+N tin khác"; Bảo lưu · Mở Pancake · Bỏ qua · Hiện lại | ✅ | Tự đọc lại mỗi phút. Học viên đã có đợt mới thì ẩn |
+| Bấm "Bảo lưu" ở đề xuất → hiện "Lý do từ Pancake" trên form | ✅ | |
+| Mở từ nút "Bảo lưu" ở trang học viên | ✅ | |
+| GV bấm "Bảo lưu" trên khung Trợ lý ở Pancake → mở đúng học viên, có lý do | ✅ | Quản lý tự đổi sang vai GV; vai khác mở trang học viên. Thử bằng tin giả; chưa thử với tiện ích thật |
 
 ### 2.6 Học viên (danh sách)
 
