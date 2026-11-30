@@ -275,5 +275,5 @@ export interface CheckNew {
 export interface MissingCodes {
   read: number | null
   count: Record<string, number> | null
-  rows: (EnrollmentSummary & { conv: string | null; note: string; how: string })[]
+  rows: (EnrollmentSummary & { tt: string | null; conv: string | null; page: string | null; rd: string | null; note: string; how: string })[]
 }

@@ -91,16 +91,21 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ### 2.4 Hồ sơ mới / Gia hạn
 
+**Giao diện: đã làm lại y bản gốc** (1/12/2026, so cạnh bản thử cùng số liệu giả: chữ khớp từng chữ, kể cả xem trước và câu báo lỗi).
+
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
-| Loại: Đăng ký lần đầu / Gia hạn, chọn hồ sơ cũ | ✅ | |
-| Các ô: tên FB, SĐT, họ tên, lộ trình, Gmail, gói, khoá, mã khoá, ngày đăng ký, ngày bắt đầu | ✅ | |
-| Xem trước: ngày hết hạn, dòng ghi chú Pancake (Chép) | ✅ | |
-| Cảnh báo trùng và nút "Chuyển sang Gia hạn" | 🟡 | Cần đối chiếu kỹ |
-| Hồ sơ mới hôm nay | ✅ | |
-| Thiếu mã khoá trên Pancake + "Tìm trên Pancake" | 🟡 | Bản mới chép được nhưng chưa báo cho tiện ích |
-| **Điền từ Pancake** (Sales bấm trên Pancake, form tự điền) | ❌ | Cần tiện ích |
-| Lưu xong gửi mã khoá và ghi chú về Pancake | ❌ | Cần tiện ích |
+| Loại: Đăng ký lần đầu / Gia hạn; tìm và chọn hồ sơ cũ, nút Đổi | ✅ | |
+| Các ô: tên FB, Gmail, họ tên, SĐT, gói, khoá, lộ trình, mã khoá máy cấp, ngày đăng ký, ngày bắt đầu (ô ngày + nút nhanh) | ✅ | |
+| Chữ đỏ chỉ hiện ở ô đã gõ, hoặc sau lần bấm Lưu đầu tiên; "Còn ô chưa đúng, xem chữ đỏ." | ✅ | |
+| Xem trước: trạng thái, ngày kết thúc, cách tính, số ngày học, gợi ý nhắc, dòng ghi chú Pancake (Chép) | ✅ | |
+| Gmail trùng → "Chuyển sang Gia hạn" (điền sẵn từ hồ sơ cũ) | ✅ | |
+| Mở từ nút "Gia hạn" trên trang học viên | ✅ | |
+| Hồ sơ mới (15 hồ sơ gần nhất, "vừa nhập" lên đầu) | ✅ | |
+| Thiếu mã khoá trên Pancake (Sales, Quản lý) + "Mở Pancake" / "Tìm trên Pancake" (báo tiện ích chờ mã) | ✅ | |
+| **Điền từ Pancake** (Sales bấm trên Pancake, form tự điền; Sales đã Chốt thì tự lưu và báo về Pancake) | ✅ | Thử bằng tin giả; chưa thử với tiện ích thật |
+| Lưu xong gửi mã khoá và ghi chú về khung Trợ lý | ✅ | Chưa thử với tiện ích thật |
+| "Đã nhập trong bản thử" + nút Xoá | 🟡 | Bản mới hiện "Đã nhập lúc này", không có nút Xoá: xoá hồ sơ đi qua "Xoá hồ sơ" trong trang học viên (quản lý duyệt) |
 
 ### 2.5 Bảo lưu (GV)
 

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -123,12 +124,37 @@ def staff(db: Session = Depends(get_db), me: Me = Depends(require_ql)):
 
 @router.get("/missing-codes")
 def missing_codes(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    """Khoá mà Trợ lý thấy hội thoại Pancake chưa có mã trong ghi chú (máy soát 30 phút/lần, chỉ đọc)."""
+    """Khoá mà Trợ lý soát thấy thiếu mã trên Pancake (máy soát 30 phút/lần, chỉ đọc), như hopThieuMa bản gốc:
+    "thieu" = hội thoại có rồi nhưng ghi chú chưa có mã; còn lại = chưa tìm được hội thoại."""
     L = tro_ly.live()
     rows = []
     for code, x in L["tm"].items():
         h = w.by_code.get(code) or next((e for e in w.E.values() if e.base == code), None)
-        if not h or x.get("tt") != "thieu":
+        if not h:
             continue
-        rows.append({**w.summary(h, T), "conv": x.get("conv"), "note": checks.pancake_note_line(h.base, h.course, h.reg_type, h.goi, h.sd, h.end()), "how": x.get("cach")})
+        rows.append({**w.summary(h, T), "tt": x.get("tt"), "conv": x.get("conv"), "page": x.get("page"), "rd": iso(h.rd),
+                     "note": checks.pancake_note_line(h.base, h.course, h.reg_type, h.goi, h.sd, h.end()), "how": x.get("cach")})
+    rows.sort(key=lambda r: r["rd"] or "", reverse=True)
+    rows.sort(key=lambda r: 0 if r["tt"] == "thieu" else 1)  # thiếu mã trước, rồi mới đăng ký trước
     return {"read": (L["meta"].get("tm") or {}).get("luc"), "count": (L["meta"].get("tm") or {}).get("dem"), "rows": rows}
+
+
+class TimPK(BaseModel):
+    conv: str = ""
+    ma: list[str] = []
+    gmail: list[str] = []
+
+
+@router.post("/pancake/find")
+def pancake_find(body: TimPK, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Hồ sơ ứng với một hội thoại Pancake (timTheoPK bản gốc): theo hội thoại / mã khoá, không có thì theo Gmail. Mới nhất trước."""
+    codes = set(body.ma) | {e.base for e in w.by_conv.get(body.conv, [])} if body.conv else set(body.ma)
+    hs = [h for h in w.E.values() if h.base in codes]
+    how = "hội thoại / mã khoá"
+    if not hs and body.gmail:
+        g = {x.strip().lower() for x in body.gmail}
+        hs = [h for h in w.E.values() if h.gmail.strip().lower() in g]
+        how = "Gmail"
+    hs.sort(key=lambda h: -(h.rd or 0))
+    return {"how": how, "rows": [{**w.summary(h, T), "gmail": h.gmail, "fullName": h.full_name, "studyPath": h.study_path, "course": h.course,
+                                  "phone": (w.phones(h) or [""])[0], "resBlock": checks.res_block(h, T)} for h in hs]}
