@@ -231,6 +231,17 @@ def nhac_tay(ma: str, k: str, kq: str, ai: str, lydo: str = "") -> dict:
     return r
 
 
+def thong_bao() -> list[dict]:
+    """Thông báo của quản lý (thong-bao.json cạnh hai web, máy chủ Trợ lý ghi). Chưa có file thì trả danh sách rỗng."""
+    d = folder()
+    j = _read(d / "thong-bao.json") if d else None
+    ds = j.get("ds") if isinstance(j, dict) else None
+    if not isinstance(ds, list):
+        return []
+    keep = ("id", "ai", "luc", "txt", "muc")
+    return [{k: x.get(k) for k in keep} for x in ds if isinstance(x, dict) and x.get("txt")][:50]
+
+
 def status() -> dict:
     d = folder()
     return {"connected": d is not None, "server": alive() if d is not None else False, "files": live()["meta"]}

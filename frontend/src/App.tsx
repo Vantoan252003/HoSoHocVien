@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { AppLayout, ROLE_TABS, TABS } from './components/AppLayout'
+import { useTabs } from './api/hooks'
+import { AppLayout } from './shell/AppLayout'
+import { homeTab, TABS } from './shell/tabs'
 import { Loading } from './components/bits'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { BulkPage } from './pages/BulkPage'
@@ -16,9 +18,12 @@ import { useSession } from './session'
 
 export function App() {
   const { user, role } = useSession()
+  const tabsQ = useTabs({ enabled: !!user })
+  const counts = tabsQ.data
   if (!tokenStore.get()) return <LoginPage />
-  if (!user) return <Loading label="Đang mở…" />
-  const home = TABS[ROLE_TABS[role][0]].path
+  // Chờ số việc từng tab để mở đúng tab đang có việc (như bản gốc)
+  if (!user || tabsQ.isPending) return <Loading label="Đang mở…" />
+  const home = TABS[homeTab(role, counts)].path
   return (
     <Routes>
       <Route element={<AppLayout />}>

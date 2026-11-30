@@ -1,0 +1,45 @@
+// Khung chung sau khi đăng nhập, giống bản gốc: thanh trên → dải thông báo → hàng tab → nội dung tab.
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useTabs } from '../api/hooks'
+import { useSession } from '../session'
+import { ROLE_TABS, TABS, tabOfPath, type TabKey } from './tabs'
+import { ThongBao } from './ThongBao'
+import { TIN_HE_THONG } from './tinHeThong'
+import { TopBar } from './TopBar'
+
+function TabRow({ cur }: { cur: TabKey | undefined }) {
+  const { role } = useSession()
+  const nav = useNavigate()
+  const counts = useTabs().data
+  return (
+    <div className="seg sub-seg" role="tablist">
+      {ROLE_TABS[role].map((k) => {
+        const t = TABS[k]
+        const n = counts?.[k]
+        return (
+          <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? 'on' : ''} data-mau={t.mau} onClick={() => nav(t.path)}>
+            {t.label}
+            {n ? <span className={'n-tab' + (k === 'viec' ? ' gap' : '')}>{n}</span> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function AppLayout() {
+  const loc = useLocation()
+  const tab = tabOfPath(loc.pathname)
+  return (
+    <>
+      <TopBar />
+      <ThongBao heThong={TIN_HE_THONG} daDangNhap />
+      <main className="wrap">
+        <TabRow cur={tab} />
+        <div id="view" data-mau={tab ? TABS[tab].mau : undefined}>
+          <Outlet />
+        </div>
+      </main>
+    </>
+  )
+}

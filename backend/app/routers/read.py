@@ -30,6 +30,11 @@ def meta(me: Me = Depends(current_user), w: World = Depends(world), T: int = Dep
     }
 
 
+@router.get("/thong-bao")
+def thong_bao(me: Me = Depends(current_user)):
+    return {"ds": tro_ly.thong_bao()}
+
+
 @router.get("/tabs")
 def tabs(db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
     return views.tab_counts(w, T, me.role, db)

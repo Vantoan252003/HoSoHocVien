@@ -3,7 +3,8 @@ import { notifications } from '@mantine/notifications'
 import { api, ApiError } from './client'
 import type { Approvals, Overview, PeopleList, PersonDetail, Recent, Staff, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes } from './types'
 
-export const useTabs = () => useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000 })
+export const useTabs = (o: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
 export const useTasks = () => useQuery({ queryKey: ['tasks'], queryFn: () => api<TaskBoard>('/tasks'), refetchInterval: 60_000 })
 export const useMissingCodes = () => useQuery({ queryKey: ['missing-codes'], queryFn: () => api<MissingCodes>('/missing-codes'), refetchInterval: 120_000 })
 export const useStudents = (p: Record<string, string | number>) => {

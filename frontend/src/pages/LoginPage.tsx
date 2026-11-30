@@ -1,48 +1,54 @@
-import { Alert, Button, Card, Center, PinInput, Stack, Text, Title } from '@mantine/core'
-import { IconLock } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+// Đăng nhập: giống renderLogin của bản gốc (một ô 6 số + nút Vào), không có ô "Bản thử: mã của từng người".
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { useSession } from '../session'
+import { ThongBao } from '../shell/ThongBao'
+import { TIN_HE_THONG } from '../shell/tinHeThong'
+import { Brand, TopFrame } from '../shell/TopBar'
 
 export function LoginPage() {
   const { login } = useSession()
   const [code, setCode] = useState('')
-  const [err, setErr] = useState<string | null>(null)
+  const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
 
-  const submit = async (c = code) => {
-    if (c.length !== 6) return
+  useEffect(() => { if (!busy) input.current?.focus() }, [busy])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(code)) { setErr('Mã gồm đủ 6 số.'); return }
     setBusy(true)
-    setErr(null)
+    setErr('')
     try {
-      await login(c)
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Không kết nối được máy chủ.')
+      await login(code)
+    } catch (x) {
+      setErr(x instanceof ApiError ? x.message : 'Không kết nối được máy chủ.')
       setCode('')
     } finally {
       setBusy(false)
     }
   }
 
-  useEffect(() => { if (code.length === 6) submit(code) }, [code]) // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
-    <Center mih="100vh" bg="light-dark(#eceee9, #151815)" p="md">
-      <Card w={380} shadow="sm" p="xl">
-        <Stack align="center" gap="md">
-          <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--mantine-color-reu-6)', display: 'grid', placeItems: 'center', color: '#fff' }}>
-            <IconLock size={24} />
-          </div>
-          <Stack gap={2} align="center">
-            <Title order={3}>Hồ sơ học viên</Title>
-            <Text c="dimmed" fz="sm">Nhập mã 6 số của bạn</Text>
-          </Stack>
-          <PinInput length={6} type="number" mask oneTimeCode autoFocus size="lg" value={code} onChange={setCode} disabled={busy} error={!!err} />
-          {err && <Alert color="red" w="100%" variant="light">{err}</Alert>}
-          <Button fullWidth size="md" loading={busy} disabled={code.length !== 6} onClick={() => submit()}>Vào</Button>
-          <Text fz="xs" c="dimmed" ta="center">Quên mã thì nhắn quản lý cấp lại. Nhập sai 5 lần liền sẽ bị khoá 15 phút.</Text>
-        </Stack>
-      </Card>
-    </Center>
+    <>
+      <TopFrame><Brand /></TopFrame>
+      <ThongBao heThong={TIN_HE_THONG} daDangNhap={false} />
+      <main className="wrap">
+        <div className="dn-wrap">
+          <section className="card dn" aria-label="Đăng nhập">
+            <h2>Nhập mã của bạn</h2>
+            <p>Mã 6 số do quản lý cấp. Mỗi người một mã, tự giữ.</p>
+            <form id="dn-f" autoComplete="off" onSubmit={submit}>
+              <input ref={input} className={'dn-in' + (err ? ' sai' : '')} id="dn-ma" inputMode="numeric" maxLength={6} aria-label="Mã 6 số" placeholder="6 số"
+                value={code} disabled={busy} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+              <button className="btn" type="submit" disabled={busy}>Vào</button>
+            </form>
+            <div className="err" role="alert">{err}</div>
+            <p className="meta" style={{ margin: '12px 0 0' }}>Quên mã thì nhắn thầy Minh hoặc Dũng cấp mã mới.</p>
+          </section>
+        </div>
+      </main>
+    </>
   )
 }

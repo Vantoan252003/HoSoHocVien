@@ -6,6 +6,7 @@ import { useTasks, useWrite } from '../api/hooks'
 import type { Task, VideoItem } from '../api/types'
 import { Empty, Loading, PancakeLink, PersonLine } from '../components/bits'
 import { ComposeModal } from '../features/ComposeModal'
+import { SearchBox } from '../components/SearchBox'
 import { fmt, fmtDow, fmtS, fmtTime, LIGHT_COLOR } from '../lib/format'
 import { ReasonModal } from '../features/StudentModals'
 import { useSession } from '../session'
@@ -154,6 +155,7 @@ export function TasksPage() {
 
   return (
     <Stack gap="lg">
+      <SearchBox w="100%" placeholder="Tìm học viên: mã khoá, tên Facebook, Gmail hoặc SĐT" />
       <Group justify="space-between" align="flex-end">
         <div>
           <Title order={2}>Việc hôm nay</Title>
