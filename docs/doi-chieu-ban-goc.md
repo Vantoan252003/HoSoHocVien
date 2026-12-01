@@ -33,6 +33,8 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Từ 01/12/2026
 
 **So CSS (02/12/2026):** 468 quy tắc của bản gốc đều có, giống từng dòng. Chỉ khác 4 lưới trên điện thoại (`minmax(0,1fr)` thay `1fr`), để không trang nào cuộn ngang như thầy chốt.
 
+**So câu báo (02/12/2026):** 56 lần bản gốc hiện thông báo (toast), so nguyên câu kể cả phần ghép số. Sửa 2 câu: bỏ ngày cộng nay báo "Đã bỏ. Kết thúc khoá: …" (trước chỉ "Đã bỏ ngày cộng."), xoá đợt bảo lưu báo thêm "Kết thúc khoá: …" khi ngày kết thúc đổi. Còn lại khớp, trừ 3 câu có lý do: "Giai đoạn 1 chỉ để xem" (chế độ chỉ xem của bản thử), "Chưa có tiện ích Trợ lý: dấu hoàn thành… chỉ giữ tới khi tải lại" (bản mới lưu dấu trên máy chủ), và câu đổi Gmail không nhắc "khung Drive thật" (chưa nối Drive). Hai câu báo lỗi mã khoá của bản gốc không bao giờ hiện vì mã luôn do máy cấp.
+
 **So chữ cả trang (01/12/2026):** 15 tab của 4 vai và trang 4 học viên, so từng dòng chữ giữa bản gốc và bản thử. Khớp hết; chỗ lệch chỉ do số liệu: hồ sơ thêm / xoá lúc thử, và mấy thứ bản gốc tự bịa khi chạy số liệu giả (số điện thoại 0900…, dòng "CSKH nhắc" trong Dòng thời gian, việc cũ coi như đã nhắc). Với dữ liệu thật bản gốc không bịa những thứ này, bản mới làm giống bản gốc lúc chạy dữ liệu thật.
 
 ### 2.1 Khung chung (mọi tab)

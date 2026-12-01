@@ -276,8 +276,10 @@ def delete_res(rid: int, body: ReasonIn, db: Session = Depends(get_db), me: Me =
     log(db, T, me, h.code, "reservation-delete", f"xoá bảo lưu {r.start_on:%d/%m}–{r.end_on:%d/%m} ({days} ngày"
         + (", đang chờ duyệt" if r.status == "pending" else "") + f"): {body.reason.strip()}")
     done(db)
-    new_end = None if r.status == "pending" or not h.pkg["res"] else (h.end() or 0) - days
-    return {"ok": True, "endNew": fmt(new_end) if new_end else None}
+    # chỉ báo ngày kết thúc khi nó đổi (bản gốc: ed(h)!==e0)
+    e = h.end()
+    new_end = None if r.status == "pending" or not h.pkg["res"] or e is None or not days else e - days
+    return {"ok": True, "endNew": None if new_end is None else fmt(new_end)}
 
 
 @router.post("/reservations/{rid}/approve")
@@ -352,7 +354,8 @@ def remove_extra(xid: int, db: Session = Depends(get_db), me: Me = Depends(requi
     log(db, T, me, h.code, "extra-delete", f"bỏ {x.days} ngày {x.kind.lower()} đã cộng ({x.reason})")
     db.delete(x)
     done(db)
-    return {"ok": True, "endNew": fmt((h.end() or 0) - x.days)}
+    e = h.end()  # thế giới đọc trước lúc xoá: trừ ngày vừa bỏ; chưa có ngày bắt đầu thì "—" như fmt bản gốc
+    return {"ok": True, "endNew": fmt(None if e is None else e - x.days)}
 
 
 class ReqEditIn(BaseModel):

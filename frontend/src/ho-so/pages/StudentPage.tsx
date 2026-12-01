@@ -80,7 +80,7 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
   const { role } = useSession()
   const [hoiThuHoi, datHoi] = useState<number | null>(null)
   const thuHoi = useWrite<number>((id) => ({ path: `/requests/${id}/withdraw` }), { ok: 'Đã thu hồi đề nghị.' })
-  const boThem = useWrite<number>((id) => ({ path: `/extra-days/${id}/delete` }), { ok: 'Đã bỏ ngày cộng.' })
+  const boThem = useWrite<number, { endNew: string }>((id) => ({ path: `/extra-days/${id}/delete` }), { ok: (r) => `Đã bỏ. Kết thúc khoá: ${r.endNew}.` })
   const xin = h.requests.filter((x) => x.status === 'pending' || x.status === 'rejected')
   const coCho = xin.some((x) => x.status === 'pending')
   const dongXin = xin.map((x) => {
@@ -141,7 +141,7 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
 /** Xoá đợt bảo lưu nhập nhầm (formXoa bản gốc): ai cũng xoá được, bắt buộc ghi lý do, có ghi lại */
 function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong: () => void }) {
   const [lydo, datLyDo] = useState('')
-  const xoa = useWrite<void, { endNew?: string }>(() => ({ path: `/reservations/${r.id}/delete`, body: { reason: lydo.trim() } }), { ok: 'Đã xoá đợt bảo lưu.' })
+  const xoa = useWrite<void, { endNew?: string }>(() => ({ path: `/reservations/${r.id}/delete`, body: { reason: lydo.trim() } }), { ok: (x) => 'Đã xoá đợt bảo lưu.' + (x.endNew ? ` Kết thúc khoá: ${x.endNew}.` : '') })
   const giam = !r.pending && h.allowRes && h.end
   const eMoi = giam ? new Date(Date.parse(h.end! + 'T00:00:00Z') - r.days * 864e5).toISOString().slice(0, 10) : h.end
   return (
