@@ -1,0 +1,1116 @@
+{
+ "ban": "nlcb-8",
+ "ten_ban": "NLCB tái bản lần 8",
+ "trang_thai": "NHÁP — chờ Thầy Minh duyệt, chưa nối vào Trợ lý / Tiến độ",
+ "nguon": "Giáo trình NLCB/SÁCH NLCB GRADE 1.pdf (68 trang PDF) + SÁCH NLCB GRADE 2-3.pdf (119 trang PDF), bản scan không có chữ: đọc bằng OCR trên máy (Vision, không gửi đi đâu). Lấy từ mục lục (PDF tr.1–2) + danh sách \"Bài tập/Tác phẩm (Trang …)\" ở trang mở đầu từng bài học, đối chiếu số trang in ở chân từng trang. Trích 29/11/2026.",
+ "trang_duyet": null,
+ "sach": {
+  "G1": {
+   "ten": "Sách NLCB Grade 1",
+   "file": "Giáo trình NLCB/SÁCH NLCB GRADE 1.pdf",
+   "lech_pdf": [
+    {
+     "tu": 1,
+     "den": 18,
+     "cong": 9
+    },
+    {
+     "tu": 19,
+     "den": 56,
+     "cong": 11
+    }
+   ]
+  },
+  "G23": {
+   "ten": "Sách NLCB Grade 2-3",
+   "file": "Giáo trình NLCB/SÁCH NLCB GRADE 2-3.pdf",
+   "lech_pdf": [
+    {
+     "tu": 1,
+     "den": 16,
+     "cong": 8
+    },
+    {
+     "tu": 17,
+     "den": 56,
+     "cong": 11
+    },
+    {
+     "tu": 57,
+     "den": 69,
+     "cong": 14
+    },
+    {
+     "tu": 70,
+     "den": 103,
+     "cong": 15
+    }
+   ]
+  }
+ },
+ "lech_pdf": [
+  {
+   "tu": 1,
+   "den": 18,
+   "cong": 9
+  },
+  {
+   "tu": 19,
+   "den": 56,
+   "cong": 11
+  }
+ ],
+ "chuong": {
+  "1": {
+   "ten": "Nhạc lý cơ bản",
+   "grade": 1,
+   "tuan_uoc_tinh": 16
+  },
+  "2": {
+   "ten": "Kỹ thuật chơi đàn piano",
+   "grade": 1,
+   "tuan_uoc_tinh": 28
+  },
+  "3": {
+   "ten": "Nghệ thuật biến cường",
+   "grade": 2,
+   "tuan_uoc_tinh": 12
+  },
+  "4": {
+   "ten": "Nghệ thuật tiết tấu",
+   "grade": 2,
+   "tuan_uoc_tinh": 28
+  },
+  "5": {
+   "ten": "Nghệ thuật trang âm",
+   "grade": 3,
+   "tuan_uoc_tinh": 6
+  },
+  "6": {
+   "ten": "Luyện tập tổng hợp",
+   "grade": 3,
+   "tuan_uoc_tinh": 10
+  }
+ },
+ "bai_hoc": {
+  "1": {
+   "ten": "Trường độ & Cao độ",
+   "chuong": 1
+  },
+  "2": {
+   "ten": "Khoá Fa & Kỹ thuật chuyển ngón",
+   "chuong": 1
+  },
+  "3": {
+   "ten": "Nhịp & Phách",
+   "chuong": 1
+  },
+  "4": {
+   "ten": "Dấu luyến & Dấu nối",
+   "chuong": 1
+  },
+  "5": {
+   "ten": "Dấu lặng & Dấu chấm dôi",
+   "chuong": 1
+  },
+  "6": {
+   "ten": "Cung, Quãng & Dấu hoá",
+   "chuong": 1
+  },
+  "7": {
+   "ten": "Nốt móc đơn & Pedal",
+   "chuong": 2
+  },
+  "8": {
+   "ten": "Dấu hoá báo trước & Dấu hoá bất thường",
+   "chuong": 2
+  },
+  "9": {
+   "ten": "Kỹ thuật Staccato & Accent",
+   "chuong": 2
+  },
+  "10": {
+   "ten": "Kỹ thuật Rotation",
+   "chuong": 2
+  },
+  "11": {
+   "ten": "Kỹ thuật xử lý quãng 8",
+   "chuong": 2
+  },
+  "12": {
+   "ten": "Kỹ thuật chuyển ngón Chromatic",
+   "chuong": 2
+  },
+  "13": {
+   "ten": "Cường độ",
+   "chuong": 3
+  },
+  "14": {
+   "ten": "Thủ pháp tăng & giảm cường độ tuyến tính, đối xứng và đột ngột",
+   "chuong": 3
+  },
+  "15": {
+   "ten": "Thủ pháp Marcato",
+   "chuong": 3
+  },
+  "16": {
+   "ten": "Nhịp chẵn & Nhịp lẻ",
+   "chuong": 4
+  },
+  "17": {
+   "ten": "Dấu Fermata & Tenuto",
+   "chuong": 4
+  },
+  "18": {
+   "ten": "Nốt liên ba & Các nhóm liên âm bất quy tắc",
+   "chuong": 4
+  },
+  "19": {
+   "ten": "Tiết tấu móc kép",
+   "chuong": 4
+  },
+  "20": {
+   "ten": "Đảo phách",
+   "chuong": 4
+  },
+  "21": {
+   "ten": "Móc giật",
+   "chuong": 4
+  },
+  "22": {
+   "ten": "Tiết tấu Rubato",
+   "chuong": 4
+  },
+  "23": {
+   "ten": "Âm láy",
+   "chuong": 5
+  },
+  "24": {
+   "ten": "Kỹ thuật Trills & Mordents",
+   "chuong": 5
+  },
+  "25": {
+   "ten": "Kỹ thuật Turns & Appoggiatura",
+   "chuong": 5
+  }
+ },
+ "dot_tong_hop": {
+  "1": "Chặng đầu: làm quen cấu trúc bản nhạc hoàn chỉnh",
+  "2": "Chặng hai: nâng cấp kỹ thuật trình diễn",
+  "3": "Chặng cuối: mở rộng biên độ trình diễn"
+ },
+ "muc": [
+  {
+   "ma": "n8-lq-5ngon",
+   "ten": "Làm quen 5 ngón tay trên phím đàn",
+   "bai_hoc": 1,
+   "trang": [
+    1,
+    2
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "Bài tập 5 nốt cơ bản"
+   ],
+   "ghi_chu": "Mục lục không ghi số trang; nội dung ở trang 1–2"
+  },
+  {
+   "ma": "n8-lq-chuyenngon",
+   "ten": "Làm quen kỹ thuật chuyển ngón",
+   "bai_hoc": 1,
+   "trang": null,
+   "sach": "G1",
+   "ghi_chu": "Mục lục xếp dưới Bài học 1, không ghi số trang; trang mở đầu Bài học 2 cũng có phần chuyển ngón. Cần thầy xem"
+  },
+  {
+   "ma": "n8-bt1",
+   "ten": "Bài tập 1",
+   "bai_hoc": 2,
+   "trang": [
+    4,
+    4
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-bt2",
+   "ten": "Bài tập 2",
+   "bai_hoc": 2,
+   "trang": [
+    4,
+    4
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-bt3",
+   "ten": "Bài tập 3",
+   "bai_hoc": 3,
+   "trang": [
+    6,
+    6
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-bt4",
+   "ten": "Bài tập 4",
+   "bai_hoc": 3,
+   "trang": [
+    6,
+    6
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-bt5",
+   "ten": "Bài tập 5",
+   "bai_hoc": 4,
+   "trang": [
+    8,
+    8
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-contentement",
+   "ten": "Contentement",
+   "bai_hoc": 4,
+   "trang": [
+    8,
+    8
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-dau-noi-1",
+   "ten": "BT Luyện Dấu Nối No.1",
+   "bai_hoc": 4,
+   "trang": [
+    9,
+    9
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-dau-noi-2",
+   "ten": "BT Luyện Dấu Nối No.2",
+   "bai_hoc": 4,
+   "trang": [
+    9,
+    9
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-au-clair",
+   "ten": "Au Clair de la Lune",
+   "bai_hoc": 4,
+   "trang": [
+    10,
+    10
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "Dưới ánh trăng"
+   ]
+  },
+  {
+   "ma": "n8-dau-lang-1",
+   "ten": "BT Luyện Dấu Lặng No.1",
+   "bai_hoc": 5,
+   "trang": [
+    12,
+    12
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-dau-lang-2",
+   "ten": "BT Luyện Dấu Lặng No.2",
+   "bai_hoc": 5,
+   "trang": [
+    13,
+    13
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-cham-doi",
+   "ten": "BT Luyện Dấu Chấm Dôi",
+   "bai_hoc": 5,
+   "trang": [
+    14,
+    14
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-con-chim-ri",
+   "ten": "Con Chim Ri",
+   "bai_hoc": 6,
+   "trang": [
+    16,
+    16
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-quang-6",
+   "ten": "BT Luyện Quãng 6",
+   "bai_hoc": 6,
+   "trang": [
+    17,
+    17
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-dau-thang-1",
+   "ten": "BT Luyện Dấu Thăng No.1",
+   "bai_hoc": 6,
+   "trang": [
+    18,
+    18
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-clementine",
+   "ten": "Oh My Darling, Clementine!",
+   "bai_hoc": 7,
+   "trang": [
+    21,
+    21
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "Clementine",
+    "Oh My Darling"
+   ]
+  },
+  {
+   "ma": "n8-moc-don",
+   "ten": "BT Luyện Nốt Móc Đơn",
+   "bai_hoc": 7,
+   "trang": [
+    22,
+    22
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-passacaglia",
+   "ten": "Passacaglia",
+   "bai_hoc": 7,
+   "trang": [
+    23,
+    24
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-you-raise-me-up",
+   "ten": "You Raise Me Up",
+   "bai_hoc": 7,
+   "trang": [
+    25,
+    25
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-maman",
+   "ten": "Mẹ Hiền Yêu Dấu",
+   "bai_hoc": 8,
+   "trang": [
+    27,
+    28
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "Maman, Oh Maman!",
+    "Maman Oh Maman"
+   ]
+  },
+  {
+   "ma": "n8-hay-yeu-nhau-di",
+   "ten": "Hãy Yêu Nhau Đi",
+   "bai_hoc": 8,
+   "trang": [
+    29,
+    29
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-happy-birthday",
+   "ten": "Happy Birthday",
+   "bai_hoc": 8,
+   "trang": [
+    30,
+    30
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-dau-thang-2",
+   "ten": "BT Luyện Dấu Thăng No.2",
+   "bai_hoc": 9,
+   "trang": [
+    32,
+    32
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-staccato",
+   "ten": "BT Luyện Staccato",
+   "bai_hoc": 9,
+   "trang": [
+    33,
+    33
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-crb-1",
+   "ten": "Cánh Rừng Buồn No.1",
+   "bai_hoc": 9,
+   "trang": [
+    34,
+    34
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-crb-2",
+   "ten": "Cánh Rừng Buồn No.2",
+   "bai_hoc": 9,
+   "trang": [
+    35,
+    35
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-sunshine",
+   "ten": "You Are My Sunshine",
+   "bai_hoc": 10,
+   "trang": [
+    37,
+    37
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-thu",
+   "ten": "Thu",
+   "bai_hoc": 10,
+   "trang": [
+    38,
+    39
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-hanon",
+   "ten": "Hanon",
+   "bai_hoc": 10,
+   "trang": [
+    40,
+    40
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "BT luyện ngón Hanon"
+   ]
+  },
+  {
+   "ma": "n8-la-maritza",
+   "ten": "La Maritza",
+   "bai_hoc": 10,
+   "trang": [
+    41,
+    42
+   ],
+   "sach": "G1",
+   "giam_tai_mot_phan": true,
+   "ghi_chu": "Trang 42 có đoạn \"giảm tải (không bắt buộc)\""
+  },
+  {
+   "ma": "n8-crb-3",
+   "ten": "Cánh Rừng Buồn No.3",
+   "bai_hoc": 11,
+   "trang": [
+    45,
+    45
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-quang-8",
+   "ten": "BT Luyện Quãng 8",
+   "bai_hoc": 11,
+   "trang": [
+    46,
+    46
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-seaside-town",
+   "ten": "A Seaside Town",
+   "bai_hoc": 11,
+   "trang": [
+    47,
+    48
+   ],
+   "sach": "G1",
+   "ten_khac": [
+    "Umi no Mieru Machi"
+   ]
+  },
+  {
+   "ma": "n8-secret-garden",
+   "ten": "Song from a Secret Garden",
+   "bai_hoc": 11,
+   "trang": [
+    49,
+    51
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-chromatic",
+   "ten": "BT Luyện Chromatic",
+   "bai_hoc": 12,
+   "trang": [
+    53,
+    53
+   ],
+   "sach": "G1"
+  },
+  {
+   "ma": "n8-always-with-me",
+   "ten": "Always With Me",
+   "bai_hoc": null,
+   "trang": [
+    54,
+    56
+   ],
+   "sach": "G1",
+   "loai": "de_thi",
+   "grade": 1,
+   "ten_khac": [
+    "Itsumo Nando Demo"
+   ],
+   "ghi_chu": "Bài thi thực hành Grade 1"
+  },
+  {
+   "ma": "n8-de-thi-g1",
+   "ten": "Đề thi cuối khoá Grade 1",
+   "bai_hoc": null,
+   "trang": null,
+   "sach": "G1",
+   "loai": "de_thi",
+   "grade": 1,
+   "ten_khac": [
+    "Đề thi Grade 1",
+    "Đề thi lý thuyết Grade 1"
+   ],
+   "ghi_chu": "Lý thuyết 10 câu + thực hành Always With Me. Trang PDF 68 (không in số trang)"
+  },
+  {
+   "ma": "n8-scarborough",
+   "ten": "Scarborough Fair",
+   "bai_hoc": 13,
+   "trang": [
+    2,
+    3
+   ],
+   "sach": "G23",
+   "ten_khac": [
+    "Scaborough Fair"
+   ]
+  },
+  {
+   "ma": "n8-donna-donna",
+   "ten": "Donna Donna",
+   "bai_hoc": 13,
+   "trang": [
+    4,
+    4
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-xuan",
+   "ten": "Xuân",
+   "bai_hoc": 14,
+   "trang": [
+    6,
+    6
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-moon-river",
+   "ten": "Moon River",
+   "bai_hoc": 14,
+   "trang": [
+    7,
+    8
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-merry-christmas",
+   "ten": "We Wish You a Merry Christmas",
+   "bai_hoc": 14,
+   "trang": [
+    9,
+    9
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-sonatina-36-1",
+   "ten": "Sonatina Op.36 No.1",
+   "bai_hoc": 14,
+   "trang": [
+    10,
+    11
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-marcato",
+   "ten": "BT Luyện Marcato",
+   "bai_hoc": 15,
+   "trang": [
+    13,
+    13
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-ocean-waves",
+   "ten": "Dynamics of the Ocean Waves",
+   "bai_hoc": 15,
+   "trang": [
+    14,
+    16
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-shepherd-boy",
+   "ten": "The Shepherd Boy",
+   "bai_hoc": 16,
+   "trang": [
+    18,
+    18
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-cant-help",
+   "ten": "Can't Help Falling in Love",
+   "bai_hoc": 16,
+   "trang": [
+    19,
+    20
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-diem-xua",
+   "ten": "Diễm Xưa",
+   "bai_hoc": 17,
+   "trang": [
+    22,
+    23
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-nang-thuy-tinh",
+   "ten": "Nắng Thuỷ Tinh",
+   "bai_hoc": 17,
+   "trang": [
+    24,
+    25
+   ],
+   "sach": "G23",
+   "ten_khac": [
+    "Nắng Thủy Tinh"
+   ]
+  },
+  {
+   "ma": "n8-je-npourrai",
+   "ten": "Je N'pourrai Jamais T'oublier",
+   "bai_hoc": 18,
+   "trang": [
+    27,
+    28
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-dong",
+   "ten": "Đông",
+   "bai_hoc": 18,
+   "trang": [
+    29,
+    30
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-jardin-secret",
+   "ten": "Jardin Secret",
+   "bai_hoc": 18,
+   "trang": [
+    31,
+    32
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-once-in-a-lifetime",
+   "ten": "Once in a Lifetime",
+   "bai_hoc": 19,
+   "trang": [
+    34,
+    35
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-kiss-the-rain",
+   "ten": "Kiss The Rain",
+   "bai_hoc": 19,
+   "trang": [
+    36,
+    38
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-right-here-waiting",
+   "ten": "Right Here Waiting",
+   "bai_hoc": 20,
+   "trang": [
+    40,
+    41
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-dong-mien",
+   "ten": "Đông Miên",
+   "bai_hoc": 20,
+   "trang": [
+    42,
+    43
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-tong-hua",
+   "ten": "Tong Hua",
+   "bai_hoc": 21,
+   "trang": [
+    45,
+    47
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-tale-of-summer",
+   "ten": "A Tale of Summer",
+   "bai_hoc": 21,
+   "trang": [
+    48,
+    49
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-ha",
+   "ten": "Hạ",
+   "bai_hoc": 22,
+   "trang": [
+    51,
+    53
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-endless-love",
+   "ten": "Endless Love",
+   "bai_hoc": 22,
+   "trang": [
+    54,
+    56
+   ],
+   "sach": "G23",
+   "ghi_chu": "Cũng là bài thi thực hành Grade 2"
+  },
+  {
+   "ma": "n8-romanze",
+   "ten": "Sonatina Anh.5 No.2: Romanze",
+   "bai_hoc": 23,
+   "trang": [
+    58,
+    59
+   ],
+   "sach": "G23",
+   "ten_khac": [
+    "Romanze",
+    "Sonatina Anh.5 No.2"
+   ]
+  },
+  {
+   "ma": "n8-con-tuoi-nao",
+   "ten": "Còn Tuổi Nào Cho Em",
+   "bai_hoc": 23,
+   "trang": [
+    60,
+    61
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-g-minuet",
+   "ten": "G Minuet",
+   "bai_hoc": 24,
+   "trang": [
+    63,
+    63
+   ],
+   "sach": "G23",
+   "ten_khac": [
+    "Minuet in G",
+    "G Minuet BWV Anh.114"
+   ],
+   "ghi_chu": "Mục lục in nhầm thành \"C Minuet\""
+  },
+  {
+   "ma": "n8-tale-of-spring",
+   "ten": "A Tale of Spring",
+   "bai_hoc": 24,
+   "trang": [
+    64,
+    66
+   ],
+   "sach": "G23"
+  },
+  {
+   "ma": "n8-haydn-adagio",
+   "ten": "Sonata Hob XVI.35, Mov.2: Adagio",
+   "bai_hoc": 25,
+   "trang": [
+    68,
+    69
+   ],
+   "sach": "G23",
+   "ten_khac": [
+    "Sonata Hob XVI.35",
+    "Haydn Sonata"
+   ]
+  },
+  {
+   "ma": "n8-reason",
+   "ten": "Reason",
+   "bai_hoc": null,
+   "trang": [
+    70,
+    72
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 1
+  },
+  {
+   "ma": "n8-mua-hong",
+   "ten": "Mưa Hồng",
+   "bai_hoc": null,
+   "trang": [
+    73,
+    74
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 1
+  },
+  {
+   "ma": "n8-when-love-falls",
+   "ten": "When The Love Falls",
+   "bai_hoc": null,
+   "trang": [
+    75,
+    77
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 1
+  },
+  {
+   "ma": "n8-spring-time",
+   "ten": "Spring Time",
+   "bai_hoc": null,
+   "trang": [
+    78,
+    80
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 2
+  },
+  {
+   "ma": "n8-happy-new-year",
+   "ten": "Happy New Year",
+   "bai_hoc": null,
+   "trang": [
+    81,
+    82
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 2
+  },
+  {
+   "ma": "n8-chopin-waltz",
+   "ten": "Waltz No.19 B.150 Op.Posth",
+   "bai_hoc": null,
+   "trang": [
+    83,
+    84
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 2,
+   "ten_khac": [
+    "Waltz in A minor",
+    "Chopin Waltz"
+   ]
+  },
+  {
+   "ma": "n8-mariage-damour",
+   "ten": "Mariage D'Amour",
+   "bai_hoc": null,
+   "trang": [
+    85,
+    87
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 3
+  },
+  {
+   "ma": "n8-yesterday-once-more",
+   "ten": "Yesterday Once More",
+   "bai_hoc": null,
+   "trang": [
+    88,
+    90
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 3
+  },
+  {
+   "ma": "n8-canon-in-d",
+   "ten": "Canon in D",
+   "bai_hoc": null,
+   "trang": [
+    91,
+    93
+   ],
+   "sach": "G23",
+   "loai": "tong_hop",
+   "grade": 3,
+   "dot": 3
+  },
+  {
+   "ma": "n8-de-thi-g2",
+   "ten": "Đề thi cuối khoá Grade 2",
+   "bai_hoc": null,
+   "trang": null,
+   "sach": "G23",
+   "loai": "de_thi",
+   "grade": 2,
+   "ten_khac": [
+    "Đề thi Grade 2",
+    "Đề thi lý thuyết Grade 2"
+   ],
+   "ghi_chu": "Lý thuyết 10 câu + thực hành Endless Love, chuẩn bị 4 tuần. Trang PDF 68 (không in số trang)"
+  },
+  {
+   "ma": "n8-de-thi-g3",
+   "ten": "Đề thi cuối khoá Grade 3",
+   "bai_hoc": null,
+   "trang": null,
+   "sach": "G23",
+   "loai": "de_thi",
+   "grade": 3,
+   "ten_khac": [
+    "Đề thi Grade 3",
+    "Đề thi lý thuyết Grade 3"
+   ],
+   "ghi_chu": "Lý thuyết + thực hành Hungarian Sonata, River Flows in You, Für Elise. Trang PDF 119 (không in số trang)"
+  },
+  {
+   "ma": "n8-hungarian-sonata",
+   "ten": "Hungarian Sonata",
+   "bai_hoc": null,
+   "trang": [
+    94,
+    97
+   ],
+   "sach": "G23",
+   "loai": "de_thi",
+   "grade": 3,
+   "ghi_chu": "Bài thi thực hành Grade 3 (mục lục in nhầm \"Grade 2\"; trang đề thi PDF 119 ghi Grade 3)"
+  },
+  {
+   "ma": "n8-river-flows",
+   "ten": "River Flows in You",
+   "bai_hoc": null,
+   "trang": [
+    98,
+    99
+   ],
+   "sach": "G23",
+   "loai": "de_thi",
+   "grade": 3,
+   "ghi_chu": "Bài thi thực hành Grade 3 (mục lục in nhầm \"Grade 2\"; trang đề thi PDF 119 ghi Grade 3)"
+  },
+  {
+   "ma": "n8-fur-elise",
+   "ten": "Für Elise",
+   "bai_hoc": null,
+   "trang": [
+    100,
+    103
+   ],
+   "sach": "G23",
+   "loai": "de_thi",
+   "grade": 3,
+   "ten_khac": [
+    "Fur Elise"
+   ],
+   "ghi_chu": "Bài thi thực hành Grade 3 (mục lục in nhầm \"Grade 2\"; trang đề thi PDF 119 ghi Grade 3)"
+  }
+ ]
+}

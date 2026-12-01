@@ -1,0 +1,16 @@
+{
+  "name": "tro-ly-sua-bai",
+  "private": true,
+  "type": "module",
+  "description": "Trợ lý Sửa Bài - Thầy Minh Piano (máy chủ + tiện ích)",
+  "scripts": {
+    "kiem-tra-token": "node scripts/kiem-tra-token.mjs",
+    "kiem-tra-ai": "node scripts/kiem-tra-ai.mjs",
+    "danh-sach-model": "node scripts/danh-sach-model.mjs",
+    "chay": "node server/server.mjs",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "openai": "^7.57.0"
+  }
+}
