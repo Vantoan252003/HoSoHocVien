@@ -238,6 +238,8 @@ Còn lại, làm lúc chuyển hẳn sang bản mới (sửa ở thư mục cũ 
 | GV | Đăng ký · Lịch làm · Kết quả |
 | Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
 
+**So chữ (01/12/2026):** 9 tab của Quản lý, từng dòng chữ cố định (bỏ tên, số). Khớp; chỉ lệch do tuần thử đã chốt, sổ cái đã nạp, và hai chỗ đã ghi dưới đây (không có "Hiện mã", Check trình độ tắt sẵn).
+
 | Phần trong bản gốc | Bản mới | Ghi chú |
 |---|---|---|
 | Thanh trên: tên, tab, tuần ‹ ›, ava + tên, "Hồ sơ học viên →", Đăng xuất | ✅ | Nút tuần đi được qua các tuần (bản gốc chỉ có tuần 30/11) |
