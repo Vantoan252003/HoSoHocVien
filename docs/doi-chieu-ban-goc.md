@@ -31,6 +31,8 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Từ 01/12/2026
 
 ## 2. Hồ sơ học viên
 
+**So chữ cả trang (01/12/2026):** 15 tab của 4 vai và trang 4 học viên, so từng dòng chữ giữa bản gốc và bản thử. Khớp hết; chỗ lệch chỉ do số liệu: hồ sơ thêm / xoá lúc thử, và mấy thứ bản gốc tự bịa khi chạy số liệu giả (số điện thoại 0900…, dòng "CSKH nhắc" trong Dòng thời gian, việc cũ coi như đã nhắc). Với dữ liệu thật bản gốc không bịa những thứ này, bản mới làm giống bản gốc lúc chạy dữ liệu thật.
+
 ### 2.1 Khung chung (mọi tab)
 
 | Thành phần trong bản gốc | Tính năng | Giao diện | Ghi chú |
