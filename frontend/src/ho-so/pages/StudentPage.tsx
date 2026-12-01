@@ -76,7 +76,7 @@ function HanO({ dung, max, donVi }: { dung: number; max: number; donVi: string }
 }
 
 /** Bảng "Ngày cộng thêm" (bangCong bản gốc) */
-function BangCong({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void }) {
+function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => void; fhs: HopThoai }) {
   const { role } = useSession()
   const [hoiThuHoi, datHoi] = useState<number | null>(null)
   const thuHoi = useWrite<number>((id) => ({ path: `/requests/${id}/withdraw` }), { ok: 'Đã thu hồi đề nghị.' })
@@ -94,7 +94,7 @@ function BangCong({ h, mo }: { h: EnrollmentDetail; mo: (x: HopThoai) => void })
             : <Pill tone="warn">Chờ quản lý duyệt</Pill>}
           {toi && (
             <span className="cong-nut">
-              {hoiThuHoi === x.id ? (
+              {fhs?.kind === 'them' && fhs.sua?.id === x.id ? <span className="meta">Đang sửa đề nghị này</span> : hoiThuHoi === x.id ? (
                 <>
                   <span className="cong-hoi">Thu hồi đề nghị này?</span>
                   <button className="lk do" onClick={() => thuHoi.mutate(x.id, { onSuccess: () => datHoi(null) })}>Thu hồi</button>
@@ -213,7 +213,7 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
         {h.merged && <> · <span title="Khác Gmail, gộp vì ghi chú Pancake nhắc cả hai mã khoá">khác Gmail</span></>}
       </div>
       <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : 'Chưa kích hoạt'}</div>
-      {h.sd && <BangCong h={h} mo={mo} />}
+      {h.sd && <BangCong h={h} mo={mo} fhs={fhs} />}
       {h.deletion && (
         <div className="meta" style={{ color: 'var(--danger-fg)', marginTop: 6 }}>
           Đề nghị xoá hồ sơ · <AvaAi ai={ten1(h.deletion.by)} px={15} /> · {fmtS(h.deletion.on)} · Lý do: {h.deletion.reason} · Chờ quản lý duyệt
@@ -292,7 +292,7 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
                     </li>
                   ))}
                 </ol>
-                <p className="meta" style={{ margin: '6px 0 0' }}>Theo tin GV trên Pancake, ngày GV nhắc bài lần đầu. Cập nhật {p.updated}.</p>
+                <p className="meta" style={{ margin: '6px 0 0' }}>Theo tin GV trên Pancake, ngày GV nhắc bài lần đầu{p.unapproved ? '. Danh mục bài chưa duyệt' : ''}. Cập nhật {fmt(p.updated)}.</p>
               </details>
             ))}
           </>

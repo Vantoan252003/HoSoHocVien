@@ -204,6 +204,7 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
         nonles = [x for x in lst if not x["lesson"]]
         box["current"] = max(nonles, key=lambda x: x["from"]) if nonles else None
         box["updated"] = (snap.get("luc") or "")[:10]
+        box["unapproved"] = bool(snap.get("chuaDuyet"))
         if not lst:
             box["note"] = "Chưa thấy bài nào trong tin GV của khoảng học này."
         out.append(box)

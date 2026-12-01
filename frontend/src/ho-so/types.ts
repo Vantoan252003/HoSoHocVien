@@ -222,6 +222,7 @@ export interface PersonDetail {
     current: { from: string; to: string; n: number; lesson: boolean; name: string; loc: string } | null
     note: string
     updated: string
+    unapproved?: boolean
     phieu: Phieu | null
   }[]
 }

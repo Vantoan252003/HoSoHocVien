@@ -135,7 +135,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     const mau = `/${x.cau.ma}`
     let giua: React.ReactNode
     if (x.nhom === 'da') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.kq && x.kq.rieng ? 'câu riêng' : mau}{x.kq && x.kq.ai ? ' · ' + x.kq.ai : ''}</span></>
-    else if (x.nhom === 'khong') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.khoa?.nguon === 'gc' ? 'theo ghi chú Pancake' : x.khoa?.ai || ''}{x.khoa?.lydo ? ' · ' + x.khoa.lydo : ''}</span></>
+    else if (x.nhom === 'khong') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.khoa?.nguon === 'gc' ? 'theo ghi chú Pancake' : x.khoa?.nguon === 'may' ? 'máy tự ngưng' : x.khoa?.ai || ''}{x.khoa?.lydo ? ' · ' + x.khoa.lydo : ''}</span></>
     else if (ch) giua = <>
       <span className={`pill ${c}`}>{n}</span>{' '}
       <span className="xh ntb-ch">
