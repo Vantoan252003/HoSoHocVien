@@ -252,7 +252,7 @@ Còn lại, làm lúc chuyển hẳn sang bản mới (sửa ở thư mục cũ 
 | Lịch làm: Của tôi (Hôm nay / Ngày mai), Cả đội, ghi chú từng giờ, ghi chú đã xoá | ✅ | Ghi chú lưu trên máy chủ |
 | Kết quả / Kết quả đội: thu nhập ngày, thưởng giờ tuần, thu nhập khác, khấu trừ, ghi nhận tuần, nhận xét, sổ cái, phiếu lương, xuất Excel / PDF | ✅ | Số giờ, WU, sổ cái nạp bằng `backend/scripts/nap_ca.py` (thay `nap-ca-that.py`, `nap-so-cai.py`). Chưa nạp thì dùng số giả như bản gốc. "Mỗi GV 1 file" vẫn cần tiện ích Trợ lý như bản gốc |
 | Vi phạm: ghi, gỡ, GV thấy khoản trừ, người phát hiện được cộng | ✅ | GV không thấy ai phát hiện (máy chủ không gửi) |
-| Cấp bậc theo quý + dải nhắc bắt buộc + số đếm trên tab | ✅ | Đã thử Xếp lần đầu và Chốt quý (01/12). Sửa lỗi ngày trong Lịch sử hiện lùi một ngày (máy chủ trả ngày theo giờ Việt Nam, trang đọc theo UTC) |
+| Cấp bậc theo quý + dải nhắc bắt buộc + số đếm trên tab | ✅ | Đã thử Xếp lần đầu và Chốt quý (01/12). Sửa lỗi ngày trong Lịch sử hiện lùi một ngày (máy chủ trả ngày theo giờ Việt Nam, trang đọc theo UTC). **Thầy chốt khác (01/12):** "Kỳ xếp sau mở ngày …" lấy quý kế tiếp chưa chốt (bản gốc chốt sớm Quý 1 trong tháng 12 vẫn ghi 01/12; bản mới ghi 01/03) |
 | Chọn ava (DiceBear) | ✅ | Lưu trên máy chủ, hiện cả bên Hồ sơ |
 | Hỏi nhanh riêng (phím `/`, tăng ca bằng câu lệnh) | ✅ | |
 | Nốt nhạc trôi | ✅ | |

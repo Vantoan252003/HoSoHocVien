@@ -185,6 +185,9 @@ const hsCap=n=>CAP_BAC[(capTai(n,KY_DATA)||{}).cap||"Junior"];
 const doiTxt=(cu,moi)=>!moi?"":!cu?`Xếp ${moi}`:cu===moi?"Giữ nguyên":CAP_DS.indexOf(moi)>CAP_DS.indexOf(cu)?`Thăng lên ${moi}`:`Hạ xuống ${moi}`;
 const nhanCap=(c,them="")=>c?`<span class="cap-bac ${c}${them}">${c}</span>`:`<span class="cap-bac chua${them}">Chưa xếp</span>`;
 // Việc quản lý bắt buộc làm: xếp lần đầu (có GV chưa có cấp bậc), rồi từng quý tới kỳ mà chưa chốt.
+// Thầy chốt 01/12 (khác bản gốc): "Kỳ xếp sau" là quý kế tiếp CHƯA chốt. Bản gốc luôn lấy quý sau quý hiện tại,
+// nên chốt sớm Quý 1 trong tháng 12 rồi vẫn ghi "mở ngày 01/12" thay vì 01/03.
+function quyChuaChot(nay){let k=quySau(quyCua(nay));for(let g=0;CB.quy[k]&&g<40;g++)k=quySau(k);return k;}
 function cbViec(){
   const nay=cbHomNay(),ra=[],chua=NAMES.filter(n=>!(CB.ds[n]||[]).length);
   if(chua.length)ra.push({loai:"dau",chua});
@@ -222,7 +225,7 @@ function renderCB(){
   }else{
     const s=cbF.sua;
     chinh=`<section class="card board" aria-label="Cấp bậc giáo viên">
-      <div class="board-head"><h2>Cấp bậc giáo viên</h2><span class="muted">Đã chốt đủ. Kỳ xếp sau mở ngày ${ngayTxt(quyMo(quySau(quyCua(nay))))}.</span></div>
+      <div class="board-head"><h2>Cấp bậc giáo viên</h2><span class="muted">Đã chốt đủ. Kỳ xếp sau mở ngày ${ngayTxt(quyMo(quyChuaChot(nay)))}.</span></div>
       <div class="cb-bang">${NAMES.map(n=>s===n?`<div class="cb-dong sua"><span class="ten-ava">${ava(n,22)}${n}</span><div class="seg sm">${CAP_DS.map(c=>`<button data-cbs="${c}" aria-pressed="${cbF.suaCap===c}">${c}</button>`).join("")}</div>
           <select id="cb-sua-tu" aria-label="Tính từ tháng">${Array.from({length:7},(_,i)=>thangCong(tNay,i)).map(t=>`<option value="${t}" ${t===(cbF.suaTu||tNay)?"selected":""}>từ ${thangTxt(t)}</option>`).join("")}</select>
           <input type="text" id="cb-ly" maxlength="120" placeholder="Lý do (bắt buộc)" value="${esc(cbF.ly)}"><span><button class="btn sm pri" id="cb-luu" ${cbF.suaCap&&cbF.ly.trim()?"":"disabled"}>Lưu</button> <button class="btn sm ghost" id="cb-thoi">Thôi</button></span></div>`
