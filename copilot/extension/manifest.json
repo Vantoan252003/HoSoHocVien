@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Trợ lý Sửa Bài (thử nghiệm)",
-  "version": "0.5.9",
+  "version": "0.5.12",
   "description": "Khung Trợ lý dưới ô Ghi chú trên Pancake: đọc bối cảnh học viên, hỏi nhanh, viết nháp, chuyển thông tin sang Hồ sơ học viên. Không tự gửi tin.",
   "host_permissions": [
     "http://127.0.0.1:8787/*",

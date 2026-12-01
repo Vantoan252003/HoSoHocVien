@@ -24,6 +24,12 @@ export function viecTuThe(the) {
     C: ds.filter(([, j]) => j && !Array.isArray(j.ids)).map(([id]) => ["C", id]) };
 }
 
+/** 01/12: đêm 30/11 máy ngủ giữa lượt (gập nắp, hết pin) ⇒ lệnh hỏi Pancake gãy, lượt quét dừng "lỗi: …" và bỏ luôn cả đêm.
+ *  Giờ: đêm nay chưa chạy ⇒ chạy; đã chạy nhưng dừng vì LỖI ⇒ thử lại (tối đa THU_LAI_TOI_DA lần mỗi đêm). Hết giờ / hết tiền / xong hết thì thôi. */
+export const THU_LAI_TOI_DA = 12;
+export const nenChay = (tt, homNay) => tt?.ngay !== homNay ? "tới giờ quét đêm"
+  : String(tt?.dung || "").startsWith("lỗi") && (tt.lan || 1) <= THU_LAI_TOI_DA ? "thử lại sau lỗi" : null;
+
 /**
  * @param lamTuDau (convId) => Promise — làm thẻ từ đầu (như bấm Đọc lại)
  * @param lamTheMoi (convId) => Promise — làm thẻ lần đầu (kèm đọc trọn lịch sử cũ)
@@ -41,11 +47,14 @@ export function batQuetDem({ lamTuDau, lamTheMoi, cache, trangThaiFile, log }) {
   async function chay(lyDo) {
     if (dangChay) return; dangChay = true;
     const batDauChi = daChiHomNay(); const t0 = Date.now();
-    const conTien = () => daChiHomNay() - batDauChi < toiDaDem && daChiHomNay() < tran;
-    const tt = { ngay: ngayVN(), batDau: new Date().toISOString(), lyDo, A: 0, B: 0, C: 0, loi: 0, bo: 0, dung: null };
-    const luu = () => writeFileSync(trangThaiFile, JSON.stringify({ ...tt, chi: +(daChiHomNay() - batDauChi).toFixed(4), giay: Math.round((Date.now() - t0) / 1000) }, null, 1));
+    // thử lại trong cùng đêm: cộng dồn số lần và tiền đã tiêu của các lượt trước, để trần $/đêm vẫn là của CẢ đêm
+    const cu = docTT(), cungDem = lyDo === "thử lại sau lỗi" && cu.ngay === ngayVN(), chiTruoc = cungDem ? Number(cu.chi) || 0 : 0;
+    const chiDem = () => chiTruoc + daChiHomNay() - batDauChi;
+    const conTien = () => chiDem() < toiDaDem && daChiHomNay() < tran;
+    const tt = { ngay: ngayVN(), batDau: new Date().toISOString(), lyDo, lan: cungDem ? (cu.lan || 1) + 1 : 1, A: 0, B: 0, C: 0, loi: 0, bo: 0, dung: null };
+    const luu = () => writeFileSync(trangThaiFile, JSON.stringify({ ...tt, chi: +chiDem().toFixed(4), giay: Math.round((Date.now() - t0) / 1000) }, null, 1));
     try {
-      log(`quét đêm: bắt đầu (${lyDo}) · tối đa $${toiDaDem} · ${songSong} việc cùng lúc`);
+      log(`quét đêm: bắt đầu (${lyDo}${tt.lan > 1 ? `, lần ${tt.lan}` : ""}) · tối đa $${toiDaDem} · ${songSong} việc cùng lúc`);
       const the = new Map();
       for (const f of readdirSync(cache)) {
         if (!f.endsWith(".json")) continue;
@@ -83,7 +92,8 @@ export function batQuetDem({ lamTuDau, lamTheMoi, cache, trangThaiFile, log }) {
   }
 
   // Mỗi 10 phút xem đã tới giờ chưa; mỗi đêm chạy một lần (đêm nào dừng vì hết giờ/hết tiền thì đêm sau làm tiếp).
-  const kiem = () => { if (trongGio() && docTT().ngay !== ngayVN()) chay("tới giờ quét đêm"); };
+  // 01/12: dừng vì lỗi (mất mạng, máy ngủ…) thì lượt kiểm sau thử lại, miễn còn trong khung giờ.
+  const kiem = () => { if (!trongGio()) return; const lyDo = nenChay(docTT(), ngayVN()); if (lyDo) chay(lyDo); };
   log(`quét đêm: BẬT · ${env.QUET_DEM_TU || "02:30"}–${env.QUET_DEM_DEN || "07:00"} giờ VN · tối đa $${toiDaDem}/đêm · học viên có tin trong ${soNgay} ngày`);
   setTimeout(kiem, 15000);
   setInterval(kiem, 10 * 60e3);

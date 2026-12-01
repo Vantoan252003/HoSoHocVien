@@ -1099,6 +1099,14 @@
     NB.dangMau = false; if (cheDo() === "cskh") render();
   }
   setInterval(() => { if (toi && cheDo() === "cskh" && Date.now() - (NB.luc || 0) > 120e3) taiNB(); }, 30e3);
+  // 01/12: hỏi số phiên mỗi 15 giây (rất nhẹ) — web vừa gửi thư / khoá / mở khoá thì khung tải lại liền, không đợi 2 phút.
+  let phienNB = null;
+  setInterval(async () => {
+    if (!toi || !NB.ds || document.hidden) return;
+    const r = await api("/api/nhac-tra-bai/phien"); if (r?.loi || !r?.v) return;
+    if (phienNB && r.v !== phienNB) { NB.luc = 0; await taiNB(); render(); }
+    phienNB = r.v;
+  }, 15e3);
   // 29/11 thầy: bấm tên ⇒ dán mã khoá vào ô Tìm kiếm của Pancake (không tải lại trang), mở đúng hội thoại, rồi tự điền câu nhắc.
   const SEL_TIM = "input.conversation-menu-search-input";
   const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1176,9 +1184,14 @@
   const ngayLuc = (ms) => { const d = new Date(ms + 7 * 3600e3); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   function khoaHtml(x) {
     const k = x.khoa; if (!k) return ""; const w = nbW(x);
-    const ten = k.loai === "ngung" ? "🔒 NGƯNG NHẮC TRẢ BÀI" : `🔒 TẠM NGƯNG NHẮC TỚI ${esc(k.den)}`;
-    const ai = k.nguon === "gc" ? "Theo ghi chú Pancake" : `${esc(k.ai || "")} · ${ngayLuc(k.luc)}`;
-    return `<div class="nb-khoa${k.loai === "tam" ? " tam" : ""}"><b>${ten}</b><div class="sub">${ai}${k.lydo ? ` · ${esc(k.lydo)}` : ""}</div>
+    const ten = k.nguon === "gmail" ? "✉ LIÊN HỆ QUA GMAIL, KHÔNG NHẮC Ở ĐÂY" : k.loai === "ngung" ? "🔒 NGƯNG NHẮC TRẢ BÀI" : `🔒 TẠM NGƯNG NHẮC TỚI ${esc(k.den)}`;
+    const ai = k.nguon === "gc" ? "Theo ghi chú Pancake" : k.nguon === "may" ? "Máy tự ngưng, học viên nhắn lại thì tự mở" : `${esc(k.ai || "")} · ${ngayLuc(k.luc)}`;
+    // 01/12: thư Gmail (gửi từ thayminhpiano sau 2 lần duyệt trên web Hồ sơ) — hiện ngay tại hội thoại để ai mở Pancake cũng biết, khỏi nhắc trùng.
+    const g = k.nguon === "gmail" ? x.gmail : null, tc = g?.thu?.at(-1);
+    const thu = !g ? "" : g.hoi ? `<div class="sub" style="color:#0F6E56"><b>✉ Học viên đã trả lời thư ${esc(g.hoi.ngay)}</b> · xem hộp thư thayminhpiano@gmail.com</div>`
+      : tc ? `<div class="sub"><b>Đã gửi thư ${esc(tc.ngay)}</b> từ thayminhpiano · ${tc.n ? tc.n + " ngày chưa hồi âm" : "hôm nay"}${g.thu.length > 1 ? ` · ${g.thu.length} thư` : ""} · ${esc(tc.may ? [tc.d1, tc.ai].filter((v, i, a) => v && a.indexOf(v) === i).join(" + ") + " duyệt" : (tc.ai || "") + " gửi tay")}</div>`
+      : `<div class="sub" style="color:#A32D2D"><b>Chưa gửi thư.</b> Soạn và duyệt trên web Hồ sơ, mục Nhắc trả bài.</div>`;
+    return `<div class="nb-khoa${k.loai === "tam" ? " tam" : ""}"><b>${ten}</b><div class="sub">${ai}${k.lydo && k.nguon !== "gmail" ? ` · ${esc(k.lydo)}` : ""}</div>${thu}${g ? `<div class="sub">Học viên nhắn lại ở đây thì máy tự đưa về danh sách nhắc.</div>` : ""}
       <div class="nb-nut">${w.moKhoa ? `<span class="sub">Mở khoá để nhắc lại người này?</span><button class="pri" data-nb="mokhoa2">Mở khoá</button><button class="lk" data-nb="mokhoahuy">Thôi</button>` : `<button data-nb="mokhoa">Mở khoá</button>${k.loai === "tam" ? `<span class="sub">tới ngày tự mở</span>` : ""}`}</div></div>`;
   }
   function datKhoaHtml(x) {
@@ -1196,7 +1209,7 @@
   }
   function hangNB(x) {
     const [n, c] = nhanNB(x), canh = x.gianGC.length || x.khongGC.length;
-    const phu = x.nhom === "khong" ? (x.hen ? `hẹn nhắc sau ${x.hen}` : x.luat?.loai === "khong" ? `đặt không nhắc · ${x.luat.ai}` : "ghi chú Pancake dặn không nhắc")
+    const phu = x.nhom === "khong" ? (x.hen ? `hẹn nhắc sau ${x.hen}` : x.luat?.loai === "khong" ? `đặt không nhắc · ${x.luat.ai}` : x.khoa?.nguon === "may" ? esc(x.khoa.lydo).toLowerCase() : x.khoa?.nguon === "gmail" ? "liên hệ qua Gmail" : "ghi chú Pancake dặn không nhắc")
       : x.nhom === "da" ? `${x.kq?.rieng ? "câu soạn riêng" : "/" + x.cau.ma} · ${x.kq?.ai || ""}` : `im ${x.im} ngày · /${x.cau.ma}${canh ? " · ⚠ có ghi chú" : ""}`;
     return `<button class="nb-r${x.conv === convId ? " on" : ""}${x.nhom === "da" || x.nhom === "khong" ? " xong" : ""}" data-nbc="${esc(x.conv)}" title="Mở hội thoại của ${esc(x.ten || x.ma.join(", "))}"><b>${esc(x.ten || x.ma.join(", "))}</b><span class="np ${c}">${n}</span><span class="sub">${esc(x.ma.join(" · "))} · ${esc(phu)}</span></button>`;
   }
@@ -1464,7 +1477,7 @@
       const x = nbX(convId); if (!x) return; const w = nbW(x), k = b.dataset.nb; w.msg = "";
       if (k === "mokhoa") w.moKhoa = true;
       if (k === "mokhoahuy") delete w.moKhoa;
-      if (k === "mokhoa2") return nbLuat(x, x.khoa?.nguon === "gc" ? "van" : "xoa");
+      if (k === "mokhoa2") return nbLuat(x, x.khoa?.nguon === "gc" || x.khoa?.nguon === "may" ? "van" : "xoa");
       if (k === "ngung" || k === "tam") w.dat = k;
       if (k === "dathuy") delete w.dat;
       if (k === "ngungk") return nbLuat(x, "khong", { lydo: $("#nbLyDo")?.value || "" });

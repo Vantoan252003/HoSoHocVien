@@ -64,13 +64,28 @@ let dangTai = false;
 const SHEET_CA = "https://docs.google.com/spreadsheets/d/1B6YjUDFH9B0Exu8Q5tQo4uvsaiqzJ1YGgT6Yd6n-kiI/export?format=xlsx";
 // 29/11 thầy: thêm sheet Sales LEGATO (CHỈ ĐỌC, thầy có quyền xem) → tab "Chờ hồ sơ": đơn đã chốt mà chưa có hồ sơ.
 const SHEET_SALES = "https://docs.google.com/spreadsheets/d/1sEnZwO4SimkC_wfemX6683Y6QC3fhOBLLouHmzqcFrs/export?format=xlsx";
-async function taiSheet(url) {
+// 01/12: Hồ sơ dừng ở 29/11, ca dừng ở 28/11 mà không ai biết, vì tải hỏng chỉ trả null. Giờ ghi lại VÌ SAO hỏng (LY_DO) để câu báo lỗi nói rõ.
+// Chrome đăng nhập nhiều tài khoản Google thì lệnh tải dùng tài khoản đầu tiên; tài khoản đó không có quyền ⇒ thử lần lượt tài khoản thứ 2, 3, 4 (vẫn CHỈ ĐỌC).
+const LY_DO = {};
+async function taiMot(url) {
   try {
     const r = await fetch(url, { credentials: "include" });
-    if (!r.ok || /text\/html/.test(r.headers.get("content-type") || "")) return null;
-    return await r.arrayBuffer();
-  } catch { return null; }
+    const html = /text\/html/.test(r.headers.get("content-type") || "");
+    if (r.ok && !html) return { buf: await r.arrayBuffer() };
+    const dangNhap = /accounts\.google\.com/.test(r.url || "");
+    return { loi: dangNhap ? "Google đòi đăng nhập" : !r.ok ? "Google trả mã " + r.status + (r.status === 403 ? " (không có quyền tải)" : "") : "Google trả trang web thay vì file (không có quyền, hoặc sheet tắt quyền tải)" };
+  } catch { return { loi: "mất mạng khi tải" }; }
 }
+async function taiSheet(url) {
+  let loi = "";
+  for (const u of [url, ...[1, 2, 3].map((i) => url + "&authuser=" + i)]) {
+    const r = await taiMot(u);
+    if (r.buf) { delete LY_DO[url]; return r.buf; }
+    loi ||= r.loi; if (r.loi === "mất mạng khi tải") break;
+  }
+  LY_DO[url] = loi; return null;
+}
+const lyDo = (url) => (LY_DO[url] ? " Lý do: " + LY_DO[url] + "." : "");
 const guiMayChu = async (duong, buf, ai, them = {}) => {
   const p = await fetch(MAY_CHU + duong, { method: "POST", headers: { "X-Tro-Ly": "1", "X-Ai": encodeURIComponent(ai || "tự động"), "content-type": "application/octet-stream", ...them }, body: buf });
   const j = await p.json().catch(() => ({}));
@@ -83,10 +98,10 @@ async function dongBoHoSo(ai) {
     const [hs, ca, sl] = await Promise.all([taiSheet(SHEET_HO_SO), taiSheet(SHEET_CA), taiSheet(SHEET_SALES)]);
     // Sales gửi trước và chờ máy chủ đọc xong (khoảng 1 phút), để lần dựng lại theo sheet Hồ sơ có đơn mới nhất. Lỗi Sales không chặn 2 sheet kia.
     if (sl) { try { await guiMayChu("/api/sales/dong-bo", sl, ai, { "X-Con-Ho-So": hs ? "1" : "0" }); } catch {} }
-    if (!hs && !ca) return { loi: "Không tải được sheet Hồ sơ và Đăng ký ca. Kiểm tra Chrome đã đăng nhập đúng tài khoản Google có quyền xem sheet." };
-    let loiCa = ca ? null : "Không tải được sheet Đăng ký ca.";
+    if (!hs && !ca) return { loi: "Không tải được sheet Hồ sơ và Đăng ký ca." + lyDo(SHEET_HO_SO) + " Kiểm tra Chrome đã đăng nhập tài khoản Google có quyền xem và tải 2 sheet này." };
+    let loiCa = ca ? null : "Không tải được sheet Đăng ký ca." + lyDo(SHEET_CA);
     if (ca) { const r = await guiMayChu("/api/ca/dong-bo", ca, ai, { "X-Con-Ho-So": hs ? "1" : "0" }); if (r.loi) loiCa = "Sheet Đăng ký ca: " + r.loi; }
-    if (!hs) return { loi: "Không tải được sheet Hồ sơ." + (loiCa ? " " + loiCa : " Đăng ký ca vẫn cập nhật."), caXong: !loiCa };
+    if (!hs) return { loi: "Không tải được sheet Hồ sơ." + lyDo(SHEET_HO_SO) + (loiCa ? " " + loiCa : " Đăng ký ca vẫn cập nhật."), caXong: !loiCa };
     const j = await guiMayChu("/api/ho-so/dong-bo", hs, ai);
     return loiCa && !j.loi ? { ...j, loiCa } : j;
   } catch { return { loi: "Máy chủ Trợ lý chưa chạy, hoặc mất mạng khi tải sheet." }; }

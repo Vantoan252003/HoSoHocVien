@@ -13,10 +13,10 @@
 import { env } from "../../lib/ai.mjs";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { timDauHieu } from "../../lib/dau-hieu-nhac.mjs";
+import { timDauHieu, laCSKH } from "../../lib/dau-hieu-nhac.mjs";
 // 30/11 thầy: màn duyệt cần CHỨNG CỨ ⇒ bộ đệm giữ thêm (vẫn KHÔNG lưu chữ tin nhắn):
 //   ev = 8 sự kiện gần nhất {ms, ai: hv|cs|gv, k: mau|clip|anh|tim|hoi|tin}; dh = mã dấu hiệu nhạy cảm {ms, ma, ai} trong 60 ngày.
-const CSKH = "Củ Cải Trắng", LINK_CLIP = /drive\.google|youtu\.?be|tiktok|facebook\.com\/.*video|fb\.watch|instagram\.com\/(reel|p)\//i, BAN = 4;
+const LINK_CLIP = /drive\.google|youtu\.?be|tiktok|facebook\.com\/.*video|fb\.watch|instagram\.com\/(reel|p)\//i, BAN = 6;
 
 const LAP_PHUT = 5;
 const D_HS = new URL("../../data-private/ho-so-hoc-vien/", import.meta.url);
@@ -97,6 +97,9 @@ async function doc(conv, cu, sauLop) {
     if (!count) {
       o.ten = String(b.conv_from?.name || b.customers?.[0]?.name || o.ten || "").slice(0, 80);
       Object.assign(o, docGhiChu(b.notes)); o.v = BAN;
+      // 01/12: Pancake ghi lần cuối HỌC VIÊN mở đọc tin (read_watermarks). Không mở đọc nhiều ngày dù đã nhắc ⇒ nghi khoá Facebook / mất tài khoản.
+      const w = (Array.isArray(b.read_watermarks) ? b.read_watermarks : []).map((x) => x?.watermark).map((x) => (typeof x === "number" ? (x > 1e12 ? x : x * 1000) : x ? utcMs(x) : 0)).filter((x) => x > 0);
+      if (w.length) o.wm = Math.max(...w);
     }
     const arr = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m?.id).sort((a, c) => utcMs(c.inserted_at) - utcMs(a.inserted_at));
     let cham = false;
@@ -106,7 +109,7 @@ async function doc(conv, cu, sauLop) {
       if (cu?.doc && ms <= cu.doc) { cham = true; moc = cu.doc; break; }
       const f = m.from ?? {}, gv = !!(f.uid || f.id === PID), txt = String(m.original_message ?? m.message ?? "");
       tin.push({ ms, gv, nguoi: !!f.uid, mau: gv && !!nhanMau(txt) });
-      const att = (m.attachments ?? []).map((a) => a?.type), ai = !gv ? "hv" : f.admin_name === CSKH ? "cs" : "gv", laMau = gv && !!nhanMau(txt);
+      const att = (m.attachments ?? []).map((a) => a?.type), ai = !gv ? "hv" : laCSKH(f.admin_name) ? "cs" : "gv", laMau = gv && !!nhanMau(txt);
       const kieu = laMau ? "mau" : att.includes("video") || (!gv && LINK_CLIP.test(txt)) ? "clip" : att.includes("photo") ? "anh"
         : (m.attachments ?? []).some((a) => a?.type === "sticker" && String(a.url || "").includes("369239263222822")) ? "tim" : /\?\s*$|\?\s/.test(txt) ? "hoi" : "tin";
       ev.push({ ms, ai, k: kieu });
@@ -124,7 +127,17 @@ async function doc(conv, cu, sauLop) {
   }
   // tin mở đầu sau ≥5 ngày im của nhân viên, không phải câu mẫu ⇒ nhắc bằng câu riêng
   tin.sort((a, b) => a.ms - b.ms);
-  for (const t of tin) { if (moc && t.gv && t.nguoi && !t.mau && ngayVN(t.ms) - ngayVN(moc) >= 5 && (!o.rieng || t.ms > o.rieng.ms)) o.rieng = { ms: t.ms, gap: ngayVN(t.ms) - ngayVN(moc) }; moc = t.ms; }
+  // 01/12 thầy: "ngưng câu mẫu sau 5 lần không đáp" ⇒ đếm kd.n = số NGÀY đã nhắc (câu mẫu hoặc câu riêng) kể từ lần cuối học viên nhắn.
+  //   Học viên nhắn bất kỳ tin nào ⇒ về 0. Đọc dần thì đếm tiếp từ số cũ; đọc lại từ đầu thì đếm trong phần lịch sử vừa đọc (≥30 ngày).
+  let kd = cu?.kd ? { ...cu.kd } : { n: 0, d: 0 };
+  for (const t of tin) {
+    const rieng = moc && t.gv && t.nguoi && !t.mau && ngayVN(t.ms) - ngayVN(moc) >= 5;
+    if (rieng && (!o.rieng || t.ms > o.rieng.ms)) o.rieng = { ms: t.ms, gap: ngayVN(t.ms) - ngayVN(moc) };
+    if (!t.gv) kd = { n: 0, d: 0 };
+    else if ((t.mau || rieng) && ngayVN(t.ms) !== kd.d) kd = { n: kd.n + 1, d: ngayVN(t.ms) };
+    moc = t.ms;
+  }
+  o.kd = kd;
   const tong = Object.values(xh).reduce((a, c) => a + c, 0);
   if (tong >= 3) o.xh = Object.entries(xh).sort((a, c) => c[1] - a[1])[0][0];
   const gop = (moi, cu2, n) => { const m = new Map(); for (const x of [...moi, ...(cu2 || [])]) m.set(x.ms + "|" + (x.ma || x.ai), x); return [...m.values()].sort((a, b) => b.ms - a.ms).slice(0, n); };
