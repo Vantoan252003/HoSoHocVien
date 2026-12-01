@@ -83,7 +83,7 @@ export interface TaskBoard {
 }
 
 /** Nhắc trả bài: file nhac-tra-bai.json máy chủ Trợ lý dựng sẵn (giữ đúng tên trường của bản gốc) */
-export interface NtbDauHieu { muc: string; nhan: string; n?: number; goi?: string; viec?: string }
+export interface NtbDauHieu { ma?: string; muc: string; nhan: string; n?: number; goi?: string; viec?: string }
 export interface NtbNguoi {
   conv: string
   ma: string[]
@@ -99,6 +99,11 @@ export interface NtbNguoi {
   ev?: { ai: string; k: string; n: number }[]
   kq?: { rieng?: boolean; ai?: string }
   khoa?: { loai?: string; den?: string; nguon?: string; ai?: string; lydo?: string }
+  /** 01/12: số lần đã nhắc chưa đáp, Gmail và xưng hô của học viên, mục Liên hệ qua Gmail */
+  lien?: number
+  gm?: string
+  xh?: string
+  gmail?: { tu: string; thu: { ngay: string; n: number; ai?: string }[] } | null
   hv: EnrollmentSummary | null
 }
 export interface Ntb {
