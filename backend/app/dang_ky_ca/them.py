@@ -53,6 +53,12 @@ def ms(t: dt.datetime | None) -> int | None:
     return None if t is None else int(t.timestamp() * 1000)
 
 
+def ms_ngay(d: dt.date) -> int:
+    """Một ngày (không giờ) → ms lúc 0 giờ UTC, đúng cách trang (bản gốc) tính ngày: ngayI() và ngayTxt() đều theo UTC.
+    Dùng 0 giờ giờ máy thì ở Việt Nam lùi về 17 giờ hôm trước theo UTC, trang hiện sớm một ngày."""
+    return int(dt.datetime(d.year, d.month, d.day, tzinfo=dt.timezone.utc).timestamp() * 1000)
+
+
 def tien(x: float) -> str:
     return f"{round(x):,}".replace(",", ".") + "đ"
 
@@ -126,11 +132,11 @@ def du_lieu(db: Session = Depends(get_db), me: Me = Depends(nguoi_ca), T: int = 
     for x in db.scalars(select(M.CaCapBac).order_by(M.CaCapBac.id)):
         n = ten.get(x.staff_id)
         if n and (ql or x.staff_id == me.id):
-            cb_ds.setdefault(n, []).append({"cap": x.cap, "tu": x.tu, "ai": x.ai, "luc": ms(x.luc), "ngay": ms(dt.datetime.combine(x.ngay, dt.time())), "ly": x.ly})
+            cb_ds.setdefault(n, []).append({"cap": x.cap, "tu": x.tu, "ai": x.ai, "luc": ms(x.luc), "ngay": ms_ngay(x.ngay), "ly": x.ly})
     cb_quy = {}
     if ql:
         for x in db.scalars(select(M.CaCapBacQuy)):
-            cb_quy[x.k] = {"ai": x.ai, "luc": ms(x.luc), "ngay": ms(dt.datetime.combine(x.ngay, dt.time())), "tom": x.tom, "ds": x.ds}
+            cb_quy[x.k] = {"ai": x.ai, "luc": ms(x.luc), "ngay": ms_ngay(x.ngay), "tom": x.tom, "ds": x.ds}
     gc = []
     for x in db.scalars(select(M.CaGhiChu).order_by(M.CaGhiChu.id)):
         if x.xoa_luc and not ql:
@@ -227,7 +233,7 @@ def ngay_xep(v: int | None, T: int) -> dt.date:
     if v is None:
         return n2d(T)
     try:
-        return dt.datetime.fromtimestamp(v / 1000).date()
+        return dt.datetime.fromtimestamp(v / 1000, dt.timezone.utc).date()  # trang gửi 0 giờ UTC của ngày (ngayI)
     except (OverflowError, OSError, ValueError):
         raise HTTPException(400, "Ngày không hợp lệ")
 
