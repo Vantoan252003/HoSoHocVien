@@ -1,9 +1,11 @@
 """API dùng chung: nhân sự & mã đăng nhập, dải thông báo. Một bảng nhân sự, một mã, dùng cho mọi công cụ."""
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -52,3 +54,55 @@ def thong_bao(me: Me = Depends(current_staff)):
         return {"ds": []}
     keep = ("id", "ai", "luc", "txt", "muc")
     return {"ds": [{k: x.get(k) for k in keep} for x in ds if isinstance(x, dict) and x.get("txt")][:50]}
+
+
+# ---------------------------------------------------------------- Ava (mỗi người tự chọn, cả đội cùng thấy)
+_GIA_TRI = re.compile(r"^#?[A-Za-z0-9]{1,24}$")
+_KHOA_CO_BAN = {"gt", "da", "toc", "mtoc", "mat", "mt", "nen", "kieu", "p", "m"}
+
+
+def _ava_sach(c: object) -> dict | None:
+    """Chỉ nhận đúng dạng ava của bản gốc. Mọi giá trị là chữ/số ngắn (vd "#cfe2ff", "variant03") vì sẽ vẽ vào SVG."""
+    if c is None:
+        return None
+    if not isinstance(c, dict) or len(json.dumps(c)) > 2000 or not set(c) <= _KHOA_CO_BAN:
+        raise HTTPException(400, "Ava không đúng dạng")
+    out: dict = {}
+    for k, v in c.items():
+        if k in ("p", "m"):
+            if not isinstance(v, dict) or len(v) > 20:
+                raise HTTPException(400, "Ava không đúng dạng")
+            out[k] = {}
+            for kk, vv in v.items():
+                if not _GIA_TRI.match(str(kk)) or (vv is not None and not (isinstance(vv, str) and _GIA_TRI.match(vv))):
+                    raise HTTPException(400, "Ava không đúng dạng")
+                out[k][kk] = vv
+        elif isinstance(v, str) and _GIA_TRI.match(v):
+            out[k] = v
+        else:
+            raise HTTPException(400, "Ava không đúng dạng")
+    return out
+
+
+@router.get("/ava")
+def ds_ava(db: Session = Depends(get_db), me: Me = Depends(current_staff)):
+    ten = {p.id: p.name for p in db.scalars(select(M.Staff).where(M.Staff.active.is_(True)))}
+    return {ten[x.staff_id]: x.cfg for x in db.scalars(select(M.StaffAva)) if x.staff_id in ten}
+
+
+class AvaIn(BaseModel):
+    cfg: dict | None = None
+
+
+@router.post("/ava")
+def luu_ava(body: AvaIn, db: Session = Depends(get_db), me: Me = Depends(current_staff), T: int = Depends(today)):
+    c = _ava_sach(body.cfg)
+    x = db.get(M.StaffAva, me.id)
+    if c is None:
+        if x:
+            db.delete(x)
+    else:
+        db.merge(M.StaffAva(staff_id=me.id, cfg=c))
+        db.add(M.AuditLog(at=dt.datetime.now(), day=n2d(T), actor=me.label, enrollment_code="", action="ava", detail="Đổi ava"))
+    db.commit()
+    return {"ok": True}

@@ -60,7 +60,15 @@ Giao diện gọi `/api`, Vite chuyển tiếp sang `API_PROXY` (mặc định h
 | GV | Đăng ký · Lịch làm · Kết quả |
 | Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
 
-Đã làm: Đăng ký, Độ phủ, Đổi giờ, Thẩm quyền, Mã đăng nhập, Nhật ký. Các tab còn lại (lịch làm, kết quả/lương, vi phạm, cấp bậc) đang ghi "chưa chuyển sang bản mới". Lịch đăng ký lưu trong MySQL, **chưa** đọc hay ghi sheet Đăng ký ca thật.
+Đủ mọi tab như bản gốc, kèm chọn ava (DiceBear, hiện cả bên Hồ sơ), Hỏi nhanh (phím `/`) và nốt nhạc trôi. Lịch đăng ký, vi phạm, cấp bậc, ghi chú lịch, ava lưu trong MySQL.
+
+Số giờ, WU và sổ cái (tab Kết quả, Lịch làm) lấy từ file sheet tải về, nạp bằng lệnh (chỉ đọc file trên máy, chỉ in số dòng):
+
+```bash
+cd backend && .venv/bin/python -m scripts.nap_ca --so-cai "/thư/mục/có/SO_CAI_FINAL_WU_*.xlsx"
+```
+
+Bỏ trống `--ca` thì tự tìm file "Đăng ký ca - Team GV*.xlsx" mới nhất. Thêm `--lich` để điền sẵn lịch của sheet cho những tuần chưa ai đăng ký trên web. Chưa nạp lần nào thì tab Kết quả dùng số giả như bản gốc.
 
 Nút ‹ › cạnh ngày trên cùng để xem thử một ngày khác (chỉ để xem, không đổi ngày thật). Tắt nút này: đặt `ALLOW_DATE_TRAVEL=false` trong `backend/.env`.
 
@@ -103,14 +111,17 @@ backend/app/
     luat.py            ca, khung giờ, hạn gửi 20:00 Chủ Nhật, xếp người check trình độ
     models.py          các bảng ca_* (tuần đã chốt, lịch từng GV, đổi giờ, thẩm quyền, lượt check)
     api.py             API /api/ca/… (GV: lịch của mình; Quản lý: cả đội, chốt, duyệt, tăng ca)
+    them.py            API /api/ca/du-lieu, vi phạm, cấp bậc, ghi chú lịch (tab do bộ máy bản gốc vẽ)
   models_all.py      nạp bảng của mọi phần (thêm một dòng khi có phần mới)
   main.py            gom API của mọi phần
 backend/scripts/import_html.py   nạp dữ liệu từ file HTML cũ
+backend/scripts/nap_ca.py        nạp số giờ / WU của sheet Đăng ký ca và sổ cái WU
 frontend/src/
   core/              DÙNG CHUNG: gọi máy chủ, phiên đăng nhập, khung thanh trên, dải thông báo, ava,
                      ô ngày, CSS gốc, trang đăng nhập, trang Nhân sự & mã, kênh nói chuyện với tiện ích Trợ lý
   ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa/nhắc trả bài (features/), tin nhắn mẫu
   dang-ky-ca/        ĐĂNG KÝ CA: CSS gốc riêng (ca.css), luật, khung + thanh trên (CaApp), trang từng tab (pages/)
+    goc/may.js         mã bản gốc chép nguyên: Lịch làm, Kết quả, Vi phạm, Cấp bậc, chọn ava, Hỏi nhanh
   App.tsx            /dang-ky-ca/… → Đăng ký ca, còn lại → Hồ sơ; mỗi bên chỉ gắn CSS gốc của mình
 copilot/             TIỆN ÍCH TRỢ LÝ gắn vào Pancake + máy chủ Trợ lý (xem copilot/VE_KHO_NAY.md)
 docs/                đối chiếu với bản gốc, việc cần chốt

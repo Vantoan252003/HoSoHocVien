@@ -5,12 +5,17 @@
   - ca_changes:   yêu cầu đổi giờ quản lý đã xử lý (mục "Đã xử lý")
   - ca_quyen:     thẩm quyền tác vụ của từng GV (quản lý bật/tắt)
   - ca_checks:    giờ nào ai phụ trách check trình độ
+  - ca_vi_pham:   vi phạm nội quy quản lý ghi (không xoá, chỉ "gỡ" kèm người gỡ)
+  - ca_cap_bac:   cấp bậc từng GV kèm tháng bắt đầu tính (mỗi lần đổi là một dòng)
+  - ca_cap_bac_quy: lần quản lý chốt xếp cấp bậc của từng quý
+  - ca_ghi_chu:   ghi chú trên Lịch cả đội (theo ngày, hoặc theo giờ của một GV); xoá = ẩn với GV, vẫn lưu vết
+  - ca_nguon:     số nhập từ sheet Đăng ký ca (giờ, WU từng ca) và sổ cái WU, để tab Kết quả tính lương
 """
 from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base
@@ -61,3 +66,59 @@ class CaCheck(Base):
     k: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     staff_id: Mapped[str] = mapped_column(String(8))
     muon: Mapped[bool] = mapped_column(Boolean, default=False)  # mượn người của giờ sau
+
+
+class CaViPham(Base):
+    __tablename__ = "ca_vi_pham"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    staff_id: Mapped[str] = mapped_column(ForeignKey("staff.id", ondelete="CASCADE"), index=True)
+    ma: Mapped[str] = mapped_column(String(8))  # điều khoản Nội quy (a1, b2, c3…)
+    ngay: Mapped[dt.date] = mapped_column(Date)  # ngày vi phạm
+    ghi: Mapped[str] = mapped_column(String(200), default="")  # bằng chứng
+    ph: Mapped[str] = mapped_column(String(60), default="")  # người phát hiện (GV không thấy)
+    ai: Mapped[str] = mapped_column(String(60))  # quản lý ghi
+    luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    go: Mapped[str | None] = mapped_column(String(60))  # ai gỡ
+    go_luc: Mapped[dt.datetime | None] = mapped_column(DateTime)
+
+
+class CaCapBac(Base):
+    __tablename__ = "ca_cap_bac"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    staff_id: Mapped[str] = mapped_column(ForeignKey("staff.id", ondelete="CASCADE"), index=True)
+    cap: Mapped[str] = mapped_column(String(10))  # Trainee / Junior / Senior
+    tu: Mapped[str] = mapped_column(String(7))  # tháng bắt đầu tính, YYYY-MM
+    ai: Mapped[str] = mapped_column(String(60))
+    luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    ngay: Mapped[dt.date] = mapped_column(Date)  # ngày xếp (dùng tính đúng hạn / trễ)
+    ly: Mapped[str] = mapped_column(String(160), default="")
+
+
+class CaCapBacQuy(Base):
+    __tablename__ = "ca_cap_bac_quy"
+    k: Mapped[str] = mapped_column(String(7), primary_key=True)  # quý: 2027-1
+    ai: Mapped[str] = mapped_column(String(60))
+    luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    ngay: Mapped[dt.date] = mapped_column(Date)
+    tom: Mapped[str] = mapped_column(String(200))
+    ds: Mapped[dict] = mapped_column(JSON, default=dict)  # {tên: {cu, moi}}
+
+
+class CaGhiChu(Base):
+    __tablename__ = "ca_ghi_chu"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ngay: Mapped[dt.date] = mapped_column(Date, index=True)
+    h: Mapped[int | None] = mapped_column(SmallInteger)  # giờ (ghi chú theo giờ của một GV); trống = ghi chú của ngày
+    n: Mapped[str | None] = mapped_column(String(60))  # GV của ô giờ đó
+    ai: Mapped[str] = mapped_column(String(60))  # người ghi
+    txt: Mapped[str] = mapped_column(Text)
+    luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    xoa_ai: Mapped[str | None] = mapped_column(String(60))
+    xoa_luc: Mapped[dt.datetime | None] = mapped_column(DateTime)
+
+
+class CaNguon(Base):
+    __tablename__ = "ca_nguon"
+    ten: Mapped[str] = mapped_column(String(20), primary_key=True)  # ca-that (sheet Đăng ký ca) / so-cai (sổ cái WU)
+    data: Mapped[dict] = mapped_column(JSON)
+    nap_luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)

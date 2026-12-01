@@ -19,6 +19,7 @@ from . import models_all  # noqa: F401  (nạp đủ bảng)
 from .core.config import get_settings
 from .core.db import Base, engine
 from .dang_ky_ca import api as dang_ky_ca_api
+from .dang_ky_ca import them as dang_ky_ca_them
 from .ho_so import read as ho_so_read
 from .ho_so import write as ho_so_write
 
@@ -47,6 +48,7 @@ app.include_router(staff.router)
 app.include_router(ho_so_read.router)
 app.include_router(ho_so_write.router)
 app.include_router(dang_ky_ca_api.router)
+app.include_router(dang_ky_ca_them.router)
 
 
 @app.get("/api/health")

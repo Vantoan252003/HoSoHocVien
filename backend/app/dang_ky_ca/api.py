@@ -18,7 +18,7 @@ from .luat import (CA, HS_CHON, SLOTS, TAC, TAC_TEN, han_gui, han_txt, hop_le, h
                    phan_check, slot_cua, ten_tuan, thu_hai, tuan_dang_ky)
 
 router = APIRouter(prefix="/api/ca", tags=["Đăng ký ca"])
-VIEC_NHAT_KY = ("ca", "ca-xau", "dang-nhap", "dang-nhap-xau", "dang-xuat", "staff-code")
+VIEC_NHAT_KY = ("ca", "ca-xau", "dang-nhap", "dang-nhap-xau", "dang-xuat", "staff-code", "ava")
 
 
 # ---------------------------------------------------------------- vai
@@ -142,8 +142,14 @@ def xem_tuan(tuan: str | None = Query(None), db: Session = Depends(get_db), me: 
             for k in x.sel or []:
                 dem[k] = dem.get(k, 0) + 1
         truoc = db.get(M.CaReg, (w - dt.timedelta(days=7), me.id))
+        qy = quyen_cua(db, gvs)
+        chk = cap_nhat_check(db, w, gvs, regs, qy)
+        # Lịch cả đội (tab Lịch làm): GV thấy ai trực giờ nào như bản gốc, không thấy yêu cầu đổi giờ của người khác
+        doi = [{"ten": p.name, "tt": (x := regs.get(p.id)) and x.status or "chua", "sel": x.sel if x else [],
+                "rieng": {str(k): v for k, v in (x.rieng or {}).items()} if x else {}, "tang": x.tang if x else []} for p in gvs]
         out |= {"toi": reg_json(r, hom_nay), "dem": {str(k): v for k, v in dem.items()},
-                "truoc": (truoc.sel_gui or truoc.sel or []) if truoc else [], "tenTruoc": ten_tuan(w - dt.timedelta(days=7))}
+                "truoc": (truoc.sel_gui or truoc.sel or []) if truoc else [], "tenTruoc": ten_tuan(w - dt.timedelta(days=7)),
+                "doi": doi, "check": {str(k): v for k, v in chk.items()}, "quyen": {me.name: qy.get(me.id, {})}}
         return out
     quyen = quyen_cua(db, gvs)
     chk = cap_nhat_check(db, w, gvs, regs, quyen)

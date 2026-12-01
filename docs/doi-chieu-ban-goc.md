@@ -35,7 +35,7 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Hiện **mọi 
 | Thanh trên: "HỒ SƠ HỌC VIÊN" + "Team GV Sửa Bài Piano Online" | ✅ | ❌ | |
 | Nút đổi vai CSKH · GV · Quản lý · Sales (chỉ Quản lý thấy) | 🟡 | ❌ | Bản mới giấu trong menu tên, bản gốc để ngay trên thanh |
 | Đổi ngày ‹ Thứ… › + "về hôm nay" | ✅ | ❌ | |
-| Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ❌ | ❌ | Bản mới chỉ có chữ cái đầu |
+| Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ✅ | ❌ | Dùng chung ava đã chọn ở Đăng ký ca |
 | Link "Đăng ký ca →" | ✅ | ✅ | Chỉ hiện với người có vai ở Đăng ký ca; sang bên kia không phải nhập mã lại |
 | Đăng xuất | ✅ | ❌ | |
 | Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ❌ | ❌ | Đọc `thong-bao.json` |
@@ -249,13 +249,14 @@ Tiến độ (30/11):
 | Thẩm quyền tác vụ + lượt check trình độ | ✅ | Lúc đầu Check trình độ tắt cho mọi người (bản gốc bật sẵn 5 người theo sheet tháng 11) |
 | Mã đăng nhập | ✅ | Không có "Hiện mã": máy chủ chỉ giữ mã đã mã hoá, mã chỉ hiện lúc vừa cấp |
 | Nhật ký | ✅ | Đọc nhật ký chung (đăng nhập, cấp mã, mọi việc Đăng ký ca) |
-| Lịch làm | ❌ | |
-| Kết quả / Kết quả đội: thu nhập ngày, thưởng giờ tuần, thu nhập khác, khấu trừ, sổ cái, phiếu lương, xuất Excel | ❌ | Cần nạp số liệu sheet (như `nap-ca-that.py`) |
-| Vi phạm | ❌ | |
-| Cấp bậc theo quý + dải nhắc bắt buộc | ❌ | |
-| Chọn ava (DiceBear) | ❌ | Hiện chữ cái đầu |
-| Hỏi nhanh riêng | ❌ | |
-| Đọc / ghi sheet Đăng ký ca thật | ❌ | Lịch hiện chỉ lưu trong MySQL của bản mới |
+| Lịch làm: Của tôi (Hôm nay / Ngày mai), Cả đội, ghi chú từng giờ, ghi chú đã xoá | ✅ | Ghi chú lưu trên máy chủ |
+| Kết quả / Kết quả đội: thu nhập ngày, thưởng giờ tuần, thu nhập khác, khấu trừ, ghi nhận tuần, nhận xét, sổ cái, phiếu lương, xuất Excel / PDF | ✅ | Số giờ, WU, sổ cái nạp bằng `backend/scripts/nap_ca.py` (thay `nap-ca-that.py`, `nap-so-cai.py`). Chưa nạp thì dùng số giả như bản gốc. "Mỗi GV 1 file" vẫn cần tiện ích Trợ lý như bản gốc |
+| Vi phạm: ghi, gỡ, GV thấy khoản trừ, người phát hiện được cộng | ✅ | GV không thấy ai phát hiện (máy chủ không gửi) |
+| Cấp bậc theo quý + dải nhắc bắt buộc + số đếm trên tab | ✅ | |
+| Chọn ava (DiceBear) | ✅ | Lưu trên máy chủ, hiện cả bên Hồ sơ |
+| Hỏi nhanh riêng (phím `/`, tăng ca bằng câu lệnh) | ✅ | |
+| Nốt nhạc trôi | ✅ | |
+| Đọc sheet Đăng ký ca thật | ✅ | Nạp từ file .xlsx tải về (`nap_ca.py --lich` điền lịch cho tuần chưa ai đăng ký trên web). Chưa ghi ngược lên sheet |
 
 ## 5. Thứ tự làm
 
@@ -265,7 +266,7 @@ Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh
 2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡. **Xong cả 9 tab ngày 1/12/2026** (so cạnh bản thử cùng số liệu giả). Còn chờ thầy xem duyệt.
 3. **Cầu nối tiện ích Trợ lý** (mục 3), rồi thêm địa chỉ bản mới vào tiện ích.
 4. **Hỏi nhanh.**
-5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện. **Đã có khung, chuyển qua lại với Hồ sơ và 6 tab** (1/12/2026); còn Lịch làm, Kết quả, Vi phạm, Cấp bậc.
+5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện. **Đủ mọi tab** (1/12/2026): Lịch làm, Kết quả, Vi phạm, Cấp bậc chép nguyên mã bản gốc (`frontend/src/dang-ky-ca/goc/may.js`), dữ liệu lấy từ máy chủ.
 6. **Chuyển hẳn:** nạp sheet lần cuối, từ đó chỉ sửa trên web.
 
 ## 6. Việc cần chốt

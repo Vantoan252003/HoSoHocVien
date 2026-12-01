@@ -4,12 +4,13 @@
   - auth_sessions:  phiên đăng nhập (một lần nhập mã, dùng cho cả hai công cụ)
   - login_attempts: đếm số lần nhập sai mã để khoá tạm
   - audit_log:      nhật ký mọi lần tạo/sửa/xoá (ai, lúc nào, việc gì)
+  - staff_ava:      ava mỗi người tự chọn (hiện ở cả hai công cụ)
 """
 from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, SmallInteger, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -65,3 +66,12 @@ class AuditLog(Base):
     enrollment_code: Mapped[str] = mapped_column(String(20), default="", index=True)
     action: Mapped[str] = mapped_column(String(40))
     detail: Mapped[str] = mapped_column(Text)
+
+
+class StaffAva(Base):
+    """Ava tự chọn: {kieu, p, m, nen} (kiểu DiceBear) hoặc {gt, da, toc, mtoc, mat, mt, nen} (kiểu Cơ bản)."""
+
+    __tablename__ = "staff_ava"
+    staff_id: Mapped[str] = mapped_column(ForeignKey("staff.id", ondelete="CASCADE"), primary_key=True)
+    cfg: Mapped[dict] = mapped_column(JSON)
+    luc: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
