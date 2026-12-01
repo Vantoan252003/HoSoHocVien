@@ -9,6 +9,15 @@ sao-luu/
 *.html.bak
 Ho-so-hoc-vien-*.html
 *.json.bak
+data-private/
+*.xlsx
+*.xls
+*.csv
+bi-mat*.env
+!bi-mat.example.env
+*.local.env
+**/bi-mat.js
+khoa*.txt
 
 # ── đồ tự sinh ──
 backend/.venv/
