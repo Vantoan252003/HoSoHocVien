@@ -18,7 +18,7 @@ type TinGoc = { ai: string; n: number; t?: string; hl?: [number, number][]; clip
 type Xem = { dang?: boolean; loi?: string; ds?: TinGoc[]; cu?: TinGoc[] }
 
 // Trạng thái giữ qua các lần vẽ, như biến toàn cục của bản gốc
-const MO = { da: false, khong: false, so: 30 }
+const MO = { da: false, khong: false, gmail: false, so: 30 }
 const CHO: Record<string, boolean> = {}
 const CHON: Record<string, Chon> = {}
 const XEM: Record<string, Xem> = {}
@@ -33,6 +33,15 @@ const nhan = (x: NtbNguoi): [string, string] => x.nhom === 'ton' ? [`Tồn ${x.t
 const canXem = (x: NtbNguoi) => !!((x.dh ? x.dh.length : x.canh && x.canh.length) || x.gianGC.length)
 const chonCua = (x: NtbNguoi) => CHON[x.conv] || (CHON[x.conv] = { kieu: canXem(x) ? 'cho' : 'mau', txt: '' })
 const K: Record<string, string> = { mau: 'nhắc mẫu', clip: 'clip', anh: 'ảnh', tim: 'thả tim', hoi: 'hỏi', tin: 'nhắn' }
+/* 01/12 thầy: nhắn Messenger không tới (khoá Facebook, mất tài khoản) ⇒ CSKH viết thư bằng thayminhpiano@gmail.com.
+   Máy gợi ý người KHÔNG MỞ ĐỌC tin nhiều ngày; CSKH bấm Chuyển Gmail ⇒ ra khỏi danh sách nhắc. Nút Soạn thư mở Gmail đã điền sẵn, người bấm Gửi. Web không gửi thư. */
+const GM_GUI = 'thayminhpiano@gmail.com', GM_TIEUDE = 'THẦY MINH PIANO THÔNG BÁO ĐẾN HỌC VIÊN'
+const gmThu = (ten: string, xh?: string) => {
+  const b = ({ chi: 'chị', anh: 'anh', con: 'con' } as Record<string, string>)[xh || ''] || 'em', B = b[0].toUpperCase() + b.slice(1)
+  return `Thầy Minh thân chào học viên ${ten},\n\nHiện tại, thầy không thể nhắn tin và liên lạc với tài khoản Messenger của ${b} như bình thường.\nĐiều này có thể khiến tin nhắn của ${b} không được phản hồi kịp thời. ${B} vui lòng kiểm tra lại hội thoại giữa thầy và ${b}, xem liệu mình có vô tình chặn tin nhắn từ thầy hay khóa Facebook không nha.\n\nThầy mong sớm nhận được phản hồi từ ${b} qua luồng email này để giải quyết vấn đề nhé.\n\nThân mến!\nThầy Minh Piano`
+}
+const gmLink = (x: NtbNguoi, ten: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(GM_GUI)}&view=cm&fs=1&to=${encodeURIComponent(x.gm || '')}&su=${encodeURIComponent(GM_TIEUDE)}&body=${encodeURIComponent(gmThu(ten, x.xh))}`
+const gmNghi = (x: NtbNguoi) => (!x.gmail && (x.dh || []).find((d) => d.ma === 'khong_doc')) || null
 const gio = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
 /** Tô đúng chữ máy nhận ra trong câu gốc */
@@ -146,6 +155,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         {goi && <button className={ch.kieu === 'rieng' && ch.txt === goi ? 'on' : ''} onClick={() => doiChon(x, (cc) => { cc.kieu = 'rieng'; cc.txt = goi })}>Câu gợi ý</button>}
         {viec.includes('tam14') && troLy && <button onClick={() => gui('luat', { conv: x.conv, loai: 'tam', den: congNgay(T, 14), lydo: 'CSKH duyệt lượt: ' + (x.dh || []).map((d) => d.nhan).join(', ') })}>Tạm ngưng 14 ngày</button>}
         {viec.includes('ngung') && troLy && <button onClick={() => gui('luat', { conv: x.conv, loai: 'khong', lydo: 'CSKH duyệt lượt: học viên khó chịu khi bị nhắc' })}>Ngưng nhắc</button>}
+        {viec.includes('gmail') && troLy && <button title="Nhắn Messenger không tới (khoá Facebook, mất tài khoản): đưa sang mục Liên hệ qua Gmail, thôi nhắc trên Pancake" onClick={() => chuyenGmail(x)}>Chuyển Gmail</button>}
       </span>
       {ch.kieu === 'cho' && <span className="meta" style={{ color: 'var(--danger-fg)' }}> chưa chọn</span>}
       {viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
@@ -154,19 +164,59 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         onChange={(e) => { ch.txt = e.currentTarget.value; lam() }} />}
     </>
     const mo = x.nhom === 'khong' && troLy && !CHO[x.conv]
-      ? <button className="btn phu" onClick={() => gui('luat', { conv: x.conv, loai: x.khoa?.nguon === 'gc' ? 'van' : 'xoa' })}>Mở khoá</button> : null
+      ? <button className="btn phu" onClick={() => gui('luat', { conv: x.conv, loai: x.khoa?.nguon === 'gc' || x.khoa?.nguon === 'may' ? 'van' : 'xoa' })}>Mở khoá</button> : null
+    const thu = due && troLy && !viec.includes('gmail')
+      ? <button className="pk-mo" title="Không nhắn được Messenger (khoá Facebook, mất tài khoản): chuyển sang Liên hệ qua Gmail" onClick={() => chuyenGmail(x)}>✉</button> : null
     return (
       <div className="row" key={x.conv}>
         <div>{hv ? <button className="ten" onClick={() => nav(`/hoc-vien/${hv.studentId}`)}>{ten}</button> : <b>{ten}</b>}
-          <a className="pk-mo" href={pancakeUrl(x.conv)} target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">{PK_ICON}</a>
+          <a className="pk-mo" href={pancakeUrl(x.conv)} target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">{PK_ICON}</a>{thu}
           <div className="meta">{x.ma.join(' · ')} · im {x.im} ngày</div></div>
         <div className="viec">{giua}</div><div className="nut2">{mo}</div>
       </div>
     )
   }
 
+  const chuyenGmail = (x: NtbNguoi) => {
+    const d = (x.dh || []).find((z) => z.ma === 'khong_doc')
+    MO.gmail = true
+    gui('luat', { conv: x.conv, loai: 'gmail', lydo: d ? d.nhan + ', đã nhắc ' + x.lien + ' lần' : 'CSKH: không nhắn được Messenger' })
+  }
+
+  // Một dòng ở mục Liên hệ qua Gmail (gmHang bản gốc)
+  const gmHang = (x: NtbNguoi) => {
+    const hv = x.hv, ten = x.ten || hv?.fb || x.ma.join(', '), tenTho = x.ten || hv?.fb || '', g = x.gmail
+    const cuoi = g && g.thu.length ? g.thu[g.thu.length - 1] : null, cho = CHO[x.conv]
+    const pill = !g ? <><span className="pill p-warn">{gmNghi(x)?.nhan}</span> <span className="meta">đã nhắc {x.lien} lần chưa đáp</span></>
+      : !cuoi ? <><span className="pill p-bad">Chưa gửi thư</span> <span className="meta">chuyển {g.tu}{x.khoa?.lydo ? ' · ' + x.khoa.lydo : ''}</span></>
+      : <><span className={`pill ${cuoi.n >= 7 ? 'p-bad' : 'p-ok'}`}>Đã gửi {cuoi.ngay}</span> <span className="meta">{cuoi.n ? cuoi.n + ' ngày chưa hồi âm' : 'hôm nay'}{g.thu.length > 1 ? ' · ' + g.thu.length + ' thư' : ''} · {cuoi.ai || ''}</span></>
+    const soan = x.gm
+      ? <a className={'btn' + (cuoi ? ' phu' : '')} href={gmLink(x, tenTho)} target="gmail-cskh" rel="noopener" title={`Mở Gmail ${GM_GUI}, thư đã điền sẵn. CSKH đọc lại rồi bấm Gửi.`}>{cuoi ? 'Soạn lại' : 'Soạn thư'}</a>
+      : <span className="meta" style={{ color: 'var(--danger-fg)' }}>Hồ sơ chưa có Gmail</span>
+    const nut = !troLy || cho ? null : !g ? <button className="btn" onClick={() => chuyenGmail(x)}>Chuyển Gmail</button>
+      : <>{soan}<button className="btn phu" onClick={() => gui('luat', { conv: x.conv, loai: 'gmail_gui' })}>Đã gửi</button><button className="lk" title="Học viên đã liên lạc lại: đưa về danh sách nhắc thường" onClick={() => gui('luat', { conv: x.conv, loai: 'xoa' })}>Đã liên lạc lại</button></>
+    return (
+      <div className="row" key={x.conv}>
+        <div>{hv ? <button className="ten" onClick={() => nav(`/hoc-vien/${hv.studentId}`)}>{ten}</button> : <b>{ten}</b>}
+          <a className="pk-mo" href={pancakeUrl(x.conv)} target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">{PK_ICON}</a>
+          <div className="meta">{x.ma.join(' · ')}{x.gm && g ? ' · ' + x.gm : ''}</div></div>
+        <div className="viec">{pill}</div><div className="nut2">{nut}</div>
+      </div>
+    )
+  }
+  const nhomLienHeGmail = () => {
+    const g = ntb.ds.filter((x) => x.gmail), chua = g.filter((x) => !x.gmail!.thu.length), cho = g.filter((x) => x.gmail!.thu.length), nghi = ntb.ds.filter(gmNghi)
+    if (!g.length && !nghi.length) return null
+    const dem = [chua.length ? `${chua.length} cần gửi thư` : '', cho.length ? `${cho.length} chờ hồi âm` : '', nghi.length ? `máy gợi ý ${nghi.length}` : ''].filter(Boolean).join(' · ')
+    const n = (x: NtbNguoi) => x.gmail!.thu[x.gmail!.thu.length - 1].n
+    return <>
+      <p className="sub">✉ Liên hệ qua Gmail · {dem} <button className="lk" onClick={() => { MO.gmail = !MO.gmail; lam() }}>{MO.gmail ? 'Ẩn' : 'Xem'}</button><GoiY t="Học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản). Máy gợi ý người đã được nhắc từ 3 lần mà không mở đọc tin từ 14 ngày. Chuyển Gmail thì người đó ra khỏi danh sách nhắc. Học viên nhắn lại trên Pancake thì máy tự đưa về." /></p>
+      {MO.gmail && <div className="list">{chua.concat(cho.sort((a, b) => n(b) - n(a)), nghi).map(gmHang)}</div>}
+    </>
+  }
+
   const ds = (k: NtbNguoi['nhom']) => ntb.ds.filter((x) => x.nhom === k)
-  const d = ntb.dem, can = ds('ton').concat(ds('nay'))
+  const d = ntb.dem, can = ds('ton').concat(ds('nay')), khoa = ds('khong').filter((x) => !x.gmail)
   const xem = can.filter(canXem), an = can.filter((x) => !canXem(x)), so = MO.so
   const chon = can.map((x) => [x, chonCua(x)] as const)
   const guiDS = chon.filter(([, c]) => c.kieu === 'mau' || (c.kieu === 'rieng' && c.txt.trim()))
@@ -198,7 +248,8 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         </>}</div>
       )}
       {d.da > 0 && <><p className="sub">Đã nhắc hôm nay · {d.da} <button className="lk" onClick={() => { MO.da = !MO.da; lam() }}>{MO.da ? 'Ẩn' : 'Xem'}</button></p>{MO.da && <div className="list">{ds('da').map(hang)}</div>}</>}
-      {d.khong > 0 && <><p className="sub">Đang khoá · {d.khong} <button className="lk" onClick={() => { MO.khong = !MO.khong; lam() }}>{MO.khong ? 'Ẩn' : 'Xem'}</button></p>{MO.khong && <div className="list">{ds('khong').map(hang)}</div>}</>}
+      {nhomLienHeGmail()}
+      {khoa.length > 0 && <><p className="sub">Đang khoá · {khoa.length} <button className="lk" onClick={() => { MO.khong = !MO.khong; lam() }}>{MO.khong ? 'Ẩn' : 'Xem'}</button></p>{MO.khong && <div className="list">{khoa.map(hang)}</div>}</>}
       <p className="meta" style={{ marginTop: 6 }}>{ntb.quetLuc ? `Máy quét Pancake lúc ${gio(ntb.quetLuc)}` : 'Chưa quét Pancake'}{ntb.chuaQuet ? ` · còn ${ntb.chuaQuet}/${ntb.dangHoc} hội thoại chưa quét` : ''}</p>
     </section>
   )

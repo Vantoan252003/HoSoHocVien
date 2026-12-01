@@ -8,6 +8,8 @@ sao-luu/
 *.sql.gz
 *.html.bak
 Ho-so-hoc-vien-*.html
+# bản gốc số liệu giả để so (máy Mac không phân biệt hoa thường nên dòng trên chặn nhầm nó)
+!ban-goc/demo/ho-so-hoc-vien-thu.html
 *.json.bak
 data-private/
 *.xlsx
