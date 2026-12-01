@@ -67,6 +67,16 @@
         window.postMessage({ type: "nhac-tb-kq", id: d.id, kq: kq || { loi: "Tiện ích mất kết nối, tải lại trang." } }, location.origin));
     } catch { window.postMessage({ type: "nhac-tb-kq", id: d.id, kq: { loi: "Tiện ích vừa cập nhật, F5 trang." } }, location.origin); }
   });
+  // 01/12 thầy: web Hồ sơ soạn thư cho học viên mất Messenger ⇒ máy chủ (Duyệt 1 giữ bản thư, Duyệt 2 gửi bằng thayminhpiano qua Apps Script).
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== window || d?.type !== "gui-thu" || typeof d.id !== "string" || !["soan", "gui", "han"].includes(d.path) || typeof d.body !== "object") return;
+    const b = d.body, body = { conv: String(b.conv || ""), su: String(b.su || "").slice(0, 200), body: String(b.body || "").slice(0, 6000), id: String(b.id || "").slice(0, 40), h: String(b.h || "").slice(0, 40), ai: String(b.ai || "").slice(0, 40) };
+    try {
+      chrome.runtime.sendMessage({ type: "api", path: "/api/gui-thu/" + d.path, method: "POST", body }, (kq) =>
+        window.postMessage({ type: "gui-thu-kq", id: d.id, kq: kq || { loi: "Tiện ích mất kết nối, tải lại trang." } }, location.origin));
+    } catch { window.postMessage({ type: "gui-thu-kq", id: d.id, kq: { loi: "Tiện ích vừa cập nhật, F5 trang." } }, location.origin); }
+  });
   // 29/11: web Đăng ký ca (quản lý) nhờ máy chủ in phiếu lương mỗi GV một file PDF. Chỉ chuyển lệnh, không giữ dữ liệu.
   window.addEventListener("message", (e) => {
     const d = e.data;

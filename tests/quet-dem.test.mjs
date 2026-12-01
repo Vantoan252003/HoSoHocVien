@@ -26,3 +26,17 @@ test("Chọn việc từ thẻ đã lưu: đã cập nhật dần ⇒ A, đời 
   ]);
   assert.deepEqual(viecTuThe(the), { A: [["A", "x"]], C: [["C", "z"]] });
 });
+
+test("01/12: dừng vì lỗi thì thử lại trong đêm; hết giờ / hết tiền / xong hết thì thôi", async () => {
+  const { nenChay, THU_LAI_TOI_DA } = await import("../server/quet-dem.mjs");
+  const D = "2026-12-01";
+  assert.equal(nenChay({}, D), "tới giờ quét đêm"); // chưa có trạng thái
+  assert.equal(nenChay({ ngay: "2026-11-30", dung: "xong hết" }, D), "tới giờ quét đêm"); // đêm mới
+  assert.equal(nenChay({ ngay: D, dung: "lỗi: Pancake không phản hồi" }, D), "thử lại sau lỗi"); // đúng ca đêm 30/11
+  assert.equal(nenChay({ ngay: D, dung: "lỗi: x", lan: THU_LAI_TOI_DA }, D), "thử lại sau lỗi");
+  assert.equal(nenChay({ ngay: D, dung: "lỗi: x", lan: THU_LAI_TOI_DA + 1 }, D), null); // quá số lần thì thôi
+  assert.equal(nenChay({ ngay: D, dung: "hết khung giờ" }, D), null);
+  assert.equal(nenChay({ ngay: D, dung: "đã tiêu đủ $22 đêm nay hoặc chạm trần ngày" }, D), null);
+  assert.equal(nenChay({ ngay: D, dung: "xong hết" }, D), null);
+  assert.equal(nenChay({ ngay: D, dung: null }, D), null); // đang chạy dở
+});

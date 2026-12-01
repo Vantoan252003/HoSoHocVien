@@ -1,0 +1,96 @@
+// 01/12 thầy: GỬI THƯ bằng thayminhpiano@gmail.com cho học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản).
+// Thầy chốt: máy soạn sẵn, CSKH DUYỆT 2 LẦN rồi mới gửi. Gửi xong: trạng thái liên thông Trợ lý trên Pancake, người này không vào danh sách
+// nhắc trả bài nữa tới khi có dấu hiệu đã khắc phục (học viên nhắn lại trên Pancake, hoặc CSKH bấm "Đã liên lạc lại").
+//   Duyệt 1 (soan): kiểm người đang ở mục Liên hệ qua Gmail + hồ sơ có Gmail ⇒ giữ bản thư, trả mã duyệt. Chưa gửi gì.
+//   Duyệt 2 (gui) : đúng mã duyệt, nội dung không đổi, cách lần 1 ít nhất 2 giây ⇒ gọi Apps Script (chạy bằng thayminhpiano) gửi.
+// Gmail người nhận lấy từ HỒ SƠ (không nhận từ trình duyệt). Nhật ký có Gmail chỉ ghi data-private/gui-thu/nhat-ky.jsonl; log Terminal chỉ số đếm.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { danhSach, datLuat, ghiHoiAm, choHoiAm } from "./nhac-tra-bai.mjs";
+
+const TM = join(dirname(fileURLToPath(import.meta.url)), "..", "data-private", "gui-thu");
+const F_KHOA = join(TM, "khoa.txt"), F_DIA_CHI = join(TM, "dia-chi.txt"), F_NK = join(TM, "nhat-ky.jsonl");
+export const GUI_TU = "thayminhpiano@gmail.com";
+const CHO = new Map(); // mã duyệt ⇒ bản thư chờ duyệt lần 2 (mất khi khởi động lại máy chủ: CSKH duyệt lại từ đầu)
+const HET_CHO = 30 * 60e3, CACH_TOI_THIEU = 2000;
+
+export const daNoi = () => fs.existsSync(F_DIA_CHI) && fs.existsSync(F_KHOA);
+const bam = (s) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 16);
+const nk = (o) => { try { fs.mkdirSync(TM, { recursive: true }); fs.appendFileSync(F_NK, JSON.stringify({ luc: new Date().toISOString(), ...o }) + "\n"); } catch {} };
+
+// cho phép thay đường gọi khi chạy thử (tests), mặc định gọi Apps Script thật
+let goi = goiThat;
+export const _datGoi = (f) => { goi = f || goiThat; };
+async function goiThat(lenh) {
+  if (!daNoi()) return { loi: "Chưa nối Gmail thayminhpiano (thiếu dia-chi.txt). Tạm dùng nút Mở Gmail." };
+  const khoa = fs.readFileSync(F_KHOA, "utf8").trim(), url = fs.readFileSync(F_DIA_CHI, "utf8").trim();
+  const than = JSON.stringify({ ...lenh, luc: Date.now() }), ky = crypto.createHmac("sha256", khoa).update(than).digest("hex");
+  // Google đôi lúc trả trang lỗi (404 / "lỗi đọc bộ nhớ") thay vì kết quả ⇒ thử lại tối đa 3 lần. An toàn với lệnh gửi:
+  // Apps Script nhớ mã lệnh (id), lần gọi sau cùng mã chỉ trả lại kết quả cũ, không gửi thư thứ hai.
+  for (let lan = 1; ; lan++) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ than, ky }), redirect: "follow", signal: AbortSignal.timeout(90e3) });
+      const t = await r.text();
+      if (t.trim().startsWith("{")) return JSON.parse(t);
+      if (lan >= 3) return { loi: "Google đang trả lỗi khi gọi Apps Script (đã thử 3 lần). Thử lại sau ít phút." };
+    } catch (e) {
+      return { loi: e?.name === "TimeoutError" ? "Gmail chờ quá lâu. Chưa chắc đã gửi: mở mục Đã gửi của thayminhpiano xem trước khi gửi lại." : "Không gọi được Apps Script gửi thư." };
+    }
+    await new Promise((ok) => setTimeout(ok, 2500 * lan));
+  }
+}
+
+const timNguoi = (conv) => danhSach().ds.find((x) => x.conv === conv);
+
+export function soanThu(b, log) {
+  const conv = String(b?.conv || ""); if (!/^\d+_\d+$/.test(conv)) return { loi: "Thiếu hội thoại." };
+  const ai = String(b.ai || "").slice(0, 40) || "CSKH", su = String(b.su || "").trim(), than = String(b.body || "").replace(/\r\n/g, "\n");
+  if (!su || su.length > 200) return { loi: "Tiêu đề trống hoặc quá dài." };
+  if (!than.trim() || than.length > 6000) return { loi: "Nội dung thư trống hoặc quá dài." };
+  const x = timNguoi(conv);
+  if (!x?.gmail) return { loi: "Người này chưa ở mục Liên hệ qua Gmail." };
+  if (!x.gm) return { loi: "Hồ sơ chưa có Gmail của học viên." };
+  const gan = x.gmail.thu.at(-1);
+  if (gan && gan.luc && Date.now() - gan.luc < 10 * 60e3) return { loi: "Vừa gửi thư cho người này chưa tới 10 phút." };
+  for (const [k, v] of CHO) if (v.conv === conv || Date.now() - v.luc1 > HET_CHO) CHO.delete(k); // mỗi người một bản chờ
+  const id = crypto.randomBytes(10).toString("hex");
+  CHO.set(id, { conv, to: x.gm, su, than, ai1: ai, luc1: Date.now(), h: bam(su + "\n" + than) });
+  log?.(`gửi thư: ${ai} duyệt lần 1 (1 thư)`);
+  return { ok: true, id, to: x.gm, tu: GUI_TU, h: bam(su + "\n" + than), noi: daNoi() };
+}
+
+export async function guiThu(b, log) {
+  const id = String(b?.id || ""), v = CHO.get(id), ai = String(b?.ai || "").slice(0, 40) || "CSKH";
+  if (!v) return { loi: "Bản duyệt lần 1 đã hết hạn hoặc máy chủ vừa khởi động lại. Bấm Duyệt lần 1 lại." };
+  if (v.conv !== String(b.conv || "")) return { loi: "Mã duyệt không khớp người này." };
+  if (String(b.h || "") !== v.h) return { loi: "Nội dung đã đổi sau lần duyệt 1. Duyệt lần 1 lại." };
+  if (Date.now() - v.luc1 < CACH_TOI_THIEU) return { loi: "Đọc lại thư một chút rồi mới bấm Duyệt lần 2." };
+  if (Date.now() - v.luc1 > HET_CHO) { CHO.delete(id); return { loi: "Bản duyệt lần 1 quá 30 phút. Duyệt lần 1 lại." }; }
+  const x = timNguoi(v.conv);
+  if (!x?.gmail || x.gm !== v.to) { CHO.delete(id); return { loi: "Trạng thái người này vừa đổi (đã liên lạc lại hoặc đổi Gmail). Tải lại trang." }; }
+  CHO.delete(id); // dùng một lần: bấm lặp không gửi hai thư
+  const kq = await goi({ hanh: "gui", id, to: v.to, su: v.su, body: v.than });
+  nk({ viec: "gui", conv: v.conv, to: v.to, su: v.su, ai1: v.ai1, ai2: ai, kq: kq.loi ? { loi: kq.loi } : { thread: kq.thread, con: kq.con } });
+  if (kq.loi) { log?.(`gửi thư: lỗi · ${String(kq.loi).slice(0, 80)}`); return { loi: kq.loi }; }
+  const r = datLuat({ conv: v.conv, loai: "gmail_gui", ai, d1: v.ai1, thread: kq.thread, may: true, lydo: `Duyệt 1: ${v.ai1} · Duyệt 2: ${ai}` });
+  log?.(`gửi thư: ${ai} duyệt lần 2 · đã gửi 1 thư từ ${GUI_TU}${kq.con != null ? ` · hôm nay còn ${kq.con}` : ""}`);
+  return r.loi ? { ok: true, canh: "Đã gửi thư nhưng chưa ghi được trạng thái: " + r.loi } : { ok: true, con: kq.con ?? null };
+}
+
+export async function hanGui() { const k = await goi({ hanh: "han" }); return k.loi ? k : { ok: true, tk: k.tk, con: k.con }; }
+
+// Xem học viên đã trả lời thư chưa: chỉ lấy NGÀY + SỐ thư, không lấy nội dung. 30 phút/lần, chỉ khi có người chờ hồi âm.
+let dangXem = false;
+export async function xemHoiAm(log) {
+  if (dangXem || !daNoi()) return; const ds = choHoiAm(); if (!ds.length) return;
+  dangXem = true;
+  try {
+    const k = await goi({ hanh: "hoiAm", ds });
+    if (k.loi) { log?.(`gửi thư: xem hồi âm lỗi · ${String(k.loi).slice(0, 80)}`); return; }
+    const moi = ghiHoiAm(k.ra || {});
+    if (moi) log?.(`gửi thư: ${moi} học viên vừa trả lời thư`);
+  } finally { dangXem = false; }
+}
+export function batXemHoiAm(log) { setTimeout(() => xemHoiAm(log), 60e3).unref?.(); setInterval(() => xemHoiAm(log), 30 * 60e3).unref?.(); }

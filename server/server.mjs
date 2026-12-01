@@ -17,7 +17,8 @@ import { theHocVien } from "./the-hoc-vien.mjs";
 import { dongBoHoSo, trangThaiDongBo, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
 import { quyenVideo } from "./quyen-video.mjs";
 import { inPhieuLuong } from "./phieu-luong.mjs";
-import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB } from "./nhac-tra-bai.mjs";
+import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
+import { soanThu, guiThu, hanGui, batXemHoiAm } from "./gui-thu.mjs"; // 01/12 thầy: thư thayminhpiano, CSKH duyệt 2 lần
 import { dangNhap, phienCua, maThu } from "./dang-nhap.mjs";
 import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
@@ -333,6 +334,10 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/nhac-tra-bai/danh-dau" && req.method === "POST") { const b = await readBody(req); const r = danhDauTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} đánh dấu ${b.kq === "da" ? "đã nhắc" : "chưa nhắc"}`); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/nhac-tra-bai/luot" && req.method === "POST") { const b = await readBody(req); const r = luotTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} chốt lượt ${r.n} người`); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/nhac-tra-bai/luat" && req.method === "POST") { const b = await readBody(req); const r = luatTB(b); if (!r.loi) log(`nhắc trả bài: ${b.ai || "CSKH"} đặt ${b.loai}`); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/nhac-tra-bai/phien") return send(res, 200, phienNTB()); // 01/12: Trợ lý hỏi mỗi 15 giây, đổi thì tải lại
+    if (url.pathname === "/api/gui-thu/soan" && req.method === "POST") { const r = soanThu(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/gui-thu/gui" && req.method === "POST") { const r = await guiThu(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/gui-thu/han" && req.method === "POST") { const r = await hanGui(); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/nhac-tra-bai/xem" && req.method === "POST") { const b = await readBody(req); const r = await xemTinTB(b); return send(res, r.loi ? 400 : 200, r); } // 30/11: 5 tin cuối, chỉ đọc, không lưu
     if (url.pathname === "/api/nhac-tay" && req.method === "POST") { const b = await readBody(req); const r = nhacTay(b); if (!r.loi) { log(`hồ sơ: ${b.ai || "CSKH"} ${b.kq === "da" ? "xác nhận tay đã nhắc" : b.kq === "gui" ? "Trợ lý thấy đã gửi" : b.kq === "bo" ? `để lại: ${String(b.lydo || "").trim().slice(0, 200)}` : "bỏ xác nhận tay"} ${b.k}`); if (b.kq === "da") kiemXacNhan(b.ma, log); } return send(res, r.loi ? 400 : 200, r); } // 30/11: dấu bấm tay CSKH lưu máy chủ
     // 30/11: phiếu đánh giá cuối khoá (AI viết theo giọng thầy từ lời sửa GV trên Pancake). Chỉ ghi file trong data-private.
@@ -373,6 +378,7 @@ http.createServer(async (req, res) => {
 }).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · tóm tắt ${env.AI_MODEL_TOM_TAT} · viết ${env.AI_MODEL_VIET_NHAP} · hỏi ${env.AI_MODEL_HOI_NHANH} · chỉ đọc Pancake`));
 vietSanPhieuDG(log); // 30/11 thầy: máy tự xác nhận Nhắc 1 trên Pancake, viết phiếu đánh giá ngày trước hết hạn (cố định)
 batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
+batXemHoiAm(log); // 01/12: học viên trả lời thư thayminhpiano chưa (chỉ ngày + số thư), 30 phút/lần, chỉ khi đã nối Apps Script
 batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
 
 // 21/11: chuẩn bị sẵn thẻ cho ca vừa gửi clip (bật bằng CHUAN_BI_SAN=1). Dùng đúng đường làm thẻ của khung Trợ lý.

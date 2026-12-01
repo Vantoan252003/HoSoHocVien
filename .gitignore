@@ -10,3 +10,5 @@ node_modules/
 scripts/xuat-hoa-don/py/
 # Khoá do máy tạo cho Apps Script
 apps-script/**/bi-mat.js
+# File cấu hình clasp của Apps Script gửi thư: không đưa lên git
+apps-script/gui-thu/.clasp.json
