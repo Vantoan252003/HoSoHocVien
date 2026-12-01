@@ -21,7 +21,7 @@ export interface TinGuiDi {
 
 /** Web → tiện ích → máy chủ Trợ lý, chờ kết quả (tiện ích trả về tin `<tên>-kq` cùng id) */
 export interface TinHoi {
-  'quyen-video': { d: { hanh: string; gmail: string; cu?: string; moi?: string; thuMuc?: string[]; thu?: boolean; ai: string } }
+  'quyen-video': { d: { hanh: string; gmail?: string; cu?: string; moi?: string; thuMuc?: string[]; thu?: boolean; ai: string } }
   'nhac-tb': { path: 'danh-dau' | 'luat' | 'luot' | 'xem' | 'tay'; body: Record<string, unknown> }
   'phieu-luong': { d: { thang: string; ds: { ten: string; html: string }[] } }
 }

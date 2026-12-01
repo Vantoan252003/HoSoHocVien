@@ -1,4 +1,5 @@
 import datetime as dt
+import math
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -27,6 +28,12 @@ def _ghi(db: Session, ai: str, viec: str, chu: str) -> None:
     db.add(M.AuditLog(at=dt.datetime.now(), day=n2d(real_today()), actor=ai, enrollment_code="", action=viec, detail=chu))
 
 
+def _bao_khoa(st, sec: int):
+    # Câu y bản gốc (renderLogin); Retry-After = số giây còn lại để màn đăng nhập đếm ngược từng giây.
+    raise HTTPException(423, f"Nhập sai {st.login_max_fail} lần liền nên tạm khoá. Thử lại sau {sec // 60}:{sec % 60:02d}.",
+                        headers={"Retry-After": str(sec)})
+
+
 @router.post("/login")
 def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
     st = get_settings()
@@ -34,8 +41,7 @@ def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
     key = _client(req)
     att = db.get(M.LoginAttempt, key) or M.LoginAttempt(client=key, fails=0)
     if att.locked_until and att.locked_until > now:
-        sec = int((att.locked_until - now).total_seconds())
-        raise HTTPException(423, f"Nhập sai {st.login_max_fail} lần liền nên tạm khoá. Thử lại sau {sec // 60}:{sec % 60:02d}.")
+        _bao_khoa(st, math.ceil((att.locked_until - now).total_seconds()))
     code = (body.code or "").strip()
     if not (len(code) == 6 and code.isdigit()):
         raise HTTPException(400, "Mã gồm đủ 6 số.")
@@ -43,12 +49,14 @@ def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
     if not p:
         att.fails = (att.fails or 0) + 1
         msg = f"Mã không đúng. Còn {st.login_max_fail - att.fails} lần thử trước khi bị khoá {st.login_lock_minutes} phút."
-        if att.fails >= st.login_max_fail:
+        khoa = att.fails >= st.login_max_fail
+        if khoa:
             att.fails, att.locked_until = 0, now + dt.timedelta(minutes=st.login_lock_minutes)
-            msg = f"Nhập sai {st.login_max_fail} lần liền nên tạm khoá {st.login_lock_minutes} phút."
             _ghi(db, "Không rõ ai", "dang-nhap-xau", f"Nhập sai mã {st.login_max_fail} lần liền, khoá {st.login_lock_minutes} phút")
         db.merge(att)
         db.commit()
+        if khoa:  # như bản gốc: lần sai cuối là khoá ngay, màn đăng nhập đếm ngược luôn
+            _bao_khoa(st, st.login_lock_minutes * 60)
         raise HTTPException(401, msg)
     if not (p.role or p.shift_role):
         raise HTTPException(403, f"Chào {p.name}. Bạn chưa được mở công cụ nào.")

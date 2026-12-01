@@ -19,10 +19,12 @@ export function setViewDay(d: string | null) { viewDay = d }
 export class ApiError extends Error {
   status: number
   errors?: Record<string, string>
-  constructor(status: number, message: string, errors?: Record<string, string>) {
+  retryAfter?: number // số giây phải chờ (máy chủ gửi kèm khi tạm khoá đăng nhập)
+  constructor(status: number, message: string, errors?: Record<string, string>, retryAfter?: number) {
     super(message)
     this.status = status
     this.errors = errors
+    this.retryAfter = retryAfter
   }
 }
 
@@ -46,7 +48,8 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     if (typeof d === 'string') msg = d
     else if (d?.message) { msg = d.message; errors = d.errors }
     else if (Array.isArray(d)) msg = 'Dữ liệu gửi lên chưa đúng: ' + d.map((x: { loc?: string[]; msg?: string }) => `${(x.loc || []).slice(-1)[0]} ${x.msg}`).join('; ')
-    throw new ApiError(r.status, msg, errors)
+    const ra = Number(r.headers.get('retry-after'))
+    throw new ApiError(r.status, msg, errors, ra > 0 ? ra : undefined)
   }
   return data as T
 }

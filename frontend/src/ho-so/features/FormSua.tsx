@@ -94,7 +94,7 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
       ))}
       <div className="soan-n">
         <button className="btn" disabled={!k || !!k.error || luu.isPending}
-          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); daDoi?.((c.gmail || '').trim(), f.new.trim()); if (r.studentId && r.studentId !== h.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Lưu</button>
+          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); if (r.studentId && r.studentId !== h.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Lưu</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
         <span className="meta">Mọi lần sửa đều được ghi lại.</span>
         {!h.deletion && xx === null && <button className="lk" style={{ marginLeft: 'auto', color: 'var(--danger-fg)' }} onClick={() => datXx('')}>Xoá hồ sơ</button>}

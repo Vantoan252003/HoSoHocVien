@@ -21,10 +21,10 @@ export function nghe<K extends keyof TinNhan>(type: K, xuLy: (tin: TinNhan[K]) =
 }
 
 /** Gửi lệnh rồi chờ tin `<tên>-kq` cùng id. Không có tiện ích hoặc quá giờ thì trả `{ loi }`, không ném lỗi. */
-export function hoi<K extends keyof TinHoi>(type: K, noiDung: TinHoi[K]): Promise<KetQua> {
+export function hoi<K extends keyof TinHoi>(type: K, noiDung: TinHoi[K], cho: { ms?: number; loi?: string } = {}): Promise<KetQua> {
   const id = crypto.randomUUID()
   return new Promise((xong) => {
-    const het = window.setTimeout(() => { bo(); xong({ loi: 'Chờ quá 2,5 phút chưa có kết quả. Bấm thử lại.' }) }, CHO_TOI_DA)
+    const het = window.setTimeout(() => { bo(); xong({ loi: cho.loi || 'Chờ quá 2,5 phút chưa có kết quả. Bấm thử lại.' }) }, cho.ms || CHO_TOI_DA)
     const f = (e: MessageEvent<Tho>) => {
       if (e.source !== window || e.data?.type !== type + '-kq' || e.data.id !== id) return
       bo()

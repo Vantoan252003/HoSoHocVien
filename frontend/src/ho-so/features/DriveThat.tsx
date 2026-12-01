@@ -15,7 +15,8 @@ export function DriveThat({ cu, moi, dong }: { cu: string; moi: string; dong: ()
   const [v, datV] = useState<V>({ buoc: 'dau', dang: false, loi: '' })
   const chay = async (thu: boolean) => {
     datV((x) => ({ ...x, dang: true, loi: '' }))
-    const kq = await hoi('quyen-video', { d: { hanh: 'doiGmail', cu, moi, thu, ai: user ? `${user.name} · ${user.id}` : '' } })
+    const kq = await hoi('quyen-video', { d: { hanh: 'doiGmail', cu, moi, thu, ai: user ? `${user.name} · ${user.id}` : '' } },
+      { ms: 180_000, loi: 'Chờ quá 3 phút, Drive chưa trả lời.' }) // như goiDrive bản gốc
     datV((x) => kq.loi ? { ...x, dang: false, loi: String(kq.loi) }
       : thu ? { ...x, dang: false, truoc: kq as V['truoc'], buoc: 'truoc' } : { ...x, dang: false, xong: kq as V['xong'], buoc: 'xong' })
   }
