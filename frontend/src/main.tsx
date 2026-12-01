@@ -1,8 +1,8 @@
 import '@mantine/core/styles.css'
 import '@mantine/dates/styles.css'
 import '@mantine/notifications/styles.css'
-import './styles/goc.css'
-import './global.css'
+import './core/styles/goc.css'
+import './core/styles/global.css'
 
 import { MantineProvider } from '@mantine/core'
 import { DatesProvider } from '@mantine/dates'
@@ -15,9 +15,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
-import { SessionProvider } from './session'
-import { cssVariablesResolver, theme } from './theme'
-import { TroLyProvider } from './tro-ly/TroLyProvider'
+import { SessionProvider } from './core/session'
+import { cssVariablesResolver, theme } from './core/theme'
+import { TroLyProvider } from './core/tro-ly/TroLyProvider'
 
 dayjs.locale('vi')
 

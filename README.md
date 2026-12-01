@@ -77,20 +77,29 @@ cd backend && uv run python -m scripts.import_html "/đường/dẫn/Ho-so-hoc-v
 - Danh sách API tự sinh: http://127.0.0.1:8000/docs
 - `./scripts/chay.sh` tự build lại giao diện khi code giao diện mới hơn bản đã build.
 
+Kho chia theo từng phần, mỗi phần một thư mục. Phần dùng chung không biết gì về từng công cụ; mỗi công cụ chỉ dựa vào phần dùng chung, không dựa vào nhau.
+
 ```
 backend/app/
-  models.py          các bảng MySQL
-  domain/rules.py    luật: gói 20W/12W/8W, 90 ngày bảo lưu, hạn kích hoạt 6 tháng…
-  domain/engine.py   tính trạng thái, ngày hết hạn, việc nhắc, gia hạn, quyền video
-  domain/checks.py   kiểm tra trước khi lưu (hồ sơ mới, sửa, bảo lưu, cộng ngày…)
-  domain/views.py    gom dữ liệu cho từng trang
-  domain/tro_ly.py   nối Trợ lý (chỉ đọc file .json của máy chủ Trợ lý)
-  routers/           API: auth (đăng nhập), read (xem), write (ghi)
+  core/              DÙNG CHUNG: cấu hình, MySQL, đăng nhập (một mã cho mọi công cụ), nhân sự & mã, nhật ký, dải thông báo, ngày
+  ho_so/             HỒ SƠ HỌC VIÊN
+    models.py          các bảng của Hồ sơ
+    rules.py           luật: gói 20W/12W/8W, 90 ngày bảo lưu, hạn kích hoạt 6 tháng…
+    engine.py          tính trạng thái, ngày hết hạn, việc nhắc, gia hạn, quyền video
+    checks.py          kiểm tra trước khi lưu (hồ sơ mới, sửa, bảo lưu, cộng ngày…)
+    views.py           gom dữ liệu cho từng trang
+    tro_ly.py          nối Trợ lý (chỉ đọc file .json của máy chủ Trợ lý)
+    read.py / write.py API xem / ghi
+  models_all.py      nạp bảng của mọi phần (thêm một dòng khi có phần mới)
+  main.py            gom API của mọi phần
 backend/scripts/import_html.py   nạp dữ liệu từ file HTML cũ
 frontend/src/
-  pages/             mỗi tab một file
-  features/          hộp soạn tin, các hộp sửa/bảo lưu/cộng ngày
-  lib/messages.ts    soạn tin nhắn mẫu theo phím tắt Pancake
+  core/              DÙNG CHUNG: gọi máy chủ, phiên đăng nhập, khung thanh trên, dải thông báo, ava,
+                     ô ngày, CSS gốc, trang đăng nhập, trang Nhân sự & mã, kênh nói chuyện với tiện ích Trợ lý
+  ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa/nhắc trả bài (features/), tin nhắn mẫu
+  App.tsx            đăng nhập rồi vào công cụ theo vai
+copilot/             TIỆN ÍCH TRỢ LÝ gắn vào Pancake + máy chủ Trợ lý (xem copilot/VE_KHO_NAY.md)
+docs/                đối chiếu với bản gốc, việc cần chốt
 ```
 
 Mật khẩu MySQL (root và tài khoản `hoso`) ở `~/.local/var/mysql/mat-khau.txt`.

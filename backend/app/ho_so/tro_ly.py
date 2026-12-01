@@ -1,0 +1,256 @@
+"""Nối với Trợ lý (máy chủ copilot, cổng 8787) theo kiểu CHỈ ĐỌC, chạy song song với bản HTML cũ.
+
+Máy chủ Trợ lý đọc Pancake rồi ghi file .json cạnh bản HTML cũ. Ở đây đọc lại các file đó:
+  xac-nhan-nhac.json  máy thấy tin nhắc trên Pancake (đèn xanh = đã hoàn thành)
+  nhac-tay.json       CSKH tự đánh dấu hoàn thành / để lại hôm nay (dùng chung với bản cũ)
+  thieu-ma.json       khoá chưa có mã trong ghi chú Pancake
+  de-xuat-bl.json     tin học viên xin bảo lưu        → nạp vào bảng reservation_suggestions
+  gia-han.json        dấu hiệu gia hạn trên Pancake    → nạp vào bảng renewal_signals
+  tien-do.json        tiến độ bài học                  → nạp vào các bảng curriculum/progress
+
+Ghi duy nhất một chỗ: dấu bấm tay của CSKH gửi về máy chủ Trợ lý (/api/nhac-tay), đúng chỗ bản cũ đang lưu,
+để hai bản thấy cùng một dấu. Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import delete, insert
+from sqlalchemy.orm import Session
+
+from . import models as M
+from ..core.config import get_settings
+
+log = logging.getLogger("tro_ly")
+
+LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json"}
+TABLE_FILES = {"dx": "de-xuat-bl.json", "gh": "gia-han.json", "td": "tien-do.json"}
+CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc"}
+
+_lock = threading.Lock()
+_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "meta": {}}, "ver": 0}
+CHECK_EVERY = 15  # giây
+
+
+def folder() -> Path | None:
+    d = get_settings().tro_ly_dir.strip()
+    p = Path(d) if d else None
+    return p if p and p.is_dir() else None
+
+
+def _mtime(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _read(p: Path) -> Any:
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------------ đổi qua lại khoá việc giữa hai bản
+def old_key(h, key: str) -> str:
+    """Khoá việc theo cách bản cũ ghi: hoc, l1@<số ngày>, l2@<số ngày>, kh@<số ngày>, bl<thứ tự đợt>."""
+    if key == "hoc":
+        return key
+    if key[:3] in ("l1@", "l2@", "kh@"):
+        from .engine import d2n_iso
+
+        n = d2n_iso(key[3:])
+        return f"{key[:3]}{n}" if n is not None else key
+    if key.startswith("bl:"):
+        rid = int(key[3:])
+        ids = sorted(r.id for r in h.res)
+        return f"bl{ids.index(rid)}" if rid in ids else key
+    return key
+
+
+# ------------------------------------------------------------------ file "sống": đọc lại khi đổi
+def live() -> dict:
+    return _state["live"]
+
+
+def live_version() -> int:
+    return _state["ver"]
+
+
+def refresh(db: Session, force: bool = False) -> bool:
+    """Gọi mỗi lần lấy World. Trả True nếu các bảng vừa được nạp lại (cần dựng lại World)."""
+    now = time.time()
+    if not force and now - _state["checked"] < CHECK_EVERY:
+        return False
+    with _lock:
+        if not force and now - _state["checked"] < CHECK_EVERY:
+            return False
+        _state["checked"] = now
+        d = folder()
+        if d is None:
+            return False
+        changed_live = False
+        for k, name in LIVE_FILES.items():
+            mt = _mtime(d / name)
+            if mt and mt != _state["mtimes"].get(k):
+                o = _read(d / name)
+                if o is None:
+                    continue
+                _state["mtimes"][k] = mt
+                L = _state["live"]
+                if k == "xn":
+                    L["xn"] = o.get("ds") or {}
+                    L["meta"]["xn"] = {"luc": o.get("luc"), "n": len(L["xn"])}
+                elif k == "nt":
+                    L["nt"], L["nt_bo"] = o.get("ds") or {}, o.get("bo") or {}
+                    L["meta"]["nt"] = {"luc": o.get("luc")}
+                else:
+                    L["tm"] = o.get("ds") or {}
+                    L["meta"]["tm"] = {"luc": o.get("luc"), "dem": o.get("dem")}
+                changed_live = True
+        if changed_live:
+            _state["ver"] += 1
+        return _sync_tables(db, d)
+
+
+def _sync_tables(db: Session, d: Path) -> bool:
+    snap = db.get(M.DataSnapshot, "troly")
+    seen = dict(snap.value) if snap else {}
+    done = False
+    for k, name in TABLE_FILES.items():
+        mt = _mtime(d / name)
+        if not mt or seen.get(k) == mt:
+            continue
+        o = _read(d / name)
+        if not isinstance(o, dict):
+            continue
+        try:
+            _load(db, k, o)
+        except Exception:  # file đang ghi dở hoặc khác dạng: để lần sau
+            log.exception("nạp %s lỗi", name)
+            db.rollback()
+            continue
+        seen[k] = mt
+        done = True
+    if done:
+        from .engine import bump_rev
+
+        if snap:
+            snap.value = seen
+        else:
+            db.add(M.DataSnapshot(key="troly", value=seen))
+        bump_rev(db)
+        db.commit()
+    return done
+
+
+def _set_snap(db: Session, key: str, value: dict) -> None:
+    s = db.get(M.DataSnapshot, key)
+    if s:
+        s.value = value
+    else:
+        db.add(M.DataSnapshot(key=key, value=value))
+
+
+def _load(db: Session, k: str, o: dict) -> None:
+    if k == "dx":
+        db.execute(delete(M.ReservationSuggestion))
+        rows = [{"conversation_id": x["conv"], "page": x.get("page", "LON"), "codes": x.get("ma") or [], "messages": x.get("tin") or []}
+                for x in o.get("ds", []) if x.get("conv")]
+        uniq = {r["conversation_id"]: r for r in rows}
+        if uniq:
+            db.execute(insert(M.ReservationSuggestion), list(uniq.values()))
+        _set_snap(db, "dx", {kk: o.get(kk) for kk in ("luc", "soNgay", "tuNgay")})
+    elif k == "gh":
+        db.execute(delete(M.RenewalSignal))
+        rows = [{"base_code": ma[:6], "day": dt.date.fromisoformat(x[0]), "kind": x[1]} for ma, ds in (o.get("ma") or {}).items() for x in ds]
+        if rows:
+            db.execute(insert(M.RenewalSignal), rows)
+        _set_snap(db, "gh", {kk: o.get(kk) for kk in ("luc", "daQuet", "truoc", "sau")})
+    elif k == "td":
+        db.execute(delete(M.ProgressEvent))
+        db.execute(delete(M.CurriculumItem))
+        db.execute(delete(M.CurriculumLesson))
+        if o.get("baiHoc"):
+            db.execute(insert(M.CurriculumLesson), [{"no": kk, "name": v.get("ten", ""), "chapter": v.get("chuong"), "grade": v.get("grade")}
+                                                    for kk, v in o["baiHoc"].items()])
+        if o.get("muc"):
+            db.execute(insert(M.CurriculumItem), [{"code": kk, "name": v.get("ten", ""), "location": v.get("vt", ""), "lesson_no": v.get("bh")}
+                                                  for kk, v in o["muc"].items()])
+        pe = [{"enrollment_code": ma, "first_on": dt.date.fromisoformat(a1), "last_on": dt.date.fromisoformat(b1), "days": n, "ref": r}
+              for ma, ds in (o.get("ma") or {}).items() for a1, b1, n, r in ds]
+        for i in range(0, len(pe), 5000):
+            db.execute(insert(M.ProgressEvent), pe[i : i + 5000])
+        _set_snap(db, "td", {kk: o.get(kk) for kk in ("ban", "tenBan", "chuaDuyet", "luc", "daQuet", "tong")})
+
+
+# ------------------------------------------------------------------ gọi máy chủ Trợ lý
+def _call(path: str, body: dict | None = None, timeout: float = 6) -> dict:
+    url = get_settings().tro_ly_url.rstrip("/") + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method="POST" if body is not None else "GET",
+                                 headers={"x-tro-ly": "1", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read() or b"{}") or {"loi": f"Trợ lý trả lỗi {e.code}"}
+        except ValueError:
+            return {"loi": f"Trợ lý trả lỗi {e.code}"}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return {"loi": "Máy chủ Trợ lý không chạy."}
+
+
+_health: dict[str, Any] = {"at": 0.0, "ok": False}
+
+
+def alive() -> bool:
+    if time.time() - _health["at"] > 30:
+        _health.update(at=time.time(), ok=bool(_call("/api/suc-khoe", timeout=1.5).get("ok")))
+    return _health["ok"]
+
+
+def nhac_tay(ma: str, k: str, kq: str, ai: str, lydo: str = "") -> dict:
+    """kq: da = đã nhắc (tự đánh dấu), hoan = bỏ dấu, bo = để lại hôm nay (cần lý do)."""
+    body = {"ma": ma, "k": k, "kq": kq, "ai": ai[:40]}
+    if lydo:
+        body["lydo"] = lydo[:200]
+    r = _call("/api/nhac-tay", body)
+    if not r.get("loi"):
+        _state["checked"] = 0.0  # đọc lại nhac-tay.json ngay lần sau
+    return r
+
+
+def status() -> dict:
+    d = folder()
+    return {"connected": d is not None, "server": alive() if d is not None else False, "files": live()["meta"]}
+
+
+# ------------------------------------------------------------------ Nhắc trả bài (nhac-tra-bai.json)
+_ntb: dict[str, Any] = {"mt": 0.0, "o": None}
+
+
+def nhac_tra_bai() -> dict | None:
+    """Danh sách Nhắc trả bài máy chủ Trợ lý dựng sẵn (học viên đang học, lâu không tương tác). Chỉ đọc."""
+    d = folder()
+    if d is None:
+        return None
+    p = d / "nhac-tra-bai.json"
+    mt = _mtime(p)
+    if not mt:
+        return None
+    if mt != _ntb["mt"]:
+        o = _read(p)
+        if isinstance(o, dict):
+            _ntb["mt"], _ntb["o"] = mt, o
+    return _ntb["o"]

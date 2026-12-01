@@ -1,0 +1,427 @@
+"""Dựng dữ liệu cho từng màn hình (chỉ đọc)."""
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import models as M
+from . import tro_ly
+from .engine import ACTIVE, STATUS_ORDER, Enr, World
+from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start
+
+
+def res_state(r, T: int) -> tuple[str, str]:
+    if r.pending:
+        return ("Chờ quản lý duyệt", "warn")
+    if r.e == T:
+        return ("Kết thúc hôm nay", "bad")
+    if r.s > T:
+        return ("Đã hẹn", "bl")
+    if r.s <= T < r.e:
+        return ("Đang bảo lưu", "bl")
+    return ("Đã kết thúc", "mute")
+
+
+def remind_name(h: Enr, key: str) -> str:
+    if key == "hoc":
+        return "CSKH nhắc học"
+    if key.startswith("l1"):
+        return "CSKH nhắc hết hạn lần 1"
+    if key.startswith("l2"):
+        return "CSKH nhắc hết hạn lần 2"
+    if key.startswith("kh"):
+        return "CSKH nhắc kích hoạt"
+    if key.startswith("bl:"):
+        rs = h.res_sorted()
+        i = next((i for i, r in enumerate(rs) if f"bl:{r.id}" == key), None)
+        return "CSKH nhắc hết bảo lưu" + (f" đợt {i + 1}" if i is not None else "")
+    return key
+
+
+def bonus_rows(h: Enr) -> list[dict]:
+    g = h.pkg
+    fp = h.bonus if h.bonus is not None else g["bonus"]
+    ds = []
+    if fp:
+        ds.append({"kind": "Ưu đãi cố định", "note": f"gói {h.goi}", "days": fp})
+    for x in h.extras:
+        why = (x.reason or "").strip()
+        ds.append({"id": x.id, "kind": x.kind, "note": why if why and why.lower() != x.kind.lower() else "", "days": x.days,
+                   "web": x.source == "web", "batch": x.batch_id, "by": x.added_by, "on": iso(x.added_on)})
+    if g["res"] and h.tla():
+        ds.append({"kind": "Bảo lưu", "note": f"{sum(1 for r in h.res if not r.pending)} đợt, xem bảng dưới", "days": h.tla()})
+    return ds
+
+
+def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dict | None:
+    ds = w.person(sid)
+    if not ds:
+        return None
+    cur = w.current_of(sid, T)
+    ids = [h.id for h in ds]
+    codes = [h.code for h in ds]
+    renew = w.renewals(T)
+
+    reqs = {i: [] for i in ids}
+    for r in db.scalars(select(M.ExtraDayRequest).where(M.ExtraDayRequest.enrollment_id.in_(ids), M.ExtraDayRequest.status.in_(["pending", "rejected"]))):
+        reqs[r.enrollment_id].append({
+            "id": r.id, "kind": r.kind, "days": r.days, "reason": r.reason, "by": r.requested_by, "on": iso(d2n(r.requested_on)),
+            "edited": iso(d2n(r.edited_on)), "status": r.status, "rejectReason": r.reject_reason, "mine": r.requested_by == me_label,
+        })
+    notes = []
+    for n in db.scalars(select(M.Note).where(M.Note.enrollment_id.in_(ids)).order_by(M.Note.created_at.desc())):
+        notes.append({"on": n.day.isoformat(), "author": n.author, "code": w.E[n.enrollment_id].code, "body": n.body, "source": "web"})
+    for h in ds:
+        if h.sheet_name_note:
+            notes.append({"on": None, "author": "Sheet cũ · ô tên FB", "code": h.code, "body": h.sheet_name_note, "source": "sheet"})
+        if h.sheet_note:
+            notes.append({"on": None, "author": "Sheet cũ", "code": h.code, "body": h.sheet_note, "source": "sheet"})
+        if h.sheet_res_note:
+            notes.append({"on": None, "author": "Sheet cũ · ghi chú bảo lưu", "code": h.code, "body": h.sheet_res_note, "source": "sheet"})
+    gch = [{"on": g.day.isoformat(), "by": g.changed_by, "code": w.E[g.enrollment_id].code, "old": g.old_gmail, "new": g.new_gmail, "reason": g.reason}
+           for g in db.scalars(select(M.GmailChange).where(M.GmailChange.enrollment_id.in_(ids)).order_by(M.GmailChange.id.desc()))]
+    audit = list(db.scalars(select(M.AuditLog).where(M.AuditLog.enrollment_code.in_(codes)).order_by(M.AuditLog.id.desc())))
+
+    # dòng thời gian
+    ev = []
+    for h in ds:
+        ev.append({"d": h.rd, "text": f"{'Gia hạn' if h.renewal else 'Đăng ký'} gói {h.goi} ({h.code})"})
+        if h.sd is not None:
+            ev.append({"d": h.sd, "text": "Bắt đầu học " + h.code})
+        for i, b in enumerate(h.res_sorted()):
+            ev.append({"d": b.s, "d2": b.e, "range": True, "text": f"Bảo lưu đợt {i + 1} · {b.days} ngày", "code": h.code, "pending": b.pending})
+        for k, (d, src, by) in h.rem.items():
+            if d is not None and d >= 0:
+                ev.append({"d": d, "text": remind_name(h, k) + (f" · {by}" if by and src == "manual" else "")})
+        e = h.end()
+        if e is not None:
+            kq = renew[h.id][0]
+            ev.append({"d": e, "text": f"Hết hạn {h.code}" + (f" · {kq.lower()}" if kq else "")})
+    for a in audit:
+        ev.append({"d": d2n(a.day), "text": f"{a.actor} {a.detail}", "actor": a.actor})
+    ev.sort(key=lambda x: -x["d"])
+    for x in ev:
+        x["future"] = x["d"] > T
+        x["ongoing"] = bool(x.get("range")) and x["d"] <= T < x["d2"]
+        x["day"], x["day2"] = iso(x["d"]), iso(x.get("d2"))
+
+    # tiến độ học
+    progress = progress_for(db, w, ds, T)
+
+    enr = []
+    for h in reversed(ds):
+        e = h.end()
+        rs = h.res_sorted()
+        rows = bonus_rows(h)
+        kq, ly = renew[h.id]
+        enr.append({
+            **w.summary(h, T), "course": h.course, "studyPath": h.study_path, "regType": h.reg_type, "regLabel": REG_LABEL[h.reg_type],
+            "fullName": h.full_name, "gmail": h.gmail, "phone": h.phone,
+            "rd": iso(h.rd), "sd": iso(h.sd), "end": iso(e), "legacyBook": h.legacy_book, "merged": h.merged, "current": h.id == cur.id,
+            "pkgDays": h.pkg["days"], "allowRes": h.pkg["res"], "bonusRows": rows, "extraTotal": sum(r["days"] for r in rows),
+            "requests": reqs[h.id], "deletion": {**h.deletion, "on": iso(h.deletion["on"])} if h.deletion else None,
+            "reservations": [{"id": b.id, "index": i + 1, "s": iso(b.s), "e": iso(b.e), "days": b.days, "pending": b.pending,
+                              "state": res_state(b, T)[0], "tone": res_state(b, T)[1], "edited": b.edited, "reason": b.reason,
+                              "by": b.requested_by} for i, b in enumerate(rs)],
+            "resUsed": h.tla(), "resMax": RES_MAX, "renewal": {"result": kq, "why": ly}, "createdVia": h.via,
+        })
+    pk_src = next((x for x in reversed(ds) if x.pk and x.pk[3]), ds[-1])
+    phones = []
+    for h in reversed(ds):
+        for p in w.phones(h):
+            if p not in phones:
+                phones.append(p)
+    e = cur.end()
+    return {
+        "student": {
+            "id": sid, "fb": cur.fb, "fullName": cur.full_name, "gmail": cur.gmail, "salutation": w.salutation.get(sid),
+            "status": cur.status(T)[0], "tone": cur.status(T)[1], "video": w.video_state(sid, T), "phones": phones,
+            "phoneFromSales": any(w.sales_phones.get(h.gmail.strip().lower()) for h in ds), "phoneFromPancake": any(h.pk_phones for h in ds),
+            "pancake": w.pk_info(pk_src),
+        },
+        "currentId": cur.id,
+        "cards": {"goi": cur.goi, "course": cur.course, "code": cur.code, "end": iso(e),
+                  "remaining": e - T if e is not None and e >= T and cur.sd <= T else None,
+                  "sd": iso(cur.sd), "regCount": len(ds), "firstReg": iso(ds[0].rd)},
+        "enrollments": enr, "timeline": ev, "notes": notes, "gmailChanges": gch, "progress": progress,
+    }
+
+
+def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
+    snap = w.snap.get("td") or {}
+    lessons = {x.no: x for x in db.scalars(select(M.CurriculumLesson))}
+    items = {x.code: x for x in db.scalars(select(M.CurriculumItem))}
+    codes = {h.code for h in ds} | {h.base for h in ds}
+    evs: dict[str, list] = {}
+    for p in db.scalars(select(M.ProgressEvent).where(M.ProgressEvent.enrollment_code.in_(codes))):
+        evs.setdefault(p.enrollment_code, []).append(p)
+    out = []
+    for h in reversed(ds):
+        is_nlcb = "NLCB" in (h.course or "")
+        box = {"code": h.code, "range": f"{fmt(h.sd)} → {fmt(h.end())}" if h.sd is not None else "chưa kích hoạt",
+               "curriculum": snap.get("tenBan") or "NLCB tái bản lần 7" if is_nlcb else None, "items": [], "current": None, "note": ""}
+        if not is_nlcb:
+            if h.sd is not None:
+                box["note"] = (f"Sổ {h.legacy_book} không ghi khoá học" if h.legacy_book else "Chưa ghi khoá học") if not h.course else f"Chưa có danh mục bài cho khoá {h.course}"
+            out.append(box)
+            continue
+        if h.sd is None:
+            out.append(box)
+            continue
+        raw = evs.get(h.base) or evs.get(h.code)
+        if raw is None:
+            box["note"] = (f"Đang quét Pancake ({snap.get('daQuet')}/{snap.get('tong')} hội thoại), chưa tới mã này."
+                           if snap.get("tong") and snap.get("daQuet", 0) < snap.get("tong", 0) else "Chưa nối được hội thoại Pancake của mã này.")
+            out.append(box)
+            continue
+        a, b = iso(h.sd), iso(min(h.end(), T))
+        lst = []
+        for p in raw:
+            f1 = p.first_on.isoformat()
+            if not (a <= f1 <= b):
+                continue
+            kind, v = p.ref[0], p.ref[2:]
+            if kind == "b":
+                x = lessons.get(v)
+                loc = " · ".join(t for t in [f"Grade {x.grade}" if x and x.grade else "", f"Chương {x.chapter}" if x and x.chapter else ""] if t)
+                lst.append({"from": f1, "to": p.last_on.isoformat(), "n": p.days, "lesson": True, "name": f"Bài học {v}: {x.name if x else ''}", "loc": loc})
+            else:
+                ms = [items[m] for m in v.split(",") if m in items]
+                if not ms:
+                    continue
+                if kind == "n":
+                    import re
+
+                    pages = [m.group(0) for m in (re.search(r"Tr\.[\d–]+", it.location) for it in ms) if m]
+                    loc = "chưa rõ trang (" + ", ".join(pages) + ")"
+                else:
+                    loc = ms[0].location
+                lst.append({"from": f1, "to": p.last_on.isoformat(), "n": p.days, "lesson": False, "name": ms[0].name, "loc": loc})
+        lst.sort(key=lambda x: (x["from"], 0 if x["lesson"] else 1), reverse=True)
+        box["items"] = lst
+        nonles = [x for x in lst if not x["lesson"]]
+        box["current"] = max(nonles, key=lambda x: x["from"]) if nonles else None
+        box["updated"] = (snap.get("luc") or "")[:10]
+        if not lst:
+            box["note"] = "Chưa thấy bài nào trong tin GV của khoảng học này."
+        out.append(box)
+    return out
+
+
+def people_list(w: World, T: int, f: dict) -> dict:
+    from .rules import digits_query, fold
+
+    allp = w.people(T)
+    counts = {}
+    for p in allp:
+        counts[p["tt"]] = counts.get(p["tt"], 0) + 1
+    rn = w.renewals(T)
+    yes = sum(1 for v in rn.values() if v[0] == "Đã gia hạn")
+    no = sum(1 for v in rn.values() if v[0] == "Không gia hạn")
+    q = fold(f.get("q") or "").strip()
+    qs = digits_query(f.get("q") or "")
+    st, goi, course = f.get("status") or "all", f.get("goi") or "all", f.get("course") or "all"
+    ds = [p for p in allp if (st == "all" or p["tt"] == st) and (goi == "all" or p["cur"].goi == goi)
+          and (course == "all" or p["cur"].course == course) and (not q or any(w.match(h, q, qs) for h in p["ds"]))]
+    sort = f.get("sort") or "het"
+
+    def k_end(p):
+        return 3e9 if p["e"] is None else (p["e"] if p["e"] >= T else 2e9 - p["e"])
+
+    if sort == "ten":
+        ds.sort(key=lambda p: fold(p["fb"]))
+    elif sort == "moi":
+        ds.sort(key=lambda p: -p["newest"])
+    else:
+        ds.sort(key=k_end)
+    off, lim = int(f.get("offset") or 0), int(f.get("limit") or 40)
+    rows = []
+    for p in ds[off: off + lim]:
+        c = p["cur"]
+        rows.append({
+            "studentId": p["sid"], "fb": p["fb"], "gmail": c.gmail, "goi": c.goi, "course": c.course, "status": p["tt"], "tone": c.status(T)[1],
+            "end": iso(p["e"]), "remaining": p["e"] - T if p["e"] is not None and p["e"] >= T and c.sd <= T else None,
+            "res": f"{c.tla()}/{RES_MAX}" if c.pkg["res"] and c.sd is not None else None, "regCount": len(p["ds"]), "code": c.code,
+            "pancake": w.pk_info(c),
+        })
+    used = {h.course for h in w.E.values() if h.course and h.course != "—"}
+    courses = [c for c in COURSES if c in used] + sorted(used - set(COURSES))  # như bản gốc: khoá chuẩn trước
+    return {"total": len(allp), "matched": len(ds), "rows": rows, "counts": [{"status": s, "n": counts.get(s, 0)} for s in STATUS_ORDER if counts.get(s)],
+            "renewalRate": {"yes": yes, "no": no, "pct": round(yes * 100 / (yes + no)) if yes + no else 0}, "courses": courses}
+
+
+def task_board(w: World, T: int, holds: set[str]) -> dict:
+    tl = w.task_list(T)
+    today, overdue = tl["today"], tl["overdue"]
+
+    def grp(k):
+        return [v for v in today if v["group"] == k]
+
+    l1 = [v for v in grp("khoa") if v["key"].startswith("l1")]
+    l2 = [v for v in grp("khoa") if v["key"].startswith("l2")]
+    vt = w.video_today(T)
+
+    def vrow(r, kind):
+        key = f"{r['k']}@{r['e'].code}@{iso(T)}"
+        return {"key": key, "why": r["why"], "gmail": r["e"].gmail.strip(), "held": key in holds, "kind": kind, "enrollment": w.summary(r["e"], T)}
+
+    video = {"go": [vrow(r, "go") for r in vt["go"]], "give": [vrow(r, "give") for r in vt["give"]],
+             "keep": [{"why": r["why"], "enrollment": w.summary(r["e"], T)} for r in vt["keep"]]}
+
+    # Đang chờ kích hoạt (đếm ngược 6 tháng)
+    kh = sorted(((h, activation_deadline(h.rd)) for h in w.E.values() if h.sd is None and h.rd is not None), key=lambda x: (x[1], x[0].rd))
+    kh_rows = [{"enrollment": w.summary(h, T), "deadline": iso(hk), "left": hk - T, "remindOn": iso(month_start(hk)), "rd": iso(h.rd)} for h, hk in kh]
+    # Đếm ngược 7 ngày hết hạn
+    hh = []
+    for h in w.E.values():
+        e = h.end()
+        if e is not None and h.sd <= T and not h.on_res(T) and 1 <= e - T <= 7:
+            key = f"l1@{iso(e)}"
+            v = w.task_view(h, {"key": key, "group": "khoa", "text": ""}, e - 7, T, False)
+            hh.append({"enrollment": w.summary(h, T), "end": iso(e), "left": e - T, "remindedL1": v["done"],
+                       "renewed": w.renewals(T)[h.id][0] == "Đã gia hạn"})
+    hh.sort(key=lambda x: x["end"])
+    # Quản lý kiểm (tuKhaiHop bản gốc): việc CSKH tự đánh dấu mà máy chưa thấy tin trên Pancake
+    L = tro_ly.live()
+    by_code = {h.code: h for h in w.E.values()}
+    self_marked = []
+    for tid, x in (L["nt"] or {}).items():
+        code, _, k = tid.partition("|")
+        h = by_code.get(code)
+        xn = (L["xn"] or {}).get(tid) or {}
+        if h is None or x.get("tl") or xn.get("tt") == "xanh":
+            continue
+        self_marked.append({"enrollment": w.summary(h, T), "key": k, "by": x.get("ai") or "", "at": x.get("luc")})
+    self_marked.sort(key=lambda r: -(r["at"] or 0))
+    lights = None
+    if w.has_signals:
+        lights = {"read": iso(w.den_read), "from": iso(w.den_from), "to": iso(w.den_to)}
+    return {
+        "today": iso(T), "overdue": overdue, "groups": {"kh": grp("kh"), "hoc": grp("hoc"), "l1": l1, "l2": l2, "bl": grp("bl")},
+        "video": video, "activationCountdown": [r for r in kh_rows if r["left"] >= 0],
+        "activationOverdue": [r for r in kh_rows if r["left"] < 0], "expiryCountdown": hh, "lights": lights,
+        "selfMarked": self_marked,
+    }
+
+
+def overview(w: World, T: int) -> dict:
+    G = list(PACKAGES)
+
+    def cnt(lst):
+        return {g: sum(1 for h in lst if h.goi == g) for g in G}
+
+    def pack(lst, ten=True):  # bản gốc bấm dòng là hiện đủ tên, không cắt
+        return {"counts": cnt(lst), "total": len(lst), "people": [w.summary(h, T) for h in lst] if ten else []}
+
+    E = list(w.E.values())
+    new = [h for h in E if h.rd == T and not h.renewal]
+    ren = [h for h in E if h.rd == T and h.renewal]
+    start = [h for h in E if h.sd == T]
+    exp = [h for h in E if h.end() == T]
+    ms = month_start(T)
+    month = [h for h in E if ms <= h.rd <= T]
+    week = []
+    for k in range(1, 8):
+        lst = [h for h in E if h.sd is not None and h.sd <= T and h.end() == T + k]
+        week.append({"day": iso(T + k), **pack(lst)})
+    by_status: dict[str, list] = {}
+    for h in E:
+        by_status.setdefault(h.status(T)[0], []).append(h)
+    return {
+        "today": {"new": pack(new), "renew": pack(ren), "start": pack(start), "expire": pack(exp)},
+        "week": week,
+        "month": {"new": cnt([h for h in month if not h.renewal]), "renew": cnt([h for h in month if h.renewal])},
+        "status": [{"status": s, **pack(by_status.get(s, []), s != "Đã hết hạn")} for s in STATUS_ORDER],  # "Đã hết hạn" không mở danh sách
+        "all": cnt(E), "packages": G,
+    }
+
+
+def suggestions(db: Session, w: World, T: int) -> dict | None:
+    from .checks import res_block
+
+    snap = w.snap.get("dx")
+    rows = list(db.scalars(select(M.ReservationSuggestion)))
+    if not snap or not snap.get("luc"):
+        return None
+    dismissed = {d.conversation_id: d for d in db.scalars(select(M.SuggestionDismissal))}
+    out = {"xin": [], "lon": [], "ban": [], "khong": [], "xong": [], "bo": [], "hidden": 0}
+    for x in rows:
+        hs = sorted((h for h in w.E.values() if h.base in x.codes), key=lambda h: -h.rd)
+        if not hs:
+            continue
+        h = next((h for h in hs if not res_block(h, T)), hs[0])
+        top = x.messages[0]
+        if any(b.s >= top["d"] - 3 for b in h.res):
+            out["hidden"] += 1
+            continue
+        block = res_block(h, T)
+        r = {"conv": x.conversation_id, "page": x.page, "enrollment": w.summary(h, T), "messages": [{**m, "day": iso(m["d"])} for m in x.messages],
+             "block": block.split(".")[0] if block else None, "teacherDone": any(m.get("xong") for m in x.messages)}
+        if x.conversation_id in dismissed:
+            out["bo"].append(r)
+        elif r["teacherDone"]:
+            out["xong"].append(r)
+        elif block:
+            out["khong"].append(r)
+        else:
+            out.setdefault(top["nhom"], []).append(r)
+    today_dx = (snap.get("tuNgay") or T) + (snap.get("soNgay") or 3) - 1
+    return {"read": snap.get("luc"), "days": snap.get("soNgay"), "today": iso(today_dx), **out}
+
+
+def recent(w: World, T: int) -> dict:
+    ds = sorted((h for h in w.E.values() if h.rd is not None and h.rd <= T), key=lambda h: (-h.rd, -h.id))[:15]
+    return {"todayCount": sum(1 for h in w.E.values() if h.rd == T),
+            "rows": [{**w.summary(h, T), "rd": iso(h.rd), "regType": h.reg_type} for h in ds]}
+
+
+def approvals(db: Session, w: World, T: int) -> dict:
+    pend = []
+    for h in w.E.values():
+        rs = h.res_sorted()
+        for i, b in enumerate(rs):
+            if b.pending:
+                used = h.tla()
+                pend.append({"id": b.id, "index": i + 1, "s": iso(b.s), "e": iso(b.e), "days": b.days, "reason": b.reason, "by": b.requested_by,
+                             "on": iso(b.requested_on), "used": used, "after": used + b.days, "endOld": iso(h.end()), "endNew": iso(h.end() + b.days),
+                             "enrollment": w.summary(h, T)})
+    pend.sort(key=lambda x: x["s"])
+    over = sorted((h for h in w.E.values() if h.pkg["res"] and h.tla() > RES_MAX), key=lambda h: -h.tla())
+    over_rows = [{"enrollment": w.summary(h, T), "used": h.tla(), "count": sum(1 for b in h.res if not b.pending),
+                  "note": h.sheet_res_note or "; ".join(b.reason for b in h.res if b.reason and not b.pending)} for h in over]
+    reqs = []
+    for r in db.scalars(select(M.ExtraDayRequest).where(M.ExtraDayRequest.status == "pending").order_by(M.ExtraDayRequest.requested_on, M.ExtraDayRequest.id)):
+        h = w.E.get(r.enrollment_id)
+        if h:
+            reqs.append({"id": r.id, "kind": r.kind, "days": r.days, "reason": r.reason, "by": r.requested_by, "on": iso(d2n(r.requested_on)),
+                         "edited": iso(d2n(r.edited_on)), "endOld": iso(h.end()), "endNew": iso((h.end() or 0) + r.days), "enrollment": w.summary(h, T)})
+    dels = []
+    for r in db.scalars(select(M.DeletionRequest).where(M.DeletionRequest.status == "pending").order_by(M.DeletionRequest.requested_on)):
+        h = w.E.get(r.enrollment_id)
+        if not h:
+            continue
+        warn = []
+        if h.via == "sheet":
+            warn.append("Có trong sheet Hồ sơ: cần xoá cả dòng trên sheet, nếu không hồ sơ sẽ hiện lại ở lần cập nhật sau.")
+        if h.res or h.extras:
+            warn.append("Hồ sơ đã có " + ", ".join(t for t in [f"{len(h.res)} đợt bảo lưu" if h.res else "", "cộng ngày" if h.extras else ""] if t) + ".")
+        dels.append({"id": r.id, "reason": r.reason, "by": r.requested_by, "on": iso(d2n(r.requested_on)), "regLabel": REG_LABEL[h.reg_type],
+                     "range": "Chưa kích hoạt" if h.sd is None else f"{fmt(h.sd)} → {fmt(h.end())}", "warnings": warn, "enrollment": w.summary(h, T)})
+    return {"reservations": pend, "over": over_rows, "requests": reqs, "deletions": dels}
+
+
+def tab_counts(w: World, T: int, role: str, db: Session) -> dict:
+    out = {}
+    tl = w.task_list(T)
+    out["viec"] = sum(1 for v in tl["today"] + tl["overdue"] if not v["done"])
+    if role == "ql":
+        a = approvals(db, w, T)
+        out["duyet"] = len(a["reservations"]) + len(a["requests"]) + len(a["deletions"])
+    if role in ("gv", "ql"):
+        s = suggestions(db, w, T)
+        if s:
+            out["bl"] = len(s["xin"]) + len(s["lon"])
+    return out
+
+
+__all__ = ["person_detail", "people_list", "task_board", "overview", "suggestions", "recent", "approvals", "tab_counts", "ACTIVE", "fmt_s"]

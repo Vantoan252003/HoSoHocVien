@@ -23,10 +23,12 @@ from sqlalchemy import func, insert, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import models as M  # noqa: E402
-from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.domain.rules import COURSES, PACKAGES, STUDY_PATHS, n2d  # noqa: E402
-from app.security import hash_code, new_code  # noqa: E402
+import app.models_all  # noqa: E402,F401  (nạp đủ bảng của mọi công cụ trước create_all)
+from app.core import models as CM  # noqa: E402
+from app.core.db import Base, SessionLocal, engine  # noqa: E402
+from app.ho_so import models as M  # noqa: E402
+from app.ho_so.rules import COURSES, PACKAGES, STUDY_PATHS, n2d  # noqa: E402
+from app.core.security import hash_code, new_code  # noqa: E402
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -111,7 +113,7 @@ def main() -> None:
         codes[sid] = c
         rows.append({"id": sid, "name": name, "short_name": short, "role": role, "shift_role": shift, "assistant_role": asst,
                      "login_code_hash": h, "failed_logins": 0, "active": True, "sort": i})
-    db.execute(insert(M.Staff), rows)
+    db.execute(insert(CM.Staff), rows)
 
     # ---- gộp học viên: cùng Gmail, hoặc cặp mã đã xác minh (gop)
     parent: dict[str, str] = {}

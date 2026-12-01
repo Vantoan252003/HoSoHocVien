@@ -1,0 +1,350 @@
+// Việc hôm nay của CSKH, y chang renderCSKH bản gốc (demo/ho-so-hoc-vien-thu.html):
+// ô tìm, hàng thẻ mục (bấm thẻ nào chỉ hiện mục đó), từng nhóm việc với khung soạn tin ngay trong dòng,
+// danh sách đếm ngược, quyền xem video, Nhắc trả bài.
+import { useDebouncedValue } from '@mantine/hooks'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useNtb, useSearch, useTasks, useWrite, useMeta } from '../api'
+import type { EnrollmentSummary, Task, TaskBoard, VideoItem } from '../types'
+import { Loading } from '../../core/components/bits'
+import { bao, GoiY } from '../../core/components/GocUi'
+import { moPancakeChepTen, NutPK } from '../pancake'
+import { Pill } from '../../core/components/Pill'
+import { NhomNTB } from '../features/NhacTraBai'
+import { copyText, fmt, fmtS } from '../../core/lib/format'
+import { compose, KIEU_CHON, XUNG } from '../messages'
+import { congNgay } from '../../core/lib/ngay'
+import { useSession } from '../../core/session'
+import { ROLE_TABS } from '../tabs'
+import { useTroLy } from '../../core/tro-ly/useTroLy'
+
+/** Giữ lựa chọn khi rời tab rồi quay lại (như biến S của bản gốc) */
+const nho: { muc: string; q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string> } = { muc: '', q: '', mo: null, tin: {}, kieu: KIEU_CHON }
+
+const MAU_NHOM: Record<string, string> = { hoc: 'hoc', khoa: 'khoa', bl: 'bl' }
+const TK_TEN: Record<string, string> = { kh: 'Nhắc kích hoạt', hoc: 'Nhắc học', l1: 'Nhắc lần 1', l2: 'Nhắc lần 2', bl: 'Hết bảo lưu' }
+const con = (a: Task[]) => a.filter((v) => !v.done).length
+const chepDS = (ds: string[], loai: string) => {
+  const u = [...new Set(ds.filter(Boolean))]
+  copyText(u.join(', ')).then((ok) => bao(ok ? `Đã chép ${u.length} ${loai}, cách nhau bằng dấu phẩy.` : 'Không chép được.'))
+}
+
+/** Cột tên ở đầu mỗi dòng: tên (bấm xem hồ sơ), nút Pancake, mã · gói */
+function CotTen({ e, goi = true }: { e: EnrollmentSummary; goi?: boolean }) {
+  const nav = useNavigate()
+  return (
+    <div>
+      <button className="ten" onClick={() => nav(`/hoc-vien/${e.studentId}`)}>{e.fb}</button>
+      <NutPK e={e} />
+      <div className="meta">{e.code}{goi && ` · ${e.goi}`}</div>
+    </div>
+  )
+}
+
+/** Khung soạn tin trong dòng việc */
+function Soan({ v }: { v: Task }) {
+  const meta = useMeta()
+  const nav = useNavigate()
+  const [xung, datXung] = useState(v.msg.salutation)
+  const [kieu, datKieu] = useState<string | undefined>(nho.kieu[v.id])
+  const [sua, datSua] = useState<string | undefined>(nho.tin[v.id])
+  const luuXung = useWrite<string>((x) => ({ path: `/students/${v.enrollment.studentId}/salutation`, body: { value: x } }), { silent: true })
+  if (!meta) return null
+  const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
+  const tin = sua ?? c.text
+  const pk = !!v.enrollment.pancake
+  const anh = c.hasImage ? `Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ /${c.shortcut} trên Pancake. ` : ''
+  const boSua = () => { delete nho.tin[v.id]; datSua(undefined) }
+  const chep = (mo: boolean) => copyText(tin).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : !mo ? 'Đã chép tin.' : `Đã chép tin. Bản thật sẽ mở hội thoại của ${v.enrollment.fb} trên Pancake để dán và gửi.`))
+  return (
+    <div className="soan">
+      <div className="soan-h">
+        {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Câu mẫu giả · chờ SOP</span>}
+        <span className="xh">Xưng hô: {XUNG.map((x) => (
+          <button key={x} className={(xung || 'bạn') === x ? 'on' : ''} onClick={() => { datXung(x); boSua(); luuXung.mutate(x) }}>{x}</button>
+        ))}{!xung && <span className="meta">chọn một lần, lần sau tự nhớ</span>}</span>
+      </div>
+      {c.kieu && (
+        <div className="xh" style={{ marginBottom: 8 }}>Kiểu: {c.kieu.map((k) => (
+          <button key={k.k} className={c.chosen === k.k ? 'on' : ''} onClick={() => { nho.kieu[v.id] = k.k; datKieu(k.k); boSua() }}>{k.k} · {k.ten}</button>
+        ))}</div>
+      )}
+      <textarea id="tin" rows={c.shortcut ? 6 : 3} value={tin} autoFocus onChange={(e) => { nho.tin[v.id] = e.currentTarget.value; datSua(e.currentTarget.value) }} />
+      <div className="soan-n">
+        {pk ? (
+          <>
+            <button className="btn" onClick={() => chep(false)}>Chép tin</button>
+            <button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button>
+            <span className="meta">{anh}Gửi xong, máy tự thấy và báo xanh.</span>
+          </>
+        ) : (
+          <>
+            <button className="btn" onClick={() => chep(true)}>Chép tin &amp; mở hội thoại</button>
+            <button className="btn phu" onClick={() => chep(false)}>Chỉ chép</button>
+            <span className="meta">{anh}Gửi xong trên Pancake, quay lại bấm "Đã nhắc".</span>
+          </>
+        )}
+        {v.group === 'bl' && v.key.startsWith('bl:') && (
+          <button className="lk" onClick={() => nav(`/hoc-vien/${v.enrollment.studentId}?sua-dot=${v.key.slice(3)}`)}>Ngày bảo lưu sai? Sửa</button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Một dòng việc (hangViec bản gốc) */
+function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | null; datMo: (id: string | null) => void }) {
+  const L = v.light
+  const xong = v.done
+  const dangMo = mo === v.id && !xong
+  const tk = v.manual
+  const ai = tk?.by || ''
+  const danhDau = useWrite<void, { via: string; note?: string }>(() => ({ path: '/tasks/mark', body: { enrollmentId: v.enrollment.id, key: v.key } }), { ok: (r) => r.note ? 'Đã đánh dấu. ' + r.note : '' })
+  const hoanTac = useWrite<void>(() => ({ path: '/tasks/undo', body: { enrollmentId: v.enrollment.id, key: v.key } }))
+  const nutHoan = tk && tk.via !== 'pancake' ? <button className="lk" onClick={() => hoanTac.mutate()}>Hoàn tác</button> : null
+  const nhac = () => { if (mo === v.id) datMo(null); danhDau.mutate() }
+  const nutSoan = <button className="btn phu" onClick={() => datMo(dangMo ? null : v.id)}>{dangMo ? 'Đóng' : 'Soạn tin'}</button>
+
+  const nut = L?.color === 'xanh' ? <span className="da">✓ Đã hoàn thành</span>
+    : tk?.via === 'pancake' ? <><span className="da">✓ Đã hoàn thành</span><span className="meta"> · gửi qua Trợ lý ({ai})</span></>
+    : tk ? <><span className="xntay">Đã hoàn thành · {ai} tự đánh dấu{L && <i className="rung" title="Máy chưa thấy tin này trên Pancake, máy sẽ đọc lại" />}</span> {nutHoan}</>
+    : !L && xong ? <span className="da">✓ Đã hoàn thành</span>
+    : L ? (
+      <div className="nut2">{nutSoan}
+        <span className="dd-o"><button className="dd" onClick={nhac} disabled={danhDau.isPending} title="Gửi trên Pancake thì máy tự thấy, không cần bấm. Chỉ bấm khi đã nhắc cách khác.">Đánh dấu hoàn thành</button><small>Không bắt buộc</small></span>
+      </div>
+    ) : (
+      <div className="nut2">{nutSoan}<button className="btn" onClick={nhac} disabled={danhDau.isPending}>Đã nhắc</button></div>
+    )
+
+  return (
+    <div className={`row${xong ? ' xong' : ''}`} data-mau={sot ? MAU_NHOM[v.group] : undefined}>
+      <CotTen e={v.enrollment} />
+      <div className="viec">
+        {sot ? <><b>{fmtS(v.day)}</b> · {v.text}</> : v.text}
+        {L && <div className={`den den-${L.color}`}><i />{L.text}</div>}
+        {v.leftToday && !xong && <div className="meta">Để lại hôm nay: {v.leftToday.reason} · {v.leftToday.by}</div>}
+      </div>
+      <div>{nut}</div>
+      {xong && v.group === 'khoa' && (
+        <div className="kqgh">Kết quả: <b>{v.renewal?.result || 'chưa có'}</b>{v.renewal?.why && <> <span className="meta">{v.renewal.why}</span></>}</div>
+      )}
+      {dangMo && <Soan v={v} />}
+    </div>
+  )
+}
+
+const MAU_SEC: Record<string, string> = { 'n-hoc': 'hoc', 'n-l1': 'khoa', 'n-l2': 'khoa', 'n-bl': 'bl' }
+
+function Nhom({ id, ten, sub, ds, sot, mo, datMo }: { id: string; ten: string; sub?: string; ds: Task[]; sot?: boolean; mo: string | null; datMo: (id: string | null) => void }) {
+  return (
+    <section className={`nhom${sot ? ' sot' : ''}`} id={id} data-mau={MAU_SEC[id]}>
+      <h2>{ten} <span className="n">{con(ds)}</span>{sub && <GoiY t={sub} />}
+        {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.map((v) => v.enrollment.fb), 'tên')}>Chép danh sách tên</button>}
+      </h2>
+      <div className="list">
+        {ds.length ? ds.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : <div className="trong-list">Hôm nay không có ai.</div>}
+      </div>
+    </section>
+  )
+}
+
+/** Dòng của danh sách đếm ngược (dongDem) */
+function DongDem({ e, phai, children }: { e: EnrollmentSummary; phai: React.ReactNode; children: React.ReactNode }) {
+  return <div className="row"><CotTen e={e} /><div className="viec">{children}</div><div className="dem-phai">{phai}</div></div>
+}
+
+function DemKH({ d }: { d: TaskBoard }) {
+  const T = d.today
+  const ds = d.activationCountdown, qua = d.activationOverdue
+  return (
+    <section className="nhom" id="n-kh-dem">
+      <h2>Đang chờ kích hoạt <span className="n">{ds.length}</span><GoiY t="Mọi khoá chưa có ngày bắt đầu, xếp theo hạn gần nhất. Điền ngày bắt đầu trong hồ sơ thì khoá rời khỏi danh sách này." /></h2>
+      <div className="list">
+        {ds.length ? ds.map((x) => (
+          <DongDem key={x.enrollment.id} e={x.enrollment} phai={x.left <= 31 ? <span className="pill p-warn">còn {x.left} ngày</span> : <span className="meta">còn {x.left} ngày</span>}>
+            Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}
+            <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>
+          </DongDem>
+        )) : <div className="trong-list">Không có khoá nào chờ kích hoạt.</div>}
+      </div>
+      {qua.length > 0 && (
+        <details className="go-bo"><summary>Đã quá hạn 6 tháng {qua.length} khoá</summary>
+          <div className="list">{qua.map((x) => (
+            <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className="meta">quá {-x.left} ngày</span>}>Hạn kích hoạt {fmt(x.deadline)} · đăng ký {fmtS(x.rd)}</DongDem>
+          ))}</div>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function DemHH({ d }: { d: TaskBoard }) {
+  const ds = d.expiryCountdown
+  return (
+    <section className="nhom" id="n-l1-dem" data-mau="khoa">
+      <h2>Đếm ngược 7 ngày <span className="n">{ds.length}</span><GoiY t="Mọi khoá còn 1 tới 7 ngày nữa hết hạn. Ngày hết hạn chuyển sang thẻ Hết hạn hôm nay." /></h2>
+      <div className="list">
+        {ds.length ? ds.map((x) => (
+          <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className={`pill ${x.left <= 2 ? 'p-bad' : 'p-warn'}`}>còn {x.left} ngày</span>}>
+            Hết hạn <b>{fmt(x.end)}</b><div className="meta">{x.remindedL1 ? 'Đã nhắc lần 1' : 'Chưa nhắc lần 1'}{x.renewed ? ' · đã gia hạn' : ''}</div>
+          </DongDem>
+        )) : <div className="trong-list">Không có khoá nào sắp hết hạn.</div>}
+      </div>
+    </section>
+  )
+}
+
+function NhomGo({ d }: { d: TaskBoard }) {
+  const giu = useWrite<{ key: string; on: boolean }>((x) => ({ path: x.on ? '/video-holds' : '/video-holds/undo', body: { key: x.key } }))
+  const { go, give, keep } = d.video
+  const dong = (r: VideoItem, loai: 'go' | 'cap') => {
+    const gm = (r.gmail || '').trim()
+    return (
+      <div className={`row${r.held ? ' xong' : ''}`} key={r.key}>
+        <CotTen e={r.enrollment} />
+        <div className="viec">{r.why} · {gm || <span className="go-thieu">chưa có Gmail</span>}</div>
+        <div>{r.held
+          ? <><span className="meta">{loai === 'go' ? 'Giữ lại' : 'Không cấp'}</span> <button className="lk" onClick={() => giu.mutate({ key: r.key!, on: false })}>Hoàn tác</button></>
+          : <button className="lk" onClick={() => giu.mutate({ key: r.key!, on: true })}>{loai === 'go' ? 'Giữ lại' : 'Không cấp'}</button>}</div>
+      </div>
+    )
+  }
+  const khoi = (ten: string, ds: VideoItem[], loai: 'go' | 'cap', trong: string) => (
+    <>
+      <div className="go-dau"><b>{ten}</b> <span className="n">{ds.filter((r) => !r.held).length}</span>
+        {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.filter((r) => !r.held).map((r) => (r.gmail || '').trim()), 'Gmail')}>Chép Gmail</button>}
+      </div>
+      <div className="list">{ds.length ? ds.map((r) => dong(r, loai)) : <div className="trong-list">{trong}</div>}</div>
+    </>
+  )
+  return (
+    <section className="nhom" id="n-go">
+      <h2>Quyền xem video<GoiY t="Máy tự gỡ: 1 ngày sau khi bắt đầu bảo lưu, 1 ngày sau khi hết hạn (kể cả khi khoá mới chưa kích hoạt). Máy tự cấp: 1 ngày trước khi hết bảo lưu, ngày bắt đầu khoá gia hạn, và ngày bắt đầu của học viên hẹn học từ 7 ngày sau đăng ký (hẹn gần hơn thì Sales cấp lúc chốt)." /></h2>
+      {khoi('Máy gỡ hôm nay', go, 'go', 'Hôm nay không gỡ ai.')}
+      {khoi('Máy cấp hôm nay', give, 'cap', 'Hôm nay không cấp cho ai.')}
+      <div className="go-chan"><span className="meta">Bản thử, chưa nối Drive: máy chưa gỡ hay cấp thật. Trong lúc chờ, làm tay bằng nút Chép Gmail.</span></div>
+      {keep.length > 0 && (
+        <details className="go-bo"><summary>Không gỡ {keep.length} người</summary>
+          <div className="list">{keep.map((r, i) => (
+            <div className="row" key={r.enrollment.id + ':' + i}><CotTen e={r.enrollment} /><div className="viec meta">{r.why}</div><div /></div>
+          ))}</div>
+        </details>
+      )}
+    </section>
+  )
+}
+
+/** Quản lý kiểm: việc tự đánh dấu hoàn thành mà máy chưa thấy tin (tuKhaiHop) */
+function TuKhaiHop({ d }: { d: TaskBoard }) {
+  const ds = d.selfMarked || []
+  if (!ds.length) return null
+  const luc = (ms: number | null) => (ms ? new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+  return (
+    <details className="tk-hop"><summary>Tự đánh dấu hoàn thành, máy chưa thấy tin trên Pancake: <b>{ds.length}</b> việc</summary>
+      <div className="list">{ds.map((r, i) => (
+        <div className="row" key={r.enrollment.id + r.key + i}>
+          <CotTen e={r.enrollment} goi={false} />
+          <div className="viec">{TK_TEN[r.key.replace(/[@\d].*$/, '')] || r.key} · {r.by} tự đánh dấu · {luc(r.at)}</div><div />
+        </div>
+      ))}</div>
+    </details>
+  )
+}
+
+/** Ô tìm học viên và kết quả ngay dưới (veKQ) */
+function TimNhanh() {
+  const nav = useNavigate()
+  const { role } = useSession()
+  const [q, datQ] = useState(nho.q)
+  const [dq] = useDebouncedValue(q, 150)
+  const r = useSearch(dq)
+  const co = dq.trim().length >= 2
+  return (
+    <>
+      <div className="search"><input id="q" placeholder="Tìm học viên: mã khoá, tên Facebook, Gmail hoặc SĐT" value={q} autoComplete="off"
+        onChange={(e) => { nho.q = e.currentTarget.value; datQ(e.currentTarget.value) }} /></div>
+      <div className="kq" id="kq">
+        {co && r.data && (
+          <div className="list">{r.data.length ? r.data.slice(0, 6).map((h) => (
+            <button key={h.id} onClick={() => nav(`/hoc-vien/${h.studentId}`)}>
+              <b>{h.fb}</b><span className="meta">{h.code} · {h.goi}</span><span style={{ marginLeft: 'auto' }}><Pill tone={h.tone}>{h.status}</Pill></span>
+            </button>
+          )) : (
+            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Thử mã khoá, Gmail hoặc SĐT.
+              {ROLE_TABS[role].includes('moi') && <> <button className="lk" onClick={() => nav('/ho-so-moi')}>Tạo hồ sơ mới →</button></>}</div>
+          )}</div>
+        )}
+      </div>
+    </>
+  )
+}
+
+type Muc = { k: string; n: number; t?: string; do?: boolean; mau?: string; video?: boolean }
+
+export function TasksPage() {
+  const q = useTasks()
+  const { isQl, setDay } = useSession()
+  const meta = useMeta()
+  const { co: troLy } = useTroLy()
+  const ntbQ = useNtb(true)
+  const [muc, datMuc] = useState(nho.muc)
+  const [mo, datMoRaw] = useState(nho.mo)
+  const datMo = (id: string | null) => { nho.mo = id; datMoRaw(id) }
+  const d = q.data
+  if (!d) return <Loading />
+  const ntb = ntbQ.data || null
+
+  const g = d.groups
+  const sot = d.overdue
+  const hom = [...g.kh, ...g.hoc, ...g.l1, ...g.l2, ...g.bl]
+  const soGo = d.video.go.filter((r) => !r.held).length, soCap = d.video.give.filter((r) => !r.held).length
+  const MUC = ([
+    sot.length ? { k: 'sot', n: con(sot), do: true, t: 'Còn tồn' } : null,
+    { k: 'kh', n: con(g.kh), t: 'Nhắc kích hoạt' },
+    { k: 'hoc', n: con(g.hoc), mau: 'hoc', t: 'Nhắc học' },
+    { k: 'l1', n: con(g.l1), mau: 'khoa', t: 'Sắp hết hạn' },
+    { k: 'l2', n: con(g.l2), mau: 'khoa', t: 'Hết hạn hôm nay' },
+    { k: 'bl', n: con(g.bl), mau: 'bl', t: 'Hết bảo lưu' },
+    ntb ? { k: 'ntb', n: ntb.dem.ton + ntb.dem.nay, t: 'Nhắc trả bài' } : null,
+    { k: 'go', n: soGo + soCap, video: true },
+  ] as (Muc | null)[]).filter((m): m is Muc => !!m)
+  const M = MUC.some((m) => m.k === muc) ? muc : (MUC.find((m) => m.n > 0) || MUC[0]).k
+  nho.muc = M
+  const chon = (k: string) => { nho.muc = k; datMuc(k) }
+  const DEN = ['sot', 'hoc', 'l1', 'l2', 'bl', 'kh'].includes(M)
+  const L = d.lights
+  const p = { mo, datMo }
+
+  return (
+    <>
+      <TimNhanh />
+      <div className="sum" role="group" aria-label="Chọn việc">
+        {MUC.map((m) => (
+          <button key={m.k} type="button" className={`chip${m.do ? ' do' : ''}${m.n ? '' : ' xong'}`} data-mau={m.mau} aria-pressed={m.k === M} onClick={() => chon(m.k)}>
+            {m.video ? <>Video: gỡ <b>{soGo}</b> · cấp <b>{soCap}</b></> : <>{m.t} <b>{m.n}</b></>}
+          </button>
+        ))}
+      </div>
+      {L && DEN && (
+        <div className="chude"><span>Máy đọc Pancake ngày {fmtS(L.read)}, cho việc {fmtS(L.from)}–{fmtS(L.to)}:</span>
+          {([['xanh', 'đã nhắc'], ['vang', 'cần xem lại'], ['do', 'chưa nhắc'], ['cho', 'chưa tới lúc']] as const).map(([m, t]) => <span key={m} className={`den den-${m}`}><i />{t}</span>)}
+        </div>
+      )}
+      {DEN && isQl && <TuKhaiHop d={d} />}
+      {M === 'sot' && <Nhom id="n-sot" ten="Còn tồn" sub={L ? 'Việc mấy ngày trước mà máy chưa thấy tin nhắc.' : 'Lẽ ra phải nhắc mấy ngày trước nhưng chưa ai bấm "Đã nhắc".'} ds={sot} sot {...p} />}
+      {DEN && !con(sot) && !con(hom) && (
+        <div className="het-viec"><b>Hôm nay hết việc.</b>{hom.length + sot.length ? ` Đã xong ${hom.length + sot.length} việc.` : ''}{' '}
+          {meta?.allowDateTravel && <button className="lk" onClick={() => setDay(congNgay(d.today, 1))}>Xem việc ngày mai →</button>}
+        </div>
+      )}
+      {M === 'kh' && <><Nhom id="n-kh" ten="Nhắc kích hoạt hôm nay" sub="Khoá chưa hẹn ngày học phải bắt đầu trong 6 tháng kể từ ngày đăng ký. Máy nhắc vào ngày đầu của tháng chứa hạn." ds={g.kh} {...p} /><DemKH d={d} /></>}
+      {M === 'hoc' && <Nhom id="n-hoc" ten="Nhắc học" sub="Học viên đã hẹn ngày, bắt đầu học hôm nay." ds={g.hoc} {...p} />}
+      {M === 'l1' && <><Nhom id="n-l1" ten="Nhắc lần 1 hôm nay" sub="Còn 7 ngày nữa hết hạn." ds={g.l1} {...p} /><DemHH d={d} /></>}
+      {M === 'l2' && <Nhom id="n-l2" ten="Hết hạn hôm nay" sub="Nhắc lần 2 đúng ngày hết hạn." ds={g.l2} {...p} />}
+      {M === 'bl' && <Nhom id="n-bl" ten="Nhắc hết hạn bảo lưu" sub="Học viên hết bảo lưu hôm nay, mời học lại." ds={g.bl} {...p} />}
+      {M === 'ntb' && ntb && <NhomNTB ntb={ntb} troLy={troLy} />}
+      {M === 'go' && <NhomGo d={d} />}
+    </>
+  )
+}

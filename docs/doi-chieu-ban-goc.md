@@ -215,12 +215,12 @@ Bản gốc nói chuyện với tiện ích bằng tin nhắn trong trang (`wind
 | `quyen-video` / `quyen-video-kq` | Cấp hoặc gỡ quyền xem video trên Drive | ❌ |
 | `phieu-luong` / `phieu-luong-kq` | Phiếu lương (Đăng ký ca) | ❌ |
 
-Cách làm: khối riêng `frontend/src/tro-ly/` giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa.
+Cách làm: khối riêng `frontend/src/core/tro-ly/` (kênh nói chuyện) và `frontend/src/ho-so/tro-ly/` (việc của Hồ sơ) giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa.
 
 Tiến độ (30/11):
 
 - ✅ Tiện ích 0.5.9 chạy `nhan-ho-so.js` trên cả `127.0.0.1:3000` (bản mới) lẫn `8765` (bản gốc). Đã sửa `manifest.json`.
-- ✅ Khối `src/tro-ly/`:
+- ✅ Khối `src/core/tro-ly/`:
   - `tin.ts`: danh sách tin nhắn.
   - `kenh.ts`: các hàm gửi, nghe, hỏi kèm chờ kết quả.
   - `TroLyProvider`: biết trang có tiện ích hay không, như `TRO_LY_CO` của bản gốc.
