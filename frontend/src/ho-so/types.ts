@@ -103,7 +103,8 @@ export interface NtbNguoi {
   lien?: number
   gm?: string
   xh?: string
-  gmail?: { tu: string; thu: { ngay: string; n: number; ai?: string }[] } | null
+  /** thu: các thư đã gửi (may = máy gửi qua Apps Script sau 2 lần duyệt, d1 = người duyệt lần 1); hoi = học viên trả lời thư sau lần gửi cuối (chỉ ngày + số thư) */
+  gmail?: { tu: string; thu: { ngay: string; n: number; ai?: string; may?: boolean; d1?: string | null; luc?: number }[]; hoi?: { ngay: string; n: number; cach?: number } | null } | null
   hv: EnrollmentSummary | null
 }
 export interface Ntb {
@@ -114,6 +115,8 @@ export interface Ntb {
   quetLuc?: number
   chuaQuet?: number
   dangHoc?: number
+  /** 01/12: máy chủ Trợ lý đã nối Apps Script gửi thư bằng thayminhpiano (true) — không thì CSKH tự gửi trong Gmail rồi bấm Đã gửi */
+  guiMay?: boolean
 }
 
 export interface PersonRow {

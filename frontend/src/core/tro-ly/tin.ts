@@ -23,6 +23,8 @@ export interface TinGuiDi {
 export interface TinHoi {
   'quyen-video': { d: { hanh: string; gmail?: string; cu?: string; moi?: string; thuMuc?: string[]; thu?: boolean; ai: string } }
   'nhac-tb': { path: 'danh-dau' | 'luat' | 'luot' | 'xem' | 'tay'; body: Record<string, unknown> }
+  /** 01/12: soạn thư (Duyệt 1 = máy chủ giữ bản thư), gửi thư (Duyệt 2), xem hạn mức gửi trong ngày */
+  'gui-thu': { path: 'soan' | 'gui' | 'han'; body: Record<string, unknown> }
   'phieu-luong': { d: { thang: string; ds: { ten: string; html: string }[] } }
 }
 

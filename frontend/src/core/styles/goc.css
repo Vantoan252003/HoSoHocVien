@@ -256,6 +256,7 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .ma-kh.lon{display:inline-block;font-size:16px;margin-top:4px}
 .card h3+.reg{margin-top:8px}
 .tl{list-style:none;margin:0;padding:0}
+.gm-soan .gm-dau{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin-bottom:8px}.gm-soan input.ntb-txt{margin:0 0 6px}.gm-soan textarea.ntb-txt{margin:0;line-height:1.5}.gm-soan .ntb-txt[readonly]{background:var(--sunk);color:var(--fg-2)}.gm-chot{margin-top:8px;padding:9px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px}
 .ntb-luot{margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}.ntb-chot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.ntb-ch button{font-size:12px}.ntb-txt{width:100%;margin-top:6px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 .pk-mo.pk-thieu{color:var(--bad);border-color:var(--bad);opacity:1}
 .pk-mo{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;vertical-align:-4px;border-radius:6px;border:1px solid var(--line);color:inherit;background:none;padding:0;cursor:pointer;opacity:.75}.pk-mo:hover{opacity:1}

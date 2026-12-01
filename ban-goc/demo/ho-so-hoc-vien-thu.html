@@ -261,6 +261,7 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .ma-kh.lon{display:inline-block;font-size:16px;margin-top:4px}
 .card h3+.reg{margin-top:8px}
 .tl{list-style:none;margin:0;padding:0}
+.gm-soan .gm-dau{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin-bottom:8px}.gm-soan input.ntb-txt{margin:0 0 6px}.gm-soan textarea.ntb-txt{margin:0;line-height:1.5}.gm-soan .ntb-txt[readonly]{background:var(--sunk);color:var(--fg-2)}.gm-chot{margin-top:8px;padding:9px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px}
 .ntb-luot{margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}.ntb-chot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.ntb-ch button{font-size:12px}.ntb-txt{width:100%;margin-top:6px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 .pk-mo.pk-thieu{color:var(--bad);border-color:var(--bad);opacity:1}
 .pk-mo{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;vertical-align:-4px;border-radius:6px;border:1px solid var(--line);color:inherit;background:none;padding:0;cursor:pointer;opacity:.75}.pk-mo:hover{opacity:1}
@@ -1226,7 +1227,10 @@ function demHH(){
   return`<section class="nhom" id="n-l1-dem" data-mau="khoa"><h2>Đếm ngược 7 ngày <span class="n">${ds.length}</span>${goiY('Mọi khoá còn 1 tới 7 ngày nữa hết hạn. Ngày hết hạn chuyển sang thẻ Hết hạn hôm nay.')}</h2>
   <div class="list">${ds.length?ds.map(dong).join(''):'<div class="trong-list">Không có khoá nào sắp hết hạn.</div>'}</div></section>`;
 }
-function renderCSKH(){
+// 01/12: web tự vẽ lại (đọc file mới) lúc CSKH đang gõ thư ⇒ giữ nguyên chỗ con trỏ trong ô thư.
+function renderCSKH(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.gmc?[a.dataset.gmc,a.dataset.gmk,a.selectionStart,a.selectionEnd,a.scrollTop]:null;renderCSKH0();
+  if(k){const e=document.querySelector(`[data-gmc="${k[0]}"][data-gmk="${k[1]}"]`);if(e){e.focus();try{e.setSelectionRange(k[2],k[3])}catch(_){}e.scrollTop=k[4];}}}
+function renderCSKH0(){
   const{hom,sot}=dsViec();
   const g=k=>hom.filter(v=>v.nhom===k);
   const con=a=>a.filter(v=>!xongV(v)).length;
@@ -1852,30 +1856,65 @@ function ntbHang(x){
   <div class="viec">${giua}</div><div class="nut2">${mo}</div></div>`;
 }
 /* 01/12 thầy: nhắn Messenger không tới (khoá Facebook, mất tài khoản) ⇒ CSKH viết thư bằng thayminhpiano@gmail.com.
-   Máy gợi ý người KHÔNG MỞ ĐỌC tin nhiều ngày; CSKH bấm Chuyển Gmail ⇒ ra khỏi danh sách nhắc. Nút Soạn thư mở Gmail đã điền sẵn, người bấm Gửi. Web không gửi thư. */
+   Máy gợi ý người KHÔNG MỞ ĐỌC tin nhiều ngày; CSKH bấm Chuyển Gmail ⇒ ra khỏi danh sách nhắc.
+   Thầy chốt (01/12 chiều): máy SOẠN SẴN thư, CSKH đọc/sửa rồi DUYỆT 2 LẦN mới gửi; thư đi từ thayminhpiano qua Apps Script (máy chủ Trợ lý).
+   Gửi xong Trợ lý trên Pancake thấy ngay, người này không vào danh sách nhắc tới khi học viên nhắn lại trên Pancake hoặc CSKH bấm Đã liên lạc lại.
+   Chưa nối Apps Script (NTB.guiMay=false) ⇒ giữ cách cũ: nút Mở Gmail điền sẵn + CSKH bấm Đã gửi. */
+const GM_SOAN={};
 const GM_GUI='thayminhpiano@gmail.com',GM_TIEUDE='THẦY MINH PIANO THÔNG BÁO ĐẾN HỌC VIÊN';
 const gmThu=(ten,xh)=>{const b={chi:'chị',anh:'anh',con:'con'}[xh]||'em',B=b[0].toUpperCase()+b.slice(1);
   return`Thầy Minh thân chào học viên ${ten},\n\nHiện tại, thầy không thể nhắn tin và liên lạc với tài khoản Messenger của ${b} như bình thường.\nĐiều này có thể khiến tin nhắn của ${b} không được phản hồi kịp thời. ${B} vui lòng kiểm tra lại hội thoại giữa thầy và ${b}, xem liệu mình có vô tình chặn tin nhắn từ thầy hay khóa Facebook không nha.\n\nThầy mong sớm nhận được phản hồi từ ${b} qua luồng email này để giải quyết vấn đề nhé.\n\nThân mến!\nThầy Minh Piano`};
 const gmLink=(x,ten)=>`https://mail.google.com/mail/?authuser=${encodeURIComponent(GM_GUI)}&view=cm&fs=1&to=${encodeURIComponent(x.gm)}&su=${encodeURIComponent(GM_TIEUDE)}&body=${encodeURIComponent(gmThu(ten,x.xh))}`;
 const gmNghi=x=>!x.gmail&&(x.dh||[]).find(d=>d.ma==='khong_doc');
 function gmHang(x){
-  const[hv,ten]=ntbTen(x),tenTho=x.ten||(hv&&hv.fb)||'',g=x.gmail,cuoi=g&&g.thu.length?g.thu[g.thu.length-1]:null,cho=NTB_CHO[x.conv];
+  const[hv,ten]=ntbTen(x),tenTho=x.ten||(hv&&hv.fb)||'',g=x.gmail,cuoi=g&&g.thu.length?g.thu[g.thu.length-1]:null,cho=NTB_CHO[x.conv],may=NTB.guiMay,sv=GM_SOAN[x.conv];
+  const ai2=t=>t.may?`${t.d1&&t.d1!==t.ai?esc(t.d1)+' + ':''}${esc(t.ai||'')} duyệt`:`${esc(t.ai||'')} gửi tay`;
   const pill=!g?`<span class="pill p-warn">${esc(gmNghi(x).nhan)}</span> <span class="meta">đã nhắc ${x.lien} lần chưa đáp</span>`
     :!cuoi?`<span class="pill p-bad">Chưa gửi thư</span> <span class="meta">chuyển ${g.tu}${x.khoa&&x.khoa.lydo?' · '+esc(x.khoa.lydo):''}</span>`
-    :`<span class="pill ${cuoi.n>=7?'p-bad':'p-ok'}">Đã gửi ${cuoi.ngay}</span> <span class="meta">${cuoi.n?cuoi.n+' ngày chưa hồi âm':'hôm nay'}${g.thu.length>1?' · '+g.thu.length+' thư':''} · ${esc(cuoi.ai||'')}</span>`;
-  const soan=x.gm?`<a class="btn${cuoi?' phu':''}" href="${gmLink(x,tenTho)}" target="gmail-cskh" rel="noopener" title="Mở Gmail ${GM_GUI}, thư đã điền sẵn. CSKH đọc lại rồi bấm Gửi.">${cuoi?'Soạn lại':'Soạn thư'}</a>`:'<span class="meta" style="color:var(--danger-fg)">Hồ sơ chưa có Gmail</span>';
+    :g.hoi?`<span class="pill p-ok">✉ Học viên trả lời thư ${g.hoi.ngay}</span> <span class="meta">${g.hoi.n>1?g.hoi.n+' thư · ':''}xem trong hộp thư ${GM_GUI}</span>`
+    :`<span class="pill ${cuoi.n>=7?'p-bad':'p-mute'}">Đã gửi ${cuoi.ngay}</span> <span class="meta">${cuoi.n?cuoi.n+' ngày chưa hồi âm':'hôm nay'}${g.thu.length>1?' · '+g.thu.length+' thư':''} · ${ai2(cuoi)}</span>`;
+  const moGm=x.gm?`<a class="btn phu" href="${gmLink(x,tenTho)}" target="gmail-cskh" rel="noopener" title="Mở Gmail ${GM_GUI}, thư đã điền sẵn. CSKH đọc lại rồi bấm Gửi trong Gmail, xong quay lại bấm Đã gửi.">Mở Gmail</a>`:'';
+  const khongGm='<span class="meta" style="color:var(--danger-fg)">Hồ sơ chưa có Gmail</span>';
   const nut=!TRO_LY_CO||cho?'':!g?`<button class="btn" data-act="ntbgmail" data-c="${x.conv}">Chuyển Gmail</button>`
-    :`${soan}<button class="btn phu" data-act="ntbgmailgui" data-c="${x.conv}">Đã gửi</button><button class="lk" data-act="ntbmokhoa" data-c="${x.conv}" data-l="xoa" title="Học viên đã liên lạc lại: đưa về danh sách nhắc thường">Đã liên lạc lại</button>`;
+    :!x.gm?khongGm+lienLai(x)
+    :may?(sv?'':`<button class="btn${cuoi&&!g.hoi?' phu':''}" data-act="gmsoan" data-c="${x.conv}">${cuoi?'Soạn thư nhắc lại':'Soạn thư'}</button>`)+lienLai(x,g.hoi)
+    :`${moGm}<button class="btn phu" data-act="ntbgmailgui" data-c="${x.conv}">Đã gửi</button>`+lienLai(x);
   return`<div class="row"><div>${hv?`<button class="ten" data-act="xem" data-ma="${hv.ma}">${ten}</button>`:`<b>${ten}</b>`}${ntbPK(x)}<div class="meta">${esc(x.ma.join(' · '))}${x.gm&&g?' · '+esc(x.gm):''}</div></div>
-  <div class="viec">${pill}</div><div class="nut2">${nut}</div></div>`;
+  <div class="viec">${pill}</div><div class="nut2">${nut}</div>${sv&&g&&x.gm&&may?gmKhung(x,sv):''}</div>`;
 }
+const lienLai=(x,noi)=>`<button class="${noi?'btn':'lk'}" data-act="ntbmokhoa" data-c="${x.conv}" data-l="xoa" title="Học viên đã liên lạc lại (Messenger dùng được): đưa về danh sách nhắc thường">Đã liên lạc lại</button>`;
+// Khung soạn: Duyệt 1 = máy chủ giữ bản thư (chưa gửi). Duyệt 2 = gửi thật. Sửa chữ sau Duyệt 1 ⇒ phải duyệt lại từ đầu.
+function gmKhung(x,v){
+  const b2=v.buoc===2,kho=b2||v.dang,cho=b2&&Date.now()<v.san;
+  if(cho)setTimeout(()=>{if(GM_SOAN[x.conv]===v)renderCSKH()},v.san-Date.now()+50);
+  return`<div class="soan gm-soan"><div class="gm-dau"><span>Từ <b>${GM_GUI}</b></span><span>Tới <b>${esc(x.gm)}</b></span><span>máy soạn sẵn, sửa được trước khi duyệt</span></div>
+  <input class="ntb-txt" data-gmc="${x.conv}" data-gmk="su" value="${esc(v.su)}"${kho?' readonly':''} aria-label="Tiêu đề thư">
+  <textarea class="ntb-txt" data-gmc="${x.conv}" data-gmk="body" rows="10"${kho?' readonly':''} aria-label="Nội dung thư">${esc(v.body)}</textarea>
+  ${b2?`<div class="gm-chot"><b>Duyệt lần 2:</b> bấm là thư gửi ngay từ ${GM_GUI} tới ${esc(x.gm)}. Gửi rồi không thu hồi được. Đọc lại lần cuối.${v.d1?` <span class="meta">Duyệt lần 1: ${esc(v.d1)}</span>`:''}</div>`:''}
+  ${v.loi?`<div class="err" style="margin-top:6px">${esc(v.loi)}</div>`:''}
+  <div class="soan-n">${v.dang?`<button class="btn" disabled>${b2?'Đang gửi thư…':'Đang duyệt…'}</button>`
+    :b2?`<button class="btn" data-act="gmduyet2" data-c="${x.conv}"${cho?' disabled':''}>${cho?'Đọc lại…':'Duyệt lần 2 · Gửi thư'}</button><button class="btn phu" data-act="gmsua" data-c="${x.conv}">Sửa lại</button>`
+    :`<button class="btn" data-act="gmduyet1" data-c="${x.conv}"${v.su.trim()&&v.body.trim()?'':' disabled'}>Duyệt lần 1</button><button class="btn phu" data-act="gmhuy" data-c="${x.conv}">Huỷ</button><span class="meta">Chưa gửi gì cho tới khi Duyệt lần 2.</span>`}</div></div>`;
+}
+// Web → tiện ích Trợ lý (nhan-ho-so.js) → máy chủ /api/gui-thu/*
+function gmGoi(path,body){return new Promise(ok=>{const id='gt'+Date.now()+Math.random().toString(36).slice(2,6);
+  const xong=e=>{if(e.source!==window||!e.data||e.data.type!=='gui-thu-kq'||e.data.id!==id)return;window.removeEventListener('message',xong);clearTimeout(h);ok(e.data.kq||{loi:'Không có trả lời'})};
+  const h=setTimeout(()=>{window.removeEventListener('message',xong);ok({loi:'Chờ quá 2 phút. Chưa chắc thư đã đi: xem mục Đã gửi của '+GM_GUI+' trước khi gửi lại.'})},120e3);
+  window.addEventListener('message',xong);window.postMessage({type:'gui-thu',id,path,body:{...body,ai:aiLam()}},location.origin);});}
+async function gmDuyet1(c){const v=GM_SOAN[c];if(!v||v.dang)return;v.dang=true;v.loi='';renderCSKH();
+  const k=await gmGoi('soan',{conv:c,su:v.su,body:v.body});v.dang=false;
+  if(k.loi)v.loi=k.loi;else{v.buoc=2;v.id=k.id;v.h=k.h;v.d1=aiLam();v.san=Date.now()+2500;}renderCSKH();}
+async function gmDuyet2(c){const v=GM_SOAN[c];if(!v||v.dang||v.buoc!==2)return;v.dang=true;v.loi='';renderCSKH();
+  const k=await gmGoi('gui',{conv:c,id:v.id,h:v.h});v.dang=false;
+  if(k.loi){v.loi=k.loi;if(/Duyệt lần 1 lại|hết hạn/.test(k.loi)){v.buoc=1;v.id=null;}renderCSKH();return}
+  delete GM_SOAN[c];toast(k.canh||`Đã gửi thư từ ${GM_GUI}.${k.con!=null?' Hôm nay còn gửi được '+k.con+' thư.':''}`);ntbTai().then(()=>renderCSKH());}
 function nhomLienHeGmail(){
-  const g=NTB.ds.filter(x=>x.gmail),chua=g.filter(x=>!x.gmail.thu.length),cho=g.filter(x=>x.gmail.thu.length),nghi=NTB.ds.filter(gmNghi);
+  const g=NTB.ds.filter(x=>x.gmail),tl=g.filter(x=>x.gmail.hoi),chua=g.filter(x=>!x.gmail.thu.length),cho=g.filter(x=>x.gmail.thu.length&&!x.gmail.hoi),nghi=NTB.ds.filter(gmNghi);
   if(!g.length&&!nghi.length)return'';
-  const dem=[chua.length?`${chua.length} cần gửi thư`:'',cho.length?`${cho.length} chờ hồi âm`:'',nghi.length?`máy gợi ý ${nghi.length}`:''].filter(Boolean).join(' · ');
+  const dem=[tl.length?`${tl.length} đã trả lời thư`:'',chua.length?`${chua.length} cần gửi thư`:'',cho.length?`${cho.length} chờ hồi âm`:'',nghi.length?`máy gợi ý ${nghi.length}`:''].filter(Boolean).join(' · ');
   const mo=NTB_MO.gmail;
-  return`<p class="sub">✉ Liên hệ qua Gmail · ${dem} <button class="lk" data-act="ntbmo" data-k="gmail">${mo?'Ẩn':'Xem'}</button>${goiY('Học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản). Máy gợi ý người đã được nhắc từ 3 lần mà không mở đọc tin từ 14 ngày. Chuyển Gmail thì người đó ra khỏi danh sách nhắc. Học viên nhắn lại trên Pancake thì máy tự đưa về.')}</p>
-  ${mo?`<div class="list">${chua.concat(cho.sort((a,b)=>b.gmail.thu[b.gmail.thu.length-1].n-a.gmail.thu[a.gmail.thu.length-1].n),nghi).map(gmHang).join('')}</div>`:''}`;
+  return`<p class="sub">✉ Liên hệ qua Gmail · ${dem} <button class="lk" data-act="ntbmo" data-k="gmail">${mo?'Ẩn':'Xem'}</button>${goiY('Học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản). Máy gợi ý người đã được nhắc từ 3 lần mà không mở đọc tin từ 14 ngày. Chuyển Gmail thì người đó ra khỏi danh sách nhắc. Máy soạn sẵn thư, CSKH duyệt 2 lần thì thư đi từ thayminhpiano@gmail.com. Học viên nhắn lại trên Pancake thì máy tự đưa về danh sách nhắc.')}</p>
+  ${mo?`<div class="list">${tl.concat(chua,cho.sort((a,b)=>b.gmail.thu[b.gmail.thu.length-1].n-a.gmail.thu[a.gmail.thu.length-1].n),nghi).map(gmHang).join('')}</div>`:''}`;
 }
 function nhomNTB(){
   if(!NTB)return'';
@@ -2576,6 +2615,11 @@ document.addEventListener('click',ev=>{
     case'ntbtam':{const iso=new Date((T+14)*864e5).toISOString().slice(0,10);ntbGui('luat',{conv:a.dataset.c,loai:'tam',den:iso,lydo:'CSKH duyệt lượt: '+((NTB.ds.find(z=>z.conv===a.dataset.c)||{}).dh||[]).map(d=>d.nhan).join(', ')});break}
     case'ntbgmail':{const y=NTB.ds.find(z=>z.conv===a.dataset.c)||{},d=(y.dh||[]).find(z=>z.ma==='khong_doc');NTB_MO.gmail=true;ntbGui('luat',{conv:a.dataset.c,loai:'gmail',lydo:d?d.nhan+', đã nhắc '+y.lien+' lần':'CSKH: không nhắn được Messenger'});break}
     case'ntbgmailgui':ntbGui('luat',{conv:a.dataset.c,loai:'gmail_gui'});break;
+    case'gmsoan':{const y=NTB.ds.find(z=>z.conv===a.dataset.c);if(!y)break;const[hv]=ntbTen(y);GM_SOAN[y.conv]={su:GM_TIEUDE,body:gmThu(y.ten||(hv&&hv.fb)||'',y.xh),buoc:1};renderCSKH();break}
+    case'gmhuy':delete GM_SOAN[a.dataset.c];renderCSKH();break;
+    case'gmsua':{const v=GM_SOAN[a.dataset.c];if(v){v.buoc=1;v.id=null;v.loi='';}renderCSKH();break}
+    case'gmduyet1':gmDuyet1(a.dataset.c);break;
+    case'gmduyet2':gmDuyet2(a.dataset.c);break;
     case'ntbngung':{ntbGui('luat',{conv:a.dataset.c,loai:'khong',lydo:'CSKH duyệt lượt: học viên khó chịu khi bị nhắc'});break}
     case'ntbchon':{const x=NTB.ds.find(z=>z.conv===a.dataset.c);if(x){ntbChon(x).kieu=a.dataset.v;NTB_CHOT=0;renderCSKH();}break}
     case'ntbchot':NTB_CHOT=1;renderCSKH();break;
@@ -2733,6 +2777,7 @@ function dongBo(o,k,tien){
 document.addEventListener('input',ev=>{
   if(ev.target.id==='dn-ma'){ev.target.value=ev.target.value.replace(/\D/g,'').slice(0,6);codeDN=ev.target.value;return}
   if(ev.target.id==='gc-moi'){S.gcMoi=ev.target.value;return}
+  if(ev.target.dataset&&ev.target.dataset.gmc){const v=GM_SOAN[ev.target.dataset.gmc];if(v&&v.buoc!==2){v[ev.target.dataset.gmk]=ev.target.value;const b=document.querySelector(`[data-act="gmduyet1"][data-c="${ev.target.dataset.gmc}"]`);if(b)b.disabled=!(v.su.trim()&&v.body.trim());}return}
   if(ev.target.classList&&ev.target.classList.contains('ntb-txt')){const c=NTB_CHON[ev.target.dataset.c];if(c)c.txt=ev.target.value;return}
   if(ev.target.id==='xx-l'){S.xxLyDo=ev.target.value;const b=document.getElementById('xxOk');if(b)b.disabled=!S.xxLyDo.trim();return}
   const t0=ev.target;
