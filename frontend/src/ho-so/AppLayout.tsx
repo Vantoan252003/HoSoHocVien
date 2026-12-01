@@ -5,6 +5,7 @@ import { useSession } from '../core/session'
 import { ROLE_TABS, TABS, tabOfPath, type TabKey } from './tabs'
 import { ThongBao } from '../core/shell/ThongBao'
 import { TIN_HE_THONG } from '../core/shell/tinHeThong'
+import { useCuonToiTab } from '../core/shell/useCuonToiTab'
 import { TopBar } from './TopBar'
 import { GuiViecCSKH } from './tro-ly/GuiViecCSKH'
 import { NhanTuPancake } from './tro-ly/NhanTuPancake'
@@ -16,8 +17,9 @@ function TabRow({ cur }: { cur: TabKey | undefined }) {
   const { role } = useSession()
   const nav = useNavigate()
   const counts = useTabs().data
+  const hangTab = useCuonToiTab<HTMLDivElement>(cur)
   return (
-    <div className="seg sub-seg" role="tablist">
+    <div ref={hangTab} className="seg sub-seg" role="tablist">
       {ROLE_TABS[role].map((k) => {
         const t = TABS[k]
         const n = counts?.[k]

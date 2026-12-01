@@ -8,6 +8,7 @@ import { Loading } from '../core/components/bits'
 import { useSession } from '../core/session'
 import { Ava, useAvaDs } from '../core/shell/Ava'
 import { ThongBao } from '../core/shell/ThongBao'
+import { useCuonToiTab } from '../core/shell/useCuonToiTab'
 import { useTuan } from './api'
 import { CaLogin } from './CaLogin'
 import { batMay, laKhoangKq, moTab, napDuLieu, napTuan, nhacCB, nhanKhoang, soViecCB, tinMock } from './goc/may.js'
@@ -37,6 +38,7 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
   const q = useTuan(tuan).data
   const laQl = user?.shiftRole === 'ql'
   useMayDoi()
+  const hangTab = useCuonToiTab<HTMLDivElement>(cur)
   const soYc = laQl ? (q?.ds || []).filter((x) => x.yc).length : 0
   const soCb = laQl ? soViecCB() : 0
   const doiTuan = (n: number) => {
@@ -48,7 +50,7 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
   return (
     <header className="top"><div className="top-in" id="top">
       <div className="brand"><b>Đăng ký ca</b><span>Team GV Sửa Bài Piano Online</span></div>
-      <div className="seg" role="group" aria-label="Mục">{dsTab.map(([k, t, slug]) => (
+      <div ref={hangTab} className="seg" role="group" aria-label="Mục">{dsTab.map(([k, t, slug]) => (
         <button key={k} data-tab={k} aria-pressed={cur === k} onClick={() => nav('/dang-ky-ca/' + slug)}>{t}{k === 'yc' && soYc ? <span className="n-tab">{soYc}</span> : k === 'cb' && soCb ? <span className="n-tab">{soCb}</span> : null}</button>
       ))}</div>
       {laKhoangKq(cur) ? <div className="week"><span className="lbl num">{nhanKhoang()}</span></div> : (

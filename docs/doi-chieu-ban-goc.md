@@ -16,6 +16,7 @@ Bản chép trong kho: `ban-goc/demo/` (bản gốc), `ban-goc/docs/` và `ban-g
 Nguyên tắc:
 
 - Có chỗ nào bản mới khác bản gốc thì **bản gốc đúng**, trừ khi thầy chốt khác.
+- **Thầy chốt khác (01/12): điện thoại không trang nào được trượt ngang.** Bản gốc bị ở 4 chỗ, bản mới đã sửa: hàng tab Đăng ký ca cuộn ngang bên trong và tự cuộn tới tab đang chọn (Hồ sơ cũng tự cuộn); dòng tên + "Đăng xuất" được xuống dòng; bóng chữ nút "i" hiện thành dải cuối màn hình; hàng nút trong form và lưới hai cột không phình quá màn hình (Cộng ngày hàng loạt, trang học viên). Đã đo ở khổ 360 và 375: mọi vai, mọi tab, 54 trang học viên thử đều vừa. Máy tính giữ y bản gốc.
 - Mỗi màn hình làm xong phải chụp đặt cạnh bản gốc (cùng vai, cùng ngày, cùng cỡ màn hình) và so từng khung. Ảnh so sánh lưu ở `docs/so-sanh/`.
 - Chỉ so trên **bản thử, số liệu giả**. Không đưa ảnh hay file có dữ liệu thật lên GitHub.
 - Chép **bộ màu và CSS của bản gốc** (biến `--bg`, `--surface`, `--accent`, `--t-hoc`, `--t-bl`… cả sáng lẫn tối, font Be Vietnam Pro). Không dùng màu và kiểu mặc định của Mantine.
