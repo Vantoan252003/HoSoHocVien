@@ -208,7 +208,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     v.dang = true; v.loi = ''; lam()
     const k = await gmGoi('gui', { conv: c, id: v.id, h: v.h })
     v.dang = false
-    if (k.loi) { v.loi = k.loi; if (/Duyệt lần 1 lại|hết hạn/.test(k.loi)) { v.buoc = 1; v.id = null } lam(); return }
+    if (k.loi) { v.loi = k.loi; if (/Duyệt lần 1 lại|Xác nhận lại|hết hạn/.test(k.loi)) { v.buoc = 1; v.id = null } lam(); return }
     delete GM_SOAN[c]
     bao((k.canh as string) || `Đã gửi thư từ ${GM_GUI}.${k.con != null ? ' Hôm nay còn gửi được ' + k.con + ' thư.' : ''}`)
     taiLai().then(ve)
