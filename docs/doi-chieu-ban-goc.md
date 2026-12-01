@@ -44,7 +44,7 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Từ 01/12/2026
 | Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ✅ | ✅ | Như bản gốc: chưa nối nhóm Zalo quản lý (chờ thầy) |
 | Hàng tab dạng viên, có số đếm, tên đúng gốc | ✅ | ✅ | Dưới dải thông báo như bản gốc |
 | Ô tìm học viên (mã, tên, Gmail, SĐT từ 6 số) | ✅ | ✅ | Trong trang như bản gốc |
-| Nút nổi "Hỏi nhanh" (phím `/`) | ✅ | ✅ | Chép nguyên câu chữ bản gốc. Bản gốc đếm ngay trong trình duyệt; bản mới đếm ở máy chủ của web này (`backend/app/ho_so/bot.py`, vẫn chạy trên máy, không AI) |
+| Nút nổi "Hỏi nhanh" (phím `/`) | ✅ | ✅ | Chép nguyên câu chữ bản gốc. Bản gốc đếm ngay trong trình duyệt; bản mới đếm ở máy chủ của web này (`backend/app/ho_so/bot.py`, vẫn chạy trên máy, không AI). So 01/12: 45 câu × 4 vai, chữ trả lời khớp (chỉ lệch số đếm do hồ sơ thêm lúc thử). Bản gốc lỗi với vai Sales (không có gợi ý riêng nên khung chào và câu không hiểu báo "Có lỗi khi tra"); bản mới dùng gợi ý của CSKH |
 | Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ✅ | Một mã, một phiên dùng chung cho cả Hồ sơ và Đăng ký ca. Lần sai thứ 5 khoá ngay: ô nhập và nút Vào mờ, "Thử lại sau m:ss" đếm ngược từng giây, hết giờ tự mở lại (cả hai màn, 01/12) |
 | Toast báo nhỏ | ✅ | ✅ | |
 
