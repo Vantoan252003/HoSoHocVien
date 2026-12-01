@@ -31,6 +31,8 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Từ 01/12/2026
 
 ## 2. Hồ sơ học viên
 
+**So CSS (02/12/2026):** 468 quy tắc của bản gốc đều có, giống từng dòng. Chỉ khác 4 lưới trên điện thoại (`minmax(0,1fr)` thay `1fr`), để không trang nào cuộn ngang như thầy chốt.
+
 **So chữ cả trang (01/12/2026):** 15 tab của 4 vai và trang 4 học viên, so từng dòng chữ giữa bản gốc và bản thử. Khớp hết; chỗ lệch chỉ do số liệu: hồ sơ thêm / xoá lúc thử, và mấy thứ bản gốc tự bịa khi chạy số liệu giả (số điện thoại 0900…, dòng "CSKH nhắc" trong Dòng thời gian, việc cũ coi như đã nhắc). Với dữ liệu thật bản gốc không bịa những thứ này, bản mới làm giống bản gốc lúc chạy dữ liệu thật.
 
 ### 2.1 Khung chung (mọi tab)
@@ -237,6 +239,8 @@ Còn lại, làm lúc chuyển hẳn sang bản mới (sửa ở thư mục cũ 
 |---|---|
 | GV | Đăng ký · Lịch làm · Kết quả |
 | Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
+
+**So mã (02/12/2026):** CSS khớp bản gốc từng quy tắc. Trong `goc/may.js`, 97 hàm trùng tên bản gốc thì 88 hàm giống y từng ký tự. 9 hàm khác đều là chỗ nối: ghi lên máy chủ thay vì lưu trong trình duyệt (tăng ca, ghi chú), đổi được tuần, React vẽ thanh trên và tab, GV chỉ nhận khoản thưởng phát hiện của mình, "Kỳ xếp sau" thầy chốt.
 
 **So chữ (01/12/2026):** 9 tab của Quản lý, từng dòng chữ cố định (bỏ tên, số). Khớp; chỉ lệch do tuần thử đã chốt, sổ cái đã nạp, và hai chỗ đã ghi dưới đây (không có "Hiện mã", Check trình độ tắt sẵn).
 
