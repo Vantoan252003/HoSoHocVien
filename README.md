@@ -105,7 +105,8 @@ backend/app/
     engine.py          tính trạng thái, ngày hết hạn, việc nhắc, gia hạn, quyền video
     checks.py          kiểm tra trước khi lưu (hồ sơ mới, sửa, bảo lưu, cộng ngày…)
     views.py           gom dữ liệu cho từng trang
-    tro_ly.py          nối Trợ lý (chỉ đọc file .json của máy chủ Trợ lý)
+    tro_ly.py          nối Trợ lý (chỉ đọc file .json và phiếu đánh giá của máy chủ Trợ lý)
+    bot.py             Hỏi nhanh (tra học viên, đếm, chỉ cách làm; không AI)
     read.py / write.py API xem / ghi
   dang_ky_ca/        ĐĂNG KÝ CA
     luat.py            ca, khung giờ, hạn gửi 20:00 Chủ Nhật, xếp người check trình độ
@@ -119,11 +120,13 @@ backend/scripts/nap_ca.py        nạp số giờ / WU của sheet Đăng ký ca
 frontend/src/
   core/              DÙNG CHUNG: gọi máy chủ, phiên đăng nhập, khung thanh trên, dải thông báo, ava,
                      ô ngày, CSS gốc, trang đăng nhập, trang Nhân sự & mã, kênh nói chuyện với tiện ích Trợ lý
-  ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa/nhắc trả bài (features/), tin nhắn mẫu
+  ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa, nhắc trả bài, Hỏi nhanh, phiếu đánh giá,
+                     Drive thật (features/), việc gửi tiện ích Trợ lý (tro-ly/), tin nhắn mẫu
   dang-ky-ca/        ĐĂNG KÝ CA: CSS gốc riêng (ca.css), luật, khung + thanh trên (CaApp), trang từng tab (pages/)
     goc/may.js         mã bản gốc chép nguyên: Lịch làm, Kết quả, Vi phạm, Cấp bậc, chọn ava, Hỏi nhanh
   App.tsx            /dang-ky-ca/… → Đăng ký ca, còn lại → Hồ sơ; mỗi bên chỉ gắn CSS gốc của mình
 copilot/             TIỆN ÍCH TRỢ LÝ gắn vào Pancake + máy chủ Trợ lý (xem copilot/VE_KHO_NAY.md)
+ban-goc/             BẢN GỐC để so (demo/*.html, số liệu giả) + tài liệu cũ; chép lại bằng ./scripts/dong-bo-ban-goc.sh
 docs/                đối chiếu với bản gốc, việc cần chốt
 ```
 

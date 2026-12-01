@@ -1,3 +1,4 @@
+import type { Phieu } from './features/PhieuDanhGia'
 // Kiểu dữ liệu Hồ sơ học viên trả về từ máy chủ (backend/app/ho_so).
 import type { Tone, User } from '../core/api/types'
 
@@ -50,6 +51,7 @@ export interface Task {
   doneOn: string | null
   manual: { by: string; on: string | null; via: 'local' | 'tro-ly' | 'pancake' } | null
   leftToday: { reason: string; by: string } | null
+  phieu?: Phieu | null
   light: Light
   enrollment: EnrollmentSummary
   resIndex?: number
@@ -168,6 +170,9 @@ export interface EnrollmentDetail extends EnrollmentSummary {
   regLabel: string
   fullName: string
   gmail: string
+  /** SĐT tìm thấy ở sheet Sales / Pancake tự nhận ra trong tin nhắn (gợi ý dưới ô SĐT khi sửa hồ sơ) */
+  phonesSales: string[]
+  phonesPancake: string[]
   phone: string
   rd: string | null
   sd: string | null
@@ -217,6 +222,7 @@ export interface PersonDetail {
     current: { from: string; to: string; n: number; lesson: boolean; name: string; loc: string } | null
     note: string
     updated: string
+    phieu: Phieu | null
   }[]
 }
 

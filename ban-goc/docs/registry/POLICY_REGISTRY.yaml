@@ -1,0 +1,156 @@
+# POLICY REGISTRY — luật nghiệp vụ mã hoá cho engine
+# Lấy từ Master Spec §03 và §05. Chưa đối chiếu với PDF gốc (source_documents_not_attached=true).
+# Không sửa nội dung ở đây nếu chưa có quyết định trong DECISION_LOG.md.
+# Đây sẽ là nguồn để sinh packages/domain/src/policy.ts.
+
+registry_version: "0.2.0"
+verified_against_pdf:          # cập nhật 17/11/2026
+  framework_elements: SRC-01   # khớp
+  hard_gates: SRC-01           # khớp
+  tasks: [SRC-04, SRC-05]      # khớp
+  hybrid_matrix: SRC-04        # khớp
+  flows: SRC-03                # khớp
+  t3_checks: SRC-03            # khớp (5 câu hỏi)
+  max_focus_errors_per_session: false   # cần SRC-10 (Nội quy)
+
+framework_elements:            # SRC-01 — giữ nguyên ID và thứ tự
+  T1: { name: "Tính nhất quán với Chemistry / các phiên trước", avoid: "Giả vờ nhớ, xưng hô bất nhất, khen tiến bộ không có chứng cứ" }
+  T2: { name: "Tính cảm xúc", avoid: "Khen rỗng, cảm xúc phô, giáo điều, bỏ qua nỗi lo" }
+  T3: { name: "Sự rõ ràng — RÕ BỆNH, RÕ THUỐC", avoid: "Chỉ chê không chỉ cách sửa; yêu cầu mơ hồ" }
+  T4: { name: "Reason of Mistakes", avoid: "Gọi lại triệu chứng; khẳng định nguyên nhân khi thiếu video" }
+  T5: { name: "Độ chi tiết & thuyết phục trong lời khen", avoid: "Khen không dữ kiện; khen trái với lỗi hiện tại" }
+  T6: { name: "Reason to Take Action", avoid: "Đe doạ hoặc hứa chắc sửa khỏi trong X ngày" }
+  T7: { name: "Độ sắc bén của phương thuốc", avoid: "Bịa BPM/số lần tập; Gallery tưởng tượng" }
+  T8: { name: "Supportive — tận tâm, tính hỗ trợ cao", avoid: "Hứa video riêng/ưu đãi/quyền hạn chưa xác nhận" }
+
+hard_gates:                    # MS §3.2 — điều kiện bắt buộc theo loại phiên
+  SUA_BAI_JUNIOR: [T2, T3]
+  SUA_BAI_SENIOR: [T2, T3, T4, T5, T7]
+  CHECK_TRINH_DO: [T2, T3, T4, T5]
+  TAM_SU: [T2, T8]
+  GIAI_DAP_XLVD: [T2, T8]
+  BAO_LUU: per_sop             # KHÔNG bịa ma trận T1–T8
+  GUI_TAI_LIEU: per_sop
+  RAU_RIA: per_sop
+  notes: "Mốc 7+/10, 8+/10 chỉ là tham chiếu audit, không phải công thức. Không cộng 8 ô thành điểm."
+
+t3_checks: [benh, dinh_vi, thuoc, lien_ket, duong_di_tiep]   # MS §3.3
+
+flows:                         # MS §3.4 — AI không tự chốt flow
+  A_SUA_ROI_TRA: "Còn lỗi trọng tâm: nhận xét → 1–3 lỗi → thuốc → quay lại phạm vi rõ"
+  B_PASS_CARRY_OVER: "Đạt, còn lỗi nhỏ theo dõi tiếp: công nhận + lưu ý + giao bước mới"
+  C_CLEAN_PASS: "Đạt sạch: ghi nhận + chỉ định phần tiếp; không bịa lỗi"
+  undetermined: "GV phải chọn"
+
+t2_states:                     # SRC-03 §4 — chỉ cho SỬA BÀI
+  TRO_LANH: "Không ghi nhận nỗ lực/tâm lý khi bối cảnh đòi hỏi"
+  HOI_HOT: "Câu xã giao tách rời nội dung"
+  VUA_DU: "Nhìn đúng một tiến bộ, thừa nhận khó khăn, rồi chỉ việc làm"   # mục tiêu
+  LO: "Khen thần thánh hoá, cảm thán quá mức, hứa suông"
+  not_fail_reasons: ["ít emoji", "câu ngắn", "không có 'thầy tin e'", "không hợp gu người chấm"]
+
+t3_vs_t7: "T3 = HV biết sửa gì, làm gì tiếp. T7 = thuốc nhắm trúng nút thắt, có trình tự, có tiêu chí tự kiểm. 'Tập 100 lần' không phải T7."
+t4_rule: "Không quan sát được thì nói nguyên nhân có điều kiện; không khẳng định tuyệt đối"   # Copilot: chỉ viết T4 khẳng định khi GV đã nhập nguyên nhân
+
+guard_red_flags:               # SRC-03 §11.1 — Pre-send Guard được phép tự phát hiện
+  - "Câu tự mâu thuẫn trong cùng phiên (nhịp đều toàn bài / toàn bài sai nhịp)"
+  - "Tuyên bố pass nhưng bắt làm lại toàn bài không có lý do"
+  - "Chỉ lỗi/khen mà không có chỉ định hay tiếp nối"
+  - "Định lượng bất thường không căn cứ (100 lần, 120 BPM, bảo đảm hết lỗi)"
+  - "Sai/lẫn nhân xưng trong một phiên; câu trách móc hạ thấp HV"
+  - "Khen quá đà; hứa gửi video riêng chưa xác minh; dẫn Gallery không định danh"
+
+element_verdicts: [DAT, KHONG_DAT, CHUA_XAC_MINH, KHONG_AP_DUNG]   # SRC-03 §12
+evidence_levels: { E0: "thiếu dữ liệu", E1: "lời GV", E2: "tin HV + lịch sử", E3: "media/sheet/Gallery đã xác minh" }
+
+max_focus_errors_per_session: 3     # SRC-10; khuyến nghị 1–2
+
+tasks:                         # MS §5.1 — WU CHỈ để nhận diện; Copilot không cấp WU
+  SUA_BAI:        { batch: 1, wu_reference: 1.00, reply_to_student: true }
+  CHECK_TRINH_DO: { batch: 1, wu_reference: 1.00, reply_to_student: false, output: note_for_sales }
+  TAM_SU:         { batch: 2, wu_reference: 0.50, reply_to_student: true }
+  GIAI_DAP_XLVD:  { batch: 2, wu_reference: 0.30, reply_to_student: true }
+  BAO_LUU:        { batch: 2, wu_reference: 0.30, reply_to_student: true, confirm_only_after_action_evidence: true }
+  GUI_TAI_LIEU:   { batch: 2, wu_reference: 0.25, reply_to_student: true }
+  RAU_RIA:        { batch: 2, wu_reference: 0.10, reply_to_student: true }
+
+hybrid_matrix:                 # MS §5.3
+  - { pair: [SUA_BAI, TAM_SU],        rule: conditional, condition: "Tâm sự đủ đáng kể và được xử lý độc lập" }
+  - { pair: [SUA_BAI, GIAI_DAP_XLVD], rule: conditional, condition: "Câu hỏi nằm ngoài bài/lỗi đang sửa" }
+  - { pair: [TAM_SU, GIAI_DAP_XLVD],  rule: conditional }
+  - { pair: [BAO_LUU, GIAI_DAP_XLVD], rule: conditional, condition: "Hai việc độc lập, đều hoàn tất" }
+  - { pair: [BAO_LUU, TAM_SU],        rule: never_same_case, note: "Cảm xúc nằm trong Bảo lưu; Tâm sự→Bảo lưu chỉ là hai phiên nối tiếp" }
+  - { pair: [SUA_BAI, GALLERY],       rule: never, note: "Gallery thuộc Sửa bài" }
+  - { pair: [CHECK_TRINH_DO, NHAN_XET_KY_THUAT], rule: never }
+
+hard_case_flags:               # MS §5.4 — chỉ cảnh báo, không kết luận
+  - PERSISTENT_TECHNICAL_ISSUE   # thiếu chuỗi dữ liệu → suspected_persistent_issue
+  - COMPLEX_PEDAGOGY
+  - EMOTIONAL_RISK
+  - POLICY_AUTHORITY
+  - HYBRID_AMBIGUITY
+
+gray_zones: [M01, M02, M03, M04, M05, M06, M07, M08]   # → policy_unknown_code, decision_required_by=MANAGER
+
+evidence_boundaries:           # MS §3.6
+  - "Không có media đã xác minh ⇒ không xác nhận nốt/nhịp/form tay/nguyên nhân kỹ thuật"
+  - "Lỗi GV nhập là nhận định của GV, không phải chẩn đoán của AI"
+  - "Không thấy Gallery ≠ Gallery không tồn tại; không bịa link"
+  - "Không thấy lỗi cũ lần này ≠ lỗi cũ đã sửa"
+  - "Không có tin về cảm xúc ≠ HV vui/buồn"
+  - "Nhắc tới media ≠ đã xem media; media_verified chỉ khi có bằng chứng"
+
+task_priority:                 # SRC-13 tr.2 — ưu tiên GIỮA các tác vụ, khác với thứ tự hàng đợi từ dưới lên
+  order: [GUI_TAI_LIEU, CHECK_TRINH_DO, SUA_BAI, GIAI_DAP_XLVD, TAM_SU, BAO_LUU, RAU_RIA]
+  basis: "Rủi ro uy tín và tài chính khi trì hoãn"
+  source: SRC-13
+
+queue_rule:                    # SRC-13 tr.8–9
+  page: PAGE_LON               # Page nhỏ dùng cho Check trình độ
+  filter_tag: "HỌC VIÊN"
+  order: "Kéo xuống tin chưa đọc sớm nhất, xử lý dần lên trên"
+  mark_unread_on_open: true    # GV đánh dấu Chưa đọc NGAY khi bấm vào bất kỳ hội thoại nào ⇒ cờ unread KHÔNG cho biết case đã được xử lý hay chưa
+  source: SRC-13
+
+student_segments:              # SRC-12 tr.7 — dùng cho xưng hô (preferred_address)
+  NU_TRE:   "HV xưng em/bạn với thầy (không phải chỉ độ tuổi)"
+  NAM_TRE:  "HV xưng em/bạn với thầy"
+  NU_GIA:   "HV xưng cô/chị với thầy"
+  NAM_GIA:  "HV xưng chú/anh với thầy"
+  TRE_EM_PHU_HUYNH: "Trẻ em / nói qua phụ huynh"
+  source: SRC-12
+
+chemistry_levels: [GREEN, YELLOW, RED]   # SRC-12; tiêu chí nằm trong Framework QAQC (CHƯA CÓ)
+
+locked_classification_rules:   # SRC-04 — các ngoại lệ đã khóa, Copilot dùng khi gợi ý tác vụ
+  SB-01: "Nhiều clip trong một lượt, sửa một phiên ⇒ 1 SB"
+  SB-03: "Giải thích lỗi / Gallery / sheet cho bài đang sửa ⇒ nằm trong SB"
+  SB-04: "Vấn đề ngoài bài, xử lý độc lập ⇒ SB + GĐ"
+  CK-02: "Nhận xét kỹ thuật trong Check ⇒ thuộc Check"
+  CK-04: "Check: Note đúng nhưng thiếu bàn giao Sales / đánh dấu Chưa đọc ⇒ KHÔNG ĐẠT"
+  TS-02: "Lời than nhẹ, không cần phản hồi đặc thù ⇒ có thể là Râu ria"
+  GD-01: "Câu hỏi kiến thức trả lời ngắn vẫn là GĐ; hỏi vận hành đơn giản ⇒ Râu ria"
+  GD-03: "Gửi lại link Drive khi lỗi truy cập ⇒ XLVĐ, không phải Gửi TL"
+  BL-01: "HV chủ động xin dừng, dù không nói chữ 'bảo lưu' ⇒ Bảo lưu; chưa xác nhận kết quả ⇒ chưa đạt"
+  BL-02: "Xin bảo lưu kèm kể hoàn cảnh ⇒ đồng cảm nằm TRONG Bảo lưu"
+  BL-03: "Tâm sự xong rồi mới đề xuất BL và HV đồng ý ⇒ hai phiên nối tiếp"
+  TL-02: "Gửi 6 dòng nhạc ⇒ Râu ria 0,10"
+  RR-03: "Gửi 6 dòng nhạc là Râu ria dù là thao tác gửi file"
+
+hard_case_triggers:            # SRC-04 §VI
+  KH-01: "Lỗi kỹ thuật lặp lại qua HƠN HAI phiên đã được Junior hướng dẫn + dùng tài liệu/Gallery phù hợp mà chưa tiến triển rõ ⇒ TỰ ĐỘNG là case khó; không cần chờ HV nản"
+  KH-02: "Junior bàn giao đúng SOP thì không bị coi là bỏ ngang; Junior không nhận WU tác vụ chính nếu chỉ bàn giao"
+  KH-04: "Cảm xúc nghiêm trọng, sư phạm phức tạp, ngoài quy trình ⇒ Senior/quản lý; danh mục chi tiết CHỜ Framework chính thức (C-13)"
+  copilot_use: "Context Panel có thể đếm số phiên một lỗi lặp lại kèm nguồn ⇒ gợi ý KH-01. Chỉ gợi ý, GV/quản lý xác nhận."
+
+hard_case_authority:           # SRC-12 tr.7, SRC-13 tr.9
+  handler: SENIOR_ONLY
+  junior_action: "Chuyển lên GROUP REPORT CASE KHÓ cho Quản lý/Senior"
+  applies_to: [SUA_BAI, TAM_SU, GIAI_DAP_XLVD]
+  hybrid_is_hard_case: PENDING_C01   # SRC-13 nói CÓ; SRC-04 + Master Spec không xếp vào case khó
+  current_reality: "Thiếu Senior (17/11/2026): Junior trình GROUP REPORT CASE KHÓ → quản lý chỉ hướng → Junior thực hiện. WU cho luồng này chưa có quy định (C-11)."
+
+defaults:
+  auto_send: false
+  write_to_pancake: false
+  gold_refs_per_task: empty     # D-020 EMPTY BY DESIGN; AI không tự thêm

@@ -1,5 +1,7 @@
 // Trang một học viên: chép theo renderNguoi của bản gốc (demo/ho-so-hoc-vien-thu.html).
 // Bố cục, chữ, class giữ nguyên để dùng chung styles/goc.css. Số liệu tính ở máy chủ (/api/students/:id).
+import { DongPhieu } from '../features/PhieuDanhGia'
+import { DriveThat } from '../features/DriveThat'
 import { notifications } from '@mantine/notifications'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -8,7 +10,7 @@ import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } fr
 import { Loading } from '../../core/components/bits'
 import { Pill } from '../../core/components/Pill'
 import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot } from '../features/FormSua'
-import { copyText, fmt, fmtS, pancakeUrl } from '../../core/lib/format'
+import { copyText, fmt, fmtS, hienSDT, pancakeUrl } from '../../core/lib/format'
 import { useSession } from '../../core/session'
 import { Ava } from '../../core/shell/Ava'
 
@@ -16,7 +18,6 @@ import { Ava } from '../../core/shell/Ava'
 type HopThoai = { kind: 'hs' | 'them' | 'gm'; id: number; sua?: ExtraRequest } | null
 
 const bao = (message: string) => notifications.show({ message })
-const hienSDT = (x: string) => (x.length === 10 ? x.slice(0, 4) + ' ' + x.slice(4, 7) + ' ' + x.slice(7) : x)
 const ten1 = (ai: string) => String(ai).split(' · ')[0]
 
 const PK_ICON = (
@@ -265,7 +266,7 @@ function MocThoiGian({ x }: { x: PersonDetail['timeline'][number] }) {
 /** Hộp tiến độ của một mã khoá (hopTD + tienDo bản gốc) */
 function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: EnrollmentDetail }) {
   const dangHoc = !!h?.sd
-  if (!p.curriculum && !dangHoc) return null
+  if (!p.curriculum && !dangHoc && !p.phieu) return null
   const bai = p.items.filter((e) => !e.lesson)
   const ds = p.items.slice().sort((a, b) => b.from.localeCompare(a.from) || (a.lesson ? -1 : b.lesson ? 1 : 0))
   return (
@@ -296,6 +297,7 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
             ))}
           </>
         )}
+        <DongPhieu p={p.phieu} />
       </div>
     </div>
   )
@@ -332,6 +334,7 @@ export function StudentPage() {
   const meta = useMeta()
   const nav = useNavigate()
   const [hop, mo] = useState<HopThoai>(null)
+  const [dv, datDv] = useState<{ sid: number; cu: string; moi: string } | null>(null)
 
   if (q.isError) return <div className="trong">Không thấy học viên này (có thể đã bị xoá hoặc gộp). <Link className="lk" to="/hoc-vien">Về danh sách</Link></div>
   if (!q.data) return <Loading />
@@ -376,8 +379,9 @@ export function StudentPage() {
       </div>
       {hop?.kind === 'gm' && (() => {
         const g = d.enrollments.find((e) => e.id === hop.id) || c
-        return <FormDoiGmail key={'gm' + g.id} d={d} c={g} dong={dong} />
+        return <FormDoiGmail key={'gm' + g.id} d={d} c={g} dong={dong} daDoi={role === 'ql' ? (cu, moi) => datDv({ sid: c.studentId, cu, moi }) : undefined} />
       })()}
+      {dv && <DriveThat key={dv.moi} cu={dv.cu} moi={dv.moi} dong={() => datDv(null)} />}
 
       <div className="tk">
         <div className="card"><span className="meta">Gói hiện tại</span><b>{k.goi} · {k.course || '—'}</b><span><span className="ma-kh lon">{k.code}</span></span></div>

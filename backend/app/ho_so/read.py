@@ -147,3 +147,66 @@ def pancake_find(body: TimPK, me: Me = Depends(current_user), w: World = Depends
     hs.sort(key=lambda h: -(h.rd or 0))
     return {"how": how, "rows": [{**w.summary(h, T), "gmail": h.gmail, "fullName": h.full_name, "studyPath": h.study_path, "course": h.course,
                                   "phone": (w.phones(h) or [""])[0], "resBlock": checks.res_block(h, T)} for h in hs]}
+
+
+@router.get("/phieu/{name}")
+def phieu_file(name: str, me: Me = Depends(current_user)):
+    """Ảnh / PDF / HTML phiếu đánh giá cuối khoá mà máy chủ Trợ lý đã viết (chỉ đọc)."""
+    from fastapi.responses import FileResponse
+
+    from . import tro_ly
+
+    p = tro_ly.phieu_file(name)
+    if p is None:
+        raise HTTPException(404, "Chưa có phiếu này")
+    return FileResponse(p, headers={"cache-control": "private, max-age=300"})
+
+
+class HoiNhanh(BaseModel):
+    q: str = ""
+    them: int | None = None  # "Xem thêm" của một danh sách đã đưa ra
+    the: int | None = None  # bấm một tên trong "Có N học viên khớp"
+    vai: str | None = None  # Quản lý đang xem theo vai khác
+
+
+@router.post("/hoi-nhanh")
+def hoi_nhanh(body: HoiNhanh, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Hỏi nhanh (botHoi bản gốc): tra học viên, đếm số liệu, chỉ cách làm. Không dùng AI, không gửi dữ liệu đi đâu."""
+    from .bot import ROLE_TABS, Bot
+
+    vai = body.vai if me.role == "ql" and body.vai in ROLE_TABS else me.role
+    b = Bot(w, T, vai, me.id)
+    try:
+        if body.them is not None:
+            html = b.them(body.them)
+        elif body.the is not None:
+            html = b.the_sid(body.the) or "Không còn hồ sơ này."
+        elif not body.q.strip():
+            html = b.chao()
+        else:
+            html = b.tra_loi(body.q.strip()[:200])
+    except Exception:  # noqa: BLE001 — như bản gốc: lỗi thì báo một câu, không làm hỏng trang
+        import logging
+
+        logging.getLogger("hoi_nhanh").exception("hoi-nhanh")
+        html = "Có lỗi khi tra. Thử lại hoặc hỏi cách khác."
+    return {"html": html}
+
+
+@router.get("/the-hv")
+def the_hv(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Thẻ học viên cho khung Trợ lý trên Pancake (theCua bản gốc). Trang gửi thẻ đổi sang tiện ích; không ghi gì vào Pancake."""
+    from .rules import REG_LABEL
+
+    ren = w.renewals(T)
+    out = {}
+    for h in w.E.values():
+        gm = (h.gmail or "").strip()
+        out[h.code] = {
+            "ma": h.base, "goi": h.goi, "khoa": h.course if h.course and h.course != "—" else "", "loai": REG_LABEL.get(h.reg_type, ""),
+            "rd": h.rd, "sd": h.sd, "goc": h.end_without_res(), "ed": h.end(), "blTinh": h.pkg["res"],
+            "bl": sorted([r.s, r.e] for r in h.res if not r.pending), "them": [[x.kind, x.days] for x in h.extras],
+            "gh": (ren.get(h.id) or (None, ""))[0] or "", "blgc": (h.sheet_res_note or "")[:160], "gm": gm if gm.find("@") > 0 else "",
+            "nguon": h.legacy_book or "",
+        }
+    return {"ngay": w.TS, "the": out}

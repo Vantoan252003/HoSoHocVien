@@ -1,6 +1,7 @@
 // Việc hôm nay của CSKH, y chang renderCSKH bản gốc (demo/ho-so-hoc-vien-thu.html):
 // ô tìm, hàng thẻ mục (bấm thẻ nào chỉ hiện mục đó), từng nhóm việc với khung soạn tin ngay trong dòng,
 // danh sách đếm ngược, quyền xem video, Nhắc trả bài.
+import { NutPhieu } from '../features/PhieuDanhGia'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -129,6 +130,7 @@ function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | 
       {xong && v.group === 'khoa' && (
         <div className="kqgh">Kết quả: <b>{v.renewal?.result || 'chưa có'}</b>{v.renewal?.why && <> <span className="meta">{v.renewal.why}</span></>}</div>
       )}
+      {v.phieu && (v.phieu.done || v.phieu.makeOn) && <div className="kqgh"><NutPhieu p={v.phieu} /></div>}
       {dangMo && <Soan v={v} />}
     </div>
   )

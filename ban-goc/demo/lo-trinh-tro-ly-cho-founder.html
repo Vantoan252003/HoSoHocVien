@@ -1,0 +1,220 @@
+<title>Đường tới Trợ lý cho cả team</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: một cột đọc dọc, khổ ~760px, như một bản ghi nhớ gửi founder. Mốc lộ trình là thứ tự thật nên được đánh số. */
+:root{
+  --bg:#f4f5f2; --paper:#ffffff; --sunk:#eef0ec; --line:#dde1da;
+  --ink:#1c201b; --ink-2:#4f574d; --ink-3:#848b81;
+  --accent:#2f6b5a; --accent-bg:#e2eee8; --on-accent:#ffffff;
+  --warn-bg:#fbf1dc; --warn:#7a5410; --done:#2f6b3a;
+  --display:"Be Vietnam Pro",system-ui,sans-serif; --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141714; --paper:#1c201c; --sunk:#242924; --line:#313830;
+  --ink:#e7eae5; --ink-2:#b2b9af; --ink-3:#808880;
+  --accent:#7cc2aa; --accent-bg:#1f362e; --on-accent:#0f1a16;
+  --warn-bg:#3a2f17; --warn:#f0cf86; --done:#8fd09b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141714; --paper:#1c201c; --sunk:#242924; --line:#313830;
+  --ink:#e7eae5; --ink-2:#b2b9af; --ink-3:#808880;
+  --accent:#7cc2aa; --accent-bg:#1f362e; --on-accent:#0f1a16;
+  --warn-bg:#3a2f17; --warn:#f0cf86; --done:#8fd09b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 56px}
+main{max-width:780px;margin:0 auto;display:grid;gap:40px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.25}
+h1{font-size:clamp(28px,5vw,38px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:23px;font-weight:600;margin-bottom:10px}
+h3{font-size:17px;font-weight:600}
+p{margin:0 0 10px}
+.lead{font-size:18px;color:var(--ink-2);max-width:62ch}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:8px}
+section>p,section>ul{max-width:68ch}
+ul{margin:0;padding-left:20px} li{margin:4px 0}
+b,strong{font-weight:600}
+.paper{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+@media (max-width:680px){.trio{grid-template-columns:minmax(0,1fr)}}
+.piece{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.piece .n{font-size:12px;color:var(--ink-3)}
+.piece h3{margin:2px 0 6px}
+.piece p{font-size:14px;color:var(--ink-2);margin:0}
+.flow{margin-top:12px;font-size:14px;color:var(--ink-2);background:var(--sunk);border-radius:10px;padding:12px 14px}
+.flow ol{margin:0;padding-left:20px}
+.fence{display:grid;gap:10px;margin-top:12px}
+.fence .paper{padding:14px 18px}
+.fence h3{font-size:16px;margin-bottom:4px}
+.fence p{font-size:15px;color:var(--ink-2);margin:0}
+.fence .why{color:var(--ink);font-size:15px;margin-top:4px}
+.road{display:grid;gap:0;margin-top:14px;position:relative}
+.stop{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding-bottom:22px;position:relative}
+.stop::before{content:"";position:absolute;left:21px;top:40px;bottom:0;width:2px;background:var(--line)}
+.stop:last-child::before{display:none}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-family:var(--display);background:var(--paper);border:2px solid var(--line);color:var(--ink-2);z-index:1}
+.stop.done .dot{background:var(--accent-bg);border-color:var(--done);color:var(--done)}
+.stop.now .dot{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.stop .body{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:0}
+.stop.now .body{border:2px solid var(--accent)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:2px}
+.tag.done{background:var(--accent-bg);color:var(--done)}
+.tag.now{background:var(--accent);color:var(--on-accent)}
+.kv{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 12px;margin-top:8px;font-size:14.5px}
+.kv dt{color:var(--ink-3)} .kv dd{margin:0}
+.gv{font-size:14.5px;color:var(--ink-2);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--ink-3);font-weight:600}
+td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-top:12px}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:12px 16px;font-size:15px}
+.decide{display:grid;gap:8px;margin-top:12px;counter-reset:d}
+.decide label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.decide input{margin-top:5px;width:16px;height:16px;accent-color:var(--accent)}
+.decide b{display:block}
+.decide span{font-size:14px;color:var(--ink-2)}
+.decide .when{font-size:12px;color:var(--accent);font-weight:600}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+details+details{margin-top:8px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:8px 0 2px;color:var(--ink-2);font-size:15px}
+.small{font-size:13px;color:var(--ink-3)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<main>
+<header>
+  <div class="eyebrow">Ghi nhớ cho founder · Trợ lý Sửa Bài</div>
+  <h1>Đường tới Trợ lý cho cả team</h1>
+  <p class="lead" style="margin-top:12px">Mục tiêu cuối: mọi giáo viên mở Pancake là thấy khung Trợ lý ngay dưới ô Ghi chú, đọc sẵn lịch sử học viên và viết nháp theo giọng Thầy Minh. Trang này giải thích bằng ngôn ngữ đời thường: cần những mảnh ghép nào, vì sao từng "hàng rào kỹ thuật" tồn tại, và ai làm gì ở từng chặng.</p>
+</header>
+
+<section>
+  <div class="eyebrow">Phần 1</div>
+  <h2>Trợ lý gồm 3 mảnh ghép</h2>
+  <p>Hãy hình dung một trợ giảng ngồi cạnh mỗi giáo viên. Trợ giảng đó cần <b>đôi mắt</b> để nhìn màn hình của GV, <b>một cuốn sổ</b> để nhớ lịch sử từng học viên, và <b>một bộ não</b> để hiểu và viết. Ba thứ đó ứng với ba mảnh ghép:</p>
+  <div class="trio">
+    <div class="piece"><span class="n">Mảnh 1 · trên máy GV</span><h3>Tiện ích Chrome</h3><p>Phần GV nhìn thấy. Một "miếng dán" thêm khung Trợ lý vào trang Pancake, biết GV đang mở học viên nào, và chèn chữ vào ô soạn tin. Không đụng vào tài khoản hay mật khẩu.</p></div>
+    <div class="piece"><span class="n">Mảnh 2 · trên mạng</span><h3>Máy chủ Trợ lý</h3><p>Phần chạy ngầm. Giữ chìa khoá Pancake, đọc lịch sử chat, nhờ AI tóm tắt, lưu sẵn thẻ bối cảnh cho từng học viên, kiểm tra trước khi đưa nháp cho GV.</p></div>
+    <div class="piece"><span class="n">Mảnh 3 · thuê ngoài</span><h3>Dịch vụ AI</h3><p>"Bộ não" thuê theo lượt dùng (Anthropic hoặc hãng khác). Đọc, hiểu, viết. Trả tiền theo lượng chữ đọc và viết, có thể đặt giới hạn chi mỗi tháng.</p></div>
+  </div>
+  <div class="flow"><b>Một lần GV bấm vào học viên:</b>
+    <ol>
+      <li>Tiện ích thấy GV vừa mở hội thoại của "chị Lan Phương", báo cho Máy chủ.</li>
+      <li>Máy chủ đã có thẻ bối cảnh tính sẵn từ trước, gửi lại ngay. Không tốn tiền AI ở bước này.</li>
+      <li>GV xem clip, chọn "Bài này / Lỗi cũ / Hẹn", bấm Viết. Lúc này Máy chủ mới gọi AI.</li>
+      <li>Nháp hiện ra, GV sửa nếu cần, bấm Chèn vào ô chat, rồi <b>tự bấm gửi</b> trên Pancake.</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Phần 2</div>
+  <h2>Vì sao có những "hàng rào kỹ thuật"</h2>
+  <p>Mỗi hàng rào ông gặp đều có lý do. Hiểu lý do thì sẽ thấy vì sao không thể đi tắt.</p>
+  <div class="fence">
+    <div class="paper"><h3>Phải cài tiện ích vào Chrome</h3><p>Pancake không có cửa chính thức nào cho phép công cụ bên ngoài đặt khung vào màn hình của họ. Cách duy nhất là tiện ích chạy trên chính trình duyệt của GV.</p><p class="why">Hệ quả: mỗi GV cài một lần. Lên chặng chính thức thì cài bằng một cú bấm và tự cập nhật.</p></div>
+    <div class="paper"><h3>Phải có máy chủ riêng</h3><p>Chìa khoá Pancake (token) <b>không bao giờ hết hạn</b> và mở được toàn bộ tin nhắn của page. Nếu để chìa khoá trong tiện ích trên máy GV, chỉ cần một máy bị lộ là lộ cả page.</p><p class="why">Hệ quả: chìa khoá chỉ nằm ở Máy chủ. Tiện ích chỉ hỏi Máy chủ, không bao giờ cầm chìa khoá.</p></div>
+    <div class="paper"><h3>Phải có tài khoản AI trả tiền (API key)</h3><p>Bản demo ông thử gọi AI bằng tài khoản Claude của chính người xem. Tiện ích trong Pancake không mượn được tài khoản đó, nên công ty cần một tài khoản AI riêng, trả theo lượng dùng.</p><p class="why">Hệ quả: không có key thì vẫn đọc được lịch sử và hiện số liệu thô, nhưng không tóm tắt và không viết nháp được.</p></div>
+    <div class="paper"><h3>Máy chủ phải chạy cả ngày</h3><p>Lúc thử, Máy chủ chạy ngay trên Mac của ông: miễn phí nhưng tắt máy là Trợ lý tắt. GV làm ca khuya thì Máy chủ cũng phải thức.</p><p class="why">Hệ quả: trước khi cho GV dùng phải thuê một máy chủ nhỏ trên mạng.</p></div>
+    <div class="paper"><h3>Mỗi GV phải đăng nhập Trợ lý</h3><p>Để người ngoài không dùng được, để biết ai dùng bao nhiêu, và để sau này biết nháp nào do ai duyệt.</p><p class="why">Hệ quả: mỗi GV có một mã riêng, nhập một lần.</p></div>
+    <div class="paper"><h3>Dữ liệu học viên đi qua AI</h3><p>Tin nhắn có chuyện riêng tư: bệnh, tang, gia đình. Gửi sang dịch vụ AI là một quyết định của công ty, không phải của kỹ thuật.</p><p class="why">Hệ quả: ông cần đọc điều khoản dữ liệu của hãng AI và chốt chính sách trước khi dùng thật.</p></div>
+    <div class="paper"><h3>Pancake có thể đổi giao diện</h3><p>Tiện ích nhận ra "học viên đang mở" và "ô soạn tin" bằng cách nhìn cấu trúc trang. Pancake đổi giao diện thì hai chỗ này có thể hỏng tạm.</p><p class="why">Hệ quả: cần người theo dõi và sửa nhanh. Trong lúc chờ sửa, GV vẫn làm việc bình thường, chỉ mất Trợ lý.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Phần 3</div>
+  <h2>Lộ trình 5 chặng</h2>
+  <p>Mỗi chặng chỉ đi tiếp khi chặng trước đạt điều kiện. Thời lượng là ước lượng thô, phụ thuộc vào việc ông có sẵn các thứ cần chuẩn bị.</p>
+  <div class="road">
+    <div class="stop done"><div class="dot">0</div><div class="body">
+      <h3>Nền móng <span class="tag done">Đã xong</span></h3>
+      <p class="small" style="margin-top:4px">Tài liệu nghiệp vụ và quy định đã đối chiếu · đọc được Pancake thật bằng token Page lớn · biết cách nhận ra học viên đang mở và ô soạn tin · giao diện demo được ông duyệt · đang đếm kho tin của Thầy Minh.</p>
+    </div></div>
+
+    <div class="stop now"><div class="dot">1</div><div class="body">
+      <h3>Chạy trên máy ông, chỉ ông dùng <span class="tag now">Đang ở đây</span></h3>
+      <dl class="kv">
+        <dt>Diễn ra gì</dt><dd>Máy chủ chạy trên Mac của ông. Tiện ích cài vào Chrome của ông. Bước a: thẻ thô, chưa cần AI. Bước b: bật AI tóm tắt và viết nháp.</dd>
+        <dt>Ông cần làm</dt><dd>Lấy API key AI · nạp tiện ích vào Chrome (4 bước, 1 phút) · dùng thử trên học viên thật và góp ý.</dd>
+        <dt>Tôi làm</dt><dd>Dựng Máy chủ và tiện ích theo giao diện đã duyệt.</dd>
+        <dt>Chi phí</dt><dd>Chỉ tiền AI khi ông bấm dùng, vài đô cho cả đợt thử.</dd>
+        <dt>Qua chặng khi</dt><dd>Ông mở khoảng 20 học viên thật và thấy thẻ bối cảnh đúng, nháp đủ tốt để GV chỉ sửa ít.</dd>
+      </dl>
+    </div></div>
+
+    <div class="stop"><div class="dot">2</div><div class="body">
+      <h3>Đưa Máy chủ lên mạng</h3>
+      <dl class="kv">
+        <dt>Diễn ra gì</dt><dd>Chuyển Máy chủ từ Mac của ông lên một máy chủ thuê, chạy cả ngày. Thêm đăng nhập cho từng GV, sao lưu dữ liệu, nút tắt khẩn cấp.</dd>
+        <dt>Ông cần làm</dt><dd>Chọn nơi thuê máy chủ và đứng tên tài khoản · chốt chính sách dữ liệu học viên với AI.</dd>
+        <dt>Chi phí</dt><dd>Khoảng $10–30/tháng cho máy chủ và cơ sở dữ liệu.</dd>
+        <dt>Qua chặng khi</dt><dd>Trợ lý chạy ổn suốt một ngày khi Mac của ông tắt.</dd>
+      </dl>
+    </div></div>
+
+    <div class="stop"><div class="dot">3</div><div class="body">
+      <h3>Thử với 2–3 GV</h3>
+      <dl class="kv">
+        <dt>Diễn ra gì</dt><dd>Cài tiện ích cho vài GV, mỗi người một mã đăng nhập. Đo trước và sau: thời gian mỗi case, số lần phải viết lại, tỷ lệ Đạt khi audit.</dd>
+        <dt>Ông cần làm</dt><dd>Chọn GV thử · báo cho team biết hệ thống có ghi nhận cách dùng (cập nhật Nội quy) · đọc số liệu đo.</dd>
+        <dt>Chi phí</dt><dd>Tiền AI theo số case của các GV thử.</dd>
+        <dt>Qua chặng khi</dt><dd>GV thử thấy nhanh hơn rõ rệt và tỷ lệ Đạt không giảm.</dd>
+      </dl>
+      <p class="gv"><b>GV thấy gì:</b> cài tiện ích một lần, nhập mã một lần, sau đó mở Pancake như mọi ngày là khung Trợ lý tự hiện.</p>
+    </div></div>
+
+    <div class="stop"><div class="dot">4</div><div class="body">
+      <h3>Toàn bộ team</h3>
+      <dl class="kv">
+        <dt>Diễn ra gì</dt><dd>Đưa tiện ích lên Chrome Web Store ở chế độ không công khai: chỉ ai có link mới cài được, và tự cập nhật. Hướng dẫn GV, có cách báo lỗi, theo dõi chi phí hằng tuần.</dd>
+        <dt>Ông cần làm</dt><dd>Tạo tài khoản nhà phát triển Chrome (phí một lần khoảng $5) · gửi link cài cho team · chọn người phụ trách khi có sự cố.</dd>
+        <dt>Chi phí</dt><dd>Tiền AI khoảng $225–750/tháng ở quy mô ~250 case/ngày, tuỳ model chọn · máy chủ $10–30/tháng.</dd>
+      </dl>
+      <p class="gv"><b>Mục tiêu đạt được:</b> mọi GV mở Pancake đều có Trợ lý.</p>
+    </div></div>
+
+    <div class="stop"><div class="dot">5</div><div class="body">
+      <h3>Nâng cấp dần sau đó</h3>
+      <p class="small" style="margin-top:4px">Học giọng từ kho tin của Thầy Minh và founder ref · thêm Page nhỏ (Check trình độ) · thêm form cho các tác vụ khác · ghi nhận thứ tự xử lý case · thu chứng cứ audit thẳng từ Pancake thay vì chụp màn hình · về lâu dài nối với CRM và đăng ký ca.</p>
+    </div></div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Phần 4</div>
+  <h2>Những việc chỉ founder quyết được</h2>
+  <p>Tích vào ô khi đã xong. Dấu tích chỉ lưu trên trình duyệt của ông.</p>
+  <div class="decide" id="decide">
+    <label><input type="checkbox" id="d1"><div><span class="when">Chặng 1</span><b>Mở tài khoản AI, lấy API key, đặt giới hạn chi tiêu tháng</b><span>Không có key thì Trợ lý không tóm tắt và không viết nháp được.</span></div></label>
+    <label><input type="checkbox" id="d2"><div><span class="when">Chặng 1–2</span><b>Chốt chính sách gửi dữ liệu học viên sang AI</b><span>Đọc điều khoản dữ liệu của hãng AI: có dùng để huấn luyện không, lưu bao lâu. Sau đó quyết định dữ liệu nào được gửi.</span></div></label>
+    <label><input type="checkbox" id="d3"><div><span class="when">Chặng 2</span><b>Chọn nơi thuê máy chủ và người đứng tên tài khoản</b><span>Tài khoản nên đứng tên công ty, không phải tên cá nhân một GV.</span></div></label>
+    <label><input type="checkbox" id="d4"><div><span class="when">Chặng 2</span><b>Ai bảo trì lâu dài</b><span>Có thể tiếp tục làm cùng Claude theo từng phiên. Nên có thêm một người kỹ thuật bán thời gian dự phòng khi Pancake đổi giao diện.</span></div></label>
+    <label><input type="checkbox" id="d5"><div><span class="when">Chặng 3</span><b>Cập nhật Nội quy: hệ thống có ghi nhận cách GV dùng Trợ lý</b><span>Làm minh bạch để GV xem đây là công cụ công bằng, không phải giám sát lén.</span></div></label>
+    <label><input type="checkbox" id="d6"><div><span class="when">Chặng 3</span><b>Chốt C-01 và C-11</b><span>Junior có được tự xử lý case Hybrid không. Khi quản lý chỉ hướng case khó và Junior làm theo thì ai nhận WU.</span></div></label>
+    <label><input type="checkbox" id="d7"><div><span class="when">Bất kỳ lúc nào</span><b>Gửi 20–30 founder ref mẫu đã che tên</b><span>Để Trợ lý học đúng giọng Thầy Minh thay vì chỉ theo quy tắc chung.</span></div></label>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Phần 5</div>
+  <h2>Câu hỏi thường gặp</h2>
+  <details><summary>Nếu Trợ lý hỏng thì GV có làm việc được không?</summary><p>Được. Trợ lý chỉ là khung dán thêm. Hỏng thì khung biến mất hoặc báo lỗi, Pancake vẫn chạy bình thường và GV làm như hiện nay.</p></details>
+  <details><summary>Trợ lý có tự gửi tin cho học viên không?</summary><p>Không. Nó chỉ chèn chữ vào ô soạn tin. GV đọc, sửa, rồi tự bấm gửi. Ở các chặng đầu, quyền với Pancake chỉ là đọc.</p></details>
+  <details><summary>Học viên có biết GV dùng AI không?</summary><p>Học viên chỉ thấy tin nhắn GV gửi, như hiện nay. Nội dung chuyên môn (khen gì, lỗi gì, tập gì) vẫn do GV quyết; AI chỉ giúp diễn đạt.</p></details>
+  <details><summary>Ai nhìn thấy dữ liệu học viên?</summary><p>GV đang mở case thấy thẻ bối cảnh của học viên đó. Máy chủ lưu thẻ bối cảnh trong cơ sở dữ liệu của công ty. Nội dung gửi sang AI theo chính sách ông chốt ở Phần 4.</p></details>
+  <details><summary>Tiền AI có thể bị đội lên bất ngờ không?</summary><p>Có thể nếu không đặt giới hạn. Vì vậy bước đầu tiên khi mở tài khoản AI là đặt giới hạn chi tiêu tháng. Chạm giới hạn thì AI tạm dừng, không bị trừ thêm.</p></details>
+  <details><summary>Có thể đổi sang GPT hoặc hãng khác không?</summary><p>Có. Trợ lý được xây để đổi hãng AI mà không phải làm lại. Khi có founder ref, có thể cho các hãng viết cùng một bộ case rồi ông chấm mù để chọn.</p></details>
+</section>
+
+<p class="note">Các con số chi phí là ước tính từ khối lượng trong sổ cái audit và bảng giá hiện hành, chưa phải số đo thật. Số thật sẽ có sau chặng 1 và chặng 3.</p>
+</main>
+
+<script>
+document.querySelectorAll("#decide input").forEach(cb=>{
+  try{ cb.checked = localStorage.getItem("road-"+cb.id)==="1" }catch(e){}
+  cb.addEventListener("change",()=>{ try{ localStorage.setItem("road-"+cb.id, cb.checked?"1":"0") }catch(e){} });
+});
+</script>

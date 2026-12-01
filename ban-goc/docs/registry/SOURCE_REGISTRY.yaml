@@ -1,0 +1,211 @@
+# SOURCE REGISTRY — nguồn nghiệp vụ và hiệu lực
+# Lấy từ Master Spec §2.1 và Domain §00.3. Ghi hash/attached khi PDF có trong docs/official-sources/.
+# Quy tắc xung đột (MS §2.1): quyết định quản lý + văn bản có hiệu lực mới, chuyên biệt hơn sẽ thắng trong phạm vi
+# của nó. Ref sạch không ghi đè framework/SOP. Chưa rõ hiệu lực → pending_policy_review.
+
+source_documents_not_attached: partial
+# Cập nhật 17/11/2026 (đợt 2): có SRC-01, 04, 05, 06, 07, 08, 09, 12, 13.
+# CÒN THIẾU: SRC-02 (Quy trình sửa bài + Check), SRC-03 (Sổ tay chấm đạt v0.9 — rubric chi tiết cho Sửa bài),
+# SRC-10 (Nội quy), SRC-11 (Feedback 4/11), SRC-14 (Quy trình Audit/QAQC tháng 11, ngày 01/11),
+# SRC-15 (SOP Audit V2.1 bản dễ đọc 03/11), phôi Excel Snapshot 8 cột.
+
+design_documents:   # tài liệu thiết kế (không phải luật)
+  - id: DOC-MS
+    file: AI_COPILOT_PANCAKE_THAY_MINH_MASTER_SPEC_V1_0.md
+    kind: product_engineering_spec
+    version: "1.0 draft"
+    date: 2026-11-17
+  - id: DOC-CTX
+    file: BOI_CANH_TONG_THE_HE_THONG_SUA_BAI_ONLINE_THAY_MINH_PIANO_V1_0.md
+    kind: context_dossier
+    version: "1.0"
+    date: 2026-11-17
+  - id: DOC-DOM
+    file: THAY_MINH_PIANO_DOMAIN_ONTOLOGY_AND_OPERATIONS_ARCHITECTURE_V1_0.md
+    kind: domain_architecture
+    version: "1.0"
+    date: 2026-11-17
+  - id: DOC-VIS
+    file: THAY_MINH_PIANO_VISION_UNIFIED_OPERATING_SYSTEM_V1_0.md
+    kind: vision
+    version: "1.0"
+    date: 2026-11-17
+
+official_sources:
+  - id: SRC-01
+    file: "FRAMEWORK CHẤM ĐẠT.pdf"
+    path: "./FRAMEWORK CHẤM ĐẠT.pdf"
+    role: "Nguồn gốc 8 thành tố T1–T8 và ma trận bắt buộc"
+    status: official
+    effective_from: null          # TODO: xác nhận
+    pages: 1
+    verified: "Khớp 100% với Master Spec §3.1–3.2 (T1–T8; SB Junior 2+3, Senior 2,3,4,5,7; Check 2,3,4,5; Tâm sự/Giải đáp 2,8)"
+    missing_content: "KHÔNG có tiêu chí Chemistry, danh mục case khó, tiêu chí cho Bảo lưu/Gửi TL/Râu ria — dù SRC-12 và SRC-04 KH-04 dẫn chiếu tới 'Framework QAQC chính thức' (C-13)"
+    attached: true
+    sha256: f84b7e5f36d02d3c9f13c290ff004b66b06285d020f18ce02d8dfc116c29ce18
+  - id: SRC-02
+    file: "QUY TRÌNH SỬA BÀI VÀ QUY TRÌNH CHECK TRÌNH ĐỘ.pdf"
+    role: "7 bước sửa bài; SOP Check"
+    status: official_partial
+    notes: "Phần Check là dự thảo v0.1 (D-008), không coi là SOP Check hiện hành"
+    attached: false
+    sha256: null
+  - id: SRC-03
+    file: "Audit_Cham_Dat_GPT_BAN_MOI.pdf"
+    path: "./Audit_Cham_Dat_GPT_BAN_MOI.pdf"
+    role: "Sổ tay GPT Audit Chấm Đạt PHIÊN SỬA BÀI: E0–E3, flow A/B/C, tickbox T1–T8, 4 trạng thái T2, T3 vs T7, cờ đỏ tự động, verdict ĐẠT/KHÔNG ĐẠT/CHỜ ĐỐI SOÁT"
+    status: calibration_handbook_v0_9   # tự nêu: chưa phải chính sách; ĐỨNG DƯỚI Framework/Quy cách/quyết định quản lý
+    version_date: 2026-11-02
+    superseded: false             # Quản lý xác nhận 17/11/2026: vẫn là chuẩn chấm Sửa bài đang dùng
+    pages: 18
+    scope: SUA_BAI_ONLY           # tự loại Check/Tâm sự/Giải đáp khỏi chấm chi tiết
+    consumer_scope: [pre_send_guard_rules, guard_test_cases]
+    do_not_use_as: [gold_reference, real_case_data]   # ví dụ câu chữ do sổ tay tự soạn; §14 có tên GV/HV thật từ audit 22/10
+    attached: true
+    sha256: 294bf130f0707311e7dd0c38fe76d70059d624674204abcd19741d8729ff9d58
+  - id: SRC-04
+    file: "Quy_cach_phan_loai_case_V1_0_03-11-2026.pdf"
+    path: "./Quy_cach_phan_loai_case_V1_0_03-11-2026.pdf"
+    role: "7 tác vụ, 2 Batch, cây phân loại, quy tắc SB/CK/TS/GD/BL/TL/RR, Hybrid, case khó KH-01..04, report RP-01..05, 16 tình huống, vùng xám M01–M08"
+    status: official          # "bản hợp nhất theo quyết định quản lý xác nhận"
+    effective_from: 2026-11-03
+    pages: 7
+    consumer_scope: [task_taxonomy, hybrid_rules, hard_case_trigger, acceptance_tests]
+    attached: true
+    sha256: 77969223e0e0309d476778c0563275e5efd521e457f364e218fcd674201f9809
+  - id: SRC-05
+    file: "CHÍNH SÁCH LƯƠNG GV SỬA BÀI 2026 (6).pdf"   # Dossier/Master Spec trích bản "(3)"; cần xác nhận (6) là bản hiệu lực
+    path: "./CHÍNH SÁCH LƯƠNG GV SỬA BÀI 2026 (6).pdf"
+    role: "7 tác vụ, bảng WU, ngưỡng WU/giờ → đơn giá, hệ số giờ, hệ số cấp bậc, công thức lương"
+    status: official
+    effective_from: 2026-11-01
+    signed_date: 2026-11-01
+    pages: 8
+    consumer_scope: reference_only   # Copilot KHÔNG tự tính công; KHÔNG đưa vào prompt LLM
+    attached: true
+    sha256: 02cbf58e99f0876c7a8e5d56ed632a9066508c90a5d318d940d32cf3b76d9755
+    internal_inconsistencies: [C-02, C-03, C-04, C-05]
+  - id: SRC-06
+    file: "QUY_DINH_CHUP_REPORT_PANCAKE_PHU_LUC_QAQC_V1_1_03-11-2026.pdf"
+    path: "./QUY_DINH_CHUP_REPORT_PANCAKE_PHU_LUC_QAQC_V1_1_03-11-2026.pdf"
+    role: "Cổng RC-01 (đúng Batch) / RC-02 (hover tên GV) / RC-03 (đủ nội dung); 4 nhãn LOẠI_REPORT / HỢP_LỆ–CHỜ_CHẤM / KHÔNG_ĐẠT_QAQC / ĐẠT"
+    status: official
+    effective_from: null          # D-010: "từ thời điểm quản lý thông báo áp dụng" — ngày thông báo chưa có
+    pages: 3
+    consumer_scope: audit_only
+    attached: true
+    sha256: e803373b02b4ab185813eef56f188932be72539122d5a4f476a11f2a615e1f0c
+  - id: SRC-07
+    file: "ĐẶC TẢ KỸ THUẬT - QUY TRÌNH AUDIT QAQC CHO GPT.pdf"
+    path: "./ĐẶC TẢ KỸ THUẬT - QUY TRÌNH AUDIT QAQC CHO GPT.pdf"
+    role: "Master Technical Spec GPT Audit: thứ tự văn kiện, RC, 7 tác vụ, Hybrid, 3 nhóm lỗi, Snapshot A–H, B1–B7, KPI, 14 test, giao thức truy xuất"
+    status: proposal_pending_approval   # trang 9: "Chưa có chữ ký/phê duyệt trên văn bản này" (C-12)
+    pages: 9
+    consumer_scope: audit_only
+    attached: true
+    sha256: e4a477528026fd3282d0b185c0d90f26b2004b2f2253b28325c8246882647165
+  - id: SRC-08
+    file: "SOP_AUDIT_QAQC_CHUNG_V1_0_03-11-2026.pdf"
+    path: "./SOP_AUDIT_QAQC_CHUNG_V1_0_03-11-2026.pdf"
+    role: "SOP audit dùng chung máy+người (Tài liệu số 02): B1–B7, cổng RC, Snapshot A–H, 3 nhóm lỗi, KPI"
+    status: pending_approval            # trang 5: dòng "PHÊ DUYỆT QUẢN LÝ" để trống; kế thừa SRC-07 (chưa duyệt) (C-12)
+    effective_from: null
+    pages: 5
+    consumer_scope: audit_only
+    attached: true
+    sha256: 38e0f2018c05c49f36b97756028ec905db78d4f05cd817beb15766dd7bca1adf
+  - id: SRC-09
+    file: "SO_TAY_AUDIT_DAILY_HUMAN_GUIDE_V1_0_03-11-2026 (1).pdf"
+    path: "./SO_TAY_AUDIT_DAILY_HUMAN_GUIDE_V1_0_03-11-2026 (1).pdf"
+    role: "Sổ tay thao tác audit cho quản lý (Tài liệu số 03)"
+    status: guide                       # tự nêu: không tạo chính sách mới
+    pages: 4
+    consumer_scope: audit_only
+    attached: true
+    sha256: 0d9e8a9f5782548d11e3513110fb05b7b33a8ebb4b81962563d4bba4d4ec82e2
+  - id: SRC-10
+    file: "NỘI QUY TEAM SỬA BÀI (2026).pdf"
+    role: "Thứ tự xử lý danh sách từ dưới lên trên; nghĩa vụ GV; tối đa 3 lỗi trọng tâm"
+    status: official
+    effective_from: 2026-11-01
+    attached: false
+    sha256: null
+  - id: SRC-11
+    file: "FEEDBACK AUDIT SỬA BÀI - NGÀY 4:11.pdf"
+    role: "Minh hoạ lỗi audit đã gặp"
+    status: illustration
+    notes: "Reply trong file này KHÔNG phải ref sạch"
+    attached: false
+    sha256: null
+
+  - id: SRC-12
+    file: "giới thiệu - sop team sb.pdf"
+    path: "./giới thiệu - sop team sb.pdf"
+    role: "Onboarding: scope 7 việc của GV, sơ đồ phòng ban, công cụ, thuật ngữ (Tâm sự, Râu ria, case khó, 5 tệp HV, Chemistry, Gallery, Bump, Hybrid)"
+    status: official_incomplete   # mục 1 Mô hình dạy học, 2 Persona, 3 Điểm mạnh SP, 7 Framework QAQC: chỉ có tiêu đề, KHÔNG có nội dung
+    effective_from: null
+    pages: 8
+    consumer_scope: [persona_addressing, glossary, task_taxonomy]
+    attached: true
+    sha256: f8d4ef1263f459926477ccb07c9b1d9251aa6ae0babc596d3e6f873f09fe56b4
+  - id: SRC-13
+    file: "sop tổng quan - team sb.pdf"
+    path: "./sop tổng quan - team sb.pdf"
+    role: "SOP tổng quan: 7 tác vụ + thứ tự ưu tiên, 3 tiêu chí hợp lệ, quy chế đăng ký ca, quy trình 5 bước/ca, xử lý từ dưới lên, đánh dấu chưa đọc, chụp report, bảng bối cảnh tác vụ"
+    status: official
+    effective_from: null          # TODO: xác nhận ngày hiệu lực
+    pages: 14
+    consumer_scope: [task_taxonomy, queue_rule, behavior_qaqc, report_flow]
+    attached: true
+    sha256: ab06f4cf9aedd5493d9b925f4bf9f4402a59aafc00d2275d6a62fcd00452abca
+    conflicts: [C-01, C-07]
+  - id: SRC-14
+    file: "QUY TRÌNH AUDIT/QAQC TEAM SỬA BÀI (2026)"   # tab CÔNG CỤ; SRC-07 gọi là "Quy trình AUDIT_QAQC (Tháng 11) — áp dụng 01/11/2026"
+    role: "Quy trình Audit/QAQC gốc (thu report, double-check)"
+    status: official_per_references   # được SRC-06/07 dẫn chiếu là đang áp dụng từ 01/11
+    effective_from: 2026-11-01
+    consumer_scope: audit_only
+    attached: false
+    sha256: null
+  - id: SRC-15
+    file: "QUY TRÌNH AUDIT/QAQC V2.1 (bản dễ đọc, 03/11/2026)"
+    role: "Theo SRC-07: có mô tả thành tố cho Check/Tâm sự/Giải đáp"
+    status: unknown
+    attached: false
+    sha256: null
+
+data_sources:   # dữ liệu vận hành THẬT — có PII; không commit, không đưa vào prompt, không làm fixture
+  - id: DATA-01
+    file: "HỒ SƠ HỌC VIÊN PIANO ONLINE 2026.xlsx"
+    path: "./HỒ SƠ HỌC VIÊN PIANO ONLINE 2026.xlsx"
+    contains_pii: students
+    sheets: ["Bảng chú giải (ẩn)", "Dữ liệu tổng quan", "Danh sách bảo lưu", "20W", "12W", "8W"]
+    note: "Khớp mô tả Domain §10. Migration là dự án riêng (Domain §24)."
+    sha256: c562b3b0e2e5ba25e59a4c1e4b779b019ca3168f5e7d6eff86bd9861ad04769f
+  - id: DATA-02
+    file: "Đăng ký ca - Team GV sửa bài Piano online (2026) (1).xlsx"
+    path: "./Đăng ký ca - Team GV sửa bài Piano online (2026) (1).xlsx"
+    contains_pii: staff_and_payroll
+    sheets: ["Tháng 1–12/2026 (tháng 11, 12 hiện; còn lại ẩn)", "NHẬT KÝ WU", "PHIẾU LƯƠNG", "CHÍNH SÁCH", "CÔNG CỤ", "Sổ cái Audit", "DS check trình độ thành công (ẩn)"]
+    note: "Tab CHÍNH SÁCH mã hoá lại bảng ngưỡng/đơn giá/hệ số của SRC-05 (lệch ở C-05, C-06)."
+    sha256: 0733999f54bba10cd5b3460ac4d770f13d1f4a0cd533722ec29aab352783d5e7
+
+  - id: DATA-03
+    file: "sổ cái audit/ (13 file Excel, 03/11 → 15/11/2026)"
+    duplicate: "drive-download-20261117T065134Z-1-001.zip — trùng 100% (đã so hash)"
+    contains_pii: [students, staff_verbatim_replies, staff_productivity]
+    schema_note: "Schema thay đổi theo ngày: 03–04/11 'Loại việc/Kết luận'; 05–12/11 CHI_TIET; 13–15/11 SO_CAI_CHI_TIET (13 cột, có file/sheet/dòng nguồn). 11/11 chỉ có 1 GV."
+    stats_17_11: "5.681 tác vụ; 75 không đạt (1,3%); 43/75 là SAI QUY ĐỊNH (RC). Cơ cấu: Râu ria 43%, Sửa bài 40%, GĐ 7%, BL 4%, Check 3%, Gửi TL 2%, Tâm sự 1%."
+    caveat: "Khoảng 1/3 dòng Sửa bài có cột lời GV chỉ ghi marker 'chưa chép nguyên văn / không xác minh được' ⇒ không đủ làm corpus lời văn."
+    allowed_use: [baseline_kpi_pilot, task_mix_prioritization, gold_ref_candidate_pool_after_manager_approval, holdout_eval_after_anonymization]
+    forbidden_use: [gold_reference_without_approval, fixtures, llm_prompt_without_anonymization, git_commit]
+
+external_technical:
+  - id: EXT-PANCAKE-OPENAPI
+    url: https://developer.pancake.biz/openapi/openapi.yaml
+    version: "Pancake API Library 1.0.0"
+    retrieved_at: 2026-11-17
+    report: docs/m0/PANCAKE_FEASIBILITY_SPIKE.md
+  - id: EXT-PANCAKE-WEBHOOK
+    url: https://developer.pancake.biz/openapi/webhook.yaml
+    retrieved_at: 2026-11-17

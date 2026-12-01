@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import logging
 import threading
 import time
@@ -31,12 +32,13 @@ from ..core.config import get_settings
 
 log = logging.getLogger("tro_ly")
 
-LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json"}
+LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json"}
+PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-\d{1,2}\.png|\.pdf|\.html)$")
 TABLE_FILES = {"dx": "de-xuat-bl.json", "gh": "gia-han.json", "td": "tien-do.json"}
 CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc"}
 
 _lock = threading.Lock()
-_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "meta": {}}, "ver": 0}
+_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "meta": {}}, "ver": 0}
 CHECK_EVERY = 15  # giây
 
 
@@ -113,6 +115,9 @@ def refresh(db: Session, force: bool = False) -> bool:
                 elif k == "nt":
                     L["nt"], L["nt_bo"] = o.get("ds") or {}, o.get("bo") or {}
                     L["meta"]["nt"] = {"luc": o.get("luc")}
+                elif k == "pd":  # phiếu đánh giá cuối khoá (máy chủ Trợ lý viết, phieu/ds.json)
+                    L["pd"] = o if isinstance(o, dict) else {}
+                    L["meta"]["pd"] = {"n": len(L["pd"])}
                 else:
                     L["tm"] = o.get("ds") or {}
                     L["meta"]["tm"] = {"luc": o.get("luc"), "dem": o.get("dem")}
@@ -212,6 +217,15 @@ def _call(path: str, body: dict | None = None, timeout: float = 6) -> dict:
 
 
 _health: dict[str, Any] = {"at": 0.0, "ok": False}
+
+
+def phieu_file(name: str) -> Path | None:
+    """File phiếu đánh giá (ảnh từng trang, PDF, HTML) trong thư mục phieu/ của Trợ lý. Chỉ nhận đúng dạng tên."""
+    d = folder()
+    if d is None or not PHIEU_TEN.match(name):
+        return None
+    p = d / "phieu" / name
+    return p if p.is_file() else None
 
 
 def alive() -> bool:

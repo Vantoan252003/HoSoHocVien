@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { usePreview, useWrite, useMeta } from '../api'
 import { warnText, type EnrollmentDetail, type ExtraRequest, type PersonDetail, type ReservationView, type Warning } from '../types'
 import { OngNgay, OSoNgay } from '../../core/components/OngNgay'
-import { fmt, fmtS } from '../../core/lib/format'
+import { fmt, fmtS, hienSDT } from '../../core/lib/format'
 import { congNgay, hienNgay, thuHaiToi, tuIso } from '../../core/lib/ngay'
 import { LOAI_THEM } from '../messages'
 import { useSession } from '../../core/session'
@@ -49,6 +49,9 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
       <div className="fld">
         <label htmlFor="hs-sdt">Số điện thoại</label>
         <input id="hs-sdt" value={f.phone} inputMode="tel" autoComplete="off" onChange={(e) => doi({ phone: e.currentTarget.value })} />
+        {(h.phonesSales.length > 0 || h.phonesPancake.length > 0) && (
+          <small>{[h.phonesSales.length && 'Sheet Sales: ' + h.phonesSales.map(hienSDT).join(' · '), h.phonesPancake.length && 'Pancake tự nhận ra: ' + h.phonesPancake.map(hienSDT).join(' · ')].filter(Boolean).join('. ')}. Số gõ ở đây sẽ đứng đầu.</small>
+        )}
       </div>
       <div className="two fld">
         <div><label htmlFor="hs-ten">Họ &amp; Tên đầy đủ</label><input id="hs-ten" value={f.fullName} onChange={(e) => doi({ fullName: e.currentTarget.value })} /></div>
@@ -91,7 +94,7 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
       ))}
       <div className="soan-n">
         <button className="btn" disabled={!k || !!k.error || luu.isPending}
-          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); if (r.studentId && r.studentId !== h.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Lưu</button>
+          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); daDoi?.((c.gmail || '').trim(), f.new.trim()); if (r.studentId && r.studentId !== h.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Lưu</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
         <span className="meta">Mọi lần sửa đều được ghi lại.</span>
         {!h.deletion && xx === null && <button className="lk" style={{ marginLeft: 'auto', color: 'var(--danger-fg)' }} onClick={() => datXx('')}>Xoá hồ sơ</button>}
@@ -203,7 +206,7 @@ export function FormCongNgay({ h, sua, dong, suaXin }: { h: EnrollmentDetail; su
 // ------------------------------------------------------------------ Đổi Gmail (formGm)
 interface GmailOut { error: string | null; warnings: Warning[]; targets: string[]; grant: boolean; mergeInto: number | null; currentStatus?: string }
 
-export function FormDoiGmail({ d, c, dong }: { d: PersonDetail; c: EnrollmentDetail; dong: () => void }) {
+export function FormDoiGmail({ d, c, dong, daDoi }: { d: PersonDetail; c: EnrollmentDetail; dong: () => void; daDoi?: (cu: string, moi: string) => void }) {
   const homNay = useMeta()?.today || ''
   const nav = useNavigate()
   const [f, datF] = useState({ new: '', reason: '' })
@@ -238,7 +241,7 @@ export function FormDoiGmail({ d, c, dong }: { d: PersonDetail; c: EnrollmentDet
       ))}
       <div className="soan-n">
         <button className="btn" disabled={!kq || kq.error !== null || luu.isPending}
-          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); if (r.studentId && r.studentId !== c.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Đổi Gmail</button>
+          onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); daDoi?.((c.gmail || '').trim(), f.new.trim()); if (r.studentId && r.studentId !== c.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Đổi Gmail</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
         <span className="meta">Có ghi lại ai đổi, ngày nào.</span>
       </div>

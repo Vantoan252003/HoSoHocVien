@@ -1,0 +1,437 @@
+<title>Trợ lý Sửa Bài</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+/* Layout: 3 cột như màn hình làm việc của GV: danh sách case | khung chat | cột phải (Ghi chú + Trợ lý). Thu về 1 cột trên điện thoại. */
+:root{
+  --bg:#f3f4f2; --surface:#ffffff; --sunk:#f0f1ee; --line:#dfe2dc; --line-strong:#c9cdc5;
+  --fg:#1d211c; --fg-2:#555c53; --fg-3:#8a9087;
+  --accent:#2f6b5a; --accent-bg:#e3efe9; --on-accent:#ffffff;
+  --hv:#ffffff; --gv:#dcebe4;
+  --warn-bg:#fbf1dc; --warn-fg:#7a5410; --danger-bg:#f9e3e0; --danger-fg:#8a2b20; --ok-fg:#2f6b3a;
+  --font:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151815; --surface:#1d211d; --sunk:#252a25; --line:#30362f; --line-strong:#424a41;
+  --fg:#e8ebe6; --fg-2:#b3b9b0; --fg-3:#828a80;
+  --accent:#7cc2aa; --accent-bg:#20372f; --on-accent:#0f1a16;
+  --hv:#252a25; --gv:#22392f;
+  --warn-bg:#3a2f17; --warn-fg:#f0cf86; --danger-bg:#3d2220; --danger-fg:#f2aca3; --ok-fg:#8fd09b;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151815; --surface:#1d211d; --sunk:#252a25; --line:#30362f; --line-strong:#424a41;
+  --fg:#e8ebe6; --fg-2:#b3b9b0; --fg-3:#828a80;
+  --accent:#7cc2aa; --accent-bg:#20372f; --on-accent:#0f1a16;
+  --hv:#252a25; --gv:#22392f;
+  --warn-bg:#3a2f17; --warn-fg:#f0cf86; --danger-bg:#3d2220; --danger-fg:#f2aca3; --ok-fg:#8fd09b;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line-strong);background:var(--surface);border-radius:8px;padding:0 10px;min-height:32px}
+button:hover{background:var(--sunk)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input,select,textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:6px 9px;width:100%;min-width:0}
+textarea{resize:vertical}
+.top{max-width:1400px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.top h1{font-size:18px;font-weight:600;margin:0}
+.top p{margin:0;color:var(--fg-2);font-size:13px}
+.app{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:210px minmax(0,1fr) 430px;gap:12px;align-items:start}
+@media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr) 430px}.cases{grid-column:1/-1;display:flex;gap:8px;overflow-x:auto}.cases .case{min-width:200px}}
+@media (max-width:820px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.cases{display:grid;gap:8px}
+.case{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.case[aria-current="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.case b{display:block;font-weight:500}
+.case span{display:block;color:var(--fg-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat{display:flex;flex-direction:column;min-height:640px}
+.chat-h{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.chat-h b{font-weight:500}
+.thread{flex:1;overflow-y:auto;max-height:620px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--sunk)}
+.day{align-self:center;font-size:12px;color:var(--fg-3);margin:8px 0 2px}
+.msg{max-width:78%;padding:7px 11px;border-radius:12px;white-space:pre-wrap;transition:box-shadow .3s}
+.msg.hv{align-self:flex-start;background:var(--hv);border:1px solid var(--line)}
+.msg.gv{align-self:flex-end;background:var(--gv)}
+.msg .meta{display:block;font-size:11px;color:var(--fg-3);margin-top:2px}
+.msg.flash{box-shadow:0 0 0 3px var(--accent)}
+.clip{display:inline-flex;align-items:center;gap:6px;background:var(--fg);color:var(--bg);border-radius:8px;padding:3px 9px;font-size:12px;margin-bottom:4px}
+.composer{border-top:1px solid var(--line);padding:10px 14px;display:grid;gap:6px}
+.composer textarea{min-height:64px}
+.right{display:grid;gap:10px}
+.notes{padding:10px 14px}
+.notes h2,.panel-h h2{font-size:13px;font-weight:600;margin:0}
+.note{font-size:12px;color:var(--fg-2);padding:6px 0;border-bottom:1px dashed var(--line)}
+.note:last-child{border-bottom:0}
+.panel-h{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel-h select{width:auto;padding:3px 6px;font-size:13px}
+.spacer{flex:1}
+.ghost{border-color:transparent;background:transparent;color:var(--fg-2);font-size:12px}
+.status{font-size:12px;color:var(--fg-3);padding:8px 12px 0}
+.ctx{padding:6px 12px 8px;display:grid;gap:2px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.row:hover{background:var(--sunk)}
+.row .k{color:var(--fg-2)}
+.row b{font-weight:500}
+.sub{color:var(--fg-3);font-size:12px}
+.tag{display:inline-block;font-size:11px;border-radius:6px;padding:0 6px;margin-left:4px;background:var(--sunk);color:var(--fg-2)}
+.tag.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.tag.ok{background:var(--accent-bg);color:var(--accent)}
+.box{margin:2px 12px 8px;padding:8px 10px;border-radius:10px;font-size:13px;cursor:pointer}
+.box.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.box.danger{background:var(--danger-bg);color:var(--danger-fg)}
+.box b{font-weight:600}
+.ask{margin:0 12px 10px;padding:8px;border-radius:10px;background:var(--sunk);display:grid;gap:6px}
+.ask form{display:flex;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips button{min-height:26px;font-size:12px;border-radius:999px;padding:0 9px;color:var(--fg-2)}
+.answer{font-size:13px;background:var(--surface);border-radius:8px;padding:7px 9px}
+.answer a{color:var(--accent);cursor:pointer;text-decoration:underline}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+.form{padding:8px 12px 12px;display:grid;gap:7px}
+.hint{font-size:12px;color:var(--fg-3)}
+.f{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px;align-items:center}
+.f>label,.f>.lb{color:var(--fg-2);font-size:13px}
+.seg{display:flex;gap:4px}
+.seg button{flex:1;font-size:12px;padding:0 4px}
+.seg button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:500}
+.days button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:42px}
+.days small{font-size:11px;color:var(--fg-3)}
+.days button[aria-pressed="true"] small{color:var(--accent)}
+.oldrow{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px;align-items:center;font-size:13px}
+.oldrow select{padding:3px 6px;font-size:13px}
+.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:500;min-height:38px;width:100%}
+.primary:hover{background:var(--accent);filter:brightness(1.08)}
+.err{color:var(--danger-fg);font-size:12px}
+.out{display:grid;gap:6px;padding:0 12px 12px}
+.bub{background:var(--gv);border-radius:12px;padding:7px 11px;white-space:pre-wrap}
+.bub[contenteditable]:focus{outline:2px solid var(--accent)}
+.checks{font-size:12px;display:grid;gap:2px}
+.checks .y{color:var(--ok-fg)} .checks .n{color:var(--danger-fg)}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.thinking{font-size:13px;color:var(--fg-3);padding:4px 12px 10px}
+.foot{max-width:1400px;margin:14px auto 0;color:var(--fg-3);font-size:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="top">
+  <h1>Trợ lý Sửa Bài</h1>
+  <p>Bản demo · 3 học viên <b style="font-weight:500">giả lập</b> · AI chạy thật trên tài khoản Claude của người đang xem</p>
+</div>
+
+<div class="app">
+  <nav class="cases" id="cases" aria-label="Danh sách học viên"></nav>
+
+  <section class="card chat" aria-label="Khung chat">
+    <div class="chat-h"><div><b id="chatName"></b> <span class="sub" id="chatSub"></span></div><span class="sub">Mô phỏng khung chat</span></div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <label for="composer" class="sub">Ô soạn tin (giáo viên tự bấm gửi)</label>
+      <textarea id="composer" placeholder="Trả lời học viên…"></textarea>
+    </div>
+  </section>
+
+  <aside class="right">
+    <div class="card notes"><h2>Ghi chú khách hàng</h2><div id="notes"></div></div>
+
+    <div class="card" id="panel">
+      <div class="panel-h">
+        <h2>Trợ lý</h2>
+        <span class="sub">Phiên này:</span>
+        <select id="task" aria-label="Loại phiên">
+          <option>Sửa bài</option><option>Sửa bài + Tâm sự</option><option>Sửa bài + Giải đáp</option>
+          <option>Tâm sự</option><option>Giải đáp</option><option>Bảo lưu</option><option>Gửi tài liệu</option><option>Râu ria</option><option>Check trình độ</option>
+        </select>
+        <span class="spacer"></span>
+        <button class="ghost" id="reread" title="Đọc lại toàn bộ lịch sử">Đọc lại</button>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="ctx" id="ctx"></div>
+      <div id="boxes"></div>
+
+      <div class="ask" id="askWrap">
+        <form id="askForm"><input id="askInput" placeholder="Hỏi về học viên này…" aria-label="Hỏi về học viên này"><button type="submit">Hỏi</button></form>
+        <div class="chips" id="askChips"></div>
+        <div id="askOut"></div>
+      </div>
+      <hr>
+      <div id="formWrap"></div>
+      <div id="genOut"></div>
+    </div>
+  </aside>
+</div>
+<p class="foot">Mọi tên, tin nhắn và số trang trong demo là giả lập. Bấm vào một dòng của Trợ lý để xem tin nhắn gốc làm căn cứ.</p>
+
+<script>
+const TODAY = new Date(Date.UTC(2026,10,17));
+const WD = ["CN","T2","T3","T4","T5","T6","T7"];
+function dayBox(n){const d=new Date(TODAY.getTime()+n*864e5);return {n,label:n===1?"Mai":n+" ngày",wd:WD[d.getUTCDay()],dm:String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0")}}
+const DAYS=[1,2,3,4,5].map(dayBox);
+
+const STUDENTS = [
+ {id:"A", name:"Lan Phương", profile:"Giới tính: Nữ · Gói 20W", preview:"Chị gửi bài ạ",
+  notes:["A10023 · 20W · ĐK 01/09/2026 → 18/01/2027","BL1: 14 ngày (02/11 → 16/11) · mổ ruột thừa"],
+  msgs:[
+   ["a1","17/10/2026 20:12","hv","Thầy ơi chị gửi bài Always With Me 8 ô đầu ạ",1],
+   ["a2","17/10/2026 22:40","gv","Chị vào bài này nhịp khá đều rồi nè. Tay trái ô 5–8 chị đang hơi vội so với tay phải, chị tập riêng tay trái chậm rồi ghép lại nhé. Khoảng 3 hôm nữa chị gửi lại 8 ô này cho thầy"],
+   ["a3","21/10/2026 21:05","hv","Chị gửi lại ạ, tay trái chị vẫn thấy khó",1],
+   ["a4","21/10/2026 23:10","gv","8 ô đầu chị chắc hơn lần trước rồi. Qua đoạn tiếp ô 9–16 nha chị. Ô 12 tay trái lại hơi vội, chị đếm to từng phách khi tập tay trái. Thứ 6 chị gửi thầy 8 ô tiếp theo nhé"],
+   ["a5","25/10/2026 20:30","hv","Ô 9-16 đây thầy",1],
+   ["a6","25/10/2026 22:15","gv","Chị giữ nhịp 8 ô đầu đều rồi, thầy ghi nhận nha. Ô 12 tay trái vẫn vội, với chỗ đổi hợp âm ô 14 pedal đang bị lem tiếng. Chị tách tay trái ô 9–16 tập chậm, nhấc pedal đúng lúc đổi hợp âm. Thứ 3 chị quay lại 8 ô này cho thầy"],
+   ["a7","29/10/2026 19:50","hv","",1],
+   ["a8","29/10/2026 22:00","gv","Tay phải ô 9–16 chị đàn mềm hơn rồi đó. Ô 12 tay trái vẫn còn vội chị ơi, chị tập riêng tay trái ô 9–16 thật chậm, chắc rồi mới ghép tay nha. Cuối tuần chị gửi lại thầy"],
+   ["a9","02/11/2026 09:15","hv","Thầy ơi chị phải đi mổ ruột thừa, chắc nghỉ tập 2 tuần, chị bảo lưu được không thầy"],
+   ["a10","02/11/2026 10:02","gv","Ôi chị đi mổ có ổn không ạ, chị cứ lo sức khoẻ trước nha. Thầy đã bảo lưu khoá của chị 14 ngày, đến hết 16/11 nhé. Chị khoẻ lại rồi mình tập tiếp"],
+   ["a11","02/11/2026 10:20","hv","Dạ cảm ơn thầy"],
+   ["a12","17/11/2026 08:40","hv","Chị gửi bài ạ",1]],
+  prefill:{flow:0,khen:"Sau 2 tuần nghỉ mà tay phải vẫn giữ nhịp đều",old:{"ô 12":"Vẫn còn","pedal":"Đã hết"},moi:"",tap:"Tay trái ô 9–16 đếm to từng phách, thật chậm, chắc rồi mới ghép tay",hen:3,extra:"",note:""},
+  card:{xung_ho:{cap:"chị – thầy",tep:"Nữ già",can_cu:"Học viên tự xưng “chị” trong mọi tin",nguon:["a1","a9","a12"]},
+   dang_tap:{bai:"Always With Me",trang:"tr.52 NLCB",bat_dau:"17/10",so_ngay:31,so_phien:4,nguon:["a1","a2"]},
+   lan_truoc:{ngay:"29/10",giao:"Tập riêng tay trái ô 9–16 thật chậm, chắc rồi mới ghép tay",khen:"Tay phải ô 9–16 đàn mềm hơn",nguon:["a8"]},
+   loi_cu:[{ten:"Tay trái vội ở ô 12",so_phien_lap:3,trang_thai:"lặp nhiều lần",nguon:["a4","a6","a8"]},{ten:"Pedal lem chỗ đổi hợp âm ô 14",so_phien_lap:1,trang_thai:"chưa xác minh đã hết",nguon:["a6"]}],
+   can_luu_y:{noi_dung:"02/11 chị xin nghỉ 2 tuần để mổ ruột thừa, thầy đã bảo lưu đến hết 16/11. Hôm nay chị gửi bài lại, chỉ nhắn ngắn “Chị gửi bài ạ”, không nhắc chuyện mổ. Có vẻ chị kiệm lời, không muốn than.",goi_y:"Hỏi thăm sức khoẻ một câu ngắn rồi vào bài, không hỏi chi tiết ca mổ.",nguon:["a9","a10","a12"]},
+   canh_bao_lap:"Lỗi “tay trái vội ở ô 12” đã lặp 3 lần sửa. Nếu lần này vẫn còn, nên báo group case khó.",
+   phien_moi:{tac_vu:"Sửa bài",ly_do:"Chị gửi clip trả bài sau thời gian bảo lưu, không kèm yêu cầu khác."}}},
+ {id:"B", name:"Hoàng Nam", profile:"Giới tính: Nam · Gói 12W", preview:"À thầy ơi em đang tính mua đàn điện…",
+  notes:["B20417 · 12W · ĐK 01/11/2026 → 24/01/2027"],
+  msgs:[
+   ["b1","05/11/2026 21:30","hv","Thầy ơi em gửi River Flows 8 ô đầu ạ ^^",1],
+   ["b2","05/11/2026 23:05","gv","Ui e vào bài nhanh ghê, nhịp đều. Chỗ chạy nốt móc đơn ô 3 e hơi dính ngón, e tập chậm nhấc ngón rõ từng nốt nha. 3 hôm nữa e gửi lại thầy 8 ô này"],
+   ["b3","09/11/2026 22:10","hv","Em gửi lại ạ",1],
+   ["b4","09/11/2026 23:40","gv","Ô 3 sạch hơn rồi đó e, ngón rõ hơn hẳn. Qua tiếp ô 9–16 nha. Nhớ giữ cổ tay mềm chỗ nhảy quãng ô 12. Thứ 5 e gửi thầy nhé"],
+   ["b5","13/11/2026 21:00","hv","",1],
+   ["b6","13/11/2026 23:20","gv","Ô 9–16 e đàn ổn, chỗ nhảy quãng ô 12 cổ tay còn hơi cứng nhẹ thôi, e để ý khi qua đoạn sau. Học tiếp 8 ô 17–24 nha e. CN e gửi thầy"],
+   ["b7","16/11/2026 22:45","hv","Đoạn 17-24 đây thầy ạ. À thầy ơi em đang tính mua đàn điện, tầm 15 triệu thì nên chọn loại nào ạ, phím nặng hay phím thường?",1]],
+  prefill:{flow:1,khen:"Đoạn 17–24 nhịp chắc, tiếng tròn",old:{"cổ tay":"Vẫn còn","dính ngón":"Đã hết"},moi:"",tap:"Học tiếp ô 25–32, giữ cổ tay mềm chỗ nhảy quãng",hen:4,extra:"Tầm 15 triệu nên ưu tiên đàn 88 phím nặng, có cổng pedal sustain; phím nhẹ dễ tập nhưng khó lên tay khi chơi đàn cơ",note:""},
+  card:{xung_ho:{cap:"em – thầy",tep:"Nam trẻ",can_cu:"Học viên xưng “em”; giới tính Nam theo hồ sơ",nguon:["b1","b7"]},
+   dang_tap:{bai:"River Flows in You",trang:"tr.61 NLCB",bat_dau:"05/11",so_ngay:12,so_phien:3,nguon:["b1"]},
+   lan_truoc:{ngay:"13/11",giao:"Học tiếp 8 ô 17–24",khen:"Ô 9–16 đàn ổn",nguon:["b6"]},
+   loi_cu:[{ten:"Cổ tay hơi cứng chỗ nhảy quãng ô 12",so_phien_lap:1,trang_thai:"đang theo dõi",nguon:["b4","b6"]},{ten:"Dính ngón chỗ móc đơn ô 3",so_phien_lap:1,trang_thai:"GV đã xác nhận hết",nguon:["b2","b4"]}],
+   can_luu_y:null, canh_bao_lap:null,
+   phien_moi:{tac_vu:"Sửa bài + Giải đáp",ly_do:"Em gửi đoạn 17–24 và hỏi thêm cách chọn đàn điện, chuyện ngoài bài đang sửa."}}},
+ {id:"C", name:"Mẹ bé Su", profile:"Học viên: bé Su, 8 tuổi · Gói 8W", preview:"Thầy ơi hôm qua bé tập tay trái khó quá nên khóc…",
+  notes:["C30982 · 8W · ĐK 06/11/2026 → 01/01/2027","Học viên nhỏ, phụ huynh nhắn thay"],
+  msgs:[
+   ["c1","08/11/2026 19:30","hv","Thầy ơi mình gửi bài Ode to Joy của bé Su ạ",1],
+   ["c2","08/11/2026 21:00","gv","Bé Su ngồi thẳng lưng đẹp quá, ngón tay cong tròn rồi nè. Chỗ ô 7 bé đang dùng ngón 2 thay vì ngón 3, mẹ nhắc bé nhìn số ngón trên sách nha. 3 hôm nữa mẹ quay lại cho thầy cả bài nhé"],
+   ["c3","12/11/2026 20:10","hv","Bé tập lại rồi ạ",1],
+   ["c4","12/11/2026 21:30","gv","Ô 7 bé đổi đúng ngón rồi, giỏi ghê. Giờ bé tập thêm tay trái 4 ô đầu nha mẹ. Thứ 7 mẹ gửi thầy"],
+   ["c5","16/11/2026 20:45","hv","Thầy ơi hôm qua bé tập tay trái khó quá nên khóc, nói không muốn học đàn nữa. Mình cũng không biết làm sao, mình có nên cho bé nghỉ vài hôm không thầy",1]],
+  prefill:{flow:1,khen:"Bé ngồi đúng tư thế, tay phải cả bài đúng ngón",old:{"ô 7":"Đã hết"},moi:"",tap:"Tay trái chỉ tập 2 ô đầu, mỗi ngày vài phút",hen:5,extra:"Bé khóc là bình thường khi gặp phần khó; mẹ cho bé nghỉ 1–2 hôm rồi tập nhẹ lại, không ép",note:""},
+  card:{xung_ho:{cap:"mẹ – thầy · nói về “bé Su”",tep:"Trẻ em/Phụ huynh",can_cu:"Phụ huynh nhắn thay, tự xưng “mình”; thầy gọi “mẹ”",nguon:["c1","c2"]},
+   dang_tap:{bai:"Ode to Joy",trang:"tr.18 NLCB",bat_dau:"08/11",so_ngay:9,so_phien:2,nguon:["c1"]},
+   lan_truoc:{ngay:"12/11",giao:"Tập thêm tay trái 4 ô đầu",khen:"Ô 7 bé đổi đúng ngón",nguon:["c4"]},
+   loi_cu:[{ten:"Dùng sai ngón ở ô 7",so_phien_lap:1,trang_thai:"GV đã xác nhận hết",nguon:["c2","c4"]}],
+   can_luu_y:{noi_dung:"Hôm qua bé tập tay trái thấy khó nên khóc, nói không muốn học đàn nữa. Mẹ đang lo và hỏi có nên cho bé nghỉ vài hôm.",goi_y:"Trấn an mẹ trước, giảm bài cho bé, đừng ép thêm phần khó.",nguon:["c5"]},
+   canh_bao_lap:null,
+   phien_moi:{tac_vu:"Sửa bài + Tâm sự",ly_do:"Mẹ gửi clip và kể bé khóc, muốn bỏ học; cần phản hồi riêng phần tâm lý."}}}
+];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let cur=STUDENTS[0], card=null, sample=null, ctlCard=null, ctlGen=null, ctlAsk=null;
+const cards={};
+
+function history(s){return s.msgs.map(m=>`${m[0]} | ${m[1]} | ${m[2]==="hv"?(s.id==="C"?"Phụ huynh":"HV"):"GV (thầy)"} | ${m[4]?"[gửi clip video] ":""}${m[3]}`).join("\n")}
+
+function renderCases(){
+  $("#cases").innerHTML=STUDENTS.map(s=>`<button class="case" data-id="${s.id}" aria-current="${s===cur}"><b>${esc(s.name)}</b><span>${esc(s.preview)}</span></button>`).join("");
+  document.querySelectorAll(".case").forEach(b=>b.onclick=()=>openCase(STUDENTS.find(s=>s.id===b.dataset.id)));
+}
+function renderThread(){
+  $("#chatName").textContent=cur.name; $("#chatSub").textContent="· "+cur.profile;
+  let last="",h="";
+  for(const m of cur.msgs){const d=m[1].slice(0,10); if(d!==last){h+=`<div class="day">${d}</div>`;last=d}
+    h+=`<div class="msg ${m[2]}" id="m-${m[0]}">${m[4]?'<span class="clip">▶ clip video</span>\n':''}${esc(m[3])}<span class="meta">${m[1].slice(11)}${m[2]==="gv"?" · Thầy Minh Piano":""}</span></div>`}
+  $("#thread").innerHTML=h; $("#thread").scrollTop=1e6;
+  $("#notes").innerHTML=cur.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("");
+  $("#composer").value="";
+}
+function flash(ids){(ids||[]).forEach((id,i)=>{const el=document.getElementById("m-"+id);if(!el)return;if(i===0)el.scrollIntoView({block:"center",behavior:"smooth"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1800)})}
+function src(ids){return esc((ids||[]).join(","))}
+
+function renderCard(c,label){
+  card=c;
+  $("#status").textContent=label||"";
+  const pron=(c.xung_ho?.cap||"").split(/[ –-]/)[0]||"học viên";
+  $("#askInput").placeholder=`Hỏi về ${pron==="mẹ"?"mẹ bé":pron} này…`;
+  const d=c.dang_tap||{}, l=c.lan_truoc||{};
+  const oldList=(c.loi_cu||[]).map(e=>{const t=e.trang_thai||"";const cls=/lặp/.test(t)?"warn":/xác nhận hết/.test(t)?"ok":"";return `${esc(e.ten)}<span class="tag ${cls}">${esc(t)}</span>`}).join("<br>");
+  $("#ctx").innerHTML=
+   `<div class="row" data-src="${src(c.xung_ho?.nguon)}" tabindex="0"><span class="k">Gọi là</span><span><b>${esc(c.xung_ho?.cap)}</b> <span class="sub">(${esc(c.xung_ho?.tep)})</span></span></div>`+
+   `<div class="row" data-src="${src(d.nguon)}" tabindex="0"><span class="k">Đang tập</span><span><b>${esc(d.bai)}</b> <span class="sub">${esc(d.trang||"")}</span><br><span class="sub">Đã ở bài này ${esc(d.so_ngay)} ngày, ${esc(d.so_phien)} lần sửa (từ ${esc(d.bat_dau)})</span></span></div>`+
+   `<div class="row" data-src="${src(l.nguon)}" tabindex="0"><span class="k">Lần trước</span><span><span class="sub">${esc(l.ngay)} · </span>Giao: ${esc(l.giao)}${l.khen?`<br>Khen: ${esc(l.khen)}`:""}</span></div>`+
+   ((c.loi_cu||[]).length?`<div class="row" data-src="${src((c.loi_cu||[]).flatMap(e=>e.nguon||[]))}" tabindex="0"><span class="k">Lỗi cũ</span><span>${oldList}</span></div>`:"");
+  let bx="";
+  if(c.can_luu_y) bx+=`<div class="box warn" data-src="${src(c.can_luu_y.nguon)}" tabindex="0"><b>Cần lưu ý:</b> ${esc(c.can_luu_y.noi_dung)}${c.can_luu_y.goi_y?`<br><b>Nên:</b> ${esc(c.can_luu_y.goi_y)}`:""}</div>`;
+  if(c.canh_bao_lap) bx+=`<div class="box danger" data-src="${src((c.loi_cu||[]).flatMap(e=>/lặp/.test(e.trang_thai)?e.nguon:[]))}" tabindex="0">${esc(c.canh_bao_lap)}</div>`;
+  $("#boxes").innerHTML=bx;
+  document.querySelectorAll("[data-src]").forEach(el=>{const go=()=>flash(el.dataset.src.split(",").filter(Boolean));el.onclick=go;el.onkeydown=e=>{if(e.key==="Enter")go()}});
+  const t=c.phien_moi?.tac_vu; const opt=[...$("#task").options].find(o=>o.value===t); if(opt) $("#task").value=t;
+  $("#task").title=c.phien_moi?.ly_do?("AI đoán: "+c.phien_moi.ly_do):"";
+  $("#askChips").innerHTML=["Đã bảo lưu mấy lần?","Lỗi lặp nhiều nhất là gì?","Lần đầu gặp lỗi này khi nào?"].map(q=>`<button type="button">${q}</button>`).join("");
+  document.querySelectorAll("#askChips button").forEach(b=>b.onclick=()=>{$("#askInput").value=b.textContent;ask()});
+  renderForm();
+}
+
+function cardPrompt(s){return `Bạn là trợ lý cho giáo viên sửa bài piano online của thương hiệu Thầy Minh Piano. Đọc toàn bộ lịch sử chat dưới đây giữa học viên và giáo viên (giáo viên xưng "thầy"). Hôm nay là 17/11/2026.
+Trả về DUY NHẤT một JSON theo đúng mẫu:
+{"xung_ho":{"cap":"chị – thầy","tep":"Nữ trẻ|Nam trẻ|Nữ già|Nam già|Trẻ em/Phụ huynh","can_cu":"...","nguon":["id"]},
+"dang_tap":{"bai":"tên bài","trang":"tr.xx NLCB hoặc null nếu chat không nói","bat_dau":"dd/mm","so_ngay":0,"so_phien":0,"nguon":["id"]},
+"lan_truoc":{"ngay":"dd/mm","giao":"...","khen":"... hoặc null","nguon":["id"]},
+"loi_cu":[{"ten":"...","so_phien_lap":0,"trang_thai":"đang theo dõi|lặp nhiều lần|GV đã xác nhận hết|chưa xác minh đã hết","nguon":["id"]}],
+"can_luu_y":{"noi_dung":"...","goi_y":"...","nguon":["id"]} hoặc null,
+"canh_bao_lap":"... hoặc null",
+"phien_moi":{"tac_vu":"Sửa bài|Sửa bài + Tâm sự|Sửa bài + Giải đáp|Tâm sự|Giải đáp|Bảo lưu|Gửi tài liệu|Râu ria|Check trình độ","ly_do":"..."}}
+Quy tắc bắt buộc:
+- Chỉ dùng thông tin có trong chat hoặc hồ sơ. Mỗi mục ghi id tin nhắn làm nguồn.
+- Tệp: HV xưng em/bạn thì Nữ trẻ hoặc Nam trẻ (giới tính lấy từ hồ sơ, KHÔNG đoán theo tên); xưng chị/cô thì Nữ già; xưng anh/chú thì Nam già; phụ huynh nhắn thay con thì Trẻ em/Phụ huynh.
+- Một phiên sửa bài = một lượt HV gửi clip + phản hồi của GV. so_phien = số phiên GV ĐÃ sửa cho bài hiện tại (không tính clip mới nhất chưa sửa). so_ngay tính từ ngày bắt đầu bài đến hôm nay.
+- Lỗi cũ: chỉ ghi "GV đã xác nhận hết" khi GV nói rõ là đã sửa được. Nếu lần sửa gần nhất không nhắc lại lỗi thì ghi "chưa xác minh đã hết". Lỗi xuất hiện từ 3 phiên trở lên ghi "lặp nhiều lần".
+- can_luu_y: chỉ chuyện đời sống đáng kể (bệnh, mổ, tang, thai sản, biến cố, tin vui lớn, nản bỏ học). Kể ngắn gọn diễn tiến và thái độ HV như một người kể lại; phần thái độ là nhận định nên dùng "có vẻ". Không có thì null.
+- canh_bao_lap: nếu một lỗi kỹ thuật lặp từ 3 phiên trở lên, viết 1 câu đời thường gợi ý báo group case khó nếu lần này vẫn còn. Không có thì null.
+- phien_moi: phân loại lượt yêu cầu MỚI NHẤT của HV. Bảo lưu + Tâm sự không bao giờ ghép; câu hỏi về chính lỗi đang sửa thuộc Sửa bài; câu hỏi ngoài bài (ví dụ chọn đàn) là Giải đáp; HV hoặc phụ huynh kể chuyện buồn, nản đáng kể là Tâm sự.
+- Tiếng Việt đời thường, ngắn gọn, không thuật ngữ kỹ thuật.
+HỒ SƠ: ${s.profile}
+LỊCH SỬ CHAT (id | ngày giờ | người gửi | nội dung):
+${history(s)}`}
+
+async function loadCard(force){
+  const s=cur;
+  if(!force&&cards[s.id]){renderCard(cards[s.id].c,cards[s.id].label);return}
+  if(!sample){renderCard(s.card,"Bản dựng sẵn (trình xem này không gọi được AI)");return}
+  ctlCard?.abort(); ctlCard=new AbortController();
+  $("#status").textContent=`Đang đọc ${s.msgs.length} tin nhắn…`; $("#ctx").innerHTML=""; $("#boxes").innerHTML=""; $("#formWrap").innerHTML=""; $("#genOut").innerHTML="";
+  try{
+    const c=await sample.json(cardPrompt(s),{signal:ctlCard.signal,cache:force?{gcTime:864e5,refresh:true}:{gcTime:864e5}});
+    if(s!==cur)return;
+    if(!c||!c.xung_ho||!c.dang_tap) throw {code:"invalid_json"};
+    cards[s.id]={c,label:`AI vừa đọc ${s.msgs.length} tin · bấm một dòng để xem tin gốc`};
+    renderCard(c,cards[s.id].label);
+  }catch(e){ if(e?.code==="cancelled"||s!==cur)return;
+    if(["not_granted","sampling_disabled","not_declared","capability_disabled"].includes(e?.code)) sample=null;
+    cards[s.id]={c:s.card,label:"Bản dựng sẵn ("+errText(e)+")"}; renderCard(s.card,cards[s.id].label)}
+}
+function errText(e){return({not_granted:"chưa cho phép dùng Claude",rate_limited:"gọi AI hơi nhiều, thử lại sau ít phút",invalid_json:"AI trả lời sai định dạng",session_expired:"cần đăng nhập lại"})[e?.code]||"không gọi được AI lúc này"}
+
+let form={};
+function renderForm(){
+  const t=$("#task").value, p=cur.prefill;
+  if(!/Sửa bài/.test(t)){ $("#formWrap").innerHTML=`<div class="form"><p class="hint">Bản thử nghiệm mới hỗ trợ soạn trả lời cho phiên có <b style="font-weight:500">Sửa bài</b>. Đổi “Phiên này” nếu AI đoán sai.</p></div>`; $("#genOut").innerHTML=""; return}
+  form={flow:p.flow,hen:p.hen};
+  const extraKind=/Tâm sự/.test(t)?"Tâm sự":/Giải đáp/.test(t)?"Giải đáp":"";
+  const olds=(card?.loi_cu||[]);
+  $("#formWrap").innerHTML=`<div class="form">
+   <p class="hint">Ví dụ đã điền sẵn, sửa tuỳ ý rồi bấm Viết.</p>
+   <div class="f"><span class="lb">Bài này</span><div class="seg" id="flow">${["Chưa đạt, sửa lại","Đạt, còn lưu ý","Đạt, qua bài"].map((x,i)=>`<button type="button" aria-pressed="${i===form.flow}" data-i="${i}">${x}</button>`).join("")}</div></div>
+   <div class="f"><label for="khen">Khen</label><input id="khen" value="${esc(p.khen)}" placeholder="Điểm tốt hôm nay"></div>
+   ${olds.length?`<div class="f" style="align-items:start"><span class="lb" style="padding-top:4px">Lỗi cũ</span><div style="display:grid;gap:4px">${olds.map((e,i)=>`<div class="oldrow"><span>${esc(e.ten)}</span><select id="old${i}" aria-label="${esc(e.ten)}">${["Vẫn còn","Đã hết","Khác"].map(o=>`<option ${o===oldDefault(e,p)?"selected":""}>${o}</option>`).join("")}</select></div>`).join("")}</div></div>`:""}
+   <div class="f"><label for="moi">Lỗi mới</label><input id="moi" value="${esc(p.moi)}" placeholder="Nếu có"></div>
+   <div class="f"><label for="tap">Cần tập</label><input id="tap" value="${esc(p.tap)}" placeholder="Học viên cần tập gì tiếp"></div>
+   ${extraKind?`<div class="f"><label for="extra">${extraKind}</label><input id="extra" value="${esc(p.extra)}" placeholder="Ý chính thầy muốn nói"></div>`:""}
+   <div class="f"><span class="lb">Hẹn</span><div class="seg days" id="days">${DAYS.map(d=>`<button type="button" aria-pressed="${d.n===form.hen}" data-n="${d.n}">${d.label}<small>${d.wd} ${d.dm}</small></button>`).join("")}</div></div>
+   <div class="f"><label for="note">Ghi chú</label><input id="note" value="${esc(p.note)}" placeholder="Muốn dặn AI thêm gì không"></div>
+   <div class="err" id="formErr" role="alert"></div>
+   <button class="primary" id="gen" type="button">Viết câu trả lời</button>
+  </div>`;
+  $("#genOut").innerHTML="";
+  document.querySelectorAll("#flow button").forEach(b=>b.onclick=()=>{form.flow=+b.dataset.i;document.querySelectorAll("#flow button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+  document.querySelectorAll("#days button").forEach(b=>b.onclick=()=>{form.hen=+b.dataset.n;document.querySelectorAll("#days button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+  $("#gen").onclick=generate;
+  ["tap","khen"].forEach(id=>$("#"+id)?.addEventListener("input",()=>$("#formErr").textContent=""));
+}
+
+function oldDefault(e,p){const n=(e.ten||"").toLowerCase();for(const k in p.old){if(n.includes(k))return p.old[k]}return /xác nhận hết/.test(e.trang_thai||"")?"Đã hết":"Vẫn còn"}
+
+function genPrompt(){
+  const t=$("#task").value, flows=["Chưa đạt, sửa lại đoạn đang tập rồi gửi lại","Đạt, cho qua bài/đoạn mới nhưng nhắc lỗi nhỏ cần theo dõi","Đạt, cho qua bài, không có lỗi cần sửa"];
+  const d=DAYS.find(x=>x.n===form.hen);
+  const olds=(card?.loi_cu||[]).map((e,i)=>`- ${e.ten}: ${$("#old"+i)?.value}`).join("\n")||"(không có)";
+  return `Bạn viết tin nhắn trả lời học viên piano online, theo giọng Thầy Minh Piano. Giáo viên (GV) đã xem clip và quyết định nội dung; bạn chỉ diễn đạt lại thành lời nhắn tự nhiên.
+GIỌNG THẦY MINH: có nghề nhưng không phô nghề; ấm, thẳng thắn, tử tế; văn nói, câu ngắn vừa; không giọng quảng cáo, không giáo điều, không khen sáo.
+QUY TẮC CỨNG:
+- Xưng "thầy", gọi người nhận theo đúng cặp xưng hô: ${card?.xung_ho?.cap}. ${/Phụ huynh/.test(card?.xung_ho?.tep||"")?"Đang nói chuyện với phụ huynh về con; gọi phụ huynh là \"mẹ\", nói về \"bé\".":""}
+- Viết tắt nhẹ (e, ko, đc, nha) chỉ khi học viên xưng em; với chị/anh/cô/chú/phụ huynh viết đầy đủ, lịch sự.
+- 2 đến 5 bong bóng chat, mỗi bong bóng một nhịp: hỏi han/khen → lỗi → cách tập → hẹn. Không tiêu đề, không đánh số, không gạch đầu dòng.
+- Chỉ khen đúng điều GV ghi. Nếu GV để trống phần khen, chỉ ghi nhận nỗ lực, không bịa lời khen kỹ thuật.
+- Không viết như đã tự xem video; nguyên nhân lỗi nếu nói thì dùng "có thể", "thường là".
+- Không bịa số lần tập, tốc độ BPM, tên clip Gallery; không hứa gửi video riêng, bảo lưu, ưu đãi hay quyền lợi.
+- Tối đa 3 lỗi trọng tâm. Không bịa lỗi khi GV chọn "Đạt, qua bài".
+- Hẹn đúng ngày GV chọn: ${d.wd==="CN"?"Chủ nhật":"thứ "+({T2:"2",T3:"3",T4:"4",T5:"5",T6:"6",T7:"7"})[d.wd]} (${d.dm}).
+${card?.can_luu_y?`- CHUYỆN CẦN LƯU Ý: ${card.can_luu_y.noi_dung} Gợi ý: ${card.can_luu_y.goi_y} Nếu chưa được hỏi thăm sau chuyện này thì bong bóng đầu xử lý phần con người trước, ngắn gọn, không khơi lại chi tiết.`:""}
+${/Tâm sự/.test(t)?"- Phiên có phần TÂM SỰ: phản hồi cảm xúc thật, tháo áp lực trước, rồi mới nói chuyện tập; không ép tiến độ.":""}
+${/Giải đáp/.test(t)?"- Phiên có phần GIẢI ĐÁP: trả lời câu hỏi ngoài bài thành một bong bóng riêng, đúng ý GV, không thêm thông tin GV không nói.":""}
+THÔNG TIN GV NHẬP:
+- Bài này: ${flows[form.flow]}
+- Khen: ${$("#khen").value||"(để trống)"}
+- Lỗi cũ:
+${olds}
+- Lỗi mới: ${$("#moi").value||"(không)"}
+- Cần tập: ${$("#tap").value||"(không)"}
+${$("#extra")?`- Ý chính phần ${/Tâm sự/.test(t)?"tâm sự":"giải đáp"}: ${$("#extra").value||"(không)"}`:""}
+- Ghi chú thêm: ${$("#note").value||"(không)"}
+BỐI CẢNH: đang tập ${card?.dang_tap?.bai}; lần trước giao: ${card?.lan_truoc?.giao}.
+TIN MỚI NHẤT CỦA HỌC VIÊN: ${cur.msgs[cur.msgs.length-1][3]||"[chỉ gửi clip]"}
+Trả về DUY NHẤT JSON: {"bubbles":["...","..."]}`}
+
+function guard(bubbles){
+  const all=bubbles.join(" ").toLowerCase(), d=DAYS.find(x=>x.n===form.hen), res=[];
+  const pron=(card?.xung_ho?.cap||"").split(/[ –-]/)[0];
+  if(pron) res.push([new RegExp("(^|[^a-zà-ỹ])"+pron+"([^a-zà-ỹ]|$)").test(all),`Gọi đúng “${pron}”`]);
+  const dayWord=d.wd==="CN"?"chủ nhật":"thứ "+({T2:"2",T3:"3",T4:"4",T5:"5",T6:"6",T7:"7"})[d.wd];
+  res.push([all.includes(d.dm)||all.includes(dayWord)||all.includes(dayWord.replace(/\d/,m=>["","","hai","ba","tư","năm","sáu","bảy"][m]))||all.includes(d.label.toLowerCase()),`Có hẹn ${d.wd} ${d.dm}`]);
+  res.push([!/(\b[2-9]\d|\b\d{3,})\s*lần|bpm/.test(all),"Không bịa số lần tập, tốc độ"]);
+  res.push([!/video riêng|quay riêng|tặng|miễn phí|bảo đảm|chắc chắn sẽ hết/.test(all),"Không hứa vượt thẩm quyền"]);
+  res.push([bubbles.length>=2&&bubbles.length<=5,"Từ 2 đến 5 bong bóng"]);
+  return res;
+}
+
+async function generate(){
+  if(form.flow!==2&&!$("#tap").value.trim()){$("#formErr").textContent="Điền ô “Cần tập” trước nhé.";$("#tap").focus();return}
+  if(!sample){$("#genOut").innerHTML=`<p class="thinking">Trình xem này chưa gọi được AI nên không viết được. Mở trang trên claude.ai và cho phép dùng Claude để thử.</p>`;return}
+  ctlGen?.abort(); ctlGen=new AbortController();
+  const btn=$("#gen"); btn.disabled=true; btn.textContent="Đang viết…";
+  $("#genOut").innerHTML=`<p class="thinking">Đang viết câu trả lời…</p>`;
+  try{
+    const r=await sample.json(genPrompt(),{signal:ctlGen.signal,cache:false});
+    const bubbles=(r?.bubbles||[]).map(String).filter(Boolean);
+    if(!bubbles.length) throw {code:"invalid_json"};
+    const checks=guard(bubbles);
+    $("#genOut").innerHTML=`<div class="out"><hr style="margin:0 0 4px">${bubbles.map(b=>`<div class="bub" contenteditable="true" spellcheck="false">${esc(b)}</div>`).join("")}
+     <div class="checks">${checks.map(([ok,t])=>`<span class="${ok?"y":"n"}">${ok?"✓":"✗"} ${t}</span>`).join("")}</div>
+     <div class="acts"><button type="button" id="again">Viết lại</button><button type="button" class="primary" style="width:auto" id="insert">Chèn vào ô chat</button></div></div>`;
+    $("#again").onclick=generate;
+    $("#insert").onclick=async()=>{const txt=[...document.querySelectorAll(".bub")].map(b=>b.textContent.trim()).join("\n\n");$("#composer").value=txt;$("#composer").focus();try{await navigator.clipboard.writeText(txt)}catch(e){}};
+  }catch(e){ if(e?.code==="cancelled")return; if(["not_granted","sampling_disabled"].includes(e?.code))sample=null;
+    $("#genOut").innerHTML=`<p class="thinking">Chưa viết được: ${esc(errText(e))}.</p>`}
+  finally{ if(btn.isConnected){btn.disabled=false;btn.textContent="Viết câu trả lời"} }
+}
+
+async function ask(){
+  const q=$("#askInput").value.trim(); if(!q)return;
+  if(!sample){$("#askOut").innerHTML=`<div class="answer">Trình xem này chưa gọi được AI.</div>`;return}
+  ctlAsk?.abort(); ctlAsk=new AbortController();
+  $("#askOut").innerHTML=`<div class="answer sub">Đang tìm trong lịch sử…</div>`;
+  try{
+    const r=await sample.json(`Bạn trả lời câu hỏi của giáo viên về MỘT học viên, chỉ dựa trên lịch sử chat và hồ sơ dưới đây. Hôm nay 17/11/2026.
+Quy tắc: trả lời 1–3 câu, tiếng Việt đời thường; ghi id tin làm nguồn. Không tìm thấy thì nói "Không thấy trong lịch sử chat" (không được nói là chưa từng có). Không viết tin nhắn gửi học viên (nếu được nhờ, nói: "Thầy dùng nút Viết câu trả lời bên dưới nhé"). Không nhận xét lỗi trong video (nói: "Em chưa xem được video, thầy xem clip giúp em").
+Trả về DUY NHẤT JSON: {"tra_loi":"...","nguon":["id"]}
+HỒ SƠ: ${cur.profile}
+LỊCH SỬ CHAT:
+${history(cur)}
+CÂU HỎI: ${q}`,{signal:ctlAsk.signal,modelTier:"quick",cache:{gcTime:6e5}});
+    const ids=(r?.nguon||[]).map(String);
+    $("#askOut").innerHTML=`<div class="answer">${esc(r?.tra_loi||"Không thấy trong lịch sử chat")}${ids.length?` <span class="sub">· nguồn: ${ids.map(i=>`<a data-id="${esc(i)}" tabindex="0">${esc(i)}</a>`).join(", ")}</span>`:""}</div>`;
+    document.querySelectorAll("#askOut a").forEach(a=>{a.onclick=()=>flash([a.dataset.id]);a.onkeydown=e=>{if(e.key==="Enter")flash([a.dataset.id])}});
+  }catch(e){ if(e?.code==="cancelled")return; $("#askOut").innerHTML=`<div class="answer">Chưa trả lời được: ${esc(errText(e))}.</div>`}
+}
+
+function openCase(s){cur=s;ctlGen?.abort();ctlAsk?.abort();$("#askOut").innerHTML="";$("#askInput").value="";renderCases();renderThread();loadCard(false)}
+$("#reread").onclick=()=>loadCard(true);
+$("#task").onchange=renderForm;
+$("#askForm").onsubmit=e=>{e.preventDefault();ask()};
+
+renderCases(); renderThread(); renderCard(cur.card,"Đang kết nối AI…");
+(async()=>{ try{ sample=await (window.claude?.use?.("sample")??null) }catch(e){ sample=null } loadCard(false) })();
+</script>

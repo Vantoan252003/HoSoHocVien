@@ -1,6 +1,6 @@
 # Đối chiếu bản gốc và kế hoạch làm "y chang"
 
-Cập nhật: 30/11/2026. Thầy đã chốt **hướng B**: giao diện làm bằng React (chia trang, chia thành phần, có điều hướng thật) nhưng **bám y chang bản gốc** về màu, bố cục, thứ tự tab, thứ tự khung và nút.
+Cập nhật: 01/12/2026. Thầy đã chốt **hướng B**: giao diện làm bằng React (chia trang, chia thành phần, có điều hướng thật) nhưng **bám y chang bản gốc** về màu, bố cục, thứ tự tab, thứ tự khung và nút.
 
 ## 1. Bản gốc là bản mẫu chuẩn
 
@@ -10,6 +10,8 @@ Cập nhật: 30/11/2026. Thầy đã chốt **hướng B**: giao diện làm b�
 | Đăng ký ca | `VIBECODE TEAM SB/demo/dang-ky-ca-mo-phong.html` (số liệu giả) |
 | Tiện ích Trợ lý (Pancake) | `VIBECODE TEAM SB/copilot/extension/` |
 | Máy chủ Trợ lý (cổng 8787) | `VIBECODE TEAM SB/copilot/server/` |
+
+Bản chép trong kho: `ban-goc/demo/` (bản gốc), `ban-goc/docs/` và `ban-goc/*.md` (tài liệu cũ), `copilot/` (tiện ích và máy chủ Trợ lý). Thư mục cũ vẫn là nơi sửa bản gốc; chép lại vào kho bằng `./scripts/dong-bo-ban-goc.sh` (không chép Excel, CSV, PDF, dữ liệu riêng, file bí mật).
 
 Nguyên tắc:
 
@@ -24,7 +26,7 @@ Ký hiệu trong các bảng dưới:
 - 🟡 có nhưng thiếu hoặc khác cách làm
 - ❌ chưa có
 
-Cột **Giao diện** cho biết đã giống bản gốc chưa. Hiện **mọi màn hình đều ❌** vì giao diện đang dùng kiểu Mantine.
+Cột **Giao diện** cho biết đã giống bản gốc chưa. Từ 01/12/2026 mọi màn hình đã làm lại theo CSS gốc.
 
 ## 2. Hồ sơ học viên
 
@@ -32,18 +34,18 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Hiện **mọi 
 
 | Thành phần trong bản gốc | Tính năng | Giao diện | Ghi chú |
 |---|---|---|---|
-| Thanh trên: "HỒ SƠ HỌC VIÊN" + "Team GV Sửa Bài Piano Online" | ✅ | ❌ | |
-| Nút đổi vai CSKH · GV · Quản lý · Sales (chỉ Quản lý thấy) | 🟡 | ❌ | Bản mới giấu trong menu tên, bản gốc để ngay trên thanh |
-| Đổi ngày ‹ Thứ… › + "về hôm nay" | ✅ | ❌ | |
-| Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ✅ | ❌ | Dùng chung ava đã chọn ở Đăng ký ca |
+| Thanh trên: "HỒ SƠ HỌC VIÊN" | ✅ | ✅ | |
+| Nút đổi vai CSKH · GV · Quản lý · Sales (chỉ Quản lý thấy) | ✅ | ✅ | Ngay trên thanh như bản gốc |
+| Đổi ngày ‹ Thứ… › + "về hôm nay" | ✅ | ✅ | |
+| Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ✅ | ✅ | Dùng chung ava đã chọn ở Đăng ký ca |
 | Link "Đăng ký ca →" | ✅ | ✅ | Chỉ hiện với người có vai ở Đăng ký ca; sang bên kia không phải nhập mã lại |
-| Đăng xuất | ✅ | ❌ | |
-| Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ❌ | ❌ | Đọc `thong-bao.json` |
-| Hàng tab dạng viên, có số đếm | ✅ | ❌ | Bản gốc đặt hàng tab dưới dải thông báo, không đặt trên thanh trên |
-| Ô tìm học viên (mã, tên, Gmail, SĐT từ 6 số) | 🟡 | ❌ | Bản mới đặt trên thanh trên, bản gốc đặt trong trang |
-| Nút nổi "Hỏi nhanh" (phím `/`, trả lời ngay trên máy) | ❌ | ❌ | |
-| Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ❌ | Một mã, một phiên dùng chung cho cả Hồ sơ và Đăng ký ca |
-| Toast báo nhỏ | ✅ | ❌ | |
+| Đăng xuất | ✅ | ✅ | |
+| Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ✅ | ✅ | Như bản gốc: chưa nối nhóm Zalo quản lý (chờ thầy) |
+| Hàng tab dạng viên, có số đếm, tên đúng gốc | ✅ | ✅ | Dưới dải thông báo như bản gốc |
+| Ô tìm học viên (mã, tên, Gmail, SĐT từ 6 số) | ✅ | ✅ | Trong trang như bản gốc |
+| Nút nổi "Hỏi nhanh" (phím `/`) | ✅ | ✅ | Chép nguyên câu chữ bản gốc. Bản gốc đếm ngay trong trình duyệt; bản mới đếm ở máy chủ của web này (`backend/app/ho_so/bot.py`, vẫn chạy trên máy, không AI) |
+| Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ✅ | Một mã, một phiên dùng chung cho cả Hồ sơ và Đăng ký ca |
+| Toast báo nhỏ | ✅ | ✅ | |
 
 Thứ tự tab theo vai (giữ đúng như bản gốc):
 
@@ -54,7 +56,6 @@ Thứ tự tab theo vai (giữ đúng như bản gốc):
 | Sales | Hồ sơ mới / Gia hạn · Học viên |
 | Quản lý | Chờ duyệt · Cộng ngày hàng loạt · Hồ sơ mới / Gia hạn · Học viên · Tổng quan · Nhân sự & mã |
 
-Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân sự". Phải đổi lại đúng tên gốc.
 
 ### 2.2 Việc hôm nay (CSKH)
 
@@ -77,8 +78,9 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 | Quyền xem video: Máy gỡ / Máy cấp hôm nay, Chép Gmail, Giữ lại / Không cấp, Hoàn tác, Không gỡ N người | ✅ | Chưa nối Drive thật (như bản gốc) |
 | Hôm nay hết việc · "Xem việc ngày mai →" | ✅ | Nút ngày mai chỉ hiện khi được đổi ngày |
 | **Nhắc trả bài**: Cần xem tay / An toàn, máy tự đọc câu gốc, 6 tin cuối, Câu riêng, Câu gợi ý, Để mai, Tạm ngưng 14 ngày, Ngưng nhắc, Mở khoá, Chốt lượt | ✅ | Danh sách đọc file nhac-tra-bai.json của Trợ lý qua máy chủ; mọi việc ghi đi qua tiện ích (tin nhac-tb) như bản gốc. Mới thử bằng file giả + tiện ích giả |
-| Gửi danh sách việc CSKH sang tiện ích (20 giây/lần) | ✅ | Chưa có phiếu đánh giá kèm theo (Phiếu đánh giá chưa làm) |
-| Nút Phiếu đánh giá dưới việc nhắc lần 2 | ❌ | Chờ làm Phiếu đánh giá |
+| Gửi danh sách việc CSKH sang tiện ích (20 giây/lần) | 🟡 | Chưa kèm ảnh phiếu đánh giá: tiện ích hiện chỉ nhận ảnh từ địa chỉ bản gốc `8765`. Làm khi chuyển tiện ích sang bản mới |
+| Phiếu đánh giá dưới việc nhắc lần 2 (ảnh xem trước, Chép ảnh, PDF; chưa có thì "tạo ngày …") | ✅ | Đọc `phieu/ds.json` máy chủ Trợ lý viết; ảnh tải qua máy chủ có kiểm mã đăng nhập |
+| Đèn xanh Nhắc 1 "Máy thấy tin Nhắc 1 ngày …" (từ phiếu đánh giá) | ✅ | |
 
 ### 2.3 Tổng quan
 
@@ -156,14 +158,14 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 | Tiến độ học | ✅ | |
 | Ghi chú + Thêm | ✅ | |
 | Bảng đợt bảo lưu, thanh hạn mức 45/90, Xoá đợt (form trong bảng) | ✅ | |
-| Sửa hồ sơ · Điền ngày bắt đầu học (form trong trang) | ✅ | Chưa có dòng gợi ý "Sheet Sales: … / Pancake tự nhận ra: …" dưới ô SĐT |
+| Sửa hồ sơ · Điền ngày bắt đầu học (form trong trang), dòng gợi ý "Sheet Sales: … / Pancake tự nhận ra: …" dưới ô SĐT | ✅ | |
 | Sửa đợt bảo lưu (form trong bảng, số ngày ăn khớp với ngày) | ✅ | |
 | + Cộng ngày học (QL cộng thẳng, vai khác gửi đề nghị), cảnh báo đề nghị đang chờ, form trong trang | ✅ | |
 | Đổi Gmail (form trong trang, lịch sử các lần đổi) | ✅ | |
-| Đổi Gmail **chạy thật trên Drive** (Đọc Drive trước, Chạy thật) | ❌ | Cần tiện ích và máy chủ Trợ lý |
+| Đổi Gmail **chạy thật trên Drive** (Quản lý: Xem trước, Chạy thật trên Drive) | ✅ | Như bản gốc: đợt thử, chỉ Gmail trong danh sách thử; đi qua tiện ích và máy chủ Trợ lý. Mới thử bằng tiện ích giả |
 | Xoá hồ sơ thành đề nghị xoá (nằm trong form Sửa hồ sơ) | ✅ | |
-| Phiếu đánh giá trong hộp Tiến độ | ❌ | |
-| Thẻ học viên gửi sang Pancake | ❌ | Cần tiện ích |
+| Phiếu đánh giá trong hộp Tiến độ | ✅ | |
+| Thẻ học viên gửi sang Pancake (lưu xong gửi thẻ mới của đúng người đó; xoá hồ sơ thì bỏ thẻ) | ✅ | Mới thử bằng tiện ích giả |
 
 ### 2.8 Chờ duyệt (Quản lý)
 
@@ -201,31 +203,27 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 
 ## 3. Cầu nối với tiện ích Trợ lý
 
-Bản gốc nói chuyện với tiện ích bằng tin nhắn trong trang (`window.postMessage`). Tiện ích hiện **chỉ chạy trên địa chỉ `127.0.0.1:8765`**, tức bản gốc.
+Bản gốc nói chuyện với tiện ích bằng tin nhắn trong trang (`window.postMessage`). Tiện ích 0.5.9 chạy trên cả `127.0.0.1:3000` (bản mới) lẫn `8765` (bản gốc).
 
 | Tin nhắn | Việc | Bản mới |
 |---|---|---|
-| `hoi-tro-ly` / `tro-ly-co` | Hỏi xem có tiện ích không | ❌ |
-| `xin-tu-pancake`, `tu-pancake`, `tu-pancake-moi` | Nhận thông tin học viên từ Pancake để điền form | ❌ |
-| `ve-pancake`, `ho-so-tu-luu` | Lưu xong, gửi mã và ghi chú về Pancake | ❌ |
-| `the-hv`, `the-hv-xoa`, `xem-hv` | Thẻ học viên trên Pancake | ❌ |
-| `cho-ma` | Khoá chưa có mã, nhắc điền trên Pancake | ❌ |
-| `nhac-tb` / `nhac-tb-kq` | Nhắc trả bài và đánh dấu nhắc tay | 🟡 Bản mới chỉ gửi nhắc tay thẳng tới máy chủ |
-| `viec-cskh` | Gửi danh sách việc CSKH | ❌ |
-| `quyen-video` / `quyen-video-kq` | Cấp hoặc gỡ quyền xem video trên Drive | ❌ |
-| `phieu-luong` / `phieu-luong-kq` | Phiếu lương (Đăng ký ca) | ❌ |
+| `hoi-tro-ly` / `tro-ly-co` | Hỏi xem có tiện ích không | ✅ |
+| `xin-tu-pancake`, `tu-pancake` | Nhận thông tin học viên từ Pancake để điền form | ✅ (`tu-pancake-moi` là tin riêng bên trong tiện ích) |
+| `ve-pancake`, `ho-so-tu-luu` | Lưu xong, gửi mã và ghi chú về Pancake | ✅ |
+| `the-hv`, `the-hv-xoa`, `xem-hv` | Thẻ học viên trên Pancake, mở một học viên | ✅ |
+| `cho-ma` | Khoá chưa có mã, nhắc điền trên Pancake | ✅ |
+| `nhac-tb` / `nhac-tb-kq` | Nhắc trả bài và đánh dấu nhắc tay | ✅ |
+| `viec-cskh` | Gửi danh sách việc CSKH | ✅ (chưa kèm ảnh phiếu, xem 2.2) |
+| `quyen-video` / `quyen-video-kq` | Cấp hoặc gỡ quyền xem video trên Drive | ✅ |
+| `phieu-luong` / `phieu-luong-kq` | Phiếu lương (Đăng ký ca) | ✅ |
 
 Cách làm: khối riêng `frontend/src/core/tro-ly/` (kênh nói chuyện) và `frontend/src/ho-so/tro-ly/` (việc của Hồ sơ) giữ **đúng tên và nội dung tin nhắn** như bản gốc, để tiện ích không phải sửa.
 
-Tiến độ (30/11):
+Còn lại, làm lúc chuyển hẳn sang bản mới (sửa ở thư mục cũ `VIBECODE TEAM SB/copilot`, thầy tải lại tiện ích):
 
-- ✅ Tiện ích 0.5.9 chạy `nhan-ho-so.js` trên cả `127.0.0.1:3000` (bản mới) lẫn `8765` (bản gốc). Đã sửa `manifest.json`.
-- ✅ Khối `src/core/tro-ly/`:
-  - `tin.ts`: danh sách tin nhắn.
-  - `kenh.ts`: các hàm gửi, nghe, hỏi kèm chờ kết quả.
-  - `TroLyProvider`: biết trang có tiện ích hay không, như `TRO_LY_CO` của bản gốc.
-- ⏳ Chiều tiện ích → web (chuyển từ Pancake sang, mở một học viên): `background.js` **vẫn mở bản gốc**. Chỉ đổi sang bản mới khi bản mới đã nhận được `tu-pancake` và `xem-hv`, nếu đổi sớm thì thông tin Sales chuyển sang sẽ bị mất.
-- ⏳ Từng nút dùng tiện ích làm cùng tab của nút đó ở bước 2: Nhắc trả bài, Drive thật, thẻ học viên, điền từ Pancake.
+- `background.js` vẫn mở bản gốc `8765` khi bấm từ Pancake. Đổi sang `3000` khi team bắt đầu dùng bản mới.
+- Ảnh phiếu đánh giá trong khung CSKH (`lay-anh`, lọc ảnh trong `nhan-ho-so.js`) chỉ nhận địa chỉ `8765`.
+- Mới thử với tiện ích giả trong trình duyệt; chưa thử với tiện ích thật trên Pancake.
 
 ## 4. Đăng ký ca
 
@@ -264,8 +262,8 @@ Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh
 
 1. **Bộ màu và khung chung.** Chép biến màu và CSS gốc, làm lại thanh trên, dải thông báo, hàng tab, đăng nhập, tên tab đúng gốc. Phần này mọi màn hình đều dùng nên làm trước.
 2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡. **Xong cả 9 tab ngày 1/12/2026** (so cạnh bản thử cùng số liệu giả). Còn chờ thầy xem duyệt.
-3. **Cầu nối tiện ích Trợ lý** (mục 3), rồi thêm địa chỉ bản mới vào tiện ích.
-4. **Hỏi nhanh.**
+3. **Cầu nối tiện ích Trợ lý** (mục 3). **Đủ các tin nhắn** (1/12/2026); còn đổi địa chỉ trong tiện ích lúc chuyển hẳn.
+4. **Hỏi nhanh.** Xong 1/12/2026.
 5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện. **Đủ mọi tab** (1/12/2026): Lịch làm, Kết quả, Vi phạm, Cấp bậc chép nguyên mã bản gốc (`frontend/src/dang-ky-ca/goc/may.js`), dữ liệu lấy từ máy chủ.
 6. **Chuyển hẳn:** nạp sheet lần cuối, từ đó chỉ sửa trên web.
 

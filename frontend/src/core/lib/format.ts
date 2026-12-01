@@ -47,3 +47,6 @@ export async function copyText(t: string) {
 
 export const fmtTime = (ms: number | null | undefined) =>
   ms ? new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
+
+/** SĐT 10 số hiện dạng 0912 345 678 (hienSDT bản gốc) */
+export const hienSDT = (x: string) => (x.length === 10 ? x.slice(0, 4) + ' ' + x.slice(4, 7) + ' ' + x.slice(7) : x)

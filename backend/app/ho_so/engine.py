@@ -436,6 +436,11 @@ class World:
             return {"color": x["tt"], "text": x.get("ly") or "", "by": "tro-ly"}
         if k == "kh":
             return None
+        # 30/11 thầy: Nhắc 1 do máy chủ tự đọc Pancake xác nhận (tin có câu mẫu /nhac1), ghi vào phieu/ds.json
+        if k == "l1":
+            p = (tro_ly.live().get("pd") or {}).get(h.code)
+            if p and p.get("n1") is not None and p.get("ed") == D + 7:
+                return {"color": "xanh", "text": "Máy thấy tin Nhắc 1 ngày " + fmt_s(p["n1"]), "by": "tro-ly"}
         if not self.has_signals or D < self.den_from or D > self.den_to:
             return None
         r = self.signals.get((h.base, k, D))
@@ -454,6 +459,17 @@ class World:
             return {"color": "vang", "text": "Không thấy tin, nhưng tag bảo lưu đã gỡ"}
         return {"color": "do", "text": "Chưa thấy tin nhắc nào"}
 
+    @staticmethod
+    def phieu(h: Enr, T: int) -> dict | None:
+        """Phiếu đánh giá cuối khoá: có rồi ⇒ số trang ảnh; chưa có và sắp hết hạn ⇒ ngày máy sẽ tạo (nutPhieu bản gốc)."""
+        x = (tro_ly.live().get("pd") or {}).get(h.code)
+        if x and x.get("xong"):
+            return {"done": True, "code": h.code, "pages": int(x.get("trang") or 0), "test": bool(x.get("thu")), "v": str(x.get("anh") or x.get("luc") or "")}
+        e = h.end()
+        if h.sd is None or e is None or e < T or e - T > 7 or h.on_res(T):
+            return None
+        return {"done": False, "code": h.code, "makeOn": iso(max(T, e - 1))}
+
     def task_view(self, h: Enr, t: dict, D: int, T: int, overdue: bool) -> dict:
         key = t["key"]
         manual = h.rem.get(key) if h.rem.get(key, (0, ""))[1] == "manual" else None
@@ -471,6 +487,7 @@ class World:
             "overdue": overdue, "done": done, "doneOn": iso(dv) if dv is not None and dv >= 0 else None,
             "manual": man, "light": L, "enrollment": self.summary(h, T),
             "leftToday": {"reason": bo.get("lydo", ""), "by": bo.get("ai", "")} if bo and bo.get("ngay") == T and not done else None,
+            "phieu": self.phieu(h, T) if t["group"] == "khoa" and key.startswith("l2") else None,
         }
         rs = None
         if "resIndex" in t:

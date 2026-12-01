@@ -8,7 +8,9 @@ import { TIN_HE_THONG } from '../core/shell/tinHeThong'
 import { TopBar } from './TopBar'
 import { GuiViecCSKH } from './tro-ly/GuiViecCSKH'
 import { NhanTuPancake } from './tro-ly/NhanTuPancake'
+import { DongBoThe } from './tro-ly/DongBoThe'
 import { useTroLy } from '../core/tro-ly/useTroLy'
+import { HoiNhanh } from './features/HoiNhanh'
 
 function TabRow({ cur }: { cur: TabKey | undefined }) {
   const { role } = useSession()
@@ -37,6 +39,7 @@ export function AppLayout() {
   return (
     <>
       {troLy && <GuiViecCSKH />}
+      {troLy && <DongBoThe />}
       <NhanTuPancake />
       <TopBar />
       <ThongBao heThong={TIN_HE_THONG} daDangNhap />
@@ -46,6 +49,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+      <HoiNhanh />
     </>
   )
 }

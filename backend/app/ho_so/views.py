@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from . import tro_ly
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
-from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start
+from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start, norm_phone
 
 
 def res_state(r, T: int) -> tuple[str, str]:
@@ -117,6 +117,8 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
         enr.append({
             **w.summary(h, T), "course": h.course, "studyPath": h.study_path, "regType": h.reg_type, "regLabel": REG_LABEL[h.reg_type],
             "fullName": h.full_name, "gmail": h.gmail, "phone": h.phone,
+            "phonesSales": [x for x in (norm_phone(y) for y in w.sales_phones.get(h.gmail.strip().lower(), [])) if x],
+            "phonesPancake": [x for x in (norm_phone(y) for y in h.pk_phones) if x],
             "rd": iso(h.rd), "sd": iso(h.sd), "end": iso(e), "legacyBook": h.legacy_book, "merged": h.merged, "current": h.id == cur.id,
             "pkgDays": h.pkg["days"], "allowRes": h.pkg["res"], "bonusRows": rows, "extraTotal": sum(r["days"] for r in rows),
             "requests": reqs[h.id], "deletion": {**h.deletion, "on": iso(h.deletion["on"])} if h.deletion else None,
@@ -158,7 +160,7 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
     out = []
     for h in reversed(ds):
         is_nlcb = "NLCB" in (h.course or "")
-        box = {"code": h.code, "range": f"{fmt(h.sd)} → {fmt(h.end())}" if h.sd is not None else "chưa kích hoạt",
+        box = {"code": h.code, "range": f"{fmt(h.sd)} → {fmt(h.end())}" if h.sd is not None else "chưa kích hoạt", "phieu": w.phieu(h, T),
                "curriculum": snap.get("tenBan") or "NLCB tái bản lần 7" if is_nlcb else None, "items": [], "current": None, "note": ""}
         if not is_nlcb:
             if h.sd is not None:
