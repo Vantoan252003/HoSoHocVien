@@ -1,7 +1,7 @@
 import '@mantine/core/styles.css'
 import '@mantine/dates/styles.css'
 import '@mantine/notifications/styles.css'
-import './core/styles/goc.css'
+import './core/styles/thong-bao.css'
 import './core/styles/global.css'
 
 import { MantineProvider } from '@mantine/core'

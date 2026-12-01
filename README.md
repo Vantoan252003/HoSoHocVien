@@ -1,6 +1,6 @@
-# Hồ sơ học viên
+# Hồ sơ học viên · Đăng ký ca
 
-Bản viết lại của file `Ho-so-hoc-vien-DU-LIEU-THAT.html` (một file 6 MB). Một repo, hai phần chạy riêng: `backend/` (API) và `frontend/` (giao diện).
+Bản viết lại của file `Ho-so-hoc-vien-DU-LIEU-THAT.html` (một file 6 MB) và `dang-ky-ca-mo-phong.html`. Hai công cụ trong cùng một web, đăng nhập một lần: bấm **Đăng ký ca →** / **Hồ sơ học viên →** trên thanh trên để chuyển qua lại (Đăng ký ca ở địa chỉ `/dang-ky-ca`). Một repo, hai phần chạy riêng: `backend/` (API) và `frontend/` (giao diện).
 
 | Phần | Dùng gì | Ở đâu |
 |---|---|---|
@@ -53,6 +53,15 @@ Giao diện gọi `/api`, Vite chuyển tiếp sang `API_PROXY` (mặc định h
 | Sales | Hồ sơ mới · Học viên |
 | Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Nhân sự (và xem thử giao diện của vai khác ở menu tên) |
 
+Đăng ký ca (vai riêng, cột "Đăng ký ca" ở tab Nhân sự):
+
+| Vai | Tab |
+|---|---|
+| GV | Đăng ký · Lịch làm · Kết quả |
+| Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
+
+Đã làm: Đăng ký, Độ phủ, Đổi giờ, Thẩm quyền, Mã đăng nhập, Nhật ký. Các tab còn lại (lịch làm, kết quả/lương, vi phạm, cấp bậc) đang ghi "chưa chuyển sang bản mới". Lịch đăng ký lưu trong MySQL, **chưa** đọc hay ghi sheet Đăng ký ca thật.
+
 Nút ‹ › cạnh ngày trên cùng để xem thử một ngày khác (chỉ để xem, không đổi ngày thật). Tắt nút này: đặt `ALLOW_DATE_TRAVEL=false` trong `backend/.env`.
 
 ## Sao lưu
@@ -90,6 +99,10 @@ backend/app/
     views.py           gom dữ liệu cho từng trang
     tro_ly.py          nối Trợ lý (chỉ đọc file .json của máy chủ Trợ lý)
     read.py / write.py API xem / ghi
+  dang_ky_ca/        ĐĂNG KÝ CA
+    luat.py            ca, khung giờ, hạn gửi 20:00 Chủ Nhật, xếp người check trình độ
+    models.py          các bảng ca_* (tuần đã chốt, lịch từng GV, đổi giờ, thẩm quyền, lượt check)
+    api.py             API /api/ca/… (GV: lịch của mình; Quản lý: cả đội, chốt, duyệt, tăng ca)
   models_all.py      nạp bảng của mọi phần (thêm một dòng khi có phần mới)
   main.py            gom API của mọi phần
 backend/scripts/import_html.py   nạp dữ liệu từ file HTML cũ
@@ -97,7 +110,8 @@ frontend/src/
   core/              DÙNG CHUNG: gọi máy chủ, phiên đăng nhập, khung thanh trên, dải thông báo, ava,
                      ô ngày, CSS gốc, trang đăng nhập, trang Nhân sự & mã, kênh nói chuyện với tiện ích Trợ lý
   ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa/nhắc trả bài (features/), tin nhắn mẫu
-  App.tsx            đăng nhập rồi vào công cụ theo vai
+  dang-ky-ca/        ĐĂNG KÝ CA: CSS gốc riêng (ca.css), luật, khung + thanh trên (CaApp), trang từng tab (pages/)
+  App.tsx            /dang-ky-ca/… → Đăng ký ca, còn lại → Hồ sơ; mỗi bên chỉ gắn CSS gốc của mình
 copilot/             TIỆN ÍCH TRỢ LÝ gắn vào Pancake + máy chủ Trợ lý (xem copilot/VE_KHO_NAY.md)
 docs/                đối chiếu với bản gốc, việc cần chốt
 ```

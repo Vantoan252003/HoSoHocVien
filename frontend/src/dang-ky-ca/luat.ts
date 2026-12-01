@@ -1,0 +1,68 @@
+// Luật Đăng ký ca, chép từ demo/dang-ky-ca-mo-phong.html (bản gốc). Máy chủ dùng cùng bộ số (backend/app/dang_ky_ca/luat.py).
+// Một ô = ngày*100 + thứ tự khung giờ (key(d,si) bản gốc).
+
+export interface Ca { ten: string; gio: string; slots: number[]; can: number; chieu?: boolean }
+export const CA: Ca[] = [
+  { ten: 'Sáng', gio: '8–12h', slots: [8, 9, 10, 11], can: 2 },
+  { ten: 'Trưa', gio: '12–16h', slots: [12, 13, 14, 15], can: 2 },
+  { ten: 'Chiều', gio: '16–20h', slots: [16, 17, 18, 19], can: 3, chieu: true },
+  { ten: 'Tối', gio: '20–24h', slots: [20, 21, 22, 23], can: 3 },
+  { ten: 'Khuya', gio: '0–3h rạng sáng', slots: [0, 1, 2], can: 2 },
+]
+export const SLOTS: { h: number; ci: number }[] = []
+CA.forEach((c, ci) => c.slots.forEach((h) => SLOTS.push({ h, ci })))
+export const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+export const lbl = (h: number) => `${String(h).padStart(2, '0')}–${String((h + 1) % 24).padStart(2, '0')}`
+export const key = (d: number, s: number) => d * 100 + s
+export const ngayCua = (k: number) => Math.floor(k / 100)
+export const slotCua = (k: number) => k % 100
+
+const gioFmt = (h: number) => `${h % 24}:00`
+/** giờ bắt đầu theo thứ tự trong ngày → "16:00 – 22:00  ·  0:00 – 2:00" */
+export function khoangGio(hs: number[]) {
+  const out: [number, number][] = []
+  let a: number | null = null, b = 0
+  hs.forEach((h) => { if (a === null) { a = b = h } else if (h === (b + 1) % 24) { b = h } else { out.push([a, b]); a = b = h } })
+  if (a !== null) out.push([a, b])
+  return out.map(([x, y]) => `${gioFmt(x)} – ${gioFmt(y + 1)}`).join('  ·  ')
+}
+
+export interface HeSo { f: number; vuot: boolean; rieng: boolean }
+/** Hệ số dự kiến: đi theo thứ tự thời gian trong tuần; Ca Chiều x1.5 từ giờ đầu; phần giờ sau mốc 30h cộng 0.5 (không hồi tố).
+ *  Giờ đổi / tăng ca quản lý đã duyệt kèm hệ số riêng thì tính đúng hệ số đó. */
+export function heSo(sel: Set<number>, rieng?: Record<string, number>) {
+  const order: [number, number][] = []
+  for (let d = 0; d < 7; d++) SLOTS.forEach((_, si) => { if (sel.has(key(d, si))) order.push([d, si]) })
+  const m = new Map<number, HeSo>()
+  let cum = 0
+  for (const [d, si] of order) {
+    const k = key(d, si), base = CA[SLOTS[si].ci].chieu ? 1.5 : 1
+    const f = cum >= 30 ? base + 0.5 : base
+    const r = rieng?.[String(k)]
+    m.set(k, { f: r ?? f, vuot: cum >= 30, rieng: r != null })
+    cum++
+  }
+  return m
+}
+
+export const HS_CHON: [string, string][] = [['tu', 'Tự tính'], ['1', 'x1.0'], ['1.5', 'x1.5'], ['2', 'x2.0']]
+export const hsTxt = (v: string) => (v === 'tu' ? 'hệ số tự tính' : 'x' + (+v).toFixed(1))
+
+export function khac(a: Set<number>, b: Set<number>) {
+  return { them: [...b].filter((k) => !a.has(k)).sort((x, y) => x - y), bo: [...a].filter((k) => !b.has(k)).sort((x, y) => x - y) }
+}
+export const gioCa = (sel: Set<number>, d: number, ci: number) => SLOTS.reduce((n, s, si) => n + (s.ci === ci && sel.has(key(d, si)) ? 1 : 0), 0)
+
+export const TAC: [string, string][] = [['sb', 'Sửa bài'], ['check', 'Check trình độ'], ['ts', 'Tâm sự'], ['gd', 'Giải đáp / Xử lý vấn đề'], ['bl', 'Xử lý bảo lưu'], ['gtl', 'Gửi tài liệu'], ['vp', 'Việc phụ']]
+
+export type TT = 'nhap' | 'gui' | 'chot' | 'chua'
+export const PILL_TT: Record<TT, [string, string]> = { nhap: ['nhap', 'Nháp, chưa gửi'], gui: ['gui', 'Đã gửi'], chot: ['chot', 'Đã chốt'], chua: ['chua', 'Chưa mở lịch'] }
+
+/** Hạn gửi đếm ngược từng giây (demTxt bản gốc) */
+export function demTxt(han: number) {
+  const ms = han - Date.now()
+  if (ms <= 0) return null
+  const s = Math.floor(ms / 1e3), d = Math.floor(s / 86400), p = (n: number) => String(n).padStart(2, '0')
+  return { d, hms: `${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` }
+}

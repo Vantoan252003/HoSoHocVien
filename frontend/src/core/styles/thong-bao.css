@@ -1,0 +1,20 @@
+/* Dải THÔNG BÁO dùng chung cho cả hai công cụ, chép NGUYÊN VĂN từ demo/thong-bao-chung.js. */
+/* ===== Dải THÔNG BÁO (demo/thong-bao-chung.js) ===== */
+.tb-host{background:none!important;color:inherit!important;font-weight:400!important}.note.tb-host{padding:0!important}
+.tb{--tb-bg:var(--warn-bg);--tb-fg:var(--warn-fg);border-radius:10px;overflow:hidden;background:var(--tb-bg);color:var(--tb-fg);border:1px solid color-mix(in srgb,var(--tb-fg) 28%,transparent)}
+.tb.tb-gap{--tb-bg:var(--danger-bg);--tb-fg:var(--danger-fg)}
+.tb-dau{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:6px 12px 6px 7px;cursor:pointer;font:inherit;color:inherit}
+.tb-dau:focus-visible{outline:2px solid var(--tb-fg);outline-offset:-3px;border-radius:10px}
+.tb-loa{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--tb-fg);color:var(--tb-bg)}
+.tb-nd{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.tb-meta{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tb-meta b{letter-spacing:.07em;font-weight:700}
+.tb-txt{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb.mo .tb-txt{white-space:normal}
+.tb-them{flex:none;font-size:11.5px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.tb-moi{font-style:normal;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--tb-fg);color:var(--tb-bg);font-size:10px;font-weight:700;letter-spacing:.03em}
+.tb-ds{list-style:none;margin:0;padding:8px 12px 10px 47px;display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;border-top:1px dashed color-mix(in srgb,var(--tb-fg) 30%,transparent)}
+.tb-ds li{font-size:12.5px;line-height:1.4}.tb-ds .m{display:block;font-size:11px;opacity:.8}.tb-ds .gap .m::before{content:"Gấp · ";font-weight:700}
+.tb.moi .tb-loa{animation:tbLoa 1.6s ease-in-out infinite}
+@keyframes tbLoa{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.tb.moi .tb-loa{animation:none}}
+@media (max-width:600px){.tb-them{display:none}}

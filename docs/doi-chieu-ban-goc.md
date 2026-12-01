@@ -36,13 +36,13 @@ Cột **Giao diện** cho biết đã giống bản gốc chưa. Hiện **mọi 
 | Nút đổi vai CSKH · GV · Quản lý · Sales (chỉ Quản lý thấy) | 🟡 | ❌ | Bản mới giấu trong menu tên, bản gốc để ngay trên thanh |
 | Đổi ngày ‹ Thứ… › + "về hôm nay" | ✅ | ❌ | |
 | Ảnh đại diện GV (DiceBear, chọn ở Đăng ký ca) | ❌ | ❌ | Bản mới chỉ có chữ cái đầu |
-| Link "Đăng ký ca →" | ❌ | ❌ | |
+| Link "Đăng ký ca →" | ✅ | ✅ | Chỉ hiện với người có vai ở Đăng ký ca; sang bên kia không phải nhập mã lại |
 | Đăng xuất | ✅ | ❌ | |
 | Dải THÔNG BÁO (đỏ = gấp, vàng = thường, dùng chung với Đăng ký ca) | ❌ | ❌ | Đọc `thong-bao.json` |
 | Hàng tab dạng viên, có số đếm | ✅ | ❌ | Bản gốc đặt hàng tab dưới dải thông báo, không đặt trên thanh trên |
 | Ô tìm học viên (mã, tên, Gmail, SĐT từ 6 số) | 🟡 | ❌ | Bản mới đặt trên thanh trên, bản gốc đặt trong trang |
 | Nút nổi "Hỏi nhanh" (phím `/`, trả lời ngay trên máy) | ❌ | ❌ | |
-| Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ❌ | Mã bản mới chưa dùng chung với Đăng ký ca |
+| Đăng nhập mã 6 số, sai 5 lần khoá 15 phút | ✅ | ❌ | Một mã, một phiên dùng chung cho cả Hồ sơ và Đăng ký ca |
 | Toast báo nhỏ | ✅ | ❌ | |
 
 Thứ tự tab theo vai (giữ đúng như bản gốc):
@@ -196,7 +196,7 @@ Bản mới đang rút tên tab thành "Hồ sơ mới", "Cộng ngày", "Nhân 
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
 | Bảng: Mã NS · Tên (ava) · Hồ sơ học viên · Đăng ký ca · Mã đăng nhập | ✅ | |
-| Cấp mã mới: hỏi lại ngay trên dòng, xong hiện mã mới + Chép | ✅ | Đăng ký ca chưa có trong bản mới; khi làm sẽ dùng chung bảng nhân sự và mã này |
+| Cấp mã mới: hỏi lại ngay trên dòng, xong hiện mã mới + Chép | ✅ | Đăng ký ca dùng chung bảng nhân sự và mã này (tab Mã đăng nhập của Đăng ký ca cũng cấp mã ở đây) |
 | Nút "Hiện mã" (xem mã của mọi người) | 🟡 cố ý | Máy chỉ giữ mã đã mã hoá cho an toàn, nên không xem lại được mã cũ. Ai quên mã thì cấp mã mới; mã mới hiện một lần ở dòng vừa cấp |
 
 ## 3. Cầu nối với tiện ích Trợ lý
@@ -229,28 +229,33 @@ Tiến độ (30/11):
 
 ## 4. Đăng ký ca
 
-Đây là một công cụ lớn ngang Hồ sơ học viên: khoảng 2.200 dòng code, có cả tính lương. **Bản mới chưa có gì**, mọi dòng dưới đây đều ❌.
+Đây là một công cụ lớn ngang Hồ sơ học viên: khoảng 2.200 dòng code, có cả tính lương. Đã nằm trong cùng web với Hồ sơ (địa chỉ `/dang-ky-ca`), dùng chung bảng nhân sự, mã, phiên đăng nhập và dải thông báo. CSS gốc chép nguyên (`frontend/src/dang-ky-ca/ca.css`), chỉ gắn khi đang mở Đăng ký ca.
 
 | Vai | Tab (theo đúng thứ tự gốc) |
 |---|---|
 | GV | Đăng ký · Lịch làm · Kết quả |
 | Quản lý | Độ phủ · Đổi giờ · Lịch làm · Kết quả đội · Vi phạm · Cấp bậc · Thẩm quyền · Mã đăng nhập · Nhật ký |
 
-Các phần chính:
-
-- Lưới đăng ký giờ kéo chọn như bảng tính, gửi lịch, xin đổi giờ, thêm GV tăng ca.
-- Lịch làm.
-- Kết quả: thu nhập theo ngày, thưởng giờ theo tuần, thu nhập khác, khấu trừ.
-- Sổ cái, phiếu lương, xuất Excel.
-- Vi phạm.
-- Cấp bậc theo quý: nhắc bắt buộc tới khi chốt.
-- Lượt check trình độ.
-- Nhận xét theo ngày.
-- Hỏi nhanh riêng.
-
-Dùng chung với Hồ sơ: danh sách nhân sự, mã đăng nhập (vào một bên thì sang bên kia không phải nhập lại), ảnh đại diện, dải thông báo.
-
-Muốn dùng chung thật thì Đăng ký ca phải là **các trang trong cùng ứng dụng, cùng địa chỉ**, cùng bảng nhân sự và cùng phiên đăng nhập.
+| Phần trong bản gốc | Bản mới | Ghi chú |
+|---|---|---|
+| Thanh trên: tên, tab, tuần ‹ ›, ava + tên, "Hồ sơ học viên →", Đăng xuất | ✅ | Nút tuần đi được qua các tuần (bản gốc chỉ có tuần 30/11) |
+| Đăng nhập mã 6 số, gõ đủ là vào | ✅ | Bỏ ô "Bản thử: mã của từng người" |
+| Đăng ký: lưới kéo chọn như bảng tính, chọn cả ca, phím mũi tên, Ctrl+Z, chép lịch tuần trước, xoá hết | ✅ | Đang chọn thì tự lưu nháp lên máy chủ |
+| Gửi / khoá bảng / Điều chỉnh / Huỷ điều chỉnh, đếm ngược hạn 20:00 Chủ Nhật, gửi trễ | ✅ | Tuần nhận đăng ký = tuần bắt đầu Thứ Hai sắp tới |
+| Bảng tóm tắt giờ, hệ số x1.0 / x1.5 / x2.0, mốc 30h | ✅ | |
+| Sau khi chốt: xin đổi giờ, sửa / rút yêu cầu, xem kết quả duyệt | ✅ | |
+| Độ phủ: bảng nhiệt, bấm ô xem ai trực + ai phụ trách check, thêm GV tăng ca, chốt lịch tuần | ✅ | |
+| Đổi giờ: duyệt / từ chối, hệ số cho giờ thêm, đã xử lý | ✅ | |
+| Thẩm quyền tác vụ + lượt check trình độ | ✅ | Lúc đầu Check trình độ tắt cho mọi người (bản gốc bật sẵn 5 người theo sheet tháng 11) |
+| Mã đăng nhập | ✅ | Không có "Hiện mã": máy chủ chỉ giữ mã đã mã hoá, mã chỉ hiện lúc vừa cấp |
+| Nhật ký | ✅ | Đọc nhật ký chung (đăng nhập, cấp mã, mọi việc Đăng ký ca) |
+| Lịch làm | ❌ | |
+| Kết quả / Kết quả đội: thu nhập ngày, thưởng giờ tuần, thu nhập khác, khấu trừ, sổ cái, phiếu lương, xuất Excel | ❌ | Cần nạp số liệu sheet (như `nap-ca-that.py`) |
+| Vi phạm | ❌ | |
+| Cấp bậc theo quý + dải nhắc bắt buộc | ❌ | |
+| Chọn ava (DiceBear) | ❌ | Hiện chữ cái đầu |
+| Hỏi nhanh riêng | ❌ | |
+| Đọc / ghi sheet Đăng ký ca thật | ❌ | Lịch hiện chỉ lưu trong MySQL của bản mới |
 
 ## 5. Thứ tự làm
 
@@ -260,13 +265,12 @@ Mỗi bước xong khi: đủ tính năng như các bảng trên, ảnh so sánh
 2. **Từng tab của Hồ sơ học viên**, theo thứ tự: Học viên + trang một học viên → Việc hôm nay → Hồ sơ mới / Gia hạn → Bảo lưu → Chờ duyệt → Cộng ngày → Tổng quan → Nhân sự. Mỗi tab làm giống giao diện gốc, rồi bù các dòng ❌/🟡. **Xong cả 9 tab ngày 1/12/2026** (so cạnh bản thử cùng số liệu giả). Còn chờ thầy xem duyệt.
 3. **Cầu nối tiện ích Trợ lý** (mục 3), rồi thêm địa chỉ bản mới vào tiện ích.
 4. **Hỏi nhanh.**
-5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện.
+5. **Đăng ký ca** (mục 4), dùng chung nhân sự, đăng nhập, ảnh đại diện. **Đã có khung, chuyển qua lại với Hồ sơ và 6 tab** (1/12/2026); còn Lịch làm, Kết quả, Vi phạm, Cấp bậc.
 6. **Chuyển hẳn:** nạp sheet lần cuối, từ đó chỉ sửa trên web.
 
 ## 6. Việc cần chốt
 
 - **Cả team vào bằng cách nào?** Bản mới hiện chỉ chạy trên máy này (`127.0.0.1`). Cần một máy chủ chung, hoặc mở trong mạng nội bộ. Tiện ích cũng phải trỏ tới địa chỉ đó.
 - **Đồng bộ sheet lúc 7 giờ sáng.** Hiện tiện ích tải sheet Google mỗi sáng rồi dựng lại bản gốc, nghĩa là sheet đang là nơi giữ dữ liệu chuẩn. Khi chuyển hẳn thì tắt đồng bộ này, nếu không sheet sẽ ghi đè những gì sửa trên web. Lúc đó dùng WebSocket để ai lưu thì màn hình của người khác cập nhật ngay.
-- **Mã đăng nhập chung.** Khi gộp Đăng ký ca thì cấp lại mã một lần cho cả hai.
-- **Tiện ích Trợ lý (thư mục `copilot`) chưa có trên GitHub.** Đã chụp lại toàn bộ bản đang chạy thành một mốc trên máy (git riêng trong thư mục `copilot`, chưa có chỗ đẩy lên). Cần chốt: nhờ IT tạo một kho riêng cho tiện ích, hay gộp vào kho HoSoHocVien.
+- **Mã đăng nhập chung.** Đăng ký ca đã dùng chung mã với Hồ sơ. Lúc cho team dùng thì cấp lại mã một lần cho cả hai (mã ở bản gốc Đăng ký ca khác mã ở đây).
 - **Bản gốc vẫn đang được sửa.** Thầy thêm gì vào bản gốc thì ghi lại để bổ sung vào bảng này, hoặc từ nay sửa thẳng trên bản mới.

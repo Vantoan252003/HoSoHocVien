@@ -36,7 +36,8 @@ function Loa() {
 }
 
 /** heThong: thông báo của chính web (vd bản đang làm thử). Tin của quản lý chỉ tải khi đã đăng nhập. */
-export function ThongBao({ heThong, daDangNhap }: { heThong: TinThongBao[]; daDangNhap: boolean }) {
+/** lop: lớp của khung chứa (Hồ sơ: dòng .note, Đăng ký ca: dòng .mock) */
+export function ThongBao({ heThong, daDangNhap, lop = 'note' }: { heThong: TinThongBao[]; daDangNhap: boolean; lop?: string }) {
   const q = useQuery({
     queryKey: ['thong-bao'],
     queryFn: () => api<{ ds: TinThongBao[] }>('/thong-bao', { noDay: true }),
@@ -76,7 +77,7 @@ export function ThongBao({ heThong, daDangNhap }: { heThong: TinThongBao[]; daDa
   const them = mo ? 'Thu gọn' : tong > 1 ? `Xem ${tong} thông báo` : 'Xem đủ'
 
   return (
-    <div className="note tb-host">
+    <div className={lop + ' tb-host'}>
       <div className={`tb tb-${hien.muc}${mo ? ' mo' : ''}${moi ? ' moi' : ''}`} role="region" aria-label="Thông báo">
         <button type="button" className="tb-dau" aria-expanded={mo} onClick={bam}>
           <span className="tb-loa"><Loa /></span>

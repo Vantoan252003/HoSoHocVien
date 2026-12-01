@@ -1,7 +1,7 @@
 // Thanh trên: giống renderTop của bản gốc (tên web · đổi vai · ngày · người đăng nhập).
 import { useMeta } from './api'
 import dayjs from 'dayjs'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSession } from '../core/session'
 import { Ava } from '../core/shell/Ava'
 import { Brand, TopFrame } from '../core/shell/Khung'
@@ -55,7 +55,7 @@ export function TopBar() {
         <div className="ai-dn">
           <Ava ten={user.name} px={28} />
           <b>{user.name}</b>
-          {/* "Đăng ký ca →": hiện khi Đăng ký ca có trong bản mới (bước 5 của docs/doi-chieu-ban-goc.md) */}
+          {user.shiftRole && <Link className="lk" to="/dang-ky-ca">Đăng ký ca →</Link>}
           <button type="button" className="lk" onClick={logout}>Đăng xuất</button>
         </div>
       )}

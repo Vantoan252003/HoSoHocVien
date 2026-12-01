@@ -9,7 +9,7 @@ from . import models as M
 from .config import get_settings
 from .db import get_db
 from .deps import Me, current_staff, real_today, today
-from .ngay import iso
+from .ngay import iso, n2d
 from .security import hash_code, new_token, token_hash
 
 router = APIRouter(prefix="/api/auth", tags=["Đăng nhập"])
@@ -21,6 +21,10 @@ class LoginIn(BaseModel):
 
 def _client(req: Request) -> str:
     return (req.client.host if req.client else "?")[:64]
+
+
+def _ghi(db: Session, ai: str, viec: str, chu: str) -> None:
+    db.add(M.AuditLog(at=dt.datetime.now(), day=n2d(real_today()), actor=ai, enrollment_code="", action=viec, detail=chu))
 
 
 @router.post("/login")
@@ -42,6 +46,7 @@ def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
         if att.fails >= st.login_max_fail:
             att.fails, att.locked_until = 0, now + dt.timedelta(minutes=st.login_lock_minutes)
             msg = f"Nhập sai {st.login_max_fail} lần liền nên tạm khoá {st.login_lock_minutes} phút."
+            _ghi(db, "Không rõ ai", "dang-nhap-xau", f"Nhập sai mã {st.login_max_fail} lần liền, khoá {st.login_lock_minutes} phút")
         db.merge(att)
         db.commit()
         raise HTTPException(401, msg)
@@ -52,6 +57,7 @@ def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
     tok = new_token()
     db.add(M.AuthSession(token_hash=token_hash(tok), staff_id=p.id, expires_at=now + dt.timedelta(hours=st.session_hours)))
     db.execute(M.AuthSession.__table__.delete().where(M.AuthSession.expires_at < now))
+    _ghi(db, f"{p.name} · {p.id}", "dang-nhap", "Đăng nhập")
     db.commit()
     return {"token": tok, "user": {"id": p.id, "name": p.name, "role": p.role, "shiftRole": p.shift_role}}
 
@@ -62,6 +68,7 @@ def logout(req: Request, db: Session = Depends(get_db), me: Me = Depends(current
     s = db.get(M.AuthSession, token_hash(auth.split(" ", 1)[1].strip()))
     if s:
         db.delete(s)
+        _ghi(db, me.label, "dang-xuat", "Đăng xuất")
         db.commit()
     return {"ok": True}
 
