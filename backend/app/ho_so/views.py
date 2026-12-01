@@ -212,7 +212,7 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
 
 
 def people_list(w: World, T: int, f: dict) -> dict:
-    from .rules import digits_query, fold
+    from .rules import digits_query, fold, vi_key
 
     allp = w.people(T)
     counts = {}
@@ -232,7 +232,7 @@ def people_list(w: World, T: int, f: dict) -> dict:
         return 3e9 if p["e"] is None else (p["e"] if p["e"] >= T else 2e9 - p["e"])
 
     if sort == "ten":
-        ds.sort(key=lambda p: fold(p["fb"]))
+        ds.sort(key=lambda p: vi_key(p["fb"]))
     elif sort == "moi":
         ds.sort(key=lambda p: -p["newest"])
     else:

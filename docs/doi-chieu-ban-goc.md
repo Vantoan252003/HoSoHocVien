@@ -138,7 +138,7 @@ Thứ tự tab theo vai (giữ đúng như bản gốc):
 | Bản gốc | Tính năng | Ghi chú |
 |---|---|---|
 | Hàng nút lọc theo trạng thái, có số đếm (Tất cả, Đang học, Sắp hết hạn…) | ✅ | |
-| Tìm · lọc gói (Mọi gói/20W/12W/8W) · lọc khoá · sắp xếp | ✅ | Khoá chuẩn đứng trước như bản gốc |
+| Tìm · lọc gói (Mọi gói/20W/12W/8W) · lọc khoá · sắp xếp | ✅ | Khoá chuẩn đứng trước như bản gốc. Tên A–Z xếp theo tiếng Việt như bản gốc: Đ sau D, Ă/Â sau A, rồi tới dấu thanh (sửa 01/12) |
 | Tỉ lệ gia hạn (rê chuột xem cách tính) | ✅ | |
 | Bảng: học viên, gói, trạng thái, kết thúc, còn lại, bảo lưu; trên điện thoại gộp thành một dòng | ✅ | |
 | Xem thêm (40 dòng một lần) · Bỏ lọc, xem tất cả | ✅ | |

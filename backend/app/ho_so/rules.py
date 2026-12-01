@@ -74,6 +74,34 @@ def fold(s: str | None) -> str:
     return s.replace("đ", "d").replace("Đ", "D").lower()
 
 
+# Xếp tên như bản gốc (localeCompare(..., 'vi')): ă â đ ê ô ơ ư là chữ riêng (đ sau d),
+# rồi mới tới dấu thanh (không dấu, huyền, hỏi, ngã, sắc, nặng), rồi chữ thường trước chữ hoa.
+_VI_CHU = "aăâbcdđeêfghijklmnoôơpqrstuưvwxyz"
+_VI_THANH = {"\u0300": 1, "\u0309": 2, "\u0303": 3, "\u0301": 4, "\u0323": 5}
+
+
+def vi_key(s: str | None):
+    ch, th, hoa = [], [], []
+    for c in unicodedata.normalize("NFC", str(s or "")):
+        d = unicodedata.normalize("NFD", c)
+        goc = "".join(x for x in d if x not in _VI_THANH)
+        thanh = next((_VI_THANH[x] for x in d if x in _VI_THANH), 0)
+        g = unicodedata.normalize("NFC", goc)
+        lo = g.lower()
+        if lo in _VI_CHU:
+            k = 3000 + _VI_CHU.index(lo)
+        elif lo.isdigit():
+            k = 2000 + int(lo)
+        elif lo.isalpha():
+            k = 4000 + ord(fold(lo)[:1] or lo)
+        else:
+            k = 0 if lo.isspace() else 1 + ord(lo) % 1000
+        ch.append(k)
+        th.append(thanh)
+        hoa.append(0 if g == lo else 1)
+    return (ch, th, hoa)
+
+
 def norm_phone(x: str | None) -> str:
     s = re.sub(r"[\s.\-]", "", str(x or ""))
     return re.sub(r"^\+?84", "0", s)
