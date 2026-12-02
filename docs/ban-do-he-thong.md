@@ -172,6 +172,7 @@ Mọi việc trong bảng này **chờ thầy duyệt**. Không đổi gì trong
 |---|---|---|
 | `docs/ban-do-he-thong.md` (file này) | Toàn cảnh hiện tại | Đọc đầu tiên |
 | `docs/san-pham-moi.md` | Dãy sản phẩm mới | Đang viết |
+| `docs/hop-dong-tinh-nang-kha-nang.md` | Chỗ nối giữa tính năng (thầy) và bộ máy soạn câu, phiếu (Dũng): đầu vào, đầu ra, file nào của ai, code lên máy chạy thật thế nào | Bản nháp 03/12, chờ thầy và Dũng chốt |
 | `docs/doi-chieu-ban-goc.md` | Bản mới so với bản gốc, từng tab, chỗ cố ý khác | Đúng tới 02/12 |
 | Thư mục cũ: `BOI_CANH_TONG_THE_HE_THONG_SUA_BAI_ONLINE_…_V1_0.md` | Bối cảnh kinh doanh, nghiệp vụ, vai trò | Phần nghiệp vụ còn dùng làm nền. Viết 17/11, chưa có những gì làm trong 2 tuần qua |
 | Thư mục cũ: `THAY_MINH_PIANO_VISION_UNIFIED_OPERATING_SYSTEM_V1_0.md` | Tầm nhìn hệ thống | Viết 17/11 |
