@@ -1,0 +1,331 @@
+# Bản đồ hệ thống
+
+**Cập nhật: 02/12/2026.** Chat nào mới mở thì đọc file này trước, rồi mới mở tài liệu chi tiết ở mục 7.
+
+Cách giữ file:
+- Ghi đè cho đúng hiện tại, không ghi thêm nối đuôi như nhật ký. Lịch sử quyết định nằm ở `DECISION_LOG.md`.
+- Ai sửa mục nào thì đổi ngày ở đầu mục đó.
+- Mục 8 do chat "Vibecode project context" viết. Các mục còn lại do chat "Hồ sơ React" viết.
+- Không ghi tên, Gmail, số điện thoại học viên, khoá hay mã đăng nhập vào file này.
+
+## 1. Các phần của hệ thống (02/12)
+
+| Phần | Ở đâu | Trạng thái | Ai sửa |
+|---|---|---|---|
+| Web Hồ sơ học viên **bản gốc** | `~/Documents/VIBECODE TEAM SB/demo/ho-so-hoc-vien-thu.html`, chạy ở cổng 8765 (bản dữ liệu thật) | **Chạy thật trên máy thầy**, thầy và quản lý đang thử. Chưa đưa chính thức cho nhân viên; GV nhận bản gói thành file để thử | chat "Vibecode project context", ở thư mục cũ |
+| Web Đăng ký ca **bản gốc** | `demo/dang-ky-ca-mo-phong.html` (thư mục cũ) | Bản gốc để so; lịch thật vẫn ở sheet | như trên |
+| Trợ lý trên Pancake | Tiện ích Chrome + máy chủ cổng 8787, mã ở `~/Documents/VIBECODE TEAM SB/copilot/` | **Chạy thật trên máy thầy** (chỉ nghe ở `127.0.0.1`, máy khác chưa dùng được). Tiện ích 0.5.19. Máy chủ chạy launchd tự dậy từ 02/12 | như trên. Kho này giữ bản chép (`copilot/`, đồng bộ bằng `scripts/dong-bo-copilot.sh`) |
+| Máy quét Pancake | `copilot/scripts/ho-so/*.mjs`. Hai máy quét chạy suốt bằng launchd; quét đêm nằm trong máy chủ (mục 8.9) | Đang chạy thật | như trên |
+| Xuất hoá đơn 17h | `copilot/scripts/xuat-hoa-don/`, chạy ở thư mục cũ | Đang chạy thật, đúng giờ là bắt buộc | phiên xuất hoá đơn |
+| Web Hồ sơ + Đăng ký ca **bản mới** | Kho này: FastAPI + MySQL (`backend/`), React (`frontend/`). Cổng 8000 là máy chủ, cổng 3000 là trang | **Chưa cho nhân viên dùng.** Làm y bản gốc, còn chờ thầy duyệt | chat "Hồ sơ React" |
+| Sheet Google (HỒ SƠ, Sales LEGATO, Đăng ký ca) | Google Drive | **Đang là nơi giữ dữ liệu chuẩn** cho tới khi chuyển hẳn | team nhập tay |
+
+Bản gốc trong kho: `ban-goc/demo/` là bản chép để so (đồng bộ bằng `scripts/dong-bo-ban-goc.sh`). Chỉ chép lại sau khi thầy chốt.
+
+## 2. Dữ liệu đi từ đâu tới đâu (02/12)
+
+**Hồ sơ (tới giờ vẫn đi từ sheet):**
+1. Sheet HỒ SƠ → tiện ích tải về mỗi sáng 7h, hoặc người bấm "Cập nhật từ sheet".
+2. Tiếp theo, `demo/nap-ho-so-that.py` (thư mục cũ) dựng:
+   - web Hồ sơ cũ có dữ liệu thật;
+   - `the-hoc-vien.json` (qua `demo/xuat-the-hv.py`): ai đang học, hạn tới đâu, bảo lưu;
+   - `noi-pancake.json` (qua `demo/noi-pancake-ho-so.py`): mã khoá nào ứng với hội thoại Pancake nào.
+3. Hai file `the-hoc-vien.json` và `noi-pancake.json` nằm trong `copilot/data-private/ho-so-hoc-vien/`. Trợ lý dựa vào chúng để biết ai đang học.
+
+**Pancake → máy quét → các file JSON** (cũng trong `copilot/data-private/`):
+- `bo-dem.json`: tin cuối, tag, ghi chú;
+- `xac-nhan-nhac.json`: máy thấy tin nhắc đã gửi;
+- `de-xuat-bl.json`: tin xin bảo lưu;
+- `gia-han.json`: dấu hiệu gia hạn;
+- `tien-do.json`: tiến độ bài;
+- `thieu-ma.json`: khoá chưa có mã trong ghi chú.
+
+Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy quét ghi: một số do máy chủ ghi, hai file chạy tay và đã cũ. Bảng đầy đủ ở mục 8.10.
+
+**Máy chủ Trợ lý (8787)**
+- Đọc các file trên, rồi ghi ra:
+  - `nhac-tra-bai.json`: danh sách nhắc, ghi lại khoảng 2 phút một lần khi bộ đệm đổi, ít nhất 10 phút một lần;
+  - `theo-ngay.json`: số liệu theo ngày;
+  - `tag-bao-luu.json`: tag Bảo lưu, đang ở chế độ chỉ báo.
+- Phục vụ khung Trợ lý trên Pancake.
+
+**"Việc hôm nay" của CSKH:**
+- Web Hồ sơ cũ tính ngay trong trang đang mở, rồi đẩy sang tiện ích 20 giây một lần.
+- **Đóng trang thì danh sách trên Pancake đứng.**
+- Máy chủ có tính lại một phần (`xac-nhan-nhac.mjs`).
+
+**Web mới (kho này):**
+- **Hồ sơ:** MySQL, nạp từ bản web cũ có dữ liệu thật bằng `backend/scripts/import_html.py`.
+- **Đăng ký ca:** nạp từ file `.xlsx` tải về bằng `backend/scripts/nap_ca.py`.
+- **Đọc file của Trợ lý:** đọc ở thư mục `TRO_LY_DIR` (`backend/app/ho_so/tro_ly.py`), chỉ đọc.
+- **Ghi sang Trợ lý:** ghi duy nhất một chỗ, là dấu bấm tay của CSKH, gửi qua `/api/nhac-tay` của 8787.
+- **Nói chuyện với tiện ích:** qua tin nhắn trong trang (`frontend/src/core/tro-ly/`), giữ đúng tên tin như bản gốc.
+
+**⚠ Sự cố đang mở (phát hiện 02/12):** sheet Hồ sơ không tải về được từ 29/11 15:04.
+- `the-hoc-vien.json` vẫn là số liệu ngày 29/11.
+- Vì vậy danh sách nhắc, tag Bảo lưu và thẻ học viên trên Pancake thiếu mọi thay đổi hồ sơ từ 29/11.
+- Không ai được báo, vì lỗi nằm ở phía tiện ích.
+- Chat "Vibecode project context" đã báo thầy, chưa sửa.
+
+## 3. Luật nằm ở đâu (02/12)
+
+| Luật | Nằm ở | Ghi chú |
+|---|---|---|
+| Gói học: 20W = 140 ngày + 28 ưu đãi, có bảo lưu (tối đa 90 ngày); 12W, 8W không bảo lưu; hạn kết thúc | **3 nơi:** JS trong web Hồ sơ cũ (`ed`, `tla`), `demo/xuat-the-hv.py` (`GOI`), `backend/app/ho_so/rules.py` + `engine.py` | Thêm gói mới phải sửa cả 3. Đã đồng ý gom về một file chung, chờ thầy chốt |
+| Nhắc trả bài: 5 ngày, hôm nay / tồn / dồn / câu riêng, khoá, ngưng, giãn tay | `copilot/server/nhac-tra-bai.mjs` (`danhSach`) | Luật "ca cần xem tay" có 3 bản và đang lệch: tiện ích (`nbCanXem`), web cũ (`ntbCanXem`), web mới (`canXem`). Hướng đã đồng ý: máy chủ trả sẵn quyết định |
+| Câu riêng do máy soạn | `copilot/server/cau-rieng.mjs` | Soạn trước lúc 00:05 |
+| Việc hôm nay (hết hạn, hết bảo lưu, nhắc học, kích hoạt) | Web Hồ sơ cũ (`viecNgay`), web mới (`backend/app/ho_so/views.py`), `copilot/server/xac-nhan-nhac.mjs` | 2–3 bản |
+| Tag Bảo lưu | `copilot/server/tag-bao-luu.mjs` | Chế độ `"bao"`: chỉ ghi việc máy định làm. **Không bật `"that"` khi thầy chưa nói rõ** |
+| Gmail khi Facebook báo gửi không tới | Trợ lý (nút trong khung Pancake) + `copilot/server/gui-thu.mjs` | Web chỉ còn bảng trạng thái |
+| Lương ca, cấp bậc, vi phạm | `frontend/src/dang-ky-ca/goc/may.js` (chép nguyên bản gốc) | 88/97 hàm giống từng ký tự |
+| Hỏi nhanh (không AI) | `backend/app/ho_so/bot.py` | |
+| Chỗ bản mới cố ý khác bản gốc | `docs/doi-chieu-ban-goc.md` | |
+
+## 4. Luật an toàn không đổi
+
+- Máy **không tự gửi tin, không tự ghi ghi chú, không tự đổi tag, không đổi trạng thái đã đọc** trên Pancake. Người bấm gửi.
+  - Riêng tag Bảo lưu: thầy đã quyết máy sẽ gắn và tháo, nhưng hiện để chỉ báo và chỉ bật khi thầy nói rõ (mục 8.6).
+  - Ngoại lệ duy nhất của "không gửi": thư Gmail, sau hai lần người bấm (mục 8.5).
+- Dữ liệu học viên ở lại trên máy. Báo cáo chỉ ghi nhóm và số đếm. Không bao giờ đưa lên git:
+  - `data-private/`;
+  - các file Excel, CSV, PDF;
+  - file khoá và file bí mật.
+- Thu nhập của GV là riêng tư.
+- Không khởi động lại máy chủ Trợ lý 8787 trong khoảng 01:00–07:00 (giờ quét đêm).
+- Không dùng hay ghi đè mã đăng nhập thật.
+- Mã Trợ lý sửa ở thư mục cũ, rồi chép vào kho bằng `dong-bo-copilot.sh`. Không sửa thẳng `copilot/` trong kho.
+- Chat "Vibecode project context" chỉ đưa lên GitHub khi thầy nói "chốt".
+
+## 5. Đang dở / chờ thầy chốt (02/12)
+
+- **Nhắc trả bài trên web:** đang làm lại. Thầy đang cân nhắc bỏ phần quyết định "ca cần xem" trên web, chỉ quyết trong Trợ lý.
+- **Tiện ích 0.5.16–0.5.19:** chưa thử đủ trên Pancake thật. Bản 0.5.19 có nút **Làm** cho từng nhóm Nhắc trả bài (mục 8.3), chờ thầy thử.
+- **Quét đêm ưu tiên học viên CSKH tới hạn:** thầy đã duyệt, có hiệu lực từ 01:00 đêm 02/12 (mục 8.8). Cần xem kết quả sáng 03/12.
+- **Sửa sự cố sheet không tải** (mục 2).
+- **Tag Bảo lưu:** chạy "chỉ báo" vài ngày, so với việc CSKH làm tay, rồi thầy mới quyết bật thật.
+- **Web mới chờ chốt:**
+  - chép Trợ lý và bản gốc mới vào kho;
+  - làm theo trên web mới: tab Quy trình (Hồ sơ và Ca), tab Hướng dẫn, bỏ khung soạn thư Gmail, Nhắc trả bài.
+- **Chuyển hẳn sang web mới:**
+  - máy chủ chung cho cả team;
+  - tắt đồng bộ sheet;
+  - cấp lại mã đăng nhập;
+  - web mới xuất `the-hoc-vien.json` và `noi-pancake.json`, xem mục 6 điểm 2.
+- **Việc khác còn chờ:** thử Drive với Gmail thử; số tài khoản ngân hàng trong `quet-ck.mjs`; bộ giáo trình bản 8 (`nlcb-8.json`).
+- **Dãy sản phẩm mới:** đang hỏi thầy, ghi vào `docs/san-pham-moi.md`.
+
+## 6. Rủi ro cấu trúc (thẩm định 02/12) và hướng đã đồng ý
+
+| # | Rủi ro | Hai chat | Thứ tự đề nghị |
+|---|---|---|---|
+| 3 | Chưa có bài kiểm tự động cho nhắc trả bài, câu riêng, tag Bảo lưu, gửi thư. Bộ thử đang ở chỗ tạm | **Đã làm 02/12** (thầy duyệt): 92 bài trong `copilot/tests/`, gồm luật nhắc trả bài, tag Bảo lưu, ba trang Trợ lý. Còn thiếu câu riêng, gửi thư, tự xác nhận (mục 8.11) | 1 |
+| 1 | Một luật, nhiều bản, đã lệch (mục 3) | Đồng ý: máy chủ trả sẵn `canXem` và `kieu`; luật gói về một file chung | 2 |
+| 6 | Dữ liệu truyền đi dùng tên viết tắt, không có mô tả và số phiên bản | Đồng ý, làm cùng điểm 1 | 2 |
+| 2 | Chuyển hẳn sang web mới thì không ai ghi hai file thẻ học viên và bảng nối; Việc hôm nay cần trang mở | Đồng ý: web mới xuất đúng hai file đó (giữ nguyên hình dạng), Việc hôm nay chuyển sang máy chủ (`/api/viec-cskh`) | 3 |
+| 4 | Luật chỉ nằm trong ghi chú có ngày, chưa có trang "luật hiện hành" | Đồng ý | 4 |
+| 5 | Tiện ích có 3 bộ chạy lượt (LUOT, DI, VHL); `content.js` khoảng 190 KB trong một file | Đồng ý một nửa: gộp sau khi thầy quyết bỏ bước quyết trên web | 5 |
+| 7 | Số liệu theo ngày | Máy chủ tự ghi theo giờ, chỉ sai khi máy chủ tắt cả ngày. Thêm một lần chụp cuối ngày | 6 |
+| 8 | Hằng số viết cứng (5 ngày, 35 câu, mã tag, page, 3 gói) | Đồng ý, chờ tài liệu sản phẩm mới | 7 |
+
+Mọi việc trong bảng này **chờ thầy duyệt**. Không đổi gì trong lúc thầy đang thử tiện ích.
+
+## 7. Tài liệu: đọc gì, còn đúng tới đâu
+
+| File | Nội dung | Còn đúng? |
+|---|---|---|
+| `docs/ban-do-he-thong.md` (file này) | Toàn cảnh hiện tại | Đọc đầu tiên |
+| `docs/san-pham-moi.md` | Dãy sản phẩm mới | Đang viết |
+| `docs/doi-chieu-ban-goc.md` | Bản mới so với bản gốc, từng tab, chỗ cố ý khác | Đúng tới 02/12 |
+| Thư mục cũ: `BOI_CANH_TONG_THE_HE_THONG_SUA_BAI_ONLINE_…_V1_0.md` | Bối cảnh kinh doanh, nghiệp vụ, vai trò | Phần nghiệp vụ còn dùng làm nền. Viết 17/11, chưa có những gì làm trong 2 tuần qua |
+| Thư mục cũ: `THAY_MINH_PIANO_VISION_UNIFIED_OPERATING_SYSTEM_V1_0.md` | Tầm nhìn hệ thống | Viết 17/11 |
+| Thư mục cũ: `THAY_MINH_PIANO_DOMAIN_ONTOLOGY_AND_OPERATIONS_ARCHITECTURE_V1_0.md` | Khái niệm nghiệp vụ, vận hành | Viết 17/11 |
+| Thư mục cũ: `AI_COPILOT_PANCAKE_THAY_MINH_MASTER_SPEC_V1_0.md` | Thiết kế Trợ lý ban đầu | Viết 17/11. Nhiều phần đã đổi, đọc mục 8 trước |
+| Thư mục cũ: `DECISION_LOG.md` | Nhật ký quyết định | Tới 27/11. Quyết định sau đó nằm trong chú thích mã và trong chat |
+| Thư mục cũ: `ban-giao/BAN_GIAO_PHIEN_MOI_01-12-2026.md` | Bàn giao 01/12 | Một phần đã cũ |
+
+## 8. Trợ lý và luật CSKH hiện hành (02/12)
+
+*Do chat "Vibecode project context" viết. Viết theo đúng hiện tại; lý do và lịch sử nằm trong chú thích mã. Luật nào dưới đây đổi thì sửa mục này và bài kiểm tương ứng trong `copilot/tests/` cùng lúc.*
+
+### 8.1 Nền chung
+
+- Máy chủ Trợ lý (cổng 8787) và web bản gốc (cổng 8765) chỉ nghe ở `127.0.0.1` **trên máy Mac của thầy**. Tiện ích gọi về chính máy đang mở nó. Nhân viên ngồi máy khác chưa dùng được cho tới khi có máy chủ chung.
+- Vào khung bằng mã cá nhân. Có 4 vai: GV, Sales, CSKH, Quản lý. Quản lý có nút "Xem như…" để xem khung của vai khác.
+- Mọi khung chỉ **điền sẵn vào ô soạn**; người đọc lại và tự bấm gửi. Ghi chú Pancake cũng vậy: máy điền, người nhấn Enter.
+- Rê chuột vào chữ "Trợ lý" thấy số bản của tiện ích.
+
+### 8.2 Các khung theo vai
+
+| Vai | Khung có gì |
+|---|---|
+| GV | Thẻ bối cảnh của học viên (bài đang tập, lỗi cũ, chuyện cần lưu ý), viết nháp sửa bài theo giọng thầy, hỏi nhanh về hội thoại, thẻ học viên. Nút tạo hồ sơ / gửi tài liệu vẫn giữ làm đường dự phòng |
+| Sales | Thẻ học viên, khối Cần lưu ý, luồng chốt: điền sẵn bộ câu gửi tài liệu và dòng mã khoá vào ghi chú |
+| CSKH | Ba tab: **Việc hôm nay**, **Nhắc trả bài**, **Học viên** (thẻ học viên + Cần lưu ý) |
+| Quản lý | Như GV, cộng "Xem như Sales / CSKH" |
+
+Khối Cần lưu ý chỉ hiện với hội thoại của học viên đã có hồ sơ.
+
+### 8.3 Luật nhắc trả bài đang áp dụng
+
+Mã: `copilot/server/nhac-tra-bai.mjs` (hàm `danhSach`). Bài kiểm: `copilot/tests/nhac-tra-bai.test.mjs`.
+
+**Ai nằm trong danh sách**
+- Hồ sơ có khoá đang chạy: đã kích hoạt, chưa hết hạn, hôm nay không nằm trong đợt bảo lưu.
+- Nối được hội thoại ở page lớn, và hội thoại mang tag HỌC VIÊN.
+- Không giới hạn số người mỗi ngày.
+
+**Đồng hồ và hạn**
+- Số ngày im lặng tính từ **tin cuối của bất kỳ bên nào** (học viên, GV, CSKH, kể cả tin hàng loạt) hoặc lần nhắc gần nhất, lấy mốc muộn hơn.
+- Hạn là **5 ngày cho mọi lần nhắc**. Đúng 5 ngày: nhóm **Hôm nay**. Quá 5 ngày: nhóm **Tồn**.
+- Ngày tới hạn rơi vào một đợt nghỉ nhắc do quản lý khai: nhóm **Dồn**, vẫn nhắc được nhưng không tính là bỏ sót.
+
+**Giãn**
+- Máy **không bao giờ tự giãn**, kể cả khi đã nhắc nhiều lần.
+- "Nhắc giãn" là luật **do CSKH đặt tay cho từng người** bằng nút trong Trợ lý, từ 6 tới 60 ngày. Khi đó hạn của riêng người đó đổi thành số ngày đã đặt.
+- Ghi chú Pancake dặn nhắc giãn không tự đổi hạn; nó chỉ biến ca đó thành "cần xem".
+
+**Câu nhắc**
+- Câu mẫu là phím tắt Pancake kèm ảnh: 35 câu, 5 dãy theo xưng hô. Câu kế tiếp bằng câu lần trước cộng 1; hết câu 35 quay về câu 1.
+- Đã nhắc **5 lần liền mà học viên chưa đáp**: thôi câu mẫu, dùng **câu riêng** do máy soạn theo giọng thầy. Vẫn 5 ngày một lần, không ngưng.
+
+**Ba loại ca khi tới lượt**
+
+| Loại | Khi nào | Máy làm gì |
+|---|---|---|
+| An toàn | Không có dấu hiệu gì | Điền sẵn câu mẫu vào ô soạn |
+| Câu riêng | Đã nhắc 5 lần chưa đáp, không có dấu hiệu khác | Điền sẵn câu máy đã soạn |
+| Cần xem | Có dấu hiệu, hoặc ghi chú Pancake dặn nhắc giãn | **Không điền gì.** Khung hiện câu học viên đã nói và câu máy đề xuất; người bấm thì câu mới vào ô soạn |
+
+- Dấu hiệu gồm: tang, ốm, sinh con, mệt hoặc muốn dừng, khó chịu khi bị nhắc, phàn nàn (tính trong 30 ngày, riêng khó chịu khi bị nhắc 60 ngày); bận hoặc đi xa, vướng kỹ thuật, đã hẹn ngày gửi bài (14 ngày); học viên đã gửi bài mà chưa ai sửa; học viên hỏi mà chưa ai trả lời. Học viên gửi clip sau đó thì dấu hiệu cũ hết hiệu lực.
+- Với học viên có chuyện riêng, không dùng câu soạn theo từ khoá: máy đọc tin thật rồi soạn, hoặc người tự viết.
+- Trước khi điền, máy đọc trực tiếp Pancake xem có tin mới sau lượt quét gần nhất. Có tin mới thì không điền, báo ngay trong thẻ.
+
+**Rời danh sách cần nhắc**
+- CSKH gửi câu nhắc: máy thấy tin của trang thì tự ghi "đã nhắc". Facebook hoặc Pancake vừa báo gửi hỏng thì không ghi.
+- Học viên nhắn lại hoặc gửi bài: đồng hồ về 0, rời danh sách ngay; bảng theo ngày ghi là "tự nhắn lại", không tính rớt.
+- **Ngưng nhắc** (tay), **Tạm ngưng tới ngày** (tay, sau hôm nay, tối đa 6 tháng, hết ngày tự quay lại).
+- Ghi chú Pancake dặn không nhắc, hoặc hẹn nhắc sau một ngày. Người có thể mở khoá "vẫn nhắc".
+- Chuyển sang Liên hệ qua Gmail (mục 8.5).
+- **Bỏ qua** một người thì bắt buộc ghi lý do, và người đó **vẫn ở danh sách**.
+- Mọi việc đặt tay đều để lại lịch sử: ai, lúc nào, lý do.
+
+**Cách làm trong Trợ lý (bản 0.5.19)**
+- Danh sách chia nhóm: Cần xem, Hôm nay, Tồn, Dồn. Mỗi nhóm có nút **Làm**: máy mở từng người; gửi xong, tạm ngưng, ngưng nhắc hoặc chuyển Gmail thì tự sang người kế.
+- Lượt chốt sẵn trên web vẫn còn chạy được. Thầy chưa quyết có bỏ phần quyết định "ca cần xem" trên web hay không.
+
+**Bảng theo ngày cho quản lý:** tới hạn, đã xử lý (trong đó bao nhiêu tự nhắn lại), rớt sang tồn, nhắc bù. Số "rớt" của các ngày trước 02/12 bị tính dư và không dựng lại được.
+
+### 8.4 Câu riêng do máy soạn
+
+Mã: `copilot/server/cau-rieng.mjs`.
+- Máy soạn trước cho mọi người tới hạn thuộc loại câu riêng hoặc cần xem: 00:05–01:00, rồi bù mỗi 10 phút trong 07:00–22:30. Không chạy 01:00–07:00.
+- Nháp dùng được cho tới khi hội thoại có tin mới, hoặc quá 4 ngày; khi đó soạn lại.
+- Trần chi riêng cho phần soạn trước: 3 USD mỗi ngày. Mỗi người bấm soạn lại tối đa 3 lần một ngày.
+- File nháp chỉ chứa câu máy viết, không chứa tin của học viên.
+
+### 8.5 Liên hệ qua Gmail
+
+Mã: khung Trợ lý + `copilot/server/gui-thu.mjs`.
+- Chỉ bắt đầu khi **Facebook báo tin không gửi tới** (học viên xoá tài khoản hoặc chặn trang, chặn tin nhắn, quá hạn nhắn). Tiện ích đọc câu báo trên trang trong 30 giây sau khi CSKH gửi, rồi tự chuyển ca sang mục này. Lỗi gửi kiểu khác chỉ báo "tin chưa tới", không chuyển.
+- Có nút tay "Gửi không tới?" làm đường dự phòng. **Phần tự nhận chưa được thử trên một lần gửi hỏng thật.**
+- Thư là mẫu cố định, đổi tên và xưng hô theo hồ sơ, không dùng AI. Gửi từ hộp thư của thầy qua Apps Script.
+- Hai bước do người bấm: **Xác nhận** rồi **Gửi**. Đây là ngoại lệ duy nhất của luật "máy không gửi". Cùng một người cách nhau ít nhất 10 phút.
+- Máy xem hộp thư 30 phút một lần, chỉ ghi ngày và số thư trả lời. Học viên nhắn lại trên Pancake thì tự về danh sách nhắc thường.
+- Web chỉ còn bảng trạng thái.
+
+### 8.6 Tag Bảo lưu
+
+Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.test.mjs`.
+
+**Thiết kế thầy đã quyết: máy gắn và tháo tag Bảo lưu.**
+- **Gắn:** hồ sơ có đợt bảo lưu chưa hết (kể cả chưa tới ngày nghỉ) mà hội thoại page lớn chưa mang tag.
+- **Tháo:** việc "Hết bảo lưu" của đợt đó đã xong (máy thấy tin nhắc, hoặc CSKH đánh dấu) và người đó không còn đợt bảo lưu nào khác.
+- **Giữ:** còn một đợt bảo lưu khác chưa hết.
+- Hội thoại ở page nhỏ hoặc chưa nối hồ sơ: máy không đụng.
+
+**Hiện trạng: chế độ chỉ báo (`CHE_DO = "bao"`).** Máy chỉ ghi việc nó định làm và so với việc người làm tay; chưa đổi tag nào trên Pancake. Chạy 07:00–22:30, 10 phút một lần.
+- **Chỉ đổi sang bật thật khi thầy nói rõ.** Bài kiểm đầu tiên khoá điều này. Lệnh ghi lên Pancake tự từ chối khi mã còn ở chỉ báo.
+- Khi bật thật: một lượt quá 15 người thì máy không đổi tag của ai và chờ người kiểm; lỗi thì thử lại tối đa 5 lần; mỗi lần đổi tag có một dòng lịch sử.
+- Gắn "ngay khi hồ sơ được xác nhận" chưa làm được: hồ sơ chỉ tới máy chủ qua lượt đồng bộ sheet. Cần hồ sơ có kho chung.
+- Khi đánh giá đường đi của CSKH, coi như máy đã làm việc này. Không thiết kế thêm bước tháo tag bằng tay.
+
+### 8.7 Việc hôm nay của CSKH
+
+- Các ngăn: Còn tồn, Hết hạn hôm nay, Sắp hết hạn, Hết bảo lưu, Nhắc học, Nhắc kích hoạt. Mỗi ngăn có nút **Làm**; người có việc ở ngăn khác thì hiện "Người này còn việc khác".
+- Danh sách do web Hồ sơ bản gốc tính trong trang đang mở và đẩy sang tiện ích 20 giây một lần (xem mục 2).
+- **Máy tự xác nhận việc đã làm** bằng cách đọc Pancake: khớp đúng câu mẫu, rồi từ khoá, cuối cùng mới hỏi AI. Người vẫn có nút "Đánh dấu hoàn thành" (không bắt buộc). "Để lại" phải ghi lý do và người đó ở lại Còn tồn.
+- **Phiếu đánh giá cuối khoá:** máy viết một lần vào ngày trước hết hạn, cho mọi khoá. Phiếu là cố định, không có nút viết lại. CSKH chép ảnh phiếu rồi dán vào ô soạn.
+- Quyền xem video Drive: thiết kế là máy cấp quyền ("gửi tài liệu" nghĩa là cấp quyền, không phải máy gửi tin). Hiện chưa nối Drive; web chỉ hiện trạng thái tính theo luật.
+
+### 8.8 Thẻ bối cảnh và Cần lưu ý
+
+- Thẻ được làm sẵn để người mở lên không phải chờ. Chưa có thẻ thì lần mở đầu mất 1–2 phút.
+- Ban ngày: học viên vừa gửi clip thì máy làm thẻ ngay.
+- Ban đêm (01:00–07:00), theo thứ tự: viết lại thẻ đã cập nhật dần trong ngày → **học viên CSKH tới hạn nhắc chưa có thẻ** (cần xem, hôm nay, tồn, dồn) → học viên vừa gửi clip chưa có thẻ → thẻ đời cũ.
+- Chuyện lớn (tang, bệnh nặng) không có hạn, luôn hiện.
+
+### 8.9 Giờ chạy
+
+Bốn chương trình chạy bằng launchd của macOS, tự dậy khi sập. Xem trạng thái và khởi động lại bằng `copilot/scripts/tu-chay/tu-chay.sh xem | lai <tên>`. Không bật tay bằng `node` hay `python` nữa.
+
+| Tên | Làm gì | Nhịp |
+|---|---|---|
+| `may-chu` | Máy chủ Trợ lý, cổng 8787 | Chạy suốt |
+| `quet-nhac` | Máy quét nhắc trả bài, ghi `bo-dem.json` | 2 phút một lượt |
+| `quet-bao-luu` | Máy quét tin xin bảo lưu, ghi `de-xuat-bl.json` | 3 phút một lượt |
+| `web` | Web bản gốc có dữ liệu thật, cổng 8765 | Chạy suốt |
+
+Việc chạy theo giờ bên trong máy chủ:
+
+| Việc | Giờ | Nhịp |
+|---|---|---|
+| Quét đêm làm thẻ | 01:00–07:00 | Một lượt mỗi đêm, tối đa 22 USD |
+| Làm thẻ cho người vừa gửi clip | Cả ngày | 2 phút |
+| Soạn trước câu riêng | 00:05–01:00 và 07:00–22:30 | 10 phút |
+| Tự xác nhận việc nhắc | 07:00–22:30 | 30 phút |
+| Soát thiếu mã khoá trong ghi chú | 07:00–22:30 | 30 phút |
+| Tag Bảo lưu (chỉ báo) | 07:00–22:30 | 10 phút |
+| Viết phiếu đánh giá | 07:00–22:00 | 30 phút |
+| Xem hồi âm thư | Cả ngày | 30 phút |
+| Ghi danh sách nhắc cho web | Cả ngày | Khi bộ đệm đổi, ít nhất 10 phút |
+
+- Đồng bộ sheet không nằm trong máy chủ: tiện ích trong Chrome của thầy tải sheet sau 7h và kiểm lại 30 phút một lần.
+- **Không khởi động lại `may-chu` trong 01:00–07:00.** Ngoài giờ đó thì đợi nhật ký im 60 giây. Việc khởi động lại do chat "Chuẩn bị công việc từ bộ nhớ nguồn" làm.
+- Trần chi AI cả ngày đặt trong file cấu hình môi trường của máy chủ; quét đêm luôn chừa lại một phần cho ban ngày.
+- Nhật ký: `copilot/data-private/tu-chay/<tên>.log`, chưa có xoay vòng.
+
+### 8.10 File trong `copilot/data-private/` và ai ghi
+
+Tất cả ở lại trên máy, không bao giờ lên git.
+
+| File | Ai ghi | Ghi chú |
+|---|---|---|
+| `ho-so-hoc-vien/the-hoc-vien.json`, `noi-pancake.json` | Đường đồng bộ sheet (`demo/nap-ho-so-that.py` và hai tệp kèm) | Nguồn "ai đang học". **Đứng từ 29/11** (mục 2) |
+| `ho-so-hoc-vien/dong-bo.json`, `sheet-tai-ve/` | Máy chủ, khi tiện ích gửi sheet về | Giữ 7 bản sheet gần nhất |
+| `ho-so-hoc-vien/gia-han.json` | `scripts/ho-so/gia-han-pancake.mjs`, máy chủ gọi sau mỗi lần đồng bộ | Đứng theo đồng bộ sheet |
+| `ho-so-hoc-vien/pancake-hoi-thoai.json` | `scripts/ho-so/quet-pancake-ho-so.mjs`, **chạy tay** | Lần cuối 27/11 |
+| `ho-so-hoc-vien/tien-do.json` | `scripts/ho-so/tien-do-bai.mjs`, **chạy tay** | Lần cuối 28/11 |
+| `nhac-tra-bai/bo-dem.json` | Máy quét `quet-nhac` | Tin cuối, dấu hiệu, tag, ghi chú. Không chứa chữ của tin |
+| `ho-so-hoc-vien/de-xuat-bl.json` | Máy quét `quet-bao-luu` | |
+| `nhac-tra-bai/trang-thai.json` | Máy chủ, khi người bấm trong Trợ lý hoặc web | Đã nhắc, ngưng, tạm ngưng, giãn tay, Gmail, đợt nghỉ, lịch sử |
+| `nhac-tra-bai/theo-ngay.json` | Máy chủ | Bảng theo ngày, chỉ mã hội thoại |
+| `nhac-tra-bai/nhap-rieng.json` | Máy chủ (`cau-rieng.mjs`) | Câu máy soạn trước |
+| `ho-so-hoc-vien/nhac-tra-bai.json` | Máy chủ | Bản danh sách cho web đọc |
+| `ho-so-hoc-vien/xac-nhan-nhac.json` | Máy chủ (`xac-nhan-nhac.mjs`) | Việc nào máy đã thấy tin |
+| `ho-so-hoc-vien/nhac-tay.json` | Máy chủ, khi người đánh dấu tay hoặc gửi qua Trợ lý | Có lịch sử |
+| `ho-so-hoc-vien/thieu-ma.json`, `thieu-ma-quet.json` | Máy chủ (`thieu-ma.mjs`) | |
+| `ho-so-hoc-vien/tag-bao-luu.json`, `tag-bao-luu/mang.json` | Máy chủ (`tag-bao-luu.mjs`) | Ý định của máy và ảnh chụp ai đang mang tag |
+| `ho-so-hoc-vien/phieu/`, `phieu-danh-gia/` | Máy chủ (`phieu-danh-gia.mjs`) | Phiếu đã viết thì không viết lại |
+| `gui-thu/nhat-ky.jsonl` | Máy chủ (`gui-thu.mjs`) | Nhật ký thư đã gửi |
+| `the-boi-canh/`, `lich-su-cu/`, `luu-y/` | Máy chủ | Thẻ bối cảnh, bản tóm lịch sử cũ, danh sách Cần lưu ý |
+| `quet-dem.json`, `chi-tieu-ai.json` | Máy chủ | Kết quả quét đêm, tiền AI theo ngày |
+| `tu-chay/*.log` | launchd | Nhật ký bốn chương trình |
+
+Các thư mục `gui-thu/`, `quyen-video/`, `tro-ly/` có file khoá. Không in ra, không chép đi đâu.
+
+### 8.11 Bài kiểm
+
+- Chạy `node --test tests/` trong `copilot/` (node ở `~/.local/node/bin/node`). Ngày 02/12: 92 bài, qua hết.
+- Có bài cho: luật nhắc trả bài, tag Bảo lưu, quét đêm, và ba trang Pancake giả nạp `extension/content.js` thật (nhắc trả bài, nút Làm, Việc hôm nay).
+- Chưa có bài cho: soạn trước câu riêng, gửi thư Gmail, tự xác nhận việc nhắc, web Hồ sơ.
+- Bài kiểm chạy bằng học viên giả trong thư mục tạm (`tests/ho-tro/hop-cat.mjs`): không đọc hay ghi dữ liệu thật, không gọi Pancake hay AI.
