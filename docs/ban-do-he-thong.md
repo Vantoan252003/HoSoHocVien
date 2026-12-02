@@ -7,6 +7,43 @@ Cách giữ file:
 - Ai sửa mục nào thì đổi ngày ở đầu mục đó.
 - Mục 8 do chat "Vibecode project context" viết. Các mục còn lại do chat "Hồ sơ React" viết.
 - Không ghi tên, Gmail, số điện thoại học viên, khoá hay mã đăng nhập vào file này.
+- Mục 0 ghi theo lời thầy Minh. Chỉ sửa khi thầy nói lại.
+
+## 0. Hướng đi và phân công (thầy Minh nói ngày 02/12/2026)
+
+**Ai làm gì.** Thầy Minh và Dũng cùng vibecode trên **một kho GitHub**, cùng đẩy vào nhánh `main`. Toàn (IT) đã đưa kho lên GitHub. Hai người kéo bản của nhau về theo từng giai đoạn để bổ sung cho nhau.
+- Trước khi đẩy, luôn kéo bản mới về (`git pull --rebase origin main`).
+- Không sửa file bên kia đang làm. Đụng nhau ở file của người kia thì dừng lại và báo, không tự gộp.
+
+**Ranh giới:** "Mọi thứ liên quan đến **tính năng**, tôi (thầy Minh) lo. **Khả năng**: Dũng lo (gen câu, gen phiếu)."
+- **Tính năng** là của thầy: khi nào, ở đâu, nút nào, danh sách nào, luồng làm việc, giao diện. Gồm cả câu riêng của CSKH. Dũng không lo phần CSKH.
+- **Khả năng** là của Dũng: bộ máy soạn câu và soạn phiếu, và chất lượng của chúng.
+
+**Phần thầy Minh phụ trách**
+- Chức năng, tính năng, giao diện của **Hồ sơ học viên** và **Đăng ký ca**.
+- Hành trình làm việc của GV, Sales, CSKH phải tiện, gọn, không còn thủ công.
+- **Thay toàn bộ sheet** và các khâu gửi tài liệu Drive bằng tay.
+
+Thứ tự làm:
+1. **CSKH.** Chưa nghiệm thu 100%. Đây là cục đá to nhất hiện nay.
+2. **Sales.**
+3. **Củng cố GV.**
+4. Biến tất cả thành **quy trình gắn vào giao diện web của từng loại tài khoản**.
+5. Các tính năng rìa cuối cùng.
+6. Xây giao diện, tính năng và **tách quyền giữa Quản lý và Giám đốc**. Giám đốc phải audit được Quản lý; bằng những số đo nào sẽ trả lời ở bước này. **Chưa làm trước.**
+
+**Phần Dũng phụ trách**
+- **Kiểm sát GV:** kiểm thử, máy quét, điều tra sai phạm, kỷ luật, nghiên cứu dữ liệu hành vi của GV. Xây cách kiểm sát qua công cụ cho hiệu quả.
+- **Khung để AI giúp lâu dài cho AUDIT và GEN CÂU.**
+  - Gen câu không chỉ là câu sửa bài, mà gồm mọi tác vụ chat còn lại: check trình độ, bảo lưu (đã bớt bước tay nhưng vẫn phải chat), tâm sự, xử lý vấn đề, giải đáp.
+  - Audit gồm khung phân loại ca, nhận ra ca thường và ca khó.
+- **Khung điền Bảng đánh giá cuối khoá** cho sâu, để chốt sales tốt hơn. Bản hiện tại nhìn rõ là AI viết. Dũng đang làm thử.
+  - Người dùng phiếu là CSKH, nhưng phiếu dính rất nặng với chuyên môn.
+  - Trong hệ thống sản phẩm mới, **GV cũng phải đọc được báo cáo này**. Khách trả nhiều hơn để được chăm kỹ hơn, nên GV không nhìn học trò như từng phiên sửa. GV phải có công cụ và nhiệm vụ nhìn học trò một cách tổng thể: đã làm gì, đang làm gì, lộ trình riêng ra sao.
+
+**Giai đoạn tới**
+- Thầy sẽ song song bắt tay vào sản phẩm và mô hình mới (`docs/san-pham-moi.md`).
+- **Khách các khoá cũ vẫn đang học, không được làm hỏng việc của họ.** Hệ thống phải chạy song song sản phẩm cũ và sản phẩm mới. Luật gói học và hằng số phải đổi được, không viết cứng (mục 6, điểm 1 và 8).
 
 ## 1. Các phần của hệ thống (02/12)
 
