@@ -46,17 +46,17 @@ Chỗ sổ tay ghi rõ hơn hoặc khác lời đã nói, xem mục 6.
 ## Tóm tắt một đoạn
 
 Từ **01/01/2027**, khoá NLCB được bán theo cơ cấu mới gồm 3 gói, gói nào cũng 6 tháng: **tự học, sửa bài, đồng hành**. VIP là gói đồng hành.
-- Gói đồng hành: giá dự phóng 4,9 triệu, tặng sách, được bảo lưu. Chỉ Senior chăm học viên gói này.
+- Gói đồng hành: giá dự phóng 4,9 triệu, tặng 1 cuốn sách, được bảo lưu. Chỉ Senior chăm học viên gói này.
 - Gói sửa bài: chính là gói 24 tuần đang bán. Mọi thứ giống cũ, chỉ khác là sửa bài trong vài khung giờ cố định, không còn 24/7.
 - Gói tự học: không ai đụng tới. Hết hạn thì tự thu hồi video.
-- Gói sửa bài và tự học: tài liệu gửi theo grade, học viên tự mua sách.
+- Cả 3 gói: video gửi theo cả grade (G1, hoặc G2+3), không gửi cả bộ. Gói sửa bài và tự học tự mua sách.
 - Gói 8W và 12W thôi bán, và sẽ hết dần.
-- Học viên gia hạn 20 tuần trong đợt Black Friday được đổi đồng loạt lên đồng hành từ 01/01/2027, gồm cả phần ngày còn lại.
+- Ai được tư vấn về gói đồng hành rồi chốt thì được lên đồng hành từ 01/01/2027, đổi đồng loạt, gồm cả phần ngày còn lại. Danh sách lấy bằng cách quét Pancake (mục 2).
 - Web phải chạy cả gói cũ lẫn gói mới cho tới khi không còn học viên 8W, 12W nào.
 - Từ 15/12, web mới lên chạy trước với gói cũ, để team tập dùng trước khi bán gói mới.
 - Gói đồng hành có:
   - "hồ sơ bệnh án" cho GV;
-  - tài liệu gửi theo tiến độ học;
+  - lộ trình riêng cho từng học viên;
   - thư viện sheet nhạc;
   - một app cho khách xem hành trình của mình.
 
@@ -111,7 +111,7 @@ Lời thầy về từng gói (02/12, lần 2):
 - Thời lượng: "Gói tự học lẫn sửa bài đều kéo dài 6 tháng."
 - Gói sửa bài: "mọi thứ giống như cũ. Có điểm khác, lời cam kết ko phải sửa bài tức thời mà sẽ trong vài khung giờ cố định (sexiness 24/7 mất). Đúng là gói đang bán."
 - Gói tự học: "Tự học thì kệ mày." "Gói tự học ko ai động gì hết. Hết hạn tự thu hồi videos, maybe sẽ có đá tin nhắn qua mail hoặc qua page kiểu kích cầu hoặc hỏi thăm, đòi clip thành quả v.v..."
-- Sách: "tự học + sửa bài còn phải bỏ tiền mua sách". Gói đồng hành được tặng sách.
+- Sách: "tự học + sửa bài còn phải bỏ tiền mua sách". Gói đồng hành: "khách chỉ dc tặng 1 cuốn". Sổ tay: lộ trình riêng dính tới cuốn nào thì tặng cuốn đó. Việc Sales nói tặng cả bộ bản 8: "Sales nói vậy để chốt thôi... Đã vậy tặng là do black friday, kích sales."
 - Bảo lưu gói đồng hành: "cũng sẽ có bảo lưu như hiện tại, hoặc nhiều hơn. Cái đó quyết sau, dễ".
 - Ưu đãi gói đồng hành: "cũng quyết sau, dễ thay đổi". Vì vậy số ngày phải đổi được, không viết cứng.
 
@@ -159,14 +159,61 @@ Tóm lại:
 
 **Nâng cấp lên đồng hành từ 01/01/2027.** Theo Sales, ai gia hạn 20 tuần trong đợt Black Friday sẽ được nâng cấp. Phần ngày còn lại của khoá cũ có lên đồng hành luôn không? Thầy trả lời: "có. Vì khi đổi là đồng loạt, ko thể nào học cùng lúc giáo trình cũ và mới dc".
 
-Cách tìm ai được nâng cấp, theo lời thầy: "Có dự định kêu ông quét sạch pancake để tìm ra rõ những tay nào ĐANG CÓ HỒ SƠ mà có quyền quá độ lên khoá đồng hành thì gắn cho 1 dạng huy hiệu tạm thời cho hồ sơ đó trên web chẳng hạn, lúc áp cơ chế sản phẩm mới lên web thì cũng dễ hơn." Thầy mới **dự định**, chưa giao làm.
+**Giai đoạn chuyển tiếp, từ nay tới 01/01/2027 (thầy nói 02/12, sau khi thử bản thử giao diện):**
+
+> "Tất cả khách mới hiện tại đều dc bán theo gói mới. Kiểu auto đồng hành, gửi hẳn sách mới luôn, nhưng lại vẫn gửi drive cũ kèm theo pdf sách bản cũ, học cái cũ cho đến 1.1 là chính thức update. Vì drive bản mới chưa sẵn sàng sử dụng, và thay đổi hiện tại chưa đồng bộ."
+
+Nghĩa là gói Đồng hành **đã bán từ bây giờ**, không phải chờ tới 01/01:
+
+| | Từ nay tới 31/12/2026 | Từ 01/01/2027 |
+|---|---|---|
+| Gói ghi trong hồ sơ của khách mới | Đồng hành | Đồng hành |
+| Sách giấy | Gửi sách bản mới ngay | Như trước |
+| Video | Drive cũ | Drive mới ("chính thức update") |
+| Sách để học tạm | PDF sách bản cũ | Không cần nữa |
+| Chương trình đang học | Bản cũ | Bản mới |
+
+Hệ quả cho web: một hồ sơ cần ghi hai điều riêng nhau. Một là **gói đã bán** (Đồng hành). Hai là **đang học chương trình nào** (cũ hay mới). Ngày 01/01/2027 chỉ đổi điều thứ hai.
+
+Chưa rõ, cần thầy xác nhận: "khách mới" ở đây là mọi khách mua 20 tuần, hay kể cả khách mua 8W, 12W. Và từ nay còn tạo hồ sơ 20W thường nữa không.
+
+**Luật ai được lên đồng hành (thầy chốt 02/12):** "Ai đc tư vấn về gói đồng hành rồi chốt, thì người đó lên!"
+- Không xét theo "đơn gia hạn" hay "mọi đơn 20 tuần trong đợt Black Friday".
+- Bằng chứng lấy từ Pancake: "thông qua tag pancake và thông qua nội dung tin nhắn".
+- Hồ sơ nào được lên thì gắn "1 dạng huy hiệu tạm thời" trên web Hồ sơ, để lúc áp sản phẩm mới lên web cho dễ.
+
+**Thầy chốt thêm (02/12):**
+- Tag trên page lớn tên là "Đồng hành". Sales là người gắn.
+- "Chốt là có trả tiền."
+- **Hoãn quét.** Lời thầy: "BF chưa xong, còn diễn ra đến tận ngày 5-6/12. Vậy nên theo tôi chúng ta nên toan tính phát triển tính năng và sự thay đổi giao diện. Thay vì đi quét dữ liệu thực tế, lúc đó chúng ta quét 1 lần sau, chưa muộn."
+
+### Kế hoạch quét Pancake (đề xuất 02/12, HOÃN tới sau khi Black Friday xong, khoảng sau 06/12)
+
+Luật an toàn giữ nguyên: máy chỉ đọc Pancake. Không gửi tin, không đổi tag, không ghi ghi chú, không đổi trạng thái đã đọc. Kết quả chỉ lưu mã khoá, ngày và loại dấu hiệu, không lưu chữ tin nhắn hay tên.
+
+1. **Lấy theo tag.** Đọc danh sách hội thoại page lớn đang mang tag đồng hành, giống cách máy đang đọc tag Bảo lưu.
+2. **Lấy theo nội dung tin.** Đọc các hội thoại page lớn có tin từ 21/11/2026 (ngày đầu thấy Sales nói "khoá đồng hành") tới nay. Tìm hai dấu hiệu, có ngày:
+   - *Được tư vấn:* tin của page nói về khoá, gói hay nâng cấp đồng hành.
+   - *Chốt (có trả tiền):* sau đó khách báo chuyển khoản hoặc gửi bill, hoặc page xác nhận đã nhận tiền. Dùng lại luật dò chữ của `gia-han-pancake.mjs` (dấu hiệu `ck`, `xn`).
+3. **Đối chiếu đơn Sales.** Người có dấu hiệu chốt thì so với sheet đơn Sales cùng kỳ, để chắc là có đơn thật.
+4. **Nối với hồ sơ** qua `noi-pancake.json`. Ai chốt mà chưa có hồ sơ thì vào danh sách chờ riêng.
+5. **Chia 3 nhóm:**
+   - *Chắc chắn:* có tư vấn rồi có chốt, khớp đơn Sales.
+   - *Cần người xem:* có tag mà không thấy chốt; có chốt mà không thấy tư vấn; khách hỏi mà chưa ai trả lời; chốt trước rồi mới được tư vấn.
+   - *Không:* không có dấu hiệu tư vấn.
+6. **Sales hoặc CSKH duyệt** nhóm "cần người xem".
+7. **Gắn huy hiệu tạm** trên web Hồ sơ cho nhóm đã chắc.
+
+Chạy thử 20 hội thoại trước, báo số đếm, rồi mới chạy hết. Không chạy trong khoảng 01:00–07:00 (giờ quét đêm).
+
+Số đếm để ước lượng (02/12): đơn Sales gói 20 tuần ngày 15/11–02/12 là 583 đơn; hồ sơ 20W đăng ký cùng kỳ là 283.
 
 ## 3. Hành trình khách hàng (CJ) (02/12)
 
 | Bước | Có khác bây giờ không (lời thầy) |
 |---|---|
 | Sales tư vấn, check trình độ, chốt đơn | "ko" |
-| Tạo hồ sơ, gửi tài liệu, kích hoạt | "có sự khác biệt nhỏ, khoá mới gửi theo tiến độ học, chia từng phần, ko gửi cả drive (full giáo trình)". Gửi theo tiến độ là cho "gói đồng hành". Gói sửa bài và tự học "sẽ là gửi theo grade thôi, ko gửi full. Gửi grade 1 thôi. Hoặc grade 2+3 thôi (cái này cùng 1 cuốn sách)" |
+| Tạo hồ sơ, gửi tài liệu, kích hoạt | Không gửi cả Drive (full giáo trình) như cũ. Cả 3 gói gửi video **theo cả grade**: G1, hoặc G2+3, chia giống sách. Riêng gói đồng hành, lúc đầu thầy nói gửi theo tiến độ, sau chốt lại: "Video gói đồng hành sẽ gửi theo cả grade. Vậy là gọn nhất" |
 | GV học và sửa bài | Gói đồng hành: khác hẳn (xem bên dưới). Gói sửa bài: như cũ, nhưng cam kết sửa trong "vài khung giờ cố định". Gói tự học: không có GV |
 | CSKH nhắc trả bài, chăm sóc | "ko khác" |
 | Gia hạn, bảo lưu, kết thúc | "ko khác. Hoặc có thể có nhưng sẽ bàn sâu trong CJ" |
@@ -221,8 +268,7 @@ Dữ liệu đi theo vòng này:
 |---|---|---|---|---|
 | Thêm gói đồng hành (và tự học, sửa bài) vào web Hồ sơ, chạy song song với gói cũ | Mới | Tính năng | Thầy Minh | Thầy, 02/12 |
 | Ngừng bán 8W, 12W nhưng vẫn tính đúng cho học viên đang học | Đổi | Tính năng | Thầy Minh | Thầy, 02/12 |
-| Gửi tài liệu theo tiến độ, từng phần (gói đồng hành) | Đổi | Tính năng (lúc nào gửi, ai bấm) | Thầy Minh | Thầy, 02/12 |
-| Gửi tài liệu theo grade: Grade 1, hoặc Grade 2+3 (gói sửa bài, tự học) | Đổi | Tính năng | Thầy Minh | Thầy, 02/12 |
+| Gửi video theo cả grade: G1, hoặc G2+3 (cả 3 gói), không gửi cả bộ | Đổi | Tính năng | Thầy Minh | Thầy, 02/12 |
 | Gói tự học hết hạn thì tự thu hồi video | Mới | Tính năng | Thầy Minh | Thầy, 02/12 |
 | Tin kích cầu, hỏi thăm cho gói tự học qua mail hoặc page | Có thể ("maybe") | Tính năng (lúc nào, ai bấm gửi) + Khả năng (soạn câu) | *(chờ thầy)* | Thầy, 02/12 |
 | Huy hiệu tạm "được lên đồng hành" trên hồ sơ, tìm bằng cách quét Pancake | Mới, thầy mới dự định | Tính năng | Thầy Minh | Thầy, 02/12 |
@@ -244,6 +290,30 @@ Dữ liệu đi theo vòng này:
 
 Chức năng cũ bỏ: thầy chưa nêu cái nào ("ko rõ").
 
+### Thứ tự làm tính năng và giao diện (Claude đề xuất 02/12, CHỜ THẦY BÀN)
+
+Mốc: 15/12/2026 web lên chạy với gói cũ. 01/01/2027 bắt đầu gói mới.
+
+**Đợt 1, phải có trước 01/01/2027** (đều là Tính năng, trên web Hồ sơ):
+
+| # | Việc | Chỗ trên web Hồ sơ |
+|---|---|---|
+| 1 | Gom luật gói về một file chung, rồi thêm 3 gói Tự học, Sửa bài, Đồng hành. 8W, 12W chuyển thành "thôi bán" | Phía sau, không thấy trên màn hình |
+| 2 | Ô chọn gói khi tạo hồ sơ: hiện 3 gói mới, ẩn 8W, 12W | Tab Hồ sơ mới / Gia hạn |
+| 3 | Nhãn gói trên từng hồ sơ và trong danh sách, lọc theo gói | Tab Học viên, Trang một học viên |
+| 4 | Huy hiệu tạm "lên Đồng hành từ 01/01", và lệnh đổi gói đồng loạt vào ngày 01/01 | Trang một học viên, tab của Quản lý |
+| 5 | Gói tự học: bỏ khỏi danh sách nhắc trả bài và chăm sóc. Hết hạn thì thu hồi video | Tab Việc hôm nay (CSKH) |
+| 6 | Cấp video theo grade (G1, hoặc G2+3), và giáo trình bản 7 hay bản 8 theo từng học viên | Bước gửi tài liệu, quyền Drive |
+| 7 | Thẻ học viên gửi sang Trợ lý có tên gói mới | File `the-hoc-vien.json` |
+
+**Đợt 2, sau 01/01/2027:**
+- Hồ sơ bệnh án và tiến độ ở khung GV (Dũng).
+- Chỉ Senior chăm học viên Đồng hành.
+- Library, chọn và đổi bài.
+- Form cá nhân hoá đầu vào, AI ghép lộ trình riêng.
+- Nối tiến độ với app của khách.
+- Sheet nhạc riêng.
+
 ## 6. Việc chưa quyết
 
 Thầy đã nói "quyết sau":
@@ -255,16 +325,20 @@ Thầy đã nói "quyết sau":
 
 Tên gói trong hồ sơ: thầy hỏi "Nếu chỉ tag là Tự học / Sửa bài / Đồng hành thì sao?". Claude trả lời: được. Mã gói không cần là dãy số. Chỉ cần viết một kiểu cố định, cùng dấu, cùng chữ hoa, ở mọi nơi. *(Chờ thầy chốt.)*
 
-Chỗ sổ tay và lời nói chưa khớp hẳn, cần thầy xác nhận:
-1. **Video gói đồng hành.** Sổ tay còn dấu hỏi: "chỉ gửi theo phase? (Hoặc giống trên)". Ngày 02/12 thầy nói "gửi theo tiến độ học, chia từng phần". Tài liệu đang ghi theo lời nói.
-2. **Video và sách chia theo grade.** Sổ tay ghi video là "full grade 1/2", còn sách là "G1" và "G2+3". Thầy nói miệng: "Gửi grade 1 thôi. Hoặc grade 2+3 thôi (cái này cùng 1 cuốn sách)". Vậy video chia Grade 1 và Grade 2, hay chia G1 và G2+3 như sách? Mã hiện chỉ có Grade 1 và Grade 2, chưa có Grade 3.
-3. **Sách gói đồng hành.** Sổ tay: lộ trình riêng dính tới cuốn nào thì tặng cuốn đó. Sales đang nói với khách là tặng bộ giáo trình NLCB bản 8. Thầy nói miệng: "free sách".
-4. **Sheet nhạc riêng.** Sổ tay: "Free custom sheet IF phù hợp vs lộ trình", tức là có điều kiện. Sales đang nói "Tặng 1 sheet nhạc thiết kế riêng... theo yêu cầu", không nêu điều kiện.
-5. **Giáo trình cho khách 8W, 12W còn hạn sau 01/01/2027:** bản 7 hay bản 8? Thầy trả lời "đã nói trên", tức là "khi đổi là đồng loạt, ko thể nào học cùng lúc giáo trình cũ và mới". Còn phải hiểu đúng: đổi đồng loạt cho mọi khách, hay chỉ khách được lên đồng hành?
+Thầy đã chốt ngày 02/12 (sau khi đối chiếu sổ tay):
+- Video gói đồng hành: "sẽ gửi theo cả grade. Vậy là gọn nhất."
+- Video chia như sách: G1, và G2+3.
+- Sách gói đồng hành: "khách chỉ dc tặng 1 cuốn". Sales nói tặng cả bộ là "để chốt thôi", và "tặng là do black friday, kích sales".
+- Khách 8W, 12W còn hạn sau 01/01/2027: học giáo trình "bản 7".
+
+Còn chờ thầy:
+1. **Sheet nhạc riêng.** Sổ tay: "Free custom sheet IF phù hợp vs lộ trình", tức là có điều kiện. Sales đang nói "Tặng 1 sheet nhạc thiết kế riêng... theo yêu cầu", không nêu điều kiện. Theo bên nào?
 
 ## 7. Ảnh hưởng tới mã
 
 Luật gói học hiện viết ở 3 nơi, xem mục 3 của `docs/ban-do-he-thong.md`.
+
+Đọc thêm 02/12: trong Trợ lý còn **một bản thứ tư**. File `copilot/scripts/ho-so/gia-han-pancake.mjs` có bảng `GOI` riêng (140 + 28, 84 + 14, 56). Ba file khác có nhắc "20W" nhưng chưa xem kỹ: `copilot/server/ho-so-tu-pancake.mjs`, `copilot/server/phieu-danh-gia.mjs`, `copilot/extension/content.js`.
 
 | Nơi | Tên trong mã |
 |---|---|
@@ -284,12 +358,12 @@ Luật gói học hiện viết ở 3 nơi, xem mục 3 của `docs/ban-do-he-th
 | Bảo lưu | Hiện chỉ có "được / không được", với một mức tối đa chung `RES_MAX = 90`. Nếu gói mới có mức riêng thì mỗi gói phải có mức tối đa riêng | Tính năng |
 | Câu viết cứng theo luật cũ | `checks.py`: "Được bảo lưu tối đa 90 ngày". `bot.py`: "Chỉ gói 20W được bảo lưu". Phải lấy theo bảng gói | Tính năng |
 | Nâng cấp 20W đợt Black Friday lên đồng hành | Hồ sơ hiện mỗi khoá chỉ có một gói. Cần cách ghi "đổi gói từ ngày 01/01/2027", đổi đồng loạt, gồm cả phần ngày còn lại. Trước đó thì gắn huy hiệu tạm cho những hồ sơ được nâng cấp | Tính năng |
-| Gửi tài liệu theo phần | Cấp quyền Drive hiện cấp cả bộ (`copilot/apps-script/quyen-video`). Phải đổi thành: gói đồng hành cấp theo tiến độ; gói sửa bài, tự học cấp theo grade (Grade 1, hoặc Grade 2+3) | Tính năng |
+| Gửi video theo grade | Cấp quyền Drive hiện cấp cả bộ (`copilot/apps-script/quyen-video`). Phải đổi thành cấp theo grade cho cả 3 gói: G1, hoặc G2+3 | Tính năng |
 | Gói tự học hết hạn | Máy tự thu hồi quyền xem video khi hết hạn. Hiện chưa có việc này | Tính năng |
 | Học viên gói tự học trong danh sách CSKH | Gói tự học "ko ai động gì hết". Danh sách nhắc trả bài và Việc hôm nay của CSKH phải bỏ học viên gói này ra. **(Đề xuất, chưa chốt:** còn nhắc hết hạn không?) | Tính năng |
 | Chỉ Senior chăm học viên đồng hành | Trợ lý và Đăng ký ca phải biết học viên thuộc gói nào, GV cấp nào | Tính năng |
-| Giáo trình bản 8 | Thêm `copilot/data/giao-trinh/nlcb-8.json`, đổi `GIAO_TRINH_BAN`. Hai bản chạy song song nếu khách cũ còn học bản 7 | Tính năng (dữ liệu) |
-| Grade 3 | Sổ tay có sách "G2+3". `COURSES` hiện chỉ có Grade 1 và Grade 2. Nếu bản 8 có Grade 3 thì phải thêm (chờ mục 6, câu 2) | Tính năng |
+| Giáo trình bản 8 | File `copilot/data/giao-trinh/nlcb-8.json` đã có sẵn (xem 02/12), sách bản 8 có 2 cuốn: Grade 1 và Grade 2-3. Còn phải đổi `GIAO_TRINH_BAN` theo từng học viên. **Hai bản chạy song song:** khách 8W, 12W còn hạn vẫn học bản 7 (thầy, 02/12) | Tính năng (dữ liệu) |
+| Grade 3 | Bản 8 chia G1 và G2+3 (thầy, 02/12). `COURSES` hiện chỉ có Grade 1 và Grade 2, phải thêm Grade 3 theo sách bản 8. Chưa đối chiếu với file sách | Tính năng |
 | Sách theo gói | Sản phẩm cũ gửi 1 cuốn gồm Grade 1+2 (theo sổ tay). Chưa xem mã phần giao sách. Gói mới: tự học, sửa bài tự mua theo level (G1, hoặc G2+3); gói đồng hành được tặng | Tính năng |
 | Tag "đồng hành" | Máy quét và Trợ lý phải đọc được tag này. Mã tag đang viết cứng (bản đồ, mục 6, điểm 8) | Tính năng |
 | Hồ sơ bệnh án | Thêm các mục mới vào hồ sơ: năng lực, lộ trình, sở thích, đích đến, tính cách, hướng sửa bài. AI tóm hồ sơ là việc của Dũng | Tính năng + Khả năng |
