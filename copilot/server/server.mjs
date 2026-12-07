@@ -30,6 +30,7 @@ import { mucThan, chuanBiT, TEN_MUC, canCuChao } from "./sua-bai-t.mjs";
 import { batCauThat, vietCauThat } from "./cau-that.mjs";
 import { chenClip, galleryChoTienIch } from "./gallery.mjs"; // 03/12 (DL-049): gợi ý clip Gallery cho bản Sửa bài
 import { maHv, cauTrongNhap, ghiPhien } from "./nho-cau.mjs"; // DL-046: nghỉ 5 học viên
+import { xuLyVanHanh } from "./van-hanh.mjs"; // bot Zalo giao ca theo lượt (Quốc Dũng)
 import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, choNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
 // 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
@@ -426,6 +427,11 @@ const send = (res, code, obj) => { res.writeHead(code, { "content-type": "applic
 http.createServer(async (req, res) => {
   // Chỉ nhận lời gọi từ tiện ích (có header riêng). Trang web lạ không gửi được header này mà không qua preflight, và server không trả preflight.
   if (req.method === "OPTIONS") { res.writeHead(403); return res.end(); }
+  // 28/11: Cảnh báo vận hành / bot Zalo (trang /van-hanh + /api/van-hanh/*), xem server/van-hanh.mjs.
+  const url0 = new URL(req.url, "http://127.0.0.1");
+  if (url0.pathname === "/van-hanh" || url0.pathname.startsWith("/api/van-hanh/")) {
+    try { if (await xuLyVanHanh(req, res, url0, send)) return; } catch (e) { log(`vận hành lỗi: ${e.message}`); return send(res, 500, { loi: String(e.message || e).slice(0, 200) }); }
+  }
   if (req.headers["x-tro-ly"] !== "1") return send(res, 403, { loi: "Không phải tiện ích Trợ lý" });
   const url = new URL(req.url, "http://127.0.0.1");
   try {

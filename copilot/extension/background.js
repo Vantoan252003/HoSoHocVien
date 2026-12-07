@@ -1,3 +1,5 @@
+// 28/11: Cảnh báo vận hành / bot Zalo đọc Pancake ở phần nền (hẹn giờ mỗi phút).
+importScripts("van-hanh-nen.js");
 // Cầu nối giữa khung Trợ lý trên Pancake và máy chủ Trợ lý trên máy này (127.0.0.1). Không giữ token, không giữ key.
 const MAY_CHU = "http://127.0.0.1:8787";
 // 27/11: web Hồ sơ học viên (bản thử chạy trên máy, dữ liệu thật). Bản chính thức sẽ đổi sang đường web thật.
