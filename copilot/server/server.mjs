@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { goiAI, env, theoHoiThoai } from "../lib/ai.mjs";
 import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
 import { doiMaThe, dieuKienDan as dieuKienDanGoc } from "./the-cap-nhat-dan.mjs";
-import { promptThe, promptCapNhatThe, promptHoi, promptViet, kiemTra, docJSON, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet } from "./prompts.mjs";
+import { promptThe, promptCapNhatThe, promptHoi, promptViet, promptVietC, promptVietS, promptVietT, boiCanhVietC, kiemTra, docJSON, tachBuoc, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet, soClipLuot } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
 import { batChuanBiSan } from "./chuan-bi-san.mjs";
 import { batQuetDem } from "./quet-dem.mjs";
@@ -24,12 +24,18 @@ import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
 import { batThieuMa } from "./thieu-ma.mjs";
-import { SO_TAY, GIONG, chonCaMau, caMauText } from "./ref-sua-bai.mjs";
+import { SO_TAY, GIONG, GIONG_MOI, VIET_TAT_MOI, chonCaMau, caMauText, giongChoTacVu } from "./ref-sua-bai.mjs";
+import { noiDungS, noiDungT, chonTuMa, timLoi, soThuocChoTienIch } from "./so-thuoc.mjs";
+import { mucThan, chuanBiT, TEN_MUC, canCuChao } from "./sua-bai-t.mjs";
+import { batCauThat, vietCauThat } from "./cau-that.mjs";
+import { chenClip, galleryChoTienIch } from "./gallery.mjs"; // 03/12 (DL-049): gợi ý clip Gallery cho bản Sửa bài
+import { maHv, cauTrongNhap, ghiPhien } from "./nho-cau.mjs"; // DL-046: nghỉ 5 học viên
 import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, choNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
 // 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
 // 22/11 (founder "nối vào luôn"): thêm SỔ GIỌNG VĂN bản C (có luật từ nguồn ref 21–22/11 và lời chấm vòng 2); ca mẫu ghi rõ học gì.
-const refChoViet = (card, form) => ({ soTay: SO_TAY, giong: GIONG, caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap }), { banC: true }) });
+// 23/11 (anh Dũng): thêm sổ giọng các tác vụ ngoài Sửa bài (giongKhac) theo tác vụ GV chọn.
+const refChoViet = (card, form) => ({ soTay: SO_TAY, giong: GIONG, giongKhac: giongChoTacVu(form.tacVu), caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap }), { banC: true }) });
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -47,6 +53,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = join(ROOT, "data-private", "the-boi-canh"); mkdirSync(CACHE, { recursive: true });
 const maskId = (id) => String(id).replace(/\d(?=\d{4})/g, "•");
 const log = (s) => console.log(`[${new Date().toLocaleTimeString("vi-VN")}] ${s}`);
+// 02/12 (anh Dũng duyệt): thử bản C ngay trong khung Trợ lý, CHỈ trên máy có data-private/cau-hinh.json "vietBanC": true.
+// Không bật thì chỉ có bản A như cũ. Bản C: GV gõ Ghi chú GV (chẩn đoán + thuốc), AI lo phần khéo. "C+" = bản C với sổ giọng mới (30/11).
+const batBanC = () => { try { return JSON.parse(readFileSync(join(ROOT, "data-private", "cau-hinh.json"), "utf8")).vietBanC === true; } catch { return false; } };
+// 02/12 (lần 2): thêm "S" = phương án Sổ thuốc (tool gợi ý các dòng thầy kê, GV chọn, 3 khung Còn lỗi / Đạt lưu ý / Qua bài).
+const dsBanViet = () => (batBanC() ? ["A", "C", "C+", "S", "T"] : ["A"]); // T = bản 1 chạm (DL-041)
 
 const tinCache = new Map(); // convId -> { at, data }  (giữ 2 phút trong bộ nhớ, không ghi đĩa)
 async function tin(convId, force) {
@@ -89,8 +100,9 @@ function ganViTri(out, convId) {
   const chon = existsSync(fileChon(convId)) ? JSON.parse(readFileSync(fileChon(convId), "utf8")) : null;
   // 19/11: kèm thông tin hiệu chuẩn Chemistry (chỉ máy quản lý bật; máy khác nhận null).
   const hieuChuan = thongTinHieuChuan(convId);
-  try { return { ...out, hieuChuan, viTri: traViTri(BAN_GT, out.card?.dang_tap?.bai, out.card?.dang_tap?.trang, chon) }; }
-  catch (e) { log(`lỗi tra vị trí giáo trình: ${e.message}`); return { ...out, hieuChuan }; }
+  const banViet = dsBanViet(); // 02/12: các bản viết nháp máy này được dùng
+  try { return { ...out, hieuChuan, banViet, viTri: traViTri(BAN_GT, out.card?.dang_tap?.bai, out.card?.dang_tap?.trang, chon) }; }
+  catch (e) { log(`lỗi tra vị trí giáo trình: ${e.message}`); return { ...out, hieuChuan, banViet }; }
 }
 function chonViTri(convId, ma) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
@@ -147,10 +159,11 @@ async function theBoiCanh(convId, force) {
       try { return await theBoiCanhLamMoi(convId, { tuDau: true }); } catch (e) { log(`${maskId(convId)}: làm lại thẻ chưa được (${String(e.message || e).slice(0, 120)}), dùng thẻ đã lưu`); }
     }
     const liec = await liecTinMoi(convId);
-    if (liec.newestId && saved.latestId === liec.newestId) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString() }, convId);
+    const luotClip = soClipLuot([...(liec.tinMoi || [])].reverse()); // 03/12 (DL-049): số clip học viên gửi ở lượt đang chờ trả lời
+    if (liec.newestId && saved.latestId === liec.newestId) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, kiemLuc: new Date().toISOString(), luotClip }, convId);
     // 19/11 (giảm chi phí): có tin mới nhưng toàn tin vặt ("dạ", "ok", tin của thầy) ⇒ giữ thẻ, không gọi AI.
     const tm = tinMoiSau(saved.latestId, liec);
-    if (tm && !tm.dangKe) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, tinMoiNhe: tm.so, kiemLuc: new Date().toISOString() }, convId);
+    if (tm && !tm.dangKe) return ganViTri({ ...lamMoiLuuY(saved, convId), card: xuLyPhien(saved.card), tuBoNho: true, tinMoiNhe: tm.so, kiemLuc: new Date().toISOString(), luotClip }, convId);
   }
   // 23/11: bấm Đọc lại (force) ⇒ làm từ đầu; còn lại được cập nhật dần nếu đủ điều kiện.
   return theBoiCanhLamMoi(convId, { tuDau: !!force });
@@ -234,6 +247,7 @@ async function theBoiCanhLamMoi(convId, { tuDau = false } = {}) {
     phamVi: ls.phamVi, suCoCu, dauHieuChuaXep: dauHieuChuaXep(ls.kho, list, ls.toiDa, suCoCu),
     tinMoiNhat: [...list].reverse().find((m) => m.vai === "hv")?.text?.slice(0, 600) ?? "", luc: new Date().toISOString(),
     tinCuoi: cuoi ? { t: cuoi.t, vai: cuoi.vai } : null, tuNgay: list[0]?.t ?? null,
+    luotClip: soClipLuot(list), // 03/12 (DL-049): số clip học viên gửi ở lượt đang chờ trả lời
     ai: { model: r.model, modelThat: r.modelThat, usd: r.usd, giay: Math.round((Date.now() - t0) / 100) / 10, cach: dan ? "cập nhật dần" : "từ đầu" },
     // 23/11: mã tin theo thứ tự lượt đọc (để lần sau đổi mã nguồn khi cập nhật dần) + số lần đã cập nhật dần kể từ lần làm từ đầu.
     ids: list.map((m) => m.id), capNhatDan: dan ? { lan: dan.lan, tuLuc: dan.tuLuc } : null };
@@ -300,13 +314,110 @@ async function viet(convId, form) {
       if (!tm || tm.dangKe) return { canCapNhat: true, soTinMoi: tm ? tm.so : "nhiều" };
     }
   }
+  // 02/12: bản C / C+ (chỉ máy bật vietBanC). Bản lạ hoặc máy không bật ⇒ bản A như cũ.
+  const ban = form.ban && form.ban !== "A" && dsBanViet().includes(form.ban) ? form.ban : "A";
+  if (ban === "S") return vietS(convId, form, saved);
+  if (ban === "T") return vietT(convId, form, saved);
+  if (ban !== "A") return vietC(convId, form, saved, ban);
   // 20/11: sổ tay + ca mẫu REF SỬA BÀI, bật bằng REF_SUA_BAI=1. 22/11: founder cho bật luôn, kèm sổ giọng bản C.
   const ref = env.REF_SUA_BAI === "1" ? refChoViet(saved?.card, form) : null;
   const r = await goiAI("vietNhap", promptViet(saved?.card, form, saved?.tinMoiNhat, ref), { maxTokens: 2500 });
   const bubbles = (docJSON(r.text).bubbles || []).map(String).map((s) => s.trim()).filter(Boolean);
   if (!bubbles.length) throw new Error("AI chưa viết được, thử lại");
   log(`viết nháp ${maskId(convId)}: ${bubbles.length} bong bóng, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
-  return { bubbles, kiemTra: kiemTra(bubbles, saved?.card, form.hen) };
+  return { bubbles, ban: "A", kiemTra: kiemTra(bubbles, saved?.card, form.hen) };
+}
+
+/** 02/12 · bản C trong khung Trợ lý: giống chấm mù vòng 2 (promptVietC, 1 ca mẫu Thầy Minh + 1 ca thầy Dũng),
+ *  bối cảnh lấy từ chat thật đọc từ Pancake (chỉ đọc). "C+" dùng sổ giọng mới. */
+async function vietC(convId, form, saved, ban) {
+  const ghiChuGV = String(form.ghiChuGV || "").trim().slice(0, 2000);
+  if (!ghiChuGV) throw new Error("Gõ Ghi chú GV trước nhé: bản C chỉ lấy chẩn đoán và cách tập từ ô này");
+  if (!saved?.card) throw new Error("Chưa có thẻ bối cảnh của học viên này, mở lại học viên rồi viết");
+  const { list } = await tin(convId);
+  const card = saved.card;
+  const mau = chonCaMau({ flow: form.flow, loiText: ghiChuGV, cap: card?.xung_ho?.cap }, { soMinh: 1, soDung: 1 });
+  const ref = ban === "C+" ? { giong: GIONG_MOI, vietTat: VIET_TAT_MOI } : { giong: GIONG };
+  ref.caMau = caMauText(mau, { banC: true });
+  const formC = { flow: form.flow, hen: form.hen, ghiChuGV, khongDua: !!form.khongDua };
+  const r = await goiAI("vietNhap", promptVietC(card, formC, boiCanhVietC(list, saved), ref), { maxTokens: 3000 });
+  const bubbles = (docJSON(r.text).bubbles || []).map(String).map((s) => s.trim()).filter(Boolean);
+  if (!bubbles.length) throw new Error("AI chưa viết được, thử lại");
+  log(`viết nháp bản ${ban} ${maskId(convId)}: ${bubbles.length} bong bóng, mẫu ${mau.map((c) => c.id).join("+")}, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
+  return { bubbles, ban, caMau: mau.map((c) => c.id), kiemTra: kiemTra(bubbles, card, form.hen, { ban, ghiChuGV }) };
+}
+
+/** 02/12 · phương án Sổ thuốc: GV chọn dòng trong sổ; chữ cho câu lệnh do code soạn từ mã dòng (noiDungS), AI chỉ diễn đạt. */
+async function vietS(convId, form, saved) {
+  if (!saved?.card) throw new Error("Chưa có thẻ bối cảnh của học viên này, mở lại học viên rồi viết");
+  const nd = noiDungS(form);
+  if (nd.trong) throw new Error(nd.kq === "con_loi" ? "Chọn ít nhất một lỗi (hoặc gõ Ghi chú thêm) trước nhé" : "Chọn phần giao tiếp hoặc lưu ý trước nhé");
+  const { list } = await tin(convId);
+  const card = saved.card;
+  const mau = chonCaMau({ flow: nd.flow, loiText: nd.loiText, cap: card?.xung_ho?.cap }, { soMinh: 1, soDung: 1 });
+  // DL-040: có lời thầy đi kèm ý thì bật mục CÁCH NÓI trong câu lệnh.
+  const ref = { giong: GIONG_MOI, vietTat: VIET_TAT_MOI, caMau: caMauText(mau, { banC: true }), loiThay: nd.soLoiThay > 0 };
+  const r = await goiAI("vietNhap", promptVietS(card, { kq: nd.kq, hen: form.hen, khongDua: !!form.khongDua }, nd.text, boiCanhVietC(list, saved), ref), { maxTokens: 3000 });
+  // 02/12 (DL-039): AI ghi bước của từng bong bóng (chao/khen/che/ly_do/sua/hen) ⇒ tách chữ và nhãn, kiểm thứ tự bằng code.
+  const { bubbles, buoc } = tachBuoc(docJSON(r.text).bubbles);
+  if (!bubbles.length) throw new Error("AI chưa viết được, thử lại");
+  log(`viết nháp bản S (${nd.kq}) ${maskId(convId)}: ${bubbles.length} bong bóng, ${nd.soLoiThay} ý có lời thầy, mẫu ${mau.map((c) => c.id).join("+")}, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
+  return { bubbles, buoc, ban: "S", caMau: mau.map((c) => c.id), noiDung: nd.text, kiemTra: kiemTra(bubbles, card, form.hen, { ban: "S", ghiChuGV: nd.tatCa, buoc }) };
+}
+
+/** 02/12 · bản 1 chạm (DL-041): GV chỉ cho bệnh (lỗi + vị trí) và xác nhận lỗi cũ còn / hết; AI tự kê từ tủ thuốc của các lỗi đó và viết.
+ *  Trả thêm "ke" (đơn AI kê, để GV soát) và "chon" (các dòng AI đã chọn, theo dạng form Sổ thuốc, để mở sang Sổ thuốc chỉnh tay). */
+/** 04/12 (anh Dũng chốt, DL-054): nháp bản Sửa bài chỉ ghép CÂU THẬT của các thầy (server/cau-that.mjs). Không gọi AI. */
+function vietThat(convId, form, saved, card, list) {
+  const hc = thongTinHieuChuan(convId), giong = mucThan(form.giong, hc?.blind ? null : hc?.nhan?.mau ?? null, { khongTuXet: !!hc?.blind }), muc = giong.muc === "than" ? "than" : giong.muc === "cang" ? "cang" : "lich_su";
+  const r = vietCauThat(convId, form, { card, list, saved, than: muc === "than" }), { nd } = r;
+  const cc = chenClip(r.bubbles, r.buoc, r.clips), { bubbles, buoc } = cc, linkDuoc = r.clips.map((c) => c.link);
+  const coDap = nd.dapKhop.length > 0 && !r.thieu.some((t) => t.startsWith("câu đáp"));
+  const chao = { loai: coDap ? "tin_kem" : "binh_thuong", ten: coDap ? "tin nhắn học viên gửi kèm" : "chào bình thường", canCu: "", khop: true, kemKhac: !!r.kem.khac && !coDap, lyDo: r.kem.lyDo };
+  const giongRa = { muc, ten: TEN_MUC[muc], nguon: giong.muc === "tu_xet" ? "mặc định" : giong.nguon };
+  const noiDung = r.bubbles.map((b, i) => `${r.nguon[i]} · ${b}`).join("\n");
+  log(`ghép câu thật (${nd.kq}) ${maskId(convId)}: ${bubbles.length} bong bóng${r.thieu.length ? `, kho thiếu: ${r.thieu.join("; ")}` : ""}`);
+  return { bubbles, buoc, ban: "T", cauThat: true, thieu: r.thieu, caMau: [], noiDung, ke: [], chon: null, loiCu: nd.loiCu, coKhen: nd.coKhen, giong: giongRa, chao, loiChinh: nd.loiChinh, clipGhi: nd.clipGhi,
+    clipGallery: cc.chen.map(({ id, nhan, link, o, tuThem }) => ({ id, nhan, link, o, tuThem })), linkDuoc,
+    kiemTra: kiemTra(bubbles, card, form.hen, { ban: "T", ghiChuGV: noiDung, buoc, loiCu: nd.loiCu, coKhen: nd.coKhen, giong: muc, chao, clipGhi: nd.clipGhi, linkDuoc, cauThat: true }) };
+}
+async function vietT(convId, form, saved) {
+  if (!saved?.card) throw new Error("Chưa có thẻ bối cảnh của học viên này, mở lại học viên rồi viết");
+  if (noiDungT(form).trong) throw new Error((form.kq || "con_loi") === "con_loi" ? "Bấm ít nhất một lỗi (hoặc gõ Ghi thêm) trước nhé" : "Chọn phần giao tiếp hoặc bấm lưu ý trước nhé");
+  const { list, meta } = await tin(convId);
+  const card = saved.card;
+  if (batCauThat()) return vietThat(convId, form, saved, card, list); // DL-054: chỉ dùng câu thật, không gọi AI
+  // DL-045: nhãn Chemistry quản lý đã gán (CHỈ ĐỌC, không đổi, không hiện màu) → mức giọng. Máy không bật hiệu chuẩn thì không có nhãn: AI tự xét.
+  // Giữ sạch chấm mù: hội thoại đang nằm trong một đợt chấm mù thì KHÔNG dùng nhãn của đợt và KHÔNG cho AI tự xét mức thân
+  // (lý do AI đưa ra sẽ hiện trên khung, quản lý đọc được trước khi chấm) ⇒ giọng lịch sự mặc định, trừ khi thầy bấm chọn giọng.
+  const hc = thongTinHieuChuan(convId), chamMu = !!hc?.blind;
+  const nhanMau = chamMu ? null : hc?.nhan?.mau ?? null;
+  // chuanBiT: xoay tủ thuốc, bốc ca mẫu và "kiểu của lượt này" từ kho câu, đánh dấu câu đáp khớp lời học viên (DL-044).
+  const { prompt, nd, mau, giong, daDua, bc, clips } = chuanBiT(form, { card, list, saved, ghiChu: meta?.ghiChu, nhanMau, khongTuXet: chamMu, hv: maHv(convId) });
+  const r = await goiAI("vietNhap", prompt, { maxTokens: 3500 });
+  const j = docJSON(r.text);
+  const tho = tachBuoc(j.bubbles);
+  if (!tho.bubbles.length) throw new Error("AI chưa viết được, thử lại");
+  // DL-049, luật 10: link clip Gallery do CODE chèn vào chỗ dấu [[CLIP n]] (AI quên dấu thì code tự thêm sau bước Sửa). AI tự gõ link thì dòng kiểm báo.
+  const cc = chenClip(tho.bubbles, tho.buoc, clips), { bubbles, buoc } = cc;
+  const cat = (x, n = 300) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const ke = (Array.isArray(j.ke) ? j.ke : []).map((k) => ({ ma: cat(k?.ma, 40), ten: timLoi(cat(k?.ma, 40))?.ten || cat(k?.loi ?? k?.ma, 80), nguyen_nhan: cat(k?.nguyen_nhan), cach_tap: (Array.isArray(k?.cach_tap) ? k.cach_tap : [k?.cach_tap]).map((x) => cat(x)).filter(Boolean).slice(0, 4), lieu: cat(k?.lieu) })).filter((k) => k.ten).slice(0, 4);
+  const maBao = [...(Array.isArray(j.ke) ? j.ke : []).flatMap((k) => (Array.isArray(k?.dong) ? k.dong : [])), ...(Array.isArray(j.dong_khac) ? j.dong_khac : [])];
+  const chon = chonTuMa(maBao, form);
+  // DL-046: phiên đếm theo học viên; MỌI câu đã đưa cho AI ở lượt này nghỉ 5 học viên (đo đối chứng 02/12: nhớ hết thì mức lặp 18–23%,
+  // chỉ nhớ câu nằm trong nháp thì 20–30%). cauDung chỉ để ghi log: bao nhiêu câu của kho thật sự vào nháp.
+  const chao = canCuChao(j.chao_theo, bc); // DL-047: câu chào dựa trên điều gì, đoạn trích có thật trong bối cảnh không
+  const cauDung = cauTrongNhap(daDua, bubbles);
+  const phien = ghiPhien(convId, daDua);
+  const coKhen = nd.coKhen; // DL-048: GV có bấm điểm tốt hoặc gõ ô Khen
+  // Giọng của lượt này (không phải màu Chemistry): mức + nguồn; AI tự xét thì kèm lý do một câu, không lưu lại.
+  const aiChon = ["than", "lich_su", "cang"].includes(cat(j.muc_than, 20)) ? cat(j.muc_than, 20) : "lich_su";
+  const giongRa = giong.muc === "tu_xet" ? { muc: aiChon, ten: TEN_MUC[aiChon], nguon: giong.nguon, viSao: cat(j.vi_sao, 200) } : { muc: giong.muc, ten: TEN_MUC[giong.muc], nguon: giong.nguon };
+  log(`viết nháp bản Sửa bài (${nd.kq}) ${maskId(convId)}: ${bubbles.length} bong bóng, ${ke.length} lỗi AI kê, giọng ${giongRa.muc} (${giong.nguon}), chào theo ${chao.loai}${chao.khop ? "" : " (KHÔNG thấy căn cứ)"}, phiên ${phien}${nd.loiChinh?.tuDua ? `, lỗi về tay lên làm lỗi chính (${nd.loiChinh.ma})` : ""}${nd.soClip >= 2 ? `, ${nd.soClip} clip một lượt` : ""}${clips.length ? `, ${clips.length} clip Gallery${cc.chen.some((x) => x.tuThem) ? " (code tự thêm link)" : ""}` : ""} · ${cauDung.length} câu của kho vào nháp, ${daDua.length} câu nghỉ 5 học viên${nd.dapKhop.length ? `, câu đáp khớp: ${nd.dapKhop.join("+")}` : ""}, mẫu ${mau.map((c) => c.id).join("+")}, $${r.usd.toFixed(5)}, model chạy: ${r.modelThat ?? "?"}`);
+  const linkDuoc = clips.map((c) => c.link);
+  return { bubbles, buoc, ban: "T", caMau: mau.map((c) => c.id), noiDung: nd.text, ke, chon, loiCu: nd.loiCu, coKhen, giong: giongRa, chao,
+    loiChinh: nd.loiChinh, clipGhi: nd.clipGhi, clipGallery: cc.chen.map(({ id, nhan, link, o, tuThem }) => ({ id, nhan, link, o, tuThem })), linkDuoc, // DL-049
+    kiemTra: kiemTra(bubbles, card, form.hen, { ban: "T", ghiChuGV: nd.tatCa, buoc, loiCu: nd.loiCu, coKhen, giong: giongRa.muc, chao, clipGhi: nd.clipGhi, linkDuoc }) };
 }
 
 const readBody = (req) => new Promise((ok, bad) => { let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) req.destroy(); }); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { bad(e); } }); });
@@ -346,6 +457,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/sales/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileSales(buf); if (loi) return send(res, 400, { loi }); const r = await dongBoSales(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") return send(res, 200, trangThaiDongBo());
     if (url.pathname === "/api/ho-so/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFile(buf); if (loi) return send(res, 400, { loi }); dongBoHoSo(buf, ai, log); return send(res, 202, { ...trangThaiDongBo(), dang: true }); }
+    // 02/12: sổ thuốc cho phương án "S" (chỉ máy bật vietBanC).
+    if (url.pathname === "/api/so-thuoc") return dsBanViet().includes("S") ? send(res, 200, { ...soThuocChoTienIch(), gallery: galleryChoTienIch() }) : send(res, 403, { loi: "Máy này chưa bật phương án Sổ thuốc" });
     const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri|chemistry|ho-so|the-hv)$/);
     if (!m) return send(res, 404, { loi: "Không có đường này" });
     const convId = decodeURIComponent(m[1]);

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Thử khung Trợ lý (dữ liệu giả)</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#fff}
+.list{position:fixed;left:0;top:0;width:260px;padding:8px}
+.info-view__wrapper{position:fixed;right:0;top:0;width:430px;height:100vh;background:#f3f4f6}
+.order-list{position:absolute;top:120px;left:0;right:0;bottom:0}
+#replyBoxComposer{position:fixed;left:280px;bottom:10px;width:360px;height:90px}
+</style></head><body>
+<div class="list"><div id="111_222"><div class="conversation-list-item selected">Học viên GIẢ (thử giao diện)</div></div></div>
+<div class="info-view__wrapper"><div style="padding:8px">Ghi chú (giả)</div><div class="order-list">Đơn hàng</div></div>
+<textarea id="replyBoxComposer" placeholder="ô soạn tin giả"></textarea>
+<script src="so.js"></script>
+<script>
+window.__log = [];
+// 03/12 (DL-049): lượt giả có 3 clip, bài Passacaglia (thử clip Gallery theo bài); mở trang với ?chi=1 để thử học viên gọi là "chị" (dòng kiểm kéo dài chữ)
+const CHI = new URLSearchParams(location.search).get("chi") === "1";
+const CARD = { luotClip: 3, card: { xung_ho: CHI ? { cap: "chị – thầy", tep: "Nữ già" } : { cap: "em – thầy", tep: "Nữ trẻ" }, dang_tap: { bai: "PASSACAGLIA - HANDEL: 4 ô đầu" }, phien_moi: { tac_vu: "Sửa bài", viec: [{ nhom: "SUA_BAI", tom_tat: "gửi clip" }] }, loi_cu: [{ ten: "Fa# ở ô 3", trang_thai: "đang theo dõi" }, { ten: "khựng ô 5–6", trang_thai: "đang theo dõi" }], lan_truoc: { ngay: "25/11", giao: "sửa Fa# rồi tập tới ô 12", khen: null } },
+  latestId: "x1", soTin: 12, phamVi: { daXemHet: true, tongTin: 12, tuNgay: "20/11/2026", soChiTiet: 12, chiTietTu: "20/11/2026" }, luc: new Date().toISOString(),
+  banViet: ["A", "C", "C+", "S", "T"], suCoCu: [], nguon: {}, hieuChuan: null, viTri: null, tinCuoi: { t: "01/12/2026 20:00", vai: "hv" }, tuNgay: "20/11/2026 08:00" };
+function route(m) {
+  if (m.path.includes("/chemistry")) return { hieuChuan: null };
+  if (m.path === "/api/so-thuoc") return SO;
+  if (m.path.includes("/the")) return CARD;
+  // Bản 1 chạm (giả): có đơn AI kê, dòng AI chọn, và một bong bóng tự khen lỗi cũ để thử phần kiểm.
+  if (m.path.includes("/viet") && m.body.form.ban === "T") { const f = m.body.form;
+    const TEN_MUC = { than: "Thân", lich_su: "Lịch sự", cang: "Nghiêm" }; // giọng (giả): thầy chọn thì theo thầy, không thì "AI tự xét" ra Lịch sự; bong bóng đầu có "kkk" để thử luật kiểm giọng
+    // 03/12 (DL-049, giả): clip Gallery thầy tick thành bong bóng link sau bước Sửa (clip thứ hai coi như AI quên đặt chỗ); có câu ghi nhận clip 1, thiếu clip 3; "nhaaa" để thử luật kéo dài chữ
+    const clips = (f.clipGallery || []).map((id) => (SO.gallery || []).find((g) => g.id === id)).filter(Boolean), LT = ["gay_ngon", "co_tay", "chia_ngon", "gong_tay"], dsL = f.kq === "con_loi" ? f.sLoi || [] : [];
+    const gvDat = dsL.find((x) => x.ma === f.loiChinh), tay = dsL.find((x) => LT.includes(x.ma)), tuDua = !gvDat && dsL.length >= 2 && tay && !LT.includes(dsL[0].ma), chinh = gvDat || (tuDua ? tay : dsL[0]);
+    return { bubbles: ["ko sao đâu em nè kkk (giả)", "mình đã sửa Fa# ở ô 3 rồi (giả)", "clip 1 mình đàn ổn nhaaa (giả)", "chê (giả)", "lý do (giả)", "sửa (giả)", ...clips.map((g) => g.link), "T5 gửi thầy nha (giả)"], buoc: ["chao", "khen", "khen", "che", "ly_do", "sua", ...clips.map(() => "sua"), "hen"], ban: "T", caMau: ["M0xx", "M0yy"],
+      loiChinh: dsL.length >= 2 ? { ma: chinh.ma, ten: "Lỗi " + chinh.ma, tuDua: !!tuDua } : null, clipGhi: CARD.luotClip >= 2 ? Array.from({ length: CARD.luotClip }, (_, i) => (f.clipGhi || [])[i] || "") : null,
+      clipGallery: clips.map((g, i) => ({ id: g.id, nhan: g.nhan, link: g.link, o: 6 + i, tuThem: i === 1 })), linkDuoc: clips.map((g) => g.link),
+      giong: f.giong ? { muc: f.giong, ten: TEN_MUC[f.giong], nguon: "thầy chọn" } : { muc: "lich_su", ten: "Lịch sự", nguon: "AI tự xét qua tin nhắn", viSao: "học viên chỉ cảm ơn theo công thức (giả)" },
+      // câu chào bám tin nhắn gửi kèm (giả, DL-047): khen để trống → đoạn trích có thật; gõ gì vào ô Khen → đoạn trích không tìm thấy, để thử dòng kiểm
+      chao: { loai: "tin_kem", ten: "tin nhắn học viên gửi kèm", canCu: "dạo này em hơi nản (giả)", khop: !String(f.khen || "").trim(), kemKhac: true, lyDo: "học viên có nhắc chuyện tâm trạng" },
+      noiDung: "TỦ THUỐC (giả) · FORM: " + JSON.stringify({ kq: f.kq, sLoi: f.sLoi, tLoiCu: f.tLoiCu, khen: f.khen, giao: f.giao, baiMoi: f.baiMoi, hen: f.hen }),
+      ke: (f.sLoi || []).map((x) => ({ ma: x.ma, ten: "Lỗi " + x.ma, nguyen_nhan: "nguyên nhân (giả)", cach_tap: ["cách 1 (giả)", "cách 2 (giả)"], lieu: "liều (giả)" })),
+      chon: { sLoi: Object.fromEntries((f.sLoi || []).map((x) => [x.ma, ["cach_tap.0", "lieu.0"]])), dapHv: ["tre_ban"], guiLai: "doan_loi", quyTac: [], datLuuY: [], khoChon: [] },
+      loiCu: (f.loiCu || []).map((e, i) => ({ ten: e.ten, tt: (f.tLoiCu || {})[i] || null })), coKhen: !!String(f.khen || "").trim(), kiemTra: [] }; }
+  if (m.path.includes("/viet")) return { bubbles: ["ko sao đâu em nè (giả)", "khen (giả)", "chê lỗi 1 (giả)", "chê lỗi 2 (giả)", "lý do (giả)", "sửa lỗi 1 (giả)", "sửa lỗi 2 (giả)", "T5 gửi thầy nha (giả)"],
+    buoc: m.body.form.ban === "S" ? ["chao", "khen", "che", "che", "ly_do", "sua", "sua", "hen"] : undefined, ban: m.body.form.ban, caMau: ["M0xx", "D0xx"], noiDung: "FORM GỬI ĐI: " + JSON.stringify({ kq: m.body.form.kq, sLoi: m.body.form.sLoi, guiLai: m.body.form.guiLai, guiLaiO: m.body.form.guiLaiO, giao: m.body.form.giao, baiMoi: m.body.form.baiMoi, khoChon: m.body.form.khoChon, quyTac: m.body.form.quyTac, datLuuY: m.body.form.datLuuY, khenChon: m.body.form.khenChon, dapHv: m.body.form.dapHv, khen: m.body.form.khen, ghiChu: m.body.form.ghiChu, hen: m.body.form.hen, flow: m.body.form.flow }), kiemTra: [] };
+  return { loi: "đường lạ" };
+}
+window.chrome = { runtime: { sendMessage(msg, cb) { window.__log.push(msg); setTimeout(() => cb(route(msg)), 30); } } };
+</script>
+<script src="content.js"></script>
+</body></html>

@@ -45,7 +45,8 @@ export async function liecTinMoi(convId) {
     const f = m.from ?? {}; const isGV = !!f.uid || f.id === PAGE_ID;
     const att = (m.attachments ?? []).map((a) => a?.type).filter(Boolean);
     const text = stripHtml(m.original_message ?? m.message).slice(0, 600);
-    return { id: m.id, t: vnTime(m.inserted_at), vai: isGV ? "gv" : "hv", text, clip: att.includes("video") || (!isGV && LINK_CLIP.test(text)), anh: att.includes("photo") };
+    const clip = att.includes("video") || (!isGV && LINK_CLIP.test(text));
+    return { id: m.id, t: vnTime(m.inserted_at), vai: isGV ? "gv" : "hv", text, clip, soClip: att.filter((x) => x === "video").length || (clip ? 1 : 0), anh: att.includes("photo") }; // 03/12 (DL-049): soClip = số video trong tin
   });
   return { newestId: arr[0]?.id ?? null, idsMoiTruoc: arr.map((m) => m.id), tinMoi };
 }
@@ -114,6 +115,7 @@ export async function layTinNhan(convId, max = 240) {
         vai: isGV ? "gv" : "hv", nguoi: isGV ? (f.admin_name || "Trang") : "HV",
         // v0.2: học viên gửi link Drive/YouTube/TikTok… cũng tính là gửi clip
         clip: att.includes("video") || (!isGV && LINK_CLIP.test(text)), anh: att.includes("photo"), sticker: att.includes("sticker"),
+        soClip: att.filter((x) => x === "video").length || (!isGV && LINK_CLIP.test(text) ? 1 : 0), // 03/12 (DL-049): số video trong tin (link clip tính 1)
         // 19/11: sticker LIKE (ngón cái Messenger) nghiêng về lạnh, khác sticker vui ⇒ tách riêng (Framework Chemistry).
         like: (m.attachments ?? []).some((a) => a?.type === "sticker" && String(a.url || "").includes("369239263222822")),
         text,
@@ -124,4 +126,20 @@ export async function layTinNhan(convId, max = 240) {
   }
   const list = [...seen.values()].sort((a, b) => String(a.utc).localeCompare(String(b.utc)));
   return { list, meta, latestId: list.at(-1)?.id ?? null };
+}
+
+/**
+ * 03/12 (anh Dũng): tag Pancake của các hội thoại page lớn cần xem. CHỈ ĐỌC (GET danh sách hội thoại, không mở hội thoại).
+ * Lật danh sách từ mới tới cũ, dừng khi đủ. Trả Map(mã hội thoại → [tên tag]); hội thoại không tìm thấy thì không có trong Map.
+ */
+export async function docTag(cids, toiDaTrang = 60) {
+  if (!PAGE_ID || !TOKEN) throw new Error("thiếu khoá đọc page lớn");
+  const con = new Set(cids), out = new Map(); let cuoi = "";
+  for (let p = 0; con.size && p < toiDaTrang; p++) {
+    const body = await get(`https://pages.fm/api/public_api/v2/pages/${encodeURIComponent(PAGE_ID)}/conversations?page_access_token=${encodeURIComponent(TOKEN)}` + (cuoi ? `&last_conversation_id=${encodeURIComponent(cuoi)}` : ""));
+    const ds = Array.isArray(body?.conversations) ? body.conversations : []; if (!ds.length) break;
+    for (const c of ds) if (con.delete(c.id)) out.set(c.id, (c.tags ?? []).filter(Boolean).map((t) => String(t.text ?? "").trim()));
+    cuoi = ds[ds.length - 1].id;
+  }
+  return out;
 }

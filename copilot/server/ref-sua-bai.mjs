@@ -28,12 +28,25 @@ export const LOAI_LOI = {
 };
 export const loaiLoiCua = (text) => Object.entries(LOAI_LOI).filter(([, re]) => re.test(text || "")).map(([k]) => k);
 
+// 02/12: ca đã trích câu trong sổ giọng (để AI không thấy cùng một câu hai lần rồi chép) + 2 ca không hợp làm mẫu
+// (M013 là ca tâm sự, D026 lượt học viên chỉ còn tên đã xoá). Danh sách lấy từ scripts/ref-sua-bai/vong-2.mjs.
+export const DA_TRICH_SO_GIONG = ["M013", "D026", "M001", "M003", "M004", "M005", "M007", "M010", "M011", "M015", "M017", "M019", "M024", "M028", "M033", "M037", "D012"];
+
+/** 02/12: mã ca KHÔNG được làm ca mẫu: 12 ca giữ kín vòng 1 (GIU_KIN.json), 12 ca chấm mù vòng 2 (chỉ đọc mã refId
+ *  trong vong-2/ca.json, không mở đáp án), và các ca đã trích trong sổ giọng. */
+export function maKhongLamMau() {
+  const doc = (f) => { try { return JSON.parse(readFileSync(join(DIR, ...f), "utf8")); } catch { return null; } };
+  const giuKin = doc(["thu-nghiem-ab", "GIU_KIN.json"])?.ca ?? [];
+  const vong2 = (doc(["vong-2", "ca.json"]) ?? []).map((c) => c.refId).filter(Boolean);
+  return new Set([...giuKin, ...vong2, ...DA_TRICH_SO_GIONG]);
+}
+
 let kho = null;
-/** Ca mẫu đủ sạch để dùng. `boQua` = mã ca không được dùng (ca giữ kín khi chấm mù). */
+/** Ca mẫu đủ sạch để dùng. Ca trong maKhongLamMau() mang cờ giuKin và không bao giờ được chọn. */
 function napKho() {
   if (kho) return kho;
   kho = [];
-  const giuKin = existsSync(join(DIR, "thu-nghiem-ab", "GIU_KIN.json")) ? new Set(JSON.parse(readFileSync(join(DIR, "thu-nghiem-ab", "GIU_KIN.json"), "utf8")).ca) : new Set();
+  const giuKin = maKhongLamMau();
   if (!existsSync(join(DIR, "ca"))) return kho;
   for (const f of readdirSync(join(DIR, "ca")).sort()) {
     const j = JSON.parse(readFileSync(join(DIR, "ca", f), "utf8"));
@@ -66,8 +79,22 @@ export function chonCaMau({ flow, loiText, cap }, { soMinh = 2, soDung = 1, boQu
   return [...ds.filter((x) => x.c.minh).slice(0, soMinh), ...ds.filter((x) => !x.c.minh).slice(0, soDung)].map((x) => x.c);
 }
 
+/** 23/11: sổ giọng các tác vụ ngoài Sửa bài (nguồn ref 22/11). Chỉ lấy phần CHUNG + các mục khớp tác vụ của phiên. */
+const GIONG_KHAC = readFileSync(join(ROOT, "server", "giong-tac-vu-khac.txt"), "utf8").trim();
+const MUC_KHAC = Object.fromEntries(GIONG_KHAC.split(/\n(?=## )/).slice(1).map((s) => [s.slice(3, s.indexOf("\n")).trim(), s.trim()]));
+export function giongChoTacVu(tacVu) {
+  const t = String(tacVu || "");
+  const muc = [["TÂM SỰ", /Tâm sự/], ["BẢO LƯU", /Bảo lưu/], ["GIẢI ĐÁP / XỬ LÝ VẤN ĐỀ", /Giải đáp|Xử lý/], ["RÂU RIA (nhắc bài, đáp lời chúc, chuyện phiếm)", /Râu ria/]]
+    .filter(([, re]) => re.test(t)).map(([k]) => MUC_KHAC[k]).filter(Boolean);
+  if (!muc.length) return "";
+  return ["SỔ GIỌNG CÁC TÁC VỤ NGOÀI SỬA BÀI (chỉ giọng văn; nội dung xử lý chỉ lấy từ ý GV):", MUC_KHAC["CHUNG"], ...muc, MUC_KHAC["KHÔNG ĐƯỢC VIẾT (chỉ founder được nói)"]].filter(Boolean).join("\n\n");
+}
+
 /** Bản C (20/11): founder chốt ca của thầy Dũng VẪN là ref giọng văn ⇒ mỗi ca ghi rõ học gì từ ca đó. */
 export const GIONG = readFileSync(join(ROOT, "server", "giong-sua-bai.txt"), "utf8").trim();
+/** 02/12 (anh Dũng duyệt): sổ giọng 20/11 + đề xuất giọng Founder 30/11. Sổ cũ giữ nguyên để so. */
+export const GIONG_MOI = readFileSync(join(ROOT, "server", "giong-sua-bai-v2.txt"), "utf8").trim();
+export const VIET_TAT_MOI = 'Viết tắt vừa đủ, chỉ "ko", "đc", và chỉ khi học viên xưng em; viết "em" đầy đủ, không viết "e".';
 const HOC_GI = (c) => (c.minh ? "Thầy Minh · học: câu mở bám học viên, đùa về bài, vì sao, ưu tiên" : "thầy Dũng · học: nền ấm, cảm thông, giải thích kỹ thuật, giao bài mới");
 
 /** Ca mẫu thành chữ cho câu lệnh, tối đa ~1.300 ký tự mỗi ca. `banC` ⇒ nhãn "học gì". */

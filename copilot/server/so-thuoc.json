@@ -1,0 +1,2897 @@
+{
+  "phien_ban": "nháp 02/12/2026 · chờ anh Dũng duyệt nội dung",
+  "nguon": "163 ca REF (M = Thầy Minh, D = thầy Dũng; không dùng 24 ca chấm mù và 17 ca còn tên) + 241 phiên sửa bài của Tuấn Vinh trên Pancake 16–30/11 (mã TV-mm-dd-nn). Bỏ mọi câu chỉ founder được nói.",
+  "loi": [
+    {
+      "ma": "chay_nhip",
+      "ten": "Chạy nhịp, đi nhanh dần",
+      "nguyen_nhan": [
+        {
+          "t": "chơi theo quán tính, ngón tay chưa thật sự được kiểm soát",
+          "n": [
+            "M012",
+            "M015",
+            "M004"
+          ]
+        },
+        {
+          "t": "đoạn đã quen tay nên vô thức đẩy tốc độ lên",
+          "n": [
+            "TV-11-18-08",
+            "TV-11-21-03"
+          ]
+        },
+        {
+          "t": "bị cuốn theo tay trái đệm liên tục",
+          "n": [
+            "D082"
+          ]
+        },
+        {
+          "t": "khi ghép 2 tay đang dồn chú ý vào đúng nốt nên không theo sát nhịp",
+          "n": [
+            "TV-11-18-14"
+          ]
+        },
+        {
+          "t": "chùm nốt liên tiếp: ngón muốn đánh cho xong nhanh nên khoảng cách giữa các nốt bị rút ngắn",
+          "n": [
+            "TV-11-20-13",
+            "TV-11-17-04"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "đi nhanh theo quán tính thì gặp bài khó hơn một chút là kẹt ngay",
+          "n": [
+            "M012"
+          ]
+        },
+        {
+          "t": "với tốc độ chưa kiểm soát, qua phần móc đơn sẽ không đánh nổi",
+          "n": [
+            "M004"
+          ]
+        },
+        {
+          "t": "chậm lại mà không đánh được tức là chưa kiểm soát thật, chỉ quen tay",
+          "n": [
+            "M004"
+          ]
+        },
+        {
+          "t": "mục tiêu là đàn đều và chắc ở tốc độ mình kiểm soát được, không phải đàn nhanh",
+          "n": [
+            "TV-11-18-09",
+            "TV-11-27-11",
+            "D017"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "chậm lại tới mức tay vẫn đúng và thoải mái",
+          "n": [
+            "M012",
+            "TV-11-18-09"
+          ]
+        },
+        {
+          "t": "tập với metronome ở tốc độ chậm, nghe tiếng gõ và giữ các phách khớp đều",
+          "n": [
+            "M032",
+            "TV-11-18-14",
+            "TV-11-21-02"
+          ]
+        },
+        {
+          "t": "trước khi đàn, nghe metronome và đếm thành tiếng 1-2-3-4 vài ô để lấy tốc độ",
+          "n": [
+            "TV-11-27-08",
+            "TV-11-24-03"
+          ]
+        },
+        {
+          "t": "tập riêng đoạn hay bị nhanh (thêm 1 ô trước, 1 ô sau), giữ nguyên tốc độ khi chuyển ô",
+          "n": [
+            "TV-11-21-03",
+            "TV-11-18-08"
+          ]
+        },
+        {
+          "t": "chùm nốt: lắng nghe khoảng cách giữa từng nốt, không chỉ lo bấm đúng phím",
+          "n": [
+            "TV-11-20-13"
+          ]
+        },
+        {
+          "t": "trong buổi tập ưu tiên tập thật chậm, cuối buổi mới chơi nhanh lại",
+          "n": [
+            "D036"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "đàn khớp metronome 5 lần liên tiếp mới tăng tốc, mỗi lần tăng 2–3 BPM",
+          "n": [
+            "TV-11-28-01",
+            "TV-11-19-02"
+          ]
+        },
+        {
+          "t": "đang đàn nhanh mà chưa đều thì quay lại tốc độ cũ (vd 90 → 80), đều rồi mới lên lại",
+          "n": [
+            "TV-11-19-02",
+            "TV-11-28-01"
+          ]
+        },
+        {
+          "t": "chỉ chơi nhanh khi đã chơi nhanh được cả bài",
+          "n": [
+            "D017"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "lỗi nhỏ, chú ý chậm hơn một chút ở đoạn sau là được",
+          "n": [
+            "D044",
+            "TV-11-18-14"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "đa số học viên giai đoạn đầu đều đàn nhanh hơn mức kiểm soát",
+          "n": [
+            "D036"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "toc_do_lech",
+      "ten": "Tốc độ không đều giữa các đoạn",
+      "nguyen_nhan": [
+        {
+          "t": "đoạn đầu tập nhiều nên quen tay, đoạn sau mới tập nên chưa theo kịp",
+          "n": [
+            "TV-11-22-03",
+            "TV-11-25-14",
+            "TV-11-17-10"
+          ]
+        },
+        {
+          "t": "đoạn khó (móc đơn, Variant) tự chậm lại so với đoạn dễ",
+          "n": [
+            "TV-11-27-02",
+            "D134"
+          ]
+        },
+        {
+          "t": "đoạn mới hoàn thiện muộn hơn nên độ thuần thục chưa đồng đều",
+          "n": [
+            "TV-11-18-07"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "nghe cả bài thì nhịp không đồng đều, câu nhạc bị ngắt",
+          "n": [
+            "TV-11-16-12",
+            "TV-11-18-15"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "lấy tốc độ mình đàn thoải mái ở đoạn khó nhất làm tốc độ chung cho cả bài",
+          "n": [
+            "TV-11-27-02",
+            "TV-11-25-13",
+            "TV-11-25-14"
+          ]
+        },
+        {
+          "t": "đàn đoạn đầu chậm lại bằng đoạn sau, dùng metronome giữ đều",
+          "n": [
+            "TV-11-25-14",
+            "D134"
+          ]
+        },
+        {
+          "t": "tập riêng chỗ chuyển: 2 ô cuối đoạn trước nối 2 ô đầu đoạn sau, giữ cùng một tốc độ",
+          "n": [
+            "TV-11-27-02",
+            "TV-11-17-02"
+          ]
+        },
+        {
+          "t": "tập riêng đoạn sau cho trôi chảy, khi tốc độ 2 đoạn đã đều mới ghép",
+          "n": [
+            "TV-11-17-10",
+            "TV-11-22-03"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "nối 5 lần liên tiếp không bị chậm (nhanh) đi ở chỗ chuyển mới tăng tốc",
+          "n": [
+            "TV-11-25-14",
+            "TV-11-18-08"
+          ]
+        },
+        {
+          "t": "cả bài chậm cũng được, miễn đoạn sau không chậm lại so với đoạn trước là qua bài",
+          "n": [
+            "TV-11-25-14"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "bài tiếp theo chú ý giữ tốc độ ổn định từ đầu đến cuối, gặp đoạn khó thì tách riêng tập trước",
+          "n": [
+            "TV-11-18-15"
+          ]
+        }
+      ],
+      "tran_an": []
+    },
+    {
+      "ma": "khung",
+      "ten": "Khựng, vấp, chưa trôi chảy",
+      "nguyen_nhan": [
+        {
+          "t": "não chưa quen đoạn đó nên phải dừng lại để nghĩ, bấm cho chính xác",
+          "n": [
+            "D071",
+            "M035",
+            "M039"
+          ]
+        },
+        {
+          "t": "đoạn đó quá nhiều việc cùng lúc, não không tải kịp",
+          "n": [
+            "M037",
+            "D013"
+          ]
+        },
+        {
+          "t": "chưa chuẩn bị trước cho nốt hoặc ô tiếp theo (đàn xong nốt này mới tìm nốt kế)",
+          "n": [
+            "D086",
+            "M004",
+            "TV-11-25-06",
+            "TV-11-21-02"
+          ]
+        },
+        {
+          "t": "đàn nhanh hơn mức đã thuộc",
+          "n": [
+            "D010",
+            "D069",
+            "TV-11-18-09"
+          ]
+        },
+        {
+          "t": "đàn lại cả bài nhiều lần nên sợ sai đúng chỗ cũ, tới đó là dè chừng",
+          "n": [
+            "TV-11-18-02",
+            "TV-11-21-23"
+          ]
+        },
+        {
+          "t": "coi vạch nhịp như chỗ phải dừng",
+          "n": [
+            "D114",
+            "D004"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "khựng thì bài không liền mạch, câu nhạc nghe đứt",
+          "n": [
+            "D114",
+            "TV-11-19-13"
+          ]
+        },
+        {
+          "t": "để lâu thì chỗ khựng thành thói quen, càng đàn lại cả bài càng lặp lỗi cũ",
+          "n": [
+            "TV-11-21-06",
+            "TV-11-18-02"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "đừng đàn lại cả bài; khoanh riêng chỗ vấp, lấy thêm 1–2 nốt trước và sau để tập",
+          "n": [
+            "TV-11-18-02",
+            "TV-11-25-28",
+            "M029"
+          ]
+        },
+        {
+          "t": "chia nhỏ 2–4 ô, lặp ở tốc độ chậm, rồi ghép A, B, A+B",
+          "n": [
+            "M011",
+            "M035",
+            "M037",
+            "TV-11-19-13"
+          ]
+        },
+        {
+          "t": "tập chồng: ô 1–4, rồi 4–7, rồi 7–10 (ô cuối cụm trước là ô đầu cụm sau)",
+          "n": [
+            "TV-11-20-12",
+            "TV-11-27-17"
+          ]
+        },
+        {
+          "t": "bắt đầu ngay từ ô trước chỗ hay khựng (vd khựng ô 3 thì đàn ô 2-3-4), lặp tới khi hết khựng",
+          "n": [
+            "TV-11-22-04",
+            "TV-11-26-07",
+            "TV-11-29-11"
+          ]
+        },
+        {
+          "t": "tập ngược từ cuối: ô 9, rồi 8-9, rồi 7-8-9, rồi nối vào đoạn trước",
+          "n": [
+            "TV-11-29-12",
+            "TV-11-27-11"
+          ]
+        },
+        {
+          "t": "khi đang đàn một nốt, mắt đã nhìn trước nốt tiếp theo",
+          "n": [
+            "TV-11-25-06",
+            "TV-11-21-02",
+            "TV-11-30-04"
+          ]
+        },
+        {
+          "t": "mỗi ngày 5 phút đàn liên tục, sai nốt vẫn giữ nhịp đi tiếp, đàn xong mới quay lại sửa",
+          "n": [
+            "TV-11-25-06",
+            "TV-11-27-11"
+          ]
+        },
+        {
+          "t": "nhóm 3 nốt chồng nhau (Đô-Rê-Mi, Mi-Fa-Sol, Sol-La-Si) để nối các nốt không bị ngừng",
+          "n": [
+            "TV-11-25-13"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi cụm 10 lần đúng liên tục ở tốc độ chậm (vấp không tính) rồi mới tăng tốc",
+          "n": [
+            "M037",
+            "M039",
+            "TV-11-25-29"
+          ]
+        },
+        {
+          "t": "mỗi lần tập đúng 3–5 lượt rồi nghỉ, ưu tiên đúng chứ không lặp nhiều mà vẫn sai",
+          "n": [
+            "TV-11-25-28"
+          ]
+        },
+        {
+          "t": "trôi chảy hẳn cụm này mới tập tiếp cụm sau",
+          "n": [
+            "M015"
+          ]
+        },
+        {
+          "t": "tập thật chậm tới khi đoạn 4 ô trơn tru, đều nhịp thì quay gửi luôn, không cần đợi đủ cả bài",
+          "n": [
+            "THV-11-26-2115"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "khựng nhẹ không đáng kể, tay quen phản xạ rồi sẽ hết; bài sau tập kỹ từng đoạn trước khi ghép",
+          "n": [
+            "M035",
+            "TV-11-25-07",
+            "TV-11-18-07"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "chỗ này khá nhiều học viên cũng khựng",
+          "n": [
+            "TV-11-21-23",
+            "TV-11-27-12"
+          ]
+        },
+        {
+          "t": "mới tập đoạn này thì vấp là bình thường",
+          "n": [
+            "D049",
+            "TV-11-29-09"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "truong_do",
+      "ten": "Sai trường độ, dấu lặng, dấu nối",
+      "nguyen_nhan": [
+        {
+          "t": "lúc tập riêng từng tay chưa giữ đúng trường độ nên ghép lại vẫn sai",
+          "n": [
+            "TV-11-21-24"
+          ]
+        },
+        {
+          "t": "bài giai điệu quen nên đàn theo trí nhớ, không theo trường độ trên bản nhạc",
+          "n": [
+            "TV-11-18-04"
+          ]
+        },
+        {
+          "t": "nhầm hình nốt (nốt đen với móc đơn)",
+          "n": [
+            "D049",
+            "D033",
+            "TV-11-16-13"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "đúng trường độ thì các ô nhịp mới nối liền với nhau",
+          "n": [
+            "D033"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "nói rõ nốt ở ô đó ngân mấy phách (nốt tròn 4 phách, nốt trắng 2 phách...)",
+          "n": [
+            "D006",
+            "TV-11-22-06",
+            "TV-11-18-03"
+          ]
+        },
+        {
+          "t": "đếm thành tiếng trong lúc đàn, vd \"SOL-2-3 rồi mới LA\"",
+          "n": [
+            "TV-11-24-03"
+          ]
+        },
+        {
+          "t": "gõ tiết tấu lên mặt bàn và đếm thành tiếng cho đúng rồi mới đàn trên phím",
+          "n": [
+            "TV-11-29-16",
+            "TV-11-27-11"
+          ]
+        },
+        {
+          "t": "dấu lặng: thả phím, nhấc nhẹ ngón đặt hờ trên phím, không vào nốt sớm",
+          "n": [
+            "TV-11-25-21",
+            "TV-11-21-21",
+            "TV-11-21-17"
+          ]
+        },
+        {
+          "t": "tập lại riêng từng tay, vừa đàn vừa đếm phách với metronome chậm",
+          "n": [
+            "TV-11-21-24"
+          ]
+        },
+        {
+          "t": "xem lại bài học về hình nốt đó",
+          "n": [
+            "D061"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "tách riêng ô đó, 10 lần đúng liên tục rồi mới ghép lại",
+          "n": [
+            "TV-11-24-03"
+          ]
+        },
+        {
+          "t": "gửi 2 video riêng tay phải, tay trái để kiểm nhịp từng tay trước khi ghép",
+          "n": [
+            "TV-11-21-24"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "lỗi nhỏ, chỉ cần để ý ở các ô đó khi tập bài sau",
+          "n": [
+            "TV-11-22-06",
+            "D025"
+          ]
+        }
+      ],
+      "tran_an": []
+    },
+    {
+      "ma": "sai_not",
+      "ten": "Sai nốt, dấu hoá, sai quãng, thiếu ô",
+      "nguyen_nhan": [
+        {
+          "t": "đọc nốt như học ngôn ngữ mới, não cần thời gian quen",
+          "n": [
+            "D008"
+          ]
+        },
+        {
+          "t": "quên lý thuyết khi ghép cả bài (dấu hoá bất thường chỉ có hiệu lực trong 1 ô)",
+          "n": [
+            "M039"
+          ]
+        },
+        {
+          "t": "đặt tay sai vùng quãng (vd Đô 4 thay vì Đô 5): nốt đúng nhưng sai cao độ",
+          "n": [
+            "D108",
+            "M010",
+            "TV-11-16-11"
+          ]
+        },
+        {
+          "t": "hai ô giống nhau nên dễ bỏ sót hoặc lẫn ô",
+          "n": [
+            "TV-11-19-19",
+            "TV-11-29-18"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "sai nốt nhỏ phải sửa ngay, để tay quen nốt sai rồi sẽ mất thời gian sửa lại",
+          "n": [
+            "TV-11-18-05",
+            "TV-11-25-23"
+          ]
+        },
+        {
+          "t": "sai quãng là dấu hiệu cách đọc quãng nốt đang có vấn đề",
+          "n": [
+            "M010"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "chỉ đúng ô, tay, nốt đúng và nốt đang đàn nhầm",
+          "n": [
+            "D003",
+            "TV-11-20-05",
+            "TV-11-29-01"
+          ]
+        },
+        {
+          "t": "đọc lại sách hoặc sheet, tập chậm riêng ô đó 5–10 lần rồi nối với ô trước",
+          "n": [
+            "TV-11-19-12"
+          ]
+        },
+        {
+          "t": "khi tập mà sai thì chơi lại từ đầu ô, không đi tiếp",
+          "n": [
+            "D008"
+          ]
+        },
+        {
+          "t": "vừa đàn vừa đọc tên nốt thành tiếng",
+          "n": [
+            "TV-11-20-10",
+            "M014"
+          ]
+        },
+        {
+          "t": "mỗi ngày 5 phút chỉ nhìn bản nhạc đọc tên nốt, dựa vào vài nốt mốc (cao hay thấp hơn nốt mốc)",
+          "n": [
+            "TV-11-20-10"
+          ]
+        },
+        {
+          "t": "đối chiếu với video mẫu qua mã QR ở đầu bài",
+          "n": [
+            "TV-11-16-09",
+            "TV-11-21-03"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "sửa ô đó rồi mới tập tiếp phần mới",
+          "n": [
+            "TV-11-18-05",
+            "TV-11-25-17"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "lỗi nhỏ nên cho qua; về sau chú ý kỹ nốt và tự kiểm lại",
+          "n": [
+            "TV-11-25-21",
+            "M024"
+          ]
+        },
+        {
+          "t": "cho qua nhưng lần sau gửi kèm đoạn này cùng bài mới",
+          "n": [
+            "D098",
+            "D025"
+          ]
+        }
+      ],
+      "tran_an": []
+    },
+    {
+      "ma": "gay_ngon",
+      "ten": "Gãy ngón, gãy khớp ngón",
+      "nguyen_nhan": [
+        {
+          "t": "chưa nhấn bằng đầu ngón tay, khớp ngón bị sụp xuống",
+          "n": [
+            "M001",
+            "M012",
+            "TV-11-19-16"
+          ]
+        },
+        {
+          "t": "càng đàn về cuối càng mỏi nên ngón bẹt ra",
+          "n": [
+            "MP02"
+          ]
+        },
+        {
+          "t": "khi tăng tốc phải lo nốt nên quên giữ tư thế",
+          "n": [
+            "TV-11-29-17"
+          ]
+        },
+        {
+          "t": "để móng tay dài nên trượt ngón",
+          "n": [
+            "TV-11-25-30",
+            "D012"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "đàn nhiều thành quen, rất khó sửa; gặp bài khó hơn là gặp khó ngay",
+          "n": [
+            "M015",
+            "M004"
+          ]
+        },
+        {
+          "t": "gãy ngón thì không đàn được đoạn nhanh",
+          "n": [
+            "MP02"
+          ]
+        },
+        {
+          "t": "giữ form chuẩn thì tay đẹp hơn, chơi nhanh hơn và kiểm soát tiếng đàn tốt hơn về sau",
+          "n": [
+            "D138",
+            "TV-11-19-16"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "nhấn bằng đầu ngón, khớp vững nhưng bàn tay và cổ tay vẫn mềm, không gồng",
+          "n": [
+            "D146",
+            "TV-11-19-08",
+            "TV-11-21-04"
+          ]
+        },
+        {
+          "t": "đặt tay như ôm nhẹ quả bóng nhỏ (hoặc ôm theo đầu gối) rồi đưa lên phím",
+          "n": [
+            "TV-11-21-05",
+            "TV-11-27-05",
+            "D070"
+          ]
+        },
+        {
+          "t": "tập nhấn – giữ 2 giây quan sát dáng ngón – thả; thấy khớp gãy thì giảm lực, chỉnh lại",
+          "n": [
+            "TV-11-21-04"
+          ]
+        },
+        {
+          "t": "tạm gác bài, chỉ dùng ngón hay gãy nhấn từng phím thật chậm",
+          "n": [
+            "TV-11-21-11"
+          ]
+        },
+        {
+          "t": "cắt sát móng tay",
+          "n": [
+            "TV-11-25-30",
+            "D012",
+            "D035"
+          ]
+        },
+        {
+          "t": "chơi chậm lại tới tốc độ kiểm soát được từng ngón",
+          "n": [
+            "MP02",
+            "TV-11-29-17"
+          ]
+        },
+        {
+          "t": "ngón út yếu hay gãy: nâng tay cao thêm một xíu, đẩy cả bàn tay vào phía trong đàn 1–2cm để ngón út tự khum tròn",
+          "n": [
+            "THV-11-25-2151"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi ngày 3–5 phút tập riêng động tác này trước khi vào bài",
+          "n": [
+            "TV-11-21-05",
+            "TV-11-21-11",
+            "TV-11-27-05"
+          ]
+        },
+        {
+          "t": "mỗi ngón 5–10 lần, ưu tiên ngón hay gãy nhất",
+          "n": [
+            "TV-11-21-04"
+          ]
+        },
+        {
+          "t": "tập đúng ở tốc độ chậm, lặp 10 lần đúng rồi mới tăng tốc",
+          "n": [
+            "MP02",
+            "TV-11-29-17"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "sửa song song trong lúc tập bài mới, không cần sửa hoàn hảo ngay",
+          "n": [
+            "TV-11-19-08",
+            "TV-11-25-22",
+            "TV-11-25-26"
+          ]
+        },
+        {
+          "t": "không vì thói quen khó sửa mà giữ học viên lại mãi ở bài này",
+          "n": [
+            "TV-11-21-11"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "bệnh chung của gần như mọi người mới học, nhất là ngón 2 và 3",
+          "n": [
+            "D146",
+            "D010"
+          ]
+        },
+        {
+          "t": "sửa một lần không được thì sửa nhiều lần, thầy vẫn đồng hành",
+          "n": [
+            "TV-11-21-11",
+            "TV-11-25-13"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "co_tay",
+      "ten": "Cổ tay thấp, cao quá hoặc nhún",
+      "nguyen_nhan": [
+        {
+          "t": "ghế ngồi thấp (hoặc đàn đặt quá cao, trên nệm) nên cổ tay, khuỷu tay sai độ cao",
+          "n": [
+            "D070",
+            "D149",
+            "TV-11-25-01",
+            "TV-11-20-14"
+          ]
+        },
+        {
+          "t": "lúc đặt tay thì đúng, đàn một lúc lại quen tay hạ xuống",
+          "n": [
+            "M033",
+            "TV-11-20-09",
+            "M019"
+          ]
+        },
+        {
+          "t": "giãn tay đàn quãng 8 nên cổ tay tụt xuống",
+          "n": [
+            "TV-11-24-08"
+          ]
+        },
+        {
+          "t": "dùng cổ tay nhún xuống để nhấn phím thay vì dùng ngón",
+          "n": [
+            "TV-11-21-08",
+            "TV-11-19-06"
+          ]
+        },
+        {
+          "t": "cổ tay nặng hơn ngón nên theo quán tính cứ trùng xuống, kéo lực khỏi ngón làm ngón gồng cứng",
+          "n": [
+            "THV-11-14-2049"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "cổ tay thấp làm tay gồng, mau mỏi, dễ gãy ngón, form bị dẹp",
+          "n": [
+            "M014",
+            "M033",
+            "D088"
+          ]
+        },
+        {
+          "t": "bài đơn giản thì chưa thấy, về sau bài dài sẽ mỏi và khó kiểm soát tay",
+          "n": [
+            "M033"
+          ]
+        },
+        {
+          "t": "giữ cổ tay ngang mu bàn tay thì tay thả lỏng, đúng form, đẹp và chơi thoải mái hơn",
+          "n": [
+            "M015"
+          ]
+        },
+        {
+          "t": "nhún cổ tay sẽ \"cướp\" lực của ngón về cổ tay, ngón phải rướn xuống phím nên tay cứng và tiếng bị ngắt",
+          "n": [
+            "THV-11-14-2145",
+            "THV-11-14-0934"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "cổ tay ngang mu bàn tay (hoặc ngang khuỷu tay), cao hơn một xíu, đừng nâng quá",
+          "n": [
+            "M015",
+            "M024",
+            "TV-11-24-05",
+            "TV-11-24-08"
+          ]
+        },
+        {
+          "t": "chỉnh ghế đàn (hoặc đặt đàn lên chân, bàn) để khuỷu tay gần ngang mặt phím",
+          "n": [
+            "D149",
+            "TV-11-20-14",
+            "TV-11-25-01"
+          ]
+        },
+        {
+          "t": "cổ tay nhún: đặt 5 ngón lên 5 phím, nhấn từng ngón bằng ngón chứ không nhún cổ tay",
+          "n": [
+            "TV-11-21-08",
+            "TV-11-28-08"
+          ]
+        },
+        {
+          "t": "đặt hờ tay kia lên cổ tay để cảm nhận cổ tay có nhún không",
+          "n": [
+            "TV-11-28-08"
+          ]
+        },
+        {
+          "t": "quay ngang bàn tay hoặc để gương nhỏ cạnh đàn để tự quan sát",
+          "n": [
+            "TV-11-21-08",
+            "TV-11-28-08"
+          ]
+        },
+        {
+          "t": "thấy tay quay về thói quen cũ thì dừng, đừng lặp tiếp cái cũ",
+          "n": [
+            "M009"
+          ]
+        },
+        {
+          "t": "giữ cổ tay vững một tư thế, chỉ di chuyển ngón hoặc cả cánh tay sang trái, phải theo mạch bài",
+          "n": [
+            "THV-11-14-2145",
+            "THV-11-14-0934"
+          ]
+        },
+        {
+          "t": "vừa cổ tay thấp vừa chĩa ngón thì sửa cổ tay trước: cổ tay lên thì ngón hết gồng, lỗi chĩa ngón đỡ theo",
+          "n": [
+            "THV-11-16-0853"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi ngày 3–5 phút đàn chậm một đoạn ngắn, vừa đàn vừa nhìn cổ tay",
+          "n": [
+            "TV-11-20-09",
+            "TV-11-28-08"
+          ]
+        },
+        {
+          "t": "gửi lại bài kèm phần đã sửa cổ tay",
+          "n": [
+            "D067"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "chỉnh từ từ trong lúc tập bài mới, chưa cần áp lực sửa ngay",
+          "n": [
+            "TV-11-16-08",
+            "TV-11-30-10"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "lỗi này rất nhiều học viên mới mắc",
+          "n": [
+            "M019",
+            "TV-11-28-08"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "chia_ngon",
+      "ten": "Chĩa ngón, ngón múa, dính ngón",
+      "nguyen_nhan": [
+        {
+          "t": "ngón chưa độc lập, dùng lực cả bàn tay lấy đà nên các ngón khác vểnh lên",
+          "n": [
+            "D073",
+            "D070",
+            "TV-11-19-18"
+          ]
+        },
+        {
+          "t": "ngón 4 và 5 về cơ thể khó điều khiển riêng, hay kéo ngón bên cạnh theo",
+          "n": [
+            "TV-11-19-01"
+          ]
+        },
+        {
+          "t": "đàn nốt mới mà chưa nhấc ngón nốt cũ (dính phím)",
+          "n": [
+            "TV-11-27-13"
+          ]
+        },
+        {
+          "t": "ngón không dùng chạm xuống phím bên cạnh (khi đàn quãng 8)",
+          "n": [
+            "TV-11-22-15",
+            "TV-11-30-01"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "ngón chĩa cao thì đáp xuống chậm hơn ngón nằm sẵn trên phím",
+          "n": [
+            "D072"
+          ]
+        },
+        {
+          "t": "ảnh hưởng rõ khi đàn nhanh và khi tập kỹ thuật cần tay linh hoạt",
+          "n": [
+            "TV-11-18-13",
+            "TV-11-25-27"
+          ]
+        },
+        {
+          "t": "tay nhanh mỏi, không chơi lâu được",
+          "n": [
+            "D105"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "ngón chưa dùng cong nhẹ, nằm gần mặt phím, không cố ép ngón xuống",
+          "n": [
+            "TV-11-17-07",
+            "TV-11-18-13",
+            "TV-11-21-07"
+          ]
+        },
+        {
+          "t": "đặt 5 ngón lên phím, đánh luân phiên ngón 4-5 thật nhẹ, ngón 2-3 chạm hờ mặt phím",
+          "n": [
+            "TV-11-24-15",
+            "TV-11-25-27"
+          ]
+        },
+        {
+          "t": "đàn từng nhóm 3–4 nốt rồi dừng 2–3 giây đưa các ngón về dáng cong tự nhiên",
+          "n": [
+            "TV-11-24-14"
+          ]
+        },
+        {
+          "t": "quãng 8: đặt ngón 1 và 5 chưa nhấn, ngón 2-3-4 thả lỏng, di chuyển cho quen rồi mới nhấn nhẹ",
+          "n": [
+            "TV-11-30-01"
+          ]
+        },
+        {
+          "t": "dính phím: nhấc ngón nốt cũ lên rồi mới bấm nốt mới",
+          "n": [
+            "TV-11-27-13"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi ngày 5 phút trước khi vào bài",
+          "n": [
+            "TV-11-21-07",
+            "TV-11-24-15",
+            "TV-11-25-27"
+          ]
+        },
+        {
+          "t": "quãng 8: 10 lần sạch tiếng ở một vị trí rồi mới chuyển vị trí khác",
+          "n": [
+            "TV-11-30-01"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "sửa song song trong lúc tập bài, chuyện lâu dài nên vẫn đi tiếp",
+          "n": [
+            "TV-11-24-15",
+            "TV-11-26-03",
+            "TV-11-27-13"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "rất thường gặp ở người mới, ngón chưa quen vận động trên phím",
+          "n": [
+            "TV-11-21-09",
+            "TV-11-19-11"
+          ]
+        },
+        {
+          "t": "mục tiêu là phối hợp các ngón cho nhẹ nhàng, không ép từng ngón độc lập hoàn toàn",
+          "n": [
+            "TV-11-19-01"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "gong_tay",
+      "ten": "Tay gồng, cứng",
+      "nguyen_nhan": [
+        {
+          "t": "giữ lực ở ngón suốt cả lúc không cần",
+          "n": [
+            "TV-11-21-21",
+            "TV-11-30-07"
+          ]
+        },
+        {
+          "t": "giãn tay quá mức khi đàn quãng 8",
+          "n": [
+            "TV-11-29-05",
+            "TV-11-17-09"
+          ]
+        },
+        {
+          "t": "cổ tay thấp làm cả bàn tay gồng",
+          "n": [
+            "M009",
+            "M024"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "tay cứng thì khi tập kỹ thuật nâng cao không di chuyển linh hoạt được",
+          "n": [
+            "TV-11-24-11"
+          ]
+        },
+        {
+          "t": "gồng thì nhanh mỏi, dễ đau tay",
+          "n": [
+            "M007",
+            "TV-11-21-01"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "trước khi đàn buông thõng hai tay, lắc nhẹ khoảng 10 giây cho mềm",
+          "n": [
+            "TV-11-21-21",
+            "TV-11-30-07"
+          ]
+        },
+        {
+          "t": "phím đã xuống thì giảm lực, chỉ giữ vừa đủ để phím không bật lên",
+          "n": [
+            "TV-11-30-07",
+            "TV-11-21-21"
+          ]
+        },
+        {
+          "t": "đặt tay lên phím như đặt lên gối mềm",
+          "n": [
+            "TV-11-21-21"
+          ]
+        },
+        {
+          "t": "đàn một lúc thấy tay căng thì dừng, thả lỏng rồi tập tiếp",
+          "n": [
+            "TV-11-19-18",
+            "TV-11-18-16"
+          ]
+        },
+        {
+          "t": "quãng 8: không xòe căng ngón, mở bàn tay và di chuyển cả cổ tay",
+          "n": [
+            "TV-11-17-09"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi ngày 3–5 phút tập cảm giác dùng lực rồi nhả lực trước khi vào bài",
+          "n": [
+            "TV-11-30-07"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "không cần ép tay mềm ngay, tập dần cách dùng lực khi cần và nhả khi không cần",
+          "n": [
+            "TV-11-30-07"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "nếu cách này chưa hiệu quả thì vẫn còn cách khác, thầy sẽ chỉnh tiếp",
+          "n": [
+            "TV-11-21-21"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "nhay_xa",
+      "ten": "Chuyển tay, nhảy xa chưa kịp",
+      "nguyen_nhan": [
+        {
+          "t": "chưa quen khoảng cách giữa các phím nên phải dò nốt",
+          "n": [
+            "TV-11-16-06",
+            "TV-11-27-14"
+          ]
+        },
+        {
+          "t": "đợi đàn xong mới tìm vị trí tiếp theo",
+          "n": [
+            "TV-11-21-02",
+            "TV-11-25-06"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "tay chưa nhớ khoảng cách thì mỗi lần nhảy là một lần khựng",
+          "n": [
+            "TV-11-27-14"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "đàn nốt đầu xong mắt nhìn trước phím cần đến, thả lỏng, đưa cả bàn tay (cẳng tay) sang",
+          "n": [
+            "TV-11-16-06",
+            "TV-11-27-14",
+            "TV-11-18-01"
+          ]
+        },
+        {
+          "t": "tập riêng động tác di chuyển tay mà chưa nhấn phím cho quen khoảng cách",
+          "n": [
+            "TV-11-19-01"
+          ]
+        },
+        {
+          "t": "tới vị trí mới chạm nhẹ phím kiểm tra điểm rơi rồi mới nhấn",
+          "n": [
+            "TV-11-27-14"
+          ]
+        },
+        {
+          "t": "chuẩn bị trước ô tiếp theo (thói quen nhìn trước, đặt tay sẵn)",
+          "n": [
+            "D086",
+            "D122"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "nhảy đúng 5 lần liên tiếp không dò phím thì nối thêm 1–2 nốt trước và sau",
+          "n": [
+            "TV-11-16-06",
+            "TV-11-16-04",
+            "TV-11-18-01"
+          ]
+        },
+        {
+          "t": "10 lần chính xác, rồi rút ngắn dần thời gian chuẩn bị cho liền nhịp",
+          "n": [
+            "TV-11-27-14"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "tăng tốc thì chỗ chuyển tay chậm lại một chút là bình thường, tập riêng chỗ đó",
+          "n": [
+            "TV-11-29-10"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "tay trái nhảy xa vậy mà vẫn đúng là đáng khen",
+          "n": [
+            "TV-11-27-14"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "ghep_tay",
+      "ten": "Ghép 2 tay chưa khớp",
+      "nguyen_nhan": [
+        {
+          "t": "mới ghép 2 tay nên não còn phải chia chú ý điều khiển từng tay",
+          "n": [
+            "TV-11-18-03"
+          ]
+        },
+        {
+          "t": "khó nằm ở phối hợp 2 tay chứ không phải tốc độ",
+          "n": [
+            "TV-11-21-06"
+          ]
+        },
+        {
+          "t": "từng tay chưa nhuyễn đã ghép",
+          "n": [
+            "TV-11-21-24",
+            "TV-11-28-10"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "từng tay nhuyễn rồi mới ráp thì bài mượt hơn và đỡ tốn thời gian hơn",
+          "n": [
+            "D104",
+            "TV-11-28-10"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "tạm chưa ráp: tập riêng từng tay cho đúng nốt, đúng số ngón, nhịp đều, đủ trường độ",
+          "n": [
+            "TV-11-28-10",
+            "TV-11-22-14"
+          ]
+        },
+        {
+          "t": "tay nào khó thì tập riêng nhiều hơn; tay đơn giản thì nói rõ là dễ",
+          "n": [
+            "D006",
+            "D007",
+            "D019"
+          ]
+        },
+        {
+          "t": "ghép từng ô một, xác định rõ ngón nào của 2 tay đánh cùng lúc",
+          "n": [
+            "TV-11-21-06",
+            "TV-11-21-20"
+          ]
+        },
+        {
+          "t": "lúc đầu được dừng giữa các nhóm nốt để chuẩn bị tay, quen rồi rút ngắn khoảng dừng",
+          "n": [
+            "TV-11-21-06"
+          ]
+        },
+        {
+          "t": "ráp 2 tay: dựa vào các nốt đen của tay trái để giữ nhịp",
+          "n": [
+            "TV-11-27-02"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi tay 10 lần đúng liên tục rồi mới ráp",
+          "n": [
+            "TV-11-17-06",
+            "TV-11-25-02",
+            "M011"
+          ]
+        },
+        {
+          "t": "mỗi ô ghép đúng và đều 10 lần rồi mới sang ô tiếp",
+          "n": [
+            "TV-11-21-20"
+          ]
+        },
+        {
+          "t": "gửi 2 video riêng từng tay để kiểm trước khi ráp",
+          "n": [
+            "TV-11-21-24",
+            "TV-11-28-10",
+            "TV-11-22-14"
+          ]
+        }
+      ],
+      "song_song": [],
+      "tran_an": [
+        {
+          "t": "ghép 2 tay của bài này không đơn giản với người mới",
+          "n": [
+            "TV-11-18-11"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "chum_not",
+      "ten": "Chùm nốt, quãng 8, rải",
+      "nguyen_nhan": [
+        {
+          "t": "vừa tìm phím vừa nhấn nên các nốt vang không cùng lúc",
+          "n": [
+            "TV-11-25-07",
+            "D151"
+          ]
+        },
+        {
+          "t": "căng rộng bàn tay liên tục nên gồng và thiếu lực",
+          "n": [
+            "TV-11-24-08",
+            "TV-11-29-04"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "chùm nốt phải vang đồng thời, không bị so le",
+          "n": [
+            "D151",
+            "D019"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "đặt sẵn các đầu ngón lên phím trước rồi mới nhấn đồng thời, như một khối",
+          "n": [
+            "TV-11-25-07"
+          ]
+        },
+        {
+          "t": "chùm 3 nốt: đặt 2 ngón xa nhất trước, thêm ngón giữa, dùng trọng lượng cẳng tay nhấn",
+          "n": [
+            "TV-11-29-04"
+          ]
+        },
+        {
+          "t": "dùng tai kiểm tra các nốt có vang cùng lúc và sạch tiếng không",
+          "n": [
+            "TV-11-25-07",
+            "TV-11-30-01"
+          ]
+        },
+        {
+          "t": "rải: đàn lần lượt từ thấp lên chậm, đưa cổ tay và cẳng tay theo hướng nốt, rồi rút ngắn khoảng cách",
+          "n": [
+            "TV-11-30-11",
+            "TV-11-26-08"
+          ]
+        },
+        {
+          "t": "rải: đặt hờ tay trước, giữ các ngón ngân đủ trường độ",
+          "n": [
+            "D029"
+          ]
+        },
+        {
+          "t": "quãng 8 tay ngắn: chú ý cách mở bàn tay, độ linh hoạt cổ tay; không xòe căng",
+          "n": [
+            "TV-11-17-09",
+            "D014"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "mỗi ngày 3–5 phút tập riêng kỹ thuật này",
+          "n": [
+            "TV-11-25-07"
+          ]
+        },
+        {
+          "t": "5–10 lần cho tay nhớ hình dáng và khoảng cách, rồi tập chuyển từ chùm trước sang chùm này",
+          "n": [
+            "TV-11-29-04"
+          ]
+        },
+        {
+          "t": "mỗi lượt 5 lần rồi thả lỏng tay; rải đều rồi mới thêm pedal",
+          "n": [
+            "TV-11-30-11"
+          ]
+        }
+      ],
+      "song_song": [],
+      "tran_an": [
+        {
+          "t": "ngón tay ngắn không có nghĩa là đàn quãng 8 kém",
+          "n": [
+            "TV-11-17-09",
+            "D014"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "tiet_tau_moi",
+      "ten": "Tiết tấu mới (móc đơn, móc ba, 6/8, chấm dôi)",
+      "nguyen_nhan": [
+        {
+          "t": "hình nốt mới chưa quen nên chia phách chưa đều",
+          "n": [
+            "TV-11-22-09",
+            "D061"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "móc đơn sẽ đi cùng mình suốt các bài sau, nắm chắc bây giờ thì về sau dễ hơn nhiều",
+          "n": [
+            "D107",
+            "D018",
+            "TV-11-22-09"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "móc đơn: đếm \"1 và 2 và 3 và 4 và\", hai nốt chia đều một phách; vỗ tay theo trước",
+          "n": [
+            "TV-11-22-09",
+            "TV-11-27-02"
+          ]
+        },
+        {
+          "t": "móc ba: đếm \"1-la-li\" cho từng chùm 3 nốt, bật metronome chia 3",
+          "n": [
+            "TV-11-17-04"
+          ]
+        },
+        {
+          "t": "nhịp 6/8: chia 1-2-3 | 4-5-6, nhấn nhẹ phách 1 và 4, đung đưa như xích đu",
+          "n": [
+            "TV-11-28-02"
+          ]
+        },
+        {
+          "t": "chấm dôi kéo dài nốt thêm một nửa (nốt đen chấm dôi = 1,5 phách)",
+          "n": [
+            "TV-11-20-08"
+          ]
+        },
+        {
+          "t": "đổi tiết tấu trong ô: đếm thành tiếng \"1-ta-ta, 2-ta-ta, 3-và\"",
+          "n": [
+            "TV-11-26-08"
+          ]
+        },
+        {
+          "t": "xem kỹ bài học về hình nốt đó rồi thực hành trước khi vào bài",
+          "n": [
+            "D051",
+            "D107",
+            "TV-11-26-10"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "tập với metronome chậm, nhịp chắc rồi mới tăng tốc",
+          "n": [
+            "TV-11-22-09"
+          ]
+        }
+      ],
+      "song_song": [],
+      "tran_an": [
+        {
+          "t": "đoạn móc đơn đa số học viên mới đều bị mắc",
+          "n": [
+            "TV-11-24-02"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "ky_thuat",
+      "ten": "Staccato, legato, sắc thái, ký hiệu",
+      "nguyen_nhan": [
+        {
+          "t": "mới vỡ bài nên chưa ra kỹ thuật; nốt và nhịp phải chắc trước",
+          "n": [
+            "TV-11-20-02",
+            "TV-11-20-11"
+          ]
+        },
+        {
+          "t": "đàn cơ: cố nhấn mạnh cho ra nốt nên staccato không gọn",
+          "n": [
+            "TV-11-22-05"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "staccato phải thật tí tách rời rạc mới ra chất bài",
+          "n": [
+            "MP03"
+          ]
+        },
+        {
+          "t": "có sắc thái thì bài mới có cảm xúc, nhưng chỉ xử lý được khi đã rất thuộc bài",
+          "n": [
+            "TV-11-21-27",
+            "TV-11-30-09"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "staccato: nhấn dứt khoát rồi nhấc ngón lên nhanh, gọn, không pedal",
+          "n": [
+            "D011",
+            "TV-11-21-14",
+            "TV-11-19-03"
+          ]
+        },
+        {
+          "t": "staccato: nhẹ quá thì không rõ tiếng, mạnh quá thì to đột ngột; thử từng mức lực",
+          "n": [
+            "TV-11-26-01",
+            "TV-11-22-05"
+          ]
+        },
+        {
+          "t": "bài cần liền tiếng thì đừng để tay nhảy rời khỏi phím",
+          "n": [
+            "TV-11-24-04"
+          ]
+        },
+        {
+          "t": "Rit. thì chậm dần tự nhiên từ ô đó tới hết",
+          "n": [
+            "TV-11-20-11",
+            "TV-11-25-12",
+            "TV-11-27-04"
+          ]
+        },
+        {
+          "t": "mf có tác dụng tới khi có ký hiệu khác, không tự nhẹ lại",
+          "n": [
+            "TV-11-24-07"
+          ]
+        },
+        {
+          "t": "dấu nhấn (>) cho nổi bật nhưng giữ nguyên tốc độ",
+          "n": [
+            "TV-11-19-14"
+          ]
+        },
+        {
+          "t": "tay trái đệm nhẹ để giai điệu tay phải nổi lên",
+          "n": [
+            "D024",
+            "TV-11-30-09"
+          ]
+        },
+        {
+          "t": "mạnh nhẹ như sóng vỗ, quan trọng là kiểm soát lực tay",
+          "n": [
+            "TV-11-26-02"
+          ]
+        },
+        {
+          "t": "còn cả lỗi nhịp lẫn staccato thì sửa từng cái: đúng nhịp trước, xong mới tới staccato",
+          "n": [
+            "THV-11-30-0919"
+          ]
+        }
+      ],
+      "lieu": [
+        {
+          "t": "tách riêng các ô có ký hiệu, 10 lần đúng rồi tăng dần tới tốc độ hiện tại mới ghép",
+          "n": [
+            "TV-11-29-06",
+            "TV-11-21-14"
+          ]
+        }
+      ],
+      "song_song": [
+        {
+          "t": "góp ý để biết, không cần cố tập cho được liền",
+          "n": [
+            "TV-11-30-09",
+            "TV-11-20-13"
+          ]
+        }
+      ],
+      "tran_an": [
+        {
+          "t": "bài đầu tiên có staccato nên chưa rõ là bình thường, đa số học viên đều vậy",
+          "n": [
+            "TV-11-21-14"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "pedal",
+      "ten": "Pedal",
+      "nguyen_nhan": [
+        {
+          "t": "đưa pedal vào khi tay chưa thuộc bài nên quên nốt",
+          "n": [
+            "TV-11-28-09"
+          ]
+        }
+      ],
+      "vi_sao": [
+        {
+          "t": "pedal sai làm tiếng đàn ồn, đục",
+          "n": [
+            "TV-11-25-11"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "bài không còn lỗi nốt và nhịp rồi mới đưa pedal vào",
+          "n": [
+            "TV-11-28-09",
+            "TV-11-18-01"
+          ]
+        },
+        {
+          "t": "gót chân cố định trên sàn, chỉ chuyển động phần trước bàn chân",
+          "n": [
+            "TV-11-25-11"
+          ]
+        },
+        {
+          "t": "dùng tai: nghe ồn hay đục là chỗ đó dùng pedal chưa đúng",
+          "n": [
+            "TV-11-25-11"
+          ]
+        }
+      ],
+      "lieu": [],
+      "song_song": [
+        {
+          "t": "pedal cần nhiều thời gian, không cần đúng ngay trong một bài",
+          "n": [
+            "TV-11-28-06"
+          ]
+        }
+      ],
+      "tran_an": []
+    },
+    {
+      "ma": "goc_quay",
+      "ten": "Góc quay, tư thế ngồi",
+      "nguyen_nhan": [],
+      "vi_sao": [
+        {
+          "t": "góc quay thấy cả bàn tay thì thầy mới sửa được tư thế và kỹ thuật",
+          "n": [
+            "D038",
+            "TV-11-22-01",
+            "TV-11-20-14"
+          ]
+        }
+      ],
+      "cach_tap": [
+        {
+          "t": "quay góc ngang thấy toàn bộ bàn tay, dùng tripod nếu có",
+          "n": [
+            "D038",
+            "TV-11-25-01"
+          ]
+        },
+        {
+          "t": "đặt đàn trên chân đàn hoặc bàn, chỉnh ghế cho khuỷu tay gần ngang mặt phím",
+          "n": [
+            "TV-11-25-01",
+            "D149"
+          ]
+        }
+      ],
+      "lieu": [],
+      "song_song": [],
+      "tran_an": []
+    }
+  ],
+  "gui_lai": [
+    {
+      "ma": "doan_loi",
+      "t": "lần sau chỉ gửi lại đoạn đang sửa (ghi rõ ô), chưa cần cả bài",
+      "n": [
+        "M003",
+        "TV-11-16-04",
+        "TV-11-16-12",
+        "TV-11-17-04"
+      ]
+    },
+    {
+      "ma": "loi_va_moi",
+      "t": "lần sau gửi đoạn đang sửa kèm phần mới",
+      "n": [
+        "M005",
+        "D025",
+        "D098"
+      ]
+    },
+    {
+      "ma": "tung_tay",
+      "t": "lần sau gửi 2 video riêng tay phải và tay trái",
+      "n": [
+        "TV-11-21-24",
+        "TV-11-28-10"
+      ]
+    },
+    {
+      "ma": "phan_moi",
+      "t": "lần sau chỉ gửi phần mới, không cần trả đoạn trước",
+      "n": [
+        "M034",
+        "TV-11-19-04"
+      ]
+    },
+    {
+      "ma": "ca_bai",
+      "t": "lần sau gửi cả bài hoàn chỉnh",
+      "n": [
+        "TV-11-17-13"
+      ]
+    }
+  ],
+  "giao": [
+    {
+      "ma": "4",
+      "t": "4 ô nhịp tiếp theo"
+    },
+    {
+      "ma": "8",
+      "t": "8 ô nhịp tiếp theo"
+    },
+    {
+      "ma": "dong",
+      "t": "dòng tiếp theo"
+    },
+    {
+      "ma": "ca_bai",
+      "t": "hết bài"
+    }
+  ],
+  "quy_tac_bai_moi": [
+    {
+      "t": "tập riêng từng tay (tay phải trước), nhuyễn rồi mới ráp 2 tay",
+      "n": [
+        "D050",
+        "D141",
+        "TV-11-17-06"
+      ]
+    },
+    {
+      "t": "tập thật chậm, mỗi tay 10 lần đúng liên tục rồi mới ráp",
+      "n": [
+        "TV-11-17-06",
+        "TV-11-25-02",
+        "TV-11-22-08"
+      ]
+    },
+    {
+      "t": "đọc kỹ nốt và số ngón trước khi tập",
+      "n": [
+        "TV-11-18-04",
+        "TV-11-19-01"
+      ]
+    },
+    {
+      "t": "xem kỹ video bài học hoặc video hướng dẫn trước khi tập",
+      "n": [
+        "TV-11-17-05",
+        "TV-11-27-04"
+      ]
+    },
+    {
+      "t": "chưa cần nhanh hay sắc thái; đúng nốt và đều nhịp trước",
+      "n": [
+        "TV-11-27-17",
+        "D129"
+      ]
+    },
+    {
+      "t": "đàn chậm để có thời gian quan sát cả tư thế tay",
+      "n": [
+        "TV-11-24-05",
+        "TV-11-20-14"
+      ]
+    },
+    {
+      "t": "tập ít mà đều đặn mỗi ngày (10–15 phút) tốt hơn dồn một lúc",
+      "n": [
+        "TV-11-18-07"
+      ]
+    }
+  ],
+  "dat_luu_y": [
+    {
+      "t": "phần chính đạt rồi; lỗi này sửa song song khi tập phần mới",
+      "n": [
+        "TV-11-25-22",
+        "TV-11-26-03",
+        "TV-11-27-13"
+      ]
+    },
+    {
+      "t": "cho qua vì chủ yếu là độ nhuần nhuyễn chứ không phải chưa nắm bài; bắt tập lại dễ nản",
+      "n": [
+        "TV-11-18-07"
+      ]
+    },
+    {
+      "t": "góp ý để biết, không bắt quay lại bài này",
+      "n": [
+        "TV-11-17-09",
+        "TV-11-20-13"
+      ]
+    },
+    {
+      "t": "lần sau gửi kèm đoạn có lưu ý cùng phần mới để thầy kiểm lại",
+      "buoc": "hen",
+      "n": [
+        "D025",
+        "D098",
+        "M005"
+      ]
+    }
+  ],
+  "khen": [
+    {
+      "ma": "lan_truoc",
+      "t": "lỗi lần trước thầy dặn, lần này đã sửa được",
+      "n": [
+        "M003",
+        "TV-11-16-01",
+        "TV-11-18-16"
+      ]
+    },
+    {
+      "ma": "vuot_giao",
+      "t": "giao ít mà tự tập vượt (hoặc gửi sớm hơn hẹn)",
+      "n": [
+        "M024",
+        "TV-11-18-01",
+        "TV-11-17-02"
+      ]
+    },
+    {
+      "ma": "tu_phat_hien",
+      "t": "tự nghe lại và tự nhận ra chỗ chưa ổn",
+      "n": [
+        "TV-11-17-01",
+        "TV-11-19-10",
+        "TV-11-21-17"
+      ]
+    },
+    {
+      "ma": "cho_kho",
+      "t": "đàn được chỗ nhiều học viên hay vướng",
+      "n": [
+        "M034",
+        "D021",
+        "TV-11-25-22",
+        "TV-11-24-01"
+      ]
+    },
+    {
+      "ma": "chu_dong_cham",
+      "t": "chủ động giảm tốc để đàn chắc hơn",
+      "n": [
+        "TV-11-18-16",
+        "D017"
+      ]
+    },
+    {
+      "ma": "doc_not",
+      "t": "vừa đàn vừa đọc tên nốt",
+      "n": [
+        "TV-11-20-10",
+        "M014"
+      ]
+    }
+  ],
+  "dap_hv": [
+    {
+      "ma": "tre_ban",
+      "t": "gửi trễ, bận: không sao, vẫn dành thời gian cho piano là tốt rồi",
+      "n": [
+        "M003",
+        "D012",
+        "TV-11-29-14"
+      ]
+    },
+    {
+      "ma": "than_kho",
+      "t": "than khó: bài này đúng là khó với người mới, nhưng thầy thấy phần ... đã được",
+      "n": [
+        "D048",
+        "TV-11-22-11",
+        "TV-11-27-14"
+      ]
+    },
+    {
+      "ma": "quay_nhieu",
+      "t": "quay mấy chục lần: không cần video hoàn hảo, cứ đàn tự nhiên, vấp thì đàn tiếp",
+      "n": [
+        "TV-11-17-03",
+        "TV-11-20-09",
+        "TV-11-21-20"
+      ]
+    },
+    {
+      "ma": "ngai_camera",
+      "t": "tập thì được, quay là vấp: bật máy quay ngay từ lúc tập cho quen",
+      "n": [
+        "TV-11-25-08",
+        "TV-11-30-08"
+      ]
+    },
+    {
+      "ma": "tap_100",
+      "t": "tập cả trăm lần: không cần ép vậy, tập đúng chỗ và kiểm soát được mới hiệu quả",
+      "n": [
+        "TV-11-17-04",
+        "TV-11-20-03"
+      ]
+    },
+    {
+      "ma": "quay_lai",
+      "t": "mới quay lại sau nghỉ, ốm, công tác: từ từ lấy lại cảm giác, không cần tập bù",
+      "n": [
+        "TV-11-17-15",
+        "TV-11-20-06",
+        "M017"
+      ]
+    },
+    {
+      "ma": "hoc_cham",
+      "t": "tự thấy học chậm: mỗi lần trả bài đều tiến bộ là đang đi đúng; chậm thường do chưa chia nhỏ",
+      "n": [
+        "TV-11-28-05",
+        "M013"
+      ]
+    },
+    {
+      "ma": "chung_dan",
+      "t": "tập mãi không qua bài: đây là lúc \"chững đàn\", không phải do mình; chia nhỏ ra cho não đỡ việc, đi từng đoạn",
+      "n": [
+        "THV-11-26-2115",
+        "THV-11-24-1040"
+      ]
+    },
+    {
+      "ma": "so_ap_luc",
+      "t": "sợ áp lực, lớn tuổi: tập mỗi lúc ít hơn, chỉ tập đoạn cần thêm, mỗi ngày 5–10 lần là đủ",
+      "n": [
+        "THV-11-24-1040"
+      ]
+    }
+  ],
+  "bai": [
+    {
+      "ma": "n7-01a",
+      "ten": "JE COMMENCE",
+      "ten_khac": [
+        "Jecommence"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài tập của Bài học 3 (Nhịp & Phách); tay trái đọc khoá Fa (Bài học 2) nên cần đọc kỹ nốt tay trái",
+          "n": [
+            "D050",
+            "D141",
+            "TV-11-29-03"
+          ]
+        },
+        {
+          "t": "bài đầu tập 2 tay chơi khác nhau; tay phải là giai điệu nên tập trước",
+          "n": [
+            "D104",
+            "D115",
+            "D141"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-01b",
+      "ten": "LES PREMIER PAS",
+      "ten_khac": [
+        "Les Premiers Pas"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "vẫn 5 nốt Do Re Mi Fa Sol, vị trí tay như bài đầu; để ý đặt tay đúng vùng Đô",
+          "n": [
+            "D042",
+            "D102",
+            "D108"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-02b",
+      "ten": "BERCEUSE",
+      "ten_khac": [
+        "Ru em"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 4 ô · Đoạn 2: 4 ô",
+      "kho": [
+        {
+          "t": "tay phải toàn nốt trắng, tay trái đi nốt đen liên tục nên tay trái phải đàn nhiều hơn; đa số học viên mới vấp ở tay trái",
+          "n": [
+            "SACH-tr2",
+            "D109",
+            "TV-11-25-18"
+          ]
+        },
+        {
+          "t": "bài ngắn (8 ô), có thể giao cả bài",
+          "n": [
+            "SACH-tr2",
+            "TV-11-25-30"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-02c",
+      "ten": "CONTENTEMENT",
+      "ten_khac": [
+        "Thoả thích"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 4 ô · Đoạn 2: 4 ô · Đoạn 3: 4 ô",
+      "kho": [
+        {
+          "t": "cả 2 tay đều đi nốt đen; ghép 2 tay không đơn giản với người mới",
+          "n": [
+            "SACH-tr2",
+            "TV-11-18-11",
+            "TV-11-25-15"
+          ]
+        },
+        {
+          "t": "có các cặp ô giống hệt nhau (ô 1–2, ô 3–4) nên dễ đàn thiếu hoặc lẫn ô",
+          "n": [
+            "SACH-tr2",
+            "TV-11-19-19"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-03",
+      "ten": "BT LUYỆN DẤU NỐI",
+      "ten_khac": [
+        "BT luyện dấu nối",
+        "Bài tập luyện dấu nối"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 5 ô · Đoạn 2: 4 ô · Đoạn 3: 4 ô",
+      "kho": [
+        {
+          "t": "lần đầu có dấu nối: nốt được nối chỉ đánh một lần rồi giữ; đàn chậm, không dừng lại sau mỗi ô",
+          "n": [
+            "SACH-tr3",
+            "TV-11-17-05",
+            "TV-11-24-13"
+          ]
+        },
+        {
+          "t": "tay trái không còn lặp một mẫu như các bài trước; ô 4 có nốt Si ở tay phải (nốt mới, ra ngoài 5 nốt quen)",
+          "n": [
+            "SACH-tr3",
+            "D077",
+            "D099"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-04",
+      "ten": "AU CLAIR DE LA LUNE",
+      "ten_khac": [
+        "Dưới ánh trăng"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 4 ô · Đoạn 2: 4 ô · Đoạn 3: 4 ô · Đoạn 4: 4 ô",
+      "kho": [
+        {
+          "t": "vừa có dấu nối vừa có dấu lặng: ô 8 và ô 12 tay phải có dấu lặng trắng (nghỉ 2 phách) trong khi tay trái vẫn đàn",
+          "n": [
+            "SACH-tr4",
+            "TV-11-26-06"
+          ]
+        },
+        {
+          "t": "ô 4 tay trái hay bị nhầm nốt",
+          "n": [
+            "DP01"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-05",
+      "ten": "BT LUYỆN DẤU LẶNG NO.1",
+      "ten_khac": [
+        "BT luyện dấu lặng",
+        "BT luyện dấu lặng 1"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "giữ đủ trường độ dấu lặng, không vào nốt sớm; gặp dấu lặng thì nhấc nhẹ ngón đặt hờ trên phím",
+          "n": [
+            "TV-11-21-17",
+            "TV-11-25-21",
+            "TV-11-24-01"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-06",
+      "ten": "BT LUYỆN DẤU LẶNG NO.2",
+      "ten_khac": [
+        "BT luyện dấu lặng 2"
+      ],
+      "kiem": "danh_muc",
+      "luu_y_ql": "Sách ghi GIẢM TẢI.",
+      "kho": [
+        {
+          "t": "bài giảm tải, giai điệu hay, 8 ô đầu dễ",
+          "n": [
+            "D116",
+            "D117"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-07",
+      "ten": "BT LUYỆN DẤU CHẤM DÔI",
+      "ten_khac": [
+        "BT luyện chấm dôi"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 8 ô · Đoạn 2: 7 ô · Đoạn 3: 8 ô",
+      "kho": [
+        {
+          "t": "nốt có dấu chấm dôi (chấm bên phải nốt) ngân thêm một nửa; nhiều học viên bỏ sót dấu chấm",
+          "n": [
+            "SACH-tr7",
+            "TV-11-24-01",
+            "TV-11-20-05"
+          ]
+        },
+        {
+          "t": "có dấu nhắc lại từ ô 9 nên đàn lại đoạn đó một lần nữa",
+          "n": [
+            "SACH-tr7"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-08",
+      "ten": "CON CHIM RI",
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1 · Đoạn 2 · Đoạn 3 (sách chia sẵn 3 đoạn)",
+      "kho": [
+        {
+          "t": "luyện chùm 2–3 nốt vang cùng lúc, không so le; có ngón 3 và 5 tay phải",
+          "n": [
+            "SACH-tr8",
+            "D019",
+            "D151"
+          ]
+        },
+        {
+          "t": "tay phải giữ nguyên giai điệu cả 3 đoạn, chỉ tay trái thay đổi (đoạn 2 đệm chùm nốt, đoạn 3 giữ hợp âm) nên chủ yếu tập tay trái",
+          "n": [
+            "SACH-tr8",
+            "D091"
+          ]
+        },
+        {
+          "t": "sách ghi ở đoạn 2: chú ý nâng cao cổ tay trái",
+          "n": [
+            "SACH-tr8"
+          ]
+        },
+        {
+          "t": "thuộc Bài học 6 (cung, quãng và dấu hoá)",
+          "n": [
+            "TV-11-20-08"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-09",
+      "ten": "BT LUYỆN QUÃNG 6",
+      "ten_khac": [
+        "BT luyện Q6",
+        "BT quãng 6"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 8 ô · Đoạn 2: 8 ô · Đoạn 3: 4 ô · Đoạn 4: 6 ô · Đoạn 5: 8 ô",
+      "kho": [
+        {
+          "t": "tay trái đi giống BT Luyện Dấu Chấm Dôi; riêng ô 8 tay trái khác mẫu",
+          "n": [
+            "SACH-tr9",
+            "D062",
+            "D142"
+          ]
+        },
+        {
+          "t": "tay phải đánh quãng 6 (2 nốt cách xa) nên tập chậm, ghép từng ô",
+          "n": [
+            "SACH-tr9",
+            "D100"
+          ]
+        },
+        {
+          "t": "cuối bài có Rit. (chậm dần)",
+          "n": [
+            "SACH-tr9"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-10",
+      "ten": "BT LUYỆN NGÓN 8 QUÃNG",
+      "ten_khac": [
+        "BT luyện ngón quãng 8",
+        "BT luyện ngón",
+        "Bài tập luyện ngón 8 quãng"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1–3: 4 ô · Đoạn 4: 3 ô · Đoạn 5–7: 4 ô · Đoạn 8: 3 ô",
+      "kho": [
+        {
+          "t": "rút gọn từ bài Passacaglia (Handel), sau này sẽ gặp lại",
+          "n": [
+            "SACH-tr10",
+            "D137",
+            "D138"
+          ]
+        },
+        {
+          "t": "tay trái mỗi ô chỉ 2 nốt trắng, đi theo thứ tự giống BT Quãng 6",
+          "n": [
+            "SACH-tr10",
+            "D087"
+          ]
+        },
+        {
+          "t": "tay phải giãn rộng (ngón 5 ở nốt cao) nên dễ gồng; giãn tay mà vẫn thả lỏng, chia thời gian tập tránh mỏi",
+          "n": [
+            "SACH-tr10",
+            "TV-11-17-09",
+            "TV-11-21-01"
+          ]
+        },
+        {
+          "t": "3 ô cuối mỗi đoạn có Sol#, Fa# và dấu nối, chú ý tiết tấu",
+          "n": [
+            "SACH-tr10",
+            "D053",
+            "D060"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-11",
+      "ten": "OH MY DARLING, CLEMENTINE!",
+      "ten_khac": [
+        "Oh My Darling",
+        "Clementine"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 5 ô · Đoạn 2–6: 4 ô",
+      "kho": [
+        {
+          "t": "bài của Bài học 7 (nốt móc đơn): xem bài học và thực hành móc đơn trước khi vào bài",
+          "n": [
+            "D007",
+            "D051",
+            "D107",
+            "TV-11-26-10"
+          ]
+        },
+        {
+          "t": "tay trái chỉ 2 mẫu đệm lặp lại; thử thách nằm ở tay phải",
+          "n": [
+            "SACH-tr11",
+            "D113",
+            "D081"
+          ]
+        },
+        {
+          "t": "ô 10–17 lặp lại giai điệu ô 2–9 nên tập nhanh",
+          "n": [
+            "SACH-tr11",
+            "D122",
+            "D130"
+          ]
+        },
+        {
+          "t": "từ ô 18 tay phải chạy móc đơn liên tục (phần biến tấu), đa số học viên mới vấp ở đây",
+          "n": [
+            "SACH-tr11",
+            "D080",
+            "TV-11-24-02"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-12",
+      "ten": "BT LUYỆN NỐT MÓC ĐƠN",
+      "ten_khac": [
+        "BT luyện móc đơn"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "đánh đúng số ngón hướng dẫn trên sheet; chia đúng nốt đen và móc đơn",
+          "n": [
+            "D054",
+            "D147",
+            "TV-11-18-15"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-13",
+      "ten": "PASSACAGLIA - HANDEL (TR.13–14)",
+      "ten_khac": [
+        "Passacaglia Handel"
+      ],
+      "kiem": "sach",
+      "kho": [
+        {
+          "t": "đã gặp một phần ở BT Luyện ngón 8 quãng nên làm quen nhanh",
+          "n": [
+            "SACH-tr10",
+            "D137",
+            "D138"
+          ]
+        },
+        {
+          "t": "tay phải chạy móc đơn xen kẽ nốt cao – nốt thấp, di chuyển vị trí nhiều; đọc kỹ thứ tự nốt tay phải",
+          "n": [
+            "SACH-tr13",
+            "TV-11-17-03",
+            "TV-11-18-10"
+          ]
+        },
+        {
+          "t": "ô 9 và ô 17 có Sol#, Fa# (dấu hoá bất thường), học viên hay sai đoạn này",
+          "n": [
+            "SACH-tr13",
+            "TV-11-25-22"
+          ]
+        },
+        {
+          "t": "từ ô 19 có 8va: đánh cao hơn một quãng 8 so với nốt viết",
+          "n": [
+            "SACH-tr13",
+            "D030"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-29",
+      "ten": "PASSACAGLIA (QUÃNG 8, TR.29)",
+      "ten_khac": [
+        "Passacaglia Q8",
+        "Passacaglia trích đoạn"
+      ],
+      "kiem": "sach",
+      "kho": [
+        {
+          "t": "trích đoạn ngắn của Bài học 11 (kỹ thuật xử lý quãng 8), khác 2 lần gặp trước",
+          "n": [
+            "SACH-tr29",
+            "D030"
+          ]
+        },
+        {
+          "t": "gần như cả bài có 8va: đánh cao hơn một quãng 8 so với nốt viết; tốc độ ghi 130",
+          "n": [
+            "SACH-tr29",
+            "D030"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-15",
+      "ten": "YOU RAISE ME UP",
+      "kiem": "danh_muc",
+      "luu_y_ql": "Giảm tải: đội cho bỏ qua bài này (anh Dũng chốt 02/12/2026; sách không ghi giảm tải).",
+      "kho": [
+        {
+          "t": "nốt đen có dấu nối sang móc đơn nên khó đếm, nên dùng metronome",
+          "n": [
+            "TV-11-22-12"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-16",
+      "ten": "SONATINA OP.36 NO.1 (CHƯƠNG I)",
+      "ten_khac": [
+        "Sonatina"
+      ],
+      "kiem": "danh_muc",
+      "luu_y_ql": "Giảm tải: đội cho bỏ qua bài này (anh Dũng chốt 02/12/2026; sách không ghi giảm tải).",
+      "kho": [
+        {
+          "t": "có staccato, tiết tấu nhanh, tay phải nhiều chùm móc đơn",
+          "n": [
+            "D079"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-17",
+      "ten": "MẸ HIỀN YÊU DẤU",
+      "ten_khac": [
+        "Maman oh Maman",
+        "Maman"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 5 ô · Đoạn 2: 4 ô · Đoạn 3: 7 ô · Đoạn 5: 7 ô · Đoạn 6: 4 ô · Đoạn 7: 4 ô · Đoạn 8: 4 ô · Đoạn 9: 5 ô (sách không ghi đoạn 4)",
+      "kho": [
+        {
+          "t": "bài của Bài học 8: hoá biểu có Fa# và có dấu hoá bất thường; nhịp 3/4",
+          "n": [
+            "SACH-tr17",
+            "TV-11-28-06",
+            "D139"
+          ]
+        },
+        {
+          "t": "phần Variant tay phải chạy móc đơn liên tục và nhiều dấu hoá bất thường, khó hơn Theme; tập riêng, chưa ghép với Theme",
+          "n": [
+            "SACH-tr17",
+            "TV-11-19-04",
+            "TV-11-19-05"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-18",
+      "ten": "HÃY YÊU NHAU ĐI",
+      "kiem": "sach",
+      "kho": [
+        {
+          "t": "nhịp 3/4; có dấu thăng bất thường (Đô#, Sol#)",
+          "n": [
+            "SACH-tr18",
+            "D064",
+            "D132"
+          ]
+        },
+        {
+          "t": "có dấu nhắc lại và khung 1–2: hết khung 1 thì quay lại, lần sau bỏ khung 1 sang thẳng khung 2",
+          "n": [
+            "SACH-tr18",
+            "M029"
+          ]
+        },
+        {
+          "t": "bài lãng mạn nên giữ chậm, chú ý thể hiện",
+          "n": [
+            "D134"
+          ]
+        }
+      ],
+      "chia_doan": "Đoạn 1: 5 ô · Đoạn 2: 4 ô · Đoạn 3: 4 ô · Đoạn 5: 4 ô · Đoạn 6: 3 ô (sách không ghi đoạn 4)"
+    },
+    {
+      "ma": "n7-19",
+      "ten": "HAPPY BIRTHDAY",
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 5 ô · Đoạn 2: 4 ô · Đoạn 3: 4 ô · Đoạn 5: 4 ô · Đoạn 6: 6 ô (sách không ghi đoạn 4)",
+      "kho": [
+        {
+          "t": "hoá biểu có Si giáng; ô 22 có Mi giáng bất thường",
+          "n": [
+            "SACH-tr19",
+            "D154"
+          ]
+        },
+        {
+          "t": "giai điệu quen nên dễ đàn theo trí nhớ, phải theo trường độ trên bản nhạc",
+          "n": [
+            "TV-11-18-04"
+          ]
+        },
+        {
+          "t": "từ ô 18 tay trái đổi sang móc đơn rải liên tục, khác đoạn đầu; cuối bài có Rit.",
+          "n": [
+            "SACH-tr19",
+            "TV-11-17-08",
+            "TV-11-20-11"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-20",
+      "ten": "BT LUYỆN DẤU THĂNG NO.1",
+      "ten_khac": [
+        "BT luyện dấu thăng",
+        "BT luyện dấu thăng 1"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 4 ô · Đoạn 2: 6 ô · Đoạn 3: 8 ô",
+      "kho": [
+        {
+          "t": "bài của Bài học 9: lần đầu có staccato và accent; vỡ nốt, đúng nhịp trước rồi mới thêm kỹ thuật",
+          "n": [
+            "SACH-tr20",
+            "TV-11-20-11",
+            "TV-11-27-04"
+          ]
+        },
+        {
+          "t": "hoá biểu có 2 dấu thăng (Fa#, Đô#), dễ quên thăng",
+          "n": [
+            "SACH-tr20",
+            "D082",
+            "D125"
+          ]
+        },
+        {
+          "t": "nhịp 2/4; có dấu nhắc lại và khung 1–2",
+          "n": [
+            "SACH-tr20"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-21",
+      "ten": "BT LUYỆN STACCATO",
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 4 ô · Đoạn 2: 4 ô · Đoạn 3: 5 ô · Đoạn 4: 3 ô · Đoạn 5: 4 ô",
+      "kho": [
+        {
+          "t": "staccato chuyển qua lại giữa 2 tay; không có hoá biểu nhưng có Đô#, Si giáng bất thường",
+          "n": [
+            "SACH-tr21",
+            "D065",
+            "D119",
+            "D124"
+          ]
+        },
+        {
+          "t": "nhịp 2/4, Andante",
+          "n": [
+            "SACH-tr21"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-22",
+      "ten": "CÁNH RỪNG BUỒN (CHƯƠNG I)",
+      "ten_khac": [
+        "Cánh rừng buồn 1",
+        "Cánh rừng buồn chương 1"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "chương I luyện staccato (Bài học 9)",
+          "n": [
+            "SACH-baihoc"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-23",
+      "ten": "CÁNH RỪNG BUỒN (CHƯƠNG II)",
+      "ten_khac": [
+        "Cánh rừng buồn 2",
+        "Cánh rừng buồn chương 2"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "chương II luyện accent (Bài học 9); giai điệu đã quen, mẫu đệm tay trái đổi",
+          "n": [
+            "SACH-baihoc",
+            "D046"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-28",
+      "ten": "CÁNH RỪNG BUỒN (CHƯƠNG III)",
+      "ten_khac": [
+        "Cánh rừng buồn 3",
+        "Cánh rừng buồn chương 3"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "chương III luyện quãng 8 (Bài học 11); tay phải đã quen từ các chương trước nên chú ý tay trái",
+          "n": [
+            "SACH-baihoc",
+            "TV-11-25-09"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-24",
+      "ten": "YOU ARE MY SUNSHINE",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài của Bài học 10 (kỹ thuật rotation – lắc cổ tay)",
+          "n": [
+            "SACH-baihoc"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-25",
+      "ten": "BT LUYỆN DẤU GIÁNG NO.1",
+      "ten_khac": [
+        "BT luyện dấu giáng"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài của Bài học 10 (rotation); tay trái di chuyển xa liên tục, nhảy ngón nhiều",
+          "n": [
+            "SACH-baihoc",
+            "TV-11-21-01"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-30",
+      "ten": "ALWAYS WITH ME",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "tay trái không theo quy tắc nào, tập riêng tay trái nhiều",
+          "n": [
+            "D086"
+          ]
+        },
+        {
+          "t": "đoạn khoảng ô 47–55 và đoạn kế tiếp là khó nhất bài",
+          "n": [
+            "TV-11-30-04"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-40b",
+      "ten": "AIR POPULAIRE",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài của Bài học 13 (cường độ): to dần, nhỏ dần, accent; mf có tác dụng tới khi có ký hiệu khác",
+          "n": [
+            "D052",
+            "TV-11-24-07"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-41",
+      "ten": "WE WISH YOU A MERRY CHRISTMAS",
+      "ten_khac": [
+        "We Wish You"
+      ],
+      "kiem": "sach",
+      "chia_doan": "Đoạn 1: 9 ô · Đoạn 2: 9 ô · Đoạn 3: 8 ô · Đoạn 4: 8 ô",
+      "kho": [
+        {
+          "t": "tốc độ đổi 3 lần: Moderato → ô 19 Allegro → ô 26 Presto; chỉ tăng tốc khi đã trôi chảy ở tốc độ chậm",
+          "n": [
+            "SACH-tr41",
+            "TV-11-16-03"
+          ]
+        },
+        {
+          "t": "nhiều ký hiệu cường độ (mp, p, sfp, fp, cresc., f, ff) và pedal; hoá biểu có Fa#, nhịp 3/4",
+          "n": [
+            "SACH-tr41"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-44a",
+      "ten": "AUBADE PRINTANIÈRE",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài của Bài học 15: nhịp 6/8 mới, đếm 1-2-3 | 4-5-6",
+          "n": [
+            "D128",
+            "TV-11-28-02"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-45",
+      "ten": "DIỄM XƯA",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "tay phải có rải và dấu mắt ngỗng; tay trái có motif lặp",
+          "n": [
+            "D159"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-47",
+      "ten": "JARDIN SECRET",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "có cụm nốt mang dấu nhấn (>): cho nổi bật nhưng giữ nguyên tốc độ",
+          "n": [
+            "TV-11-19-14"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-55",
+      "ten": "CANON IN D",
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "bài của Bài học 16 (nốt móc đôi); phần sau có chuỗi móc kép tay trái, phải nối liền các hợp âm; tập chậm với metronome",
+          "n": [
+            "D156",
+            "TV-11-20-13"
+          ]
+        }
+      ]
+    },
+    {
+      "ma": "n7-72",
+      "ten": "WALTZ IN A MINOR",
+      "ten_khac": [
+        "Waltz Chopin"
+      ],
+      "kiem": "danh_muc",
+      "kho": [
+        {
+          "t": "ô rải cụm 3 nốt lên cao là khó nhất bài, đa số học viên mắc; chia nhóm 3 nốt, đếm \"1-ta-ta\"",
+          "n": [
+            "TV-11-26-08"
+          ]
+        }
+      ]
+    }
+  ],
+  "bai_ghi_chu": "Soát 02/12 với SÁCH BÀI TẬP NLCB (Tái bản lần 7) và danh mục nlcb-7: kiem=sach là đã xem trang sheet trong sách; kiem=danh_muc là mới khớp tên, bài học, trang. File sheet lẻ trong thư mục 'file lẻ sheet nhạc NLCB (full)' có thể khác bản sách (vd Au Clair de la Lune bản lẻ không có dấu lặng). Nguồn \"SACH-trNN\" = thấy trên trang sheet NN của sách; \"SACH-baihoc\" = trang nội dung bài học (danh sách bài tập của từng bài học)."
+}
