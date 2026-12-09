@@ -1,14 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Trợ lý Sửa Bài (thử nghiệm)",
-  "version": "0.5.12",
-  "description": "Khung Trợ lý dưới ô Ghi chú trên Pancake: đọc bối cảnh học viên, hỏi nhanh, viết nháp, chuyển thông tin sang Hồ sơ học viên. Không tự gửi tin.",
+  "version": "0.3.32",
+  "description": "Khung Trợ lý dưới ô Ghi chú trên Pancake: đọc bối cảnh học viên, hỏi nhanh, viết nháp. Cảnh báo vận hành chạy nền (chỉ đọc Pancake và 2 nhóm Messenger nội bộ). Không tự gửi tin.",
   "host_permissions": [
     "http://127.0.0.1:8787/*",
-    "http://127.0.0.1:8765/*",
-    "http://127.0.0.1:3000/*",
-    "https://docs.google.com/*",
-    "https://*.googleusercontent.com/*",
+    "https://docs.google.com/spreadsheets/*",
     "https://pancake.vn/*",
     "https://www.facebook.com/*",
     "https://web.facebook.com/*"
@@ -25,20 +22,9 @@
         "content.js"
       ],
       "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "http://127.0.0.1:8765/*",
-        "http://127.0.0.1:3000/*"
-      ],
-      "js": [
-        "nhan-ho-so.js"
-      ],
-      "run_at": "document_idle"
     }
   ],
   "permissions": [
-    "storage",
     "alarms",
     "cookies",
     "declarativeNetRequestWithHostAccess",
