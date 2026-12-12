@@ -2,6 +2,8 @@
 
 **BẢN NHÁP, Claude soạn ngày 03/12/2026. Thầy Minh và Dũng đọc, sửa, rồi chốt.** Chưa có điều nào ở đây là luật, trừ những dòng ghi "đang chạy".
 
+> **Đã cũ một phần (07/12):** biên bản họp ngày 07/12 đổi phân công. Khung phiếu đánh giá cuối khoá chuyển về thầy, nên mục 3 không còn là chỗ nối thầy–Dũng. Trợ lý cho 6 tác vụ GV (sửa bài, check trình độ, bảo lưu, giải đáp và xử lý vấn đề, râu ria, tâm sự) Dũng lo trọn, cả tính năng. Xem mục 0 của `docs/ban-do-he-thong.md`. Trang này cần soạn lại theo phân công mới.
+
 ## Đây là gì
 
 Đây không phải hợp đồng pháp lý. Đây là trang ghi **chỗ phần việc của thầy và phần việc của Dũng nối vào nhau**, để hai người làm song song mà không sửa đè lên nhau.
