@@ -4,6 +4,7 @@
 import { callCopilotApi } from "../shared/api.js";
 import { QUICK_ASK_SUGGESTIONS, TASK_CODE_LABELS } from "../shared/constants.js";
 import { escapeHtml, renderQuotesByCode, renderWeakSourcePill } from "../shared/dom.js";
+import { bindOpenProfileButton, renderOpenProfileButton } from "../profile-bridge/open-profile.js";
 import { renderAttentionNotes } from "./attention-notes.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./calibration.js";
 import { bindCurriculumEvents, renderCurrentLesson } from "./curriculum.js";
@@ -67,6 +68,8 @@ export function renderContextTab(session, lessonTitle) {
     )}</div>`;
   }
 
+  // 27/11: hand the student data over to web Hồ sơ when the AI thinks this is a reservation or hand-over.
+  html += renderOpenProfileButton(session);
   html += renderAttentionNotes(session);
 
   if (!data.phamVi && legacyNote && !legacyNote.da_qua) {
@@ -153,6 +156,7 @@ export function renderContextTab(session, lessonTitle) {
 }
 
 export function bindContextTabEvents(root, session, getActiveId, onRender) {
+  bindOpenProfileButton(session);
   root.querySelectorAll("[data-expand]").forEach((element) => {
     element.onclick = (event) => {
       if (event.target.closest(".quotes, .curriculum-editor")) return;

@@ -1,0 +1,346 @@
+// "HỒ SƠ HỌC VIÊN" card (28/11): course status, reservation periods, all registered courses,
+// copy code / Gmail / Pancake note, fill the missing code into the customer-note box (person presses Enter),
+// and open this student on web Hồ sơ. Never writes to Pancake on its own.
+/* global chrome */
+
+import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
+import { appState, flashMessage, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
+import { copyText } from "../shared/clipboard.js";
+import { DAY_MS, formatDayNumber, formatDayNumberShort, todayDayNumber } from "../shared/dates.js";
+import { escapeHtml } from "../shared/dom.js";
+import { fillEmptyCustomerNote } from "../shared/pancake-dom.js";
+import {
+  bindSheetSyncButton,
+  renderSheetSyncButton,
+  renderSheetSyncMessage,
+  setSheetSyncFinishedListener,
+} from "./sheet-sync.js";
+import {
+  buildPancakeNoteLines,
+  getCourseStatus,
+  getReservationPeriodStatus,
+  listReservationPeriods,
+  mergeCourses,
+  pickMainCourse,
+  RESERVATION_LIMIT_DAYS,
+  sumReservationDays,
+} from "./student-status.js";
+
+const SAVED_CARD_MAX_AGE_MS = 45 * DAY_MS;
+const PENDING_CODE_MAX_AGE_MS = 30 * 60e3;
+const COURSE_CODE_PATTERN = /^[A-Z]\d{5}$/;
+
+const cards = new Map(); // conversation id -> { loading, loi, data, chosenKey, msg, showAllPeriods, noteFilled }
+const savedCards = {}; // storage the:<key> — card the Hồ sơ web just saved
+const conversationCodes = {}; // storage thc:<conv> — codes Hồ sơ attached to this conversation
+let pendingCode = null; // storage cho-ma — "Tìm trên Pancake" clicked on web Hồ sơ (30/11)
+
+export function initStudentCardStorage() {
+  chrome.storage.local.get("cho-ma").then((stored) => {
+    pendingCode = stored["cho-ma"] || null;
+  });
+  chrome.storage.local.get(null).then((all) => {
+    const expired = Object.keys(all).filter(
+      (key) => key.startsWith("the:") && Date.now() - (all[key]?.luc || 0) > SAVED_CARD_MAX_AGE_MS,
+    );
+    if (expired.length) chrome.storage.local.remove(expired);
+    for (const [key, value] of Object.entries(all)) {
+      if (key.startsWith("the:") && !expired.includes(key)) savedCards[key.slice(4)] = value;
+      if (key.startsWith("thc:")) conversationCodes[key.slice(4)] = value;
+    }
+    if (appState.activeConvId) requestRender();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    let changed = false;
+    for (const [key, change] of Object.entries(changes)) {
+      if (key.startsWith("the:")) {
+        if (change.newValue) savedCards[key.slice(4)] = change.newValue;
+        else delete savedCards[key.slice(4)];
+        changed = true;
+      }
+      if (key.startsWith("thc:")) {
+        conversationCodes[key.slice(4)] = change.newValue || [];
+        changed = true;
+      }
+      if (key === "cho-ma") {
+        pendingCode = change.newValue || null;
+        changed = true;
+      }
+    }
+    if (changed && appState.activeConvId) requestRender();
+  });
+  setSheetSyncFinishedListener(() => cards.clear());
+}
+
+async function loadStudentCard(conversationId) {
+  const card = cards.get(conversationId) ?? {};
+  cards.set(conversationId, card);
+  if (card.loading) return;
+  card.loading = true;
+  card.loi = null;
+  const response = await callCopilotApi(`/api/hoi-thoai/${encodeURIComponent(conversationId)}/the-hv`);
+  card.loading = false;
+  if (response.loi) card.loi = response.loi;
+  else card.data = response;
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// Courses of the active conversation (empty = no Hồ sơ record linked yet).
+export function getStudentCourses(conversationId) {
+  const card = cards.get(conversationId);
+  if (!card?.data) return [];
+  return mergeCourses(card.data, savedCards, conversationCodes[conversationId]);
+}
+
+function getFreshPendingCode() {
+  const fresh =
+    pendingCode &&
+    Date.now() - (pendingCode.luc || 0) < PENDING_CODE_MAX_AGE_MS &&
+    COURSE_CODE_PATTERN.test(pendingCode.ma || "");
+  return fresh ? pendingCode : null;
+}
+
+function renderNoCourses(card) {
+  const pending = getFreshPendingCode();
+  const pendingHtml = pending
+    ? `<div class="student-warning"><span>Có phải <b>${escapeHtml(pending.ten || "")}</b> · ${escapeHtml(pending.ma)}? (vừa chọn ở web Hồ sơ)</span><button id="fillPendingCodeBtn">Điền mã vào ghi chú</button></div>`
+    : "";
+  return `<div class="student-card"><span class="muted">Chưa thấy mã khoá của học viên này trong Hồ sơ (ghi chú Pancake chưa có mã, hoặc chưa nối).</span>${pendingHtml}<span class="muted">${escapeHtml(card.msg || "")}</span></div>`;
+}
+
+const OPEN_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const definitionRow = (label, valueHtml, isMuted) =>
+  `<dt>${label}</dt><dd${isMuted ? ' class="is-muted"' : ""}>${valueHtml}</dd>`;
+
+function renderReservationBlock(course, card, today) {
+  const periods = course.bl;
+  if (!course.blTinh) {
+    return periods.length
+      ? definitionRow("Bảo lưu", `Gói ${escapeHtml(course.goi)} không cộng ngày bảo lưu`, true)
+      : "";
+  }
+  if (!periods.length) {
+    return definitionRow("Bảo lưu", `Chưa bảo lưu · còn ${RESERVATION_LIMIT_DAYS} ngày`, true);
+  }
+
+  const used = sumReservationDays(course);
+  const usageTone = used > RESERVATION_LIMIT_DAYS ? "is-over" : used >= 72 ? "is-near" : "";
+  const all = listReservationPeriods(course);
+  const renderPeriod = (period) => {
+    const [label, pillTone, rowTone] = getReservationPeriodStatus(period, today);
+    const extra =
+      period.start > today
+        ? `bắt đầu sau ${period.start - today} ngày`
+        : period.start <= today && today < period.end
+          ? `còn ${period.end - today} ngày`
+          : "";
+    return `<div class="reserve-period ${rowTone}" title="Hết hạn mới sau đợt này: ${formatDayNumber(period.newEnd)}">
+      <div class="reserve-period-head"><b>BL${period.index}</b><span>${period.days} ngày</span><span class="status-pill ${pillTone}">${label}</span></div>
+      <div class="reserve-period-sub">Nghỉ ${formatDayNumberShort(period.start)} → học lại ${formatDayNumber(period.end)}${extra ? ` · <b>${extra}</b>` : ""}</div>
+    </div>`;
+  };
+  // Running / scheduled periods always show; finished ones only the latest, the rest behind "Xem thêm".
+  const notFinished = all.filter((period) => period.end >= today);
+  const collapsed = notFinished.length ? notFinished : all.slice(0, 1);
+  const visible = card.showAllPeriods ? all : collapsed;
+  const hiddenCount = all.length - collapsed.length;
+
+  return `<div class="reserve-block">
+    <div class="reserve-head"><dt>Bảo lưu</dt><span>${periods.length} đợt</span><span class="reserve-usage">đã dùng <b class="${usageTone}">${used}</b>/${RESERVATION_LIMIT_DAYS} ngày · còn ${Math.max(0, RESERVATION_LIMIT_DAYS - used)}</span></div>
+    <div class="reserve-bar ${usageTone}"><i style="width:${Math.min(100, Math.round((used / RESERVATION_LIMIT_DAYS) * 100))}%"></i></div>
+    ${visible.map(renderPeriod).join("")}
+    ${hiddenCount > 0 ? `<button class="link-btn" id="togglePeriodsBtn">${card.showAllPeriods ? "Thu gọn" : `Xem thêm ${hiddenCount} đợt trước`}</button>` : ""}
+  </div>`;
+}
+
+function renderCourseList(allCourses, mainCourse, today) {
+  const kindLabel = (course) =>
+    /gia hạn/i.test(course.loai)
+      ? "Gia hạn"
+      : /lần đầu/i.test(course.loai)
+        ? "Đăng ký lần đầu"
+        : escapeHtml(course.loai || "");
+  return allCourses
+    .map((course) => {
+      const [label, tone] = getCourseStatus(course, today);
+      const isMain = course === mainCourse;
+      return `<button class="course-row${isMain ? " is-on" : ""}" data-course-key="${escapeHtml(course.k)}" title="${isMain ? "Đang xem khoá này · bấm lần nữa để chép mã" : "Bấm để xem khoá này"}">
+        <span><b>${escapeHtml(course.ma)}</b> <span class="muted">· ${kindLabel(course)}${course.nguon ? ` · sổ ${escapeHtml(course.nguon)}` : ""}</span></span>
+        <span class="${tone}">${label}</span>
+        <span class="muted course-row-dates">${course.sd == null ? "chưa kích hoạt" : `${formatDayNumber(course.sd)} → ${formatDayNumber(course.ed)}`}</span>
+      </button>`;
+    })
+    .join("");
+}
+
+export function renderStudentCard() {
+  const conversationId = appState.activeConvId;
+  if (!conversationId) return "";
+  const card = cards.get(conversationId);
+  if (!card) {
+    loadStudentCard(conversationId);
+    return "";
+  }
+  if (card.loi) {
+    return `<div class="student-card"><span class="muted">Thẻ học viên: ${escapeHtml(card.loi)}</span></div>`;
+  }
+  if (!card.data) return "";
+
+  const today = todayDayNumber();
+  const courses = getStudentCourses(conversationId);
+  if (!courses.length) return renderNoCourses(card);
+
+  const main = pickMainCourse(courses, today, card.chosenKey);
+  const [statusLabel, statusTone] = getCourseStatus(main, today);
+  const lastPeriod = main.bl[main.bl.length - 1];
+  const isReserving = Boolean(lastPeriod) && lastPeriod[0] <= today && today < lastPeriod[1];
+  const daysLeft =
+    main.sd != null && main.sd <= today && today <= main.ed && !isReserving ? main.ed - today : null;
+  const statusSub = isReserving
+    ? `học lại ${formatDayNumberShort(lastPeriod[1])}`
+    : daysLeft != null
+      ? `còn ${daysLeft} ngày`
+      : "";
+
+  let rows =
+    main.sd == null
+      ? definitionRow(
+          "Thời gian",
+          `Chưa kích hoạt${main.rd != null ? ` · đăng ký ${formatDayNumber(main.rd)}` : ""}`,
+          true,
+        )
+      : definitionRow("Thời gian", `${formatDayNumber(main.sd)} → <b>${formatDayNumber(main.ed)}</b>`);
+  rows += renderReservationBlock(main, card, today);
+  const extraDays = main.them || [];
+  if (extraDays.length) {
+    const extraTitle = extraDays.map((item) => `${item[0]} ${item[1]} ngày`).join("\n");
+    rows += definitionRow(
+      "Cộng thêm",
+      `<span title="${escapeHtml(extraTitle)}">${extraDays.reduce((total, item) => total + item[1], 0)} ngày</span>`,
+    );
+  }
+  if (main.gh) rows += definitionRow("Gia hạn", escapeHtml(main.gh));
+  if (main.gm) {
+    rows += definitionRow(
+      "Gmail",
+      `<button class="copy-gmail" id="copyGmailBtn" title="Bấm để chép Gmail">${escapeHtml(main.gm)}</button>`,
+    );
+  }
+  if (main.blgc) rows += definitionRow("Ghi chú", escapeHtml(main.blgc));
+
+  // thầy 28/11: always show every code this person ever had (same Gmail), newest first, to rewrite the Pancake note.
+  const allCourses = courses.slice().sort((a, b) => (b.sd ?? b.rd ?? 0) - (a.sd ?? a.rd ?? 0));
+  const singleCourseNote =
+    allCourses.length === 1
+      ? /gia hạn/i.test(main.loai)
+        ? "Sổ ghi là gia hạn nhưng chưa tìm thấy mã trước (Gmail có thể khác)."
+        : "Chỉ có khoá này · đăng ký lần đầu"
+      : "";
+  const fullNote = allCourses.slice().reverse().map(buildPancakeNoteLines).join("\n");
+  const missingFromNote = allCourses.filter(
+    (course) => (card.data.thieu || []).includes(course.k) && !card.noteFilled,
+  );
+  const missingHtml = missingFromNote.length
+    ? `<div class="student-warning"><span>Ghi chú Pancake chưa có mã <b>${missingFromNote.map((course) => escapeHtml(course.ma)).join(", ")}</b></span><button id="fillMissingCodeBtn">Điền mã vào ghi chú</button></div>`
+    : "";
+  const sourceTitle = `Theo Hồ sơ học viên${main.moi ? " · vừa lưu bên Hồ sơ" : ` · dữ liệu ngày ${formatDayNumber(card.data.ngay)}`}`;
+
+  return `<div class="student-card ${statusTone.replace("tt-", "tone-")}" title="${escapeHtml(sourceTitle)}">
+    <div class="student-head">
+      <div>
+        <div class="student-label">HỒ SƠ HỌC VIÊN</div>
+        <div class="student-code-row">
+          <button class="student-code" id="copyCourseCodeBtn" title="Bấm để chép mã khoá">${escapeHtml(main.ma)}</button>
+          <button class="student-open" id="openStudentProfileBtn" data-code="${escapeHtml(main.ma)}" title="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ học viên" aria-label="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ">${OPEN_ICON_SVG}</button>
+        </div>
+        <div class="student-course-name">${escapeHtml([main.khoa, main.goi].filter(Boolean).join(" · "))}</div>
+      </div>
+      <div class="student-status"><span class="status-pill ${statusTone}">${statusLabel}</span>${statusSub ? `<small>${statusSub}</small>` : ""}</div>
+    </div>
+    <dl class="student-grid">${rows}</dl>
+    <div class="student-courses">
+      <div class="student-label-muted">CÁC KHOÁ ĐÃ ĐĂNG KÝ · ${allCourses.length}</div>
+      ${allCourses.length > 1 ? renderCourseList(allCourses, main, today) : ""}
+      ${singleCourseNote ? `<div class="pt-2 muted">${singleCourseNote}</div>` : ""}
+    </div>
+    ${missingHtml}
+    <div class="student-actions">
+      <button id="copyNoteBtn" data-note="${escapeHtml(fullNote)}" title="${escapeHtml(fullNote)}">Chép ghi chú</button>
+      <span class="muted">${escapeHtml(card.msg || "")}</span>
+      ${renderSheetSyncButton()}
+    </div>
+    ${renderSheetSyncMessage()}
+  </div>`;
+}
+
+export function bindStudentCard() {
+  bindSheetSyncButton();
+  const conversationId = appState.activeConvId;
+  const card = conversationId && cards.get(conversationId);
+  if (!card) return;
+
+  // thầy 30/11: only FILL the note box; the person presses Enter to save (no auto-save, no Pancake write API).
+  const fillNote = (text, onFilled) => {
+    const result = fillEmptyCustomerNote(text, conversationId);
+    card.msg = result.loi || "Đã điền. Nhấn Enter ở ô ghi chú để lưu.";
+    if (!result.loi) onFilled();
+    requestRender();
+  };
+  const copyWithMessage = async (text, okText, failText, durationMs) => {
+    flashMessage(card, (await copyText(text)) ? okText : failText, durationMs);
+  };
+
+  onPanelClick("#fillMissingCodeBtn", () => {
+    const courses = getStudentCourses(conversationId);
+    const missing = courses
+      .slice()
+      .sort((a, b) => (a.sd ?? a.rd ?? 0) - (b.sd ?? b.rd ?? 0))
+      .filter((course) => (card.data.thieu || []).includes(course.k));
+    fillNote(missing.map(buildPancakeNoteLines).join("\n"), () => {
+      card.noteFilled = true;
+    });
+  });
+  onPanelClick("#fillPendingCodeBtn", () => {
+    const pending = getFreshPendingCode();
+    if (!pending) return;
+    fillNote(pending.dong || pending.ma, () => chrome.storage.local.remove("cho-ma"));
+  });
+  onPanelClick("#copyNoteBtn", (button) =>
+    copyWithMessage(
+      button.dataset.note,
+      "Đã chép. Dán vào ghi chú Pancake.",
+      "Không chép được, bôi đen chữ trong ô rê chuột.",
+      4000,
+    ),
+  );
+  onPanelClick("#copyGmailBtn", (button) =>
+    copyWithMessage(button.textContent, "Đã chép Gmail.", "Không chép được Gmail.", 3000),
+  );
+  onPanelClick("#togglePeriodsBtn", () => {
+    card.showAllPeriods = !card.showAllPeriods;
+    requestRender();
+  });
+  const copyCode = (code) =>
+    copyWithMessage(code, `Đã chép mã ${code}.`, "Không chép được mã.", 3000);
+  onPanelClick("#copyCourseCodeBtn", (button) => copyCode(button.textContent.trim()));
+  // thầy 29/11: open this exact profile on web Hồ sơ (switch to the open tab, or open a new one).
+  onPanelClick("#openStudentProfileBtn", async (button) => {
+    const response = await sendExtensionMessage({ type: "mo-hv", ma: button.dataset.code });
+    if (response?.loi) {
+      card.msg = response.loi;
+      requestRender();
+    }
+  });
+  onPanelClick("[data-course-key]", (button) => {
+    if (button.classList.contains("is-on")) {
+      copyCode(button.querySelector("b")?.textContent.trim() || "");
+      return;
+    }
+    card.chosenKey = button.dataset.courseKey;
+    card.showAllPeriods = false;
+    requestRender();
+  });
+}

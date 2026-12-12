@@ -27,7 +27,7 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
   document.head.appendChild(pageStyleEl);
 
   let isDocked = false;
-  let isFloatOpen = false;
+  let isFloatOpen = true; // thầy 29/11: opening Pancake shows the panel right away (login / CSKH list)
   let shouldHideOrders = true;
 
   const setOrdersHidden = (hidden) => {
@@ -109,4 +109,160 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
       updateLayout();
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Guarded writes (0.5.25 rules, thầy 30/11 "kẽ hở 3"): only write into the reply composer or the
+// customer-note box when the open message frame is provably the target conversation, the box is
+// empty, and re-check right after writing. Nothing here ever sends a message or saves a note.
+// ---------------------------------------------------------------------------
+
+export const FRAME_MISMATCH_MESSAGE =
+  "Khung tin bên phải chưa phải hội thoại này (Pancake còn đang tải). Máy không điền, đợi mở xong rồi bấm lại.";
+
+let frameMismatchListener = () => {};
+
+// Called when a just-written text had to be wiped because the frame switched to someone else.
+export function setFrameMismatchListener(listener) {
+  frameMismatchListener = listener;
+}
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function getFrameCustomerId() {
+  const avatar = document.querySelector(PANCAKE_SELECTORS.frameCustomerAvatar);
+  const match = avatar && /customer-avatar-(\d+)/.exec(String(avatar.className));
+  return match ? match[1] : null;
+}
+
+// True only when the right-hand message frame shows `conversationId` (and the left list agrees, if it has a selection).
+export function isFrameShowingConversation(conversationId) {
+  if (!PANCAKE_SELECTORS.conversationIdPattern.test(String(conversationId || ""))) return false;
+  if (getFrameCustomerId() !== String(conversationId).split("_")[1]) return false;
+  const selected = getActiveConversationId();
+  return !selected || selected === conversationId;
+}
+
+function setNativeTextareaValue(textarea, text) {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(textarea, text);
+  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function writeAndVerify(textarea, text, conversationId) {
+  setNativeTextareaValue(textarea, text);
+  textarea.focus();
+  setTimeout(() => {
+    const frameChanged = !isFrameShowingConversation(conversationId);
+    if (frameChanged && textarea.isConnected && textarea.value === text) {
+      setNativeTextareaValue(textarea, "");
+      frameMismatchListener();
+    }
+  }, 400);
+}
+
+export function getReplyComposer() {
+  return document.querySelector(PANCAKE_SELECTORS.replyComposer);
+}
+
+export function isReplyComposerEmpty() {
+  const textarea = getReplyComposer();
+  return Boolean(textarea) && !textarea.value.trim();
+}
+
+// Fill an EMPTY reply composer (never append, so two drafts can never be sent glued together).
+export function fillEmptyReplyComposer(text, conversationId) {
+  if (!isFrameShowingConversation(conversationId)) return { loi: FRAME_MISMATCH_MESSAGE };
+  const textarea = getReplyComposer();
+  if (!textarea) return { loi: "Không thấy ô soạn tin trên trang" };
+  if (textarea.value.trim()) return { loi: "Ô soạn còn chữ. Gửi hoặc xoá tin đó trước." };
+  writeAndVerify(textarea, text, conversationId);
+  return {};
+}
+
+// Fill an EMPTY customer-note box. The person presses Enter in Pancake to save; we never save.
+export function fillEmptyCustomerNote(text, conversationId) {
+  if (!isFrameShowingConversation(conversationId)) return { loi: FRAME_MISMATCH_MESSAGE };
+  const textarea = document.querySelector(PANCAKE_SELECTORS.customerNote);
+  if (!textarea) {
+    return { loi: "Không thấy ô ghi chú bên phải. Mở khung Ghi chú của khách rồi bấm lại." };
+  }
+  if (textarea.value.trim()) return { loi: "Ô ghi chú đang có chữ. Lưu hoặc xoá chữ đó trước." };
+  writeAndVerify(textarea, text, conversationId);
+  try {
+    textarea.setSelectionRange(text.length, text.length);
+  } catch {
+    // Some Pancake builds swap the textarea while focusing; caret position is cosmetic.
+  }
+  return {};
+}
+
+export function isCustomerNoteEmpty() {
+  const textarea = document.querySelector(PANCAKE_SELECTORS.customerNote);
+  return Boolean(textarea) && !textarea.value.trim();
+}
+
+// Rewrite the composer text in place (used after Pancake expanded a quick reply), frame-guarded.
+export function replaceReplyComposerText(conversationId, transform) {
+  const textarea = getReplyComposer();
+  if (!textarea || !isFrameShowingConversation(conversationId) || !textarea.value) return;
+  const next = transform(textarea.value);
+  if (next !== textarea.value) setNativeTextareaValue(textarea, next);
+}
+
+// Type "/nt12" into the empty composer, then click exactly the "/nt12" suggestion (not "/nt120")
+// so Pancake inserts the saved text + images. The person still reads and presses Send.
+export async function fillQuickReplyShortcut(shortcut, conversationId) {
+  const result = fillEmptyReplyComposer(`/${shortcut}`, conversationId);
+  if (result.loi) return result;
+  const exactShortcut = new RegExp(`^/${shortcut}(?!\\d)`);
+  for (let attempt = 0; attempt < 15; attempt++) {
+    await sleep(150);
+    if (!isFrameShowingConversation(conversationId)) return { loi: FRAME_MISMATCH_MESSAGE };
+    const suggestion = [...document.querySelectorAll(PANCAKE_SELECTORS.quickReplySuggestion)].find(
+      (element) => exactShortcut.test(element.textContent.trim()),
+    );
+    if (suggestion) {
+      (suggestion.querySelector(PANCAKE_SELECTORS.quickReplySuggestionRow) || suggestion).click();
+      return { mau: true };
+    }
+  }
+  return { mau: false };
+}
+
+// Number of page-sent messages in the open frame (grows by one when the person presses Send).
+export function countPageMessages() {
+  const list = document.querySelector(PANCAKE_SELECTORS.messageList) || document;
+  return list.querySelectorAll(PANCAKE_SELECTORS.pageMessage).length;
+}
+
+function findConversationRow(conversationId) {
+  return document.getElementById(conversationId)?.querySelector(PANCAKE_SELECTORS.conversationListItem);
+}
+
+// Open a conversation: click its row; otherwise paste the course code into Pancake's search box
+// (no page reload); last resort navigates to `?c_id=`. Read-only: only selects a conversation.
+export async function openConversation(conversationId, searchCode, onSearchStateChange = () => {}) {
+  if (findConversationRow(conversationId)) {
+    findConversationRow(conversationId).click();
+    return;
+  }
+  const searchInput = document.querySelector(PANCAKE_SELECTORS.conversationSearchInput);
+  if (searchCode && searchInput?.form) {
+    onSearchStateChange(searchCode);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(searchInput, searchCode);
+    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await sleep(150);
+    searchInput.form.requestSubmit();
+    for (let attempt = 0; attempt < 40 && !findConversationRow(conversationId); attempt++) {
+      await sleep(200);
+    }
+    onSearchStateChange(null);
+    if (findConversationRow(conversationId)) {
+      findConversationRow(conversationId).click();
+      return;
+    }
+  }
+  onSearchStateChange(null);
+  const pageSlug = location.pathname.split("/")[1] || "hocvienlegato";
+  location.href = `/${pageSlug}?c_id=${encodeURIComponent(conversationId)}`;
 }

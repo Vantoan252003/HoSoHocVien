@@ -779,3 +779,576 @@ hr {
   gap: 6px;
   justify-content: flex-end;
 }
+
+/* ===========================================================================
+   Merged from Trợ lý Sửa Bài 0.5.25 (12/12): sign-in, header extras, student card,
+   Sales hand-over, CSKH daily tasks & homework reminders.
+   =========================================================================== */
+
+/* Header: two rows when a tab bar is passed as tabsHtml (Sales/CSKH/GV) */
+.header {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.header > .tabs:last-child {
+  flex: 1 0 100%;
+  order: 9;
+}
+.icon-btn {
+  white-space: nowrap;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  color: #185fa5;
+  text-decoration: underline;
+  font-size: 11.5px;
+}
+.link-btn:hover {
+  background: none;
+}
+.link-btn.danger-link {
+  color: #a32d2d;
+}
+.secondary-btn {
+  font-size: 12px;
+}
+.sync-warning {
+  margin: 4px 10px 6px;
+}
+
+/* Sign-in */
+.login-form {
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.login-form input {
+  font-size: 18px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  height: 40px;
+}
+.test-codes {
+  padding: 0 12px 12px;
+}
+.test-codes-box summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #5f6670;
+}
+.test-codes-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7a828c;
+  margin: 8px 0 2px;
+  text-transform: uppercase;
+}
+.test-codes-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.test-codes-grid button {
+  border: 0;
+  background: transparent;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px;
+  min-height: 22px;
+  font-size: 12px;
+}
+.test-codes-grid button:hover {
+  background: #f1f3f5;
+}
+.test-code {
+  color: #5f6670;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Status colours shared by the student card and reminder lists (tt-*) */
+.tt-ok { color: #3b6d11; }
+.tt-bl { color: #7b4aa8; }
+.tt-moi { color: #185fa5; }
+.tt-warn { color: #b4650a; }
+.tt-bad { color: #a32d2d; }
+.tt-mute { color: #7a828c; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.status-pill.tt-ok { background: #e3efe9; color: #2f6b5a; }
+.status-pill.tt-bl { background: #eee4f6; color: #7b4aa8; }
+.status-pill.tt-moi { background: #e2ecf8; color: #2c64a8; }
+.status-pill.tt-warn { background: #fbf1dc; color: #7a5410; }
+.status-pill.tt-bad { background: #f9e3e0; color: #8a2b20; }
+.status-pill.tt-mute { background: #eef0f2; color: #5f6670; }
+.status-pill.outline-reserve { background: #fff; color: #7b4aa8; box-shadow: inset 0 0 0 1px #c3a0e6; }
+
+/* Student card ("HỒ SƠ HỌC VIÊN") */
+.student-card {
+  --edge: #c9ced6;
+  --fill: #f4f5f7;
+  --ink: #5f6670;
+  margin: 8px 10px 2px;
+  padding: 0 12px 10px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.student-card.tone-ok { --edge: #97c459; --fill: #eaf3de; --ink: #3b6d11; }
+.student-card.tone-bl { --edge: #c3a0e6; --fill: #f3ecfa; --ink: #7b4aa8; }
+.student-card.tone-moi { --edge: #85b7eb; --fill: #e6f1fb; --ink: #185fa5; }
+.student-card.tone-warn { --edge: #ef9f27; --fill: #faeeda; --ink: #854f0b; }
+.student-card.tone-bad { --edge: #e24b4a; --fill: #fcebeb; --ink: #a32d2d; }
+.student-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 8px 12px 9px;
+  background: var(--fill);
+  border-bottom: 1px solid var(--edge);
+}
+.student-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.student-label-muted {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7a828c;
+  margin-bottom: 2px;
+}
+.student-code-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.student-code {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: inherit;
+  cursor: copy;
+}
+.student-code:hover {
+  background: none;
+  text-decoration: underline dotted;
+}
+.student-open {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #888;
+}
+.student-open:hover {
+  color: #185fa5;
+  border-color: #cfd8e3;
+  background: #fff;
+}
+.student-course-name {
+  font-size: 11.5px;
+  color: #7a828c;
+  margin-top: 1px;
+}
+.student-status {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+  padding-top: 13px;
+}
+.student-status small {
+  font-size: 11px;
+  color: #5f6670;
+}
+.student-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 5px 10px;
+  margin: 10px 0 0;
+}
+.student-grid dt {
+  color: #7a828c;
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.student-grid dd {
+  margin: 0;
+  line-height: 18px;
+  color: #1f2328;
+  overflow-wrap: anywhere;
+}
+.student-grid dd.is-muted {
+  color: #7a828c;
+}
+.copy-gmail {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  color: #1f2328;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: copy;
+}
+.copy-gmail:hover {
+  background: none;
+  text-decoration: underline;
+}
+.reserve-block {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+}
+.reserve-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 18px;
+}
+.reserve-head dt {
+  width: 64px;
+  flex: none;
+}
+.reserve-usage {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: #5f6670;
+}
+.reserve-usage b {
+  color: #1f2328;
+}
+.reserve-usage b.is-near { color: #b4650a; }
+.reserve-usage b.is-over { color: #a32d2d; }
+.reserve-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: #eef0f2;
+  margin: 4px 0 6px 74px;
+  overflow: hidden;
+}
+.reserve-bar i {
+  display: block;
+  height: 100%;
+  background: #9b72c8;
+  border-radius: 2px;
+}
+.reserve-bar.is-near i { background: #ef9f27; }
+.reserve-bar.is-over i { background: #e24b4a; }
+.reserve-period {
+  margin-left: 74px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid #eef0f2;
+  background: #fff;
+  line-height: 17px;
+}
+.reserve-period + .reserve-period {
+  margin-top: 4px;
+}
+.reserve-period-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reserve-period-head b {
+  font-weight: 600;
+}
+.reserve-period-head .status-pill {
+  margin-left: auto;
+}
+.reserve-period-sub {
+  font-size: 11.5px;
+  color: #5f6670;
+  margin-top: 1px;
+}
+.reserve-period.is-active { border-color: #c3a0e6; background: #f3ecfa; }
+.reserve-period.is-active .reserve-period-head b { color: #7b4aa8; }
+.reserve-period.is-active .reserve-period-sub { color: #5b3a80; }
+.reserve-period.is-scheduled { border-style: dashed; border-color: #c3a0e6; }
+.reserve-period.is-done { background: #fafbfb; }
+.reserve-period.is-done .reserve-period-head b { color: #5f6670; }
+.reserve-block .link-btn {
+  margin: 4px 0 0 74px;
+}
+.student-courses {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eef0f2;
+}
+.course-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  align-items: baseline;
+  line-height: 1.35;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #f3f4f6;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  padding: 5px 6px;
+  min-height: 0;
+  font-size: 12px;
+}
+.course-row:hover { background: #f7f8f9; }
+.course-row b { font-weight: 600; }
+.course-row.is-on { background: var(--fill); border-radius: 6px; }
+.course-row-dates { font-size: 11.5px; }
+.student-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fbf1dc;
+  color: #7a5410;
+  font-size: 12px;
+}
+.student-warning button {
+  margin-left: auto;
+  font-size: 12px;
+  min-height: 26px;
+  white-space: nowrap;
+}
+.student-warning.is-block { display: block; }
+.student-warning.is-red { background: #fcebeb; color: #791f1f; }
+.student-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.student-actions button {
+  font-size: 12px;
+  min-height: 28px;
+}
+.student-actions .link-btn {
+  margin-left: auto;
+}
+.profile-cta .muted {
+  margin-top: 4px;
+}
+
+/* Sales hand-over steps */
+.handover-task {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-top: 1px solid #f0f1f3;
+}
+.handover-task:first-child { border-top: 0; }
+.handover-task-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #d0d5db;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: #5f6670;
+  font-weight: 600;
+}
+.handover-task.is-done .handover-task-icon { background: #0f6e56; border-color: #0f6e56; color: #fff; }
+.handover-task.is-waiting { opacity: 0.6; }
+.handover-task button { font-size: 12px; white-space: nowrap; }
+.handover-note-line {
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #f4f5f7;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.handover-done { color: #3b6d11; font-weight: 600; }
+
+/* CSKH: homework reminders ("Nhắc trả bài") and daily tasks ("Việc hôm nay") */
+.reminder-panel {
+  padding: 4px 10px 10px;
+  font-size: 12.5px;
+}
+.reminder-panel .group-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 10px 0 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7a828c;
+}
+.reminder-panel .group-heading.is-red { color: #a32d2d; }
+.reminder-panel .group-heading.with-divider { margin-top: 8px; border-top: 1px solid #f0f1f3; padding-top: 6px; }
+.reminder-panel .group-heading .link-btn { margin-left: auto; font-weight: 400; letter-spacing: 0; }
+.run-btn {
+  margin-left: auto;
+  min-height: 22px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #1f2328;
+}
+.run-btn + .link-btn { margin-left: 4px !important; }
+.reminder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid #f0f1f3;
+  border-radius: 0;
+  background: none;
+  padding: 6px 2px;
+  min-height: 0;
+  color: #1f2328;
+}
+.reminder-row:hover { background: #f6f8fa; }
+.reminder-row.is-on { background: #e6f1fb; }
+.reminder-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder-row .muted { grid-column: 1; }
+.reminder-row .status-pill { grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.reminder-row.is-done b { color: #7a828c; font-weight: 500; }
+.reminder-row.needs-review { box-shadow: inset 3px 0 0 #e24b4a; padding-left: 9px; }
+.reminder-card {
+  margin: 8px 0 4px;
+  padding: 9px 10px;
+  border: 1.5px solid #85b7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+.reminder-card-title { display: flex; align-items: baseline; gap: 6px; }
+.reminder-card-title b { font-size: 14px; }
+.reminder-card-title .status-pill { margin-left: auto; }
+.template-preview {
+  margin: 7px 0;
+  padding: 7px 8px;
+  background: #f6f8fa;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  max-height: 74px;
+  overflow: hidden;
+}
+.reminder-alert { margin: 6px 0 0; padding: 5px 8px; border-radius: 7px; font-size: 11.5px; line-height: 1.4; }
+.reminder-alert.is-red { background: #f9e3e0; color: #8a2a22; }
+.reminder-alert.is-amber { background: #fbf1dc; color: #7a5410; }
+.reminder-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; }
+.reminder-actions .link-btn { font-size: 11.5px; }
+.reminder-footer { margin-top: 8px; border-top: 1px solid #f0f1f3; padding-top: 6px; }
+.push-right { margin-left: auto; width: auto; }
+.reminder-lock {
+  margin: 8px 0 4px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1.5px solid #e24b4a;
+  background: #fcebeb;
+  color: #791f1f;
+}
+.reminder-lock.is-paused { border-color: #ef9f27; background: #faeeda; color: #633806; }
+.reminder-lock > b { font-size: 12.5px; letter-spacing: 0.03em; }
+.reminder-lock .muted { color: inherit; opacity: 0.85; }
+.review-box { margin: 8px 0 0; padding: 8px 9px; border-radius: 9px; background: #fdf3f1; border: 1px solid #f0c4be; }
+.review-box > b { font-size: 10.5px; letter-spacing: 0.04em; color: #8a2a22; }
+.source-sentence {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-left: 3px solid #e24b4a;
+  background: #fff;
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  max-height: 112px;
+  overflow: auto;
+}
+.source-sentence mark { background: #fbe7a1; color: inherit; border-radius: 2px; padding: 0 1px; }
+.run-banner { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #e6f1fb; border: 1px solid #85b7eb; }
+.run-banner > b { font-size: 12.5px; }
+.run-banner.is-compact { padding: 6px 10px; }
+.run-banner-head { display: flex; align-items: baseline; gap: 10px; }
+.run-banner-head b { margin-right: auto; font-size: 12.5px; }
+.run-ok { color: #2f6b5a; }
+.reply-ok { color: #0f6e56; }
+.reply-missing { color: #a32d2d; }
+.gmail-draft textarea {
+  margin-top: 6px;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.gmail-draft textarea[readonly] { background: #f4f5f7; color: #555; }
+.reminder-inline-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.reminder-inline-form input { width: auto; height: 26px; border-radius: 6px; padding: 0 6px; font-size: 12px; }
+.filled-note { margin: 7px 0 0; padding: 7px 9px; border-radius: 8px; background: #e1f5ee; color: #085041; font-size: 12.5px; line-height: 1.4; }
+.series-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.series-chips button { min-height: 22px; font-size: 11px; padding: 0 7px; border-radius: 999px; }
+.series-chips button[aria-pressed="true"] { background: #185fa5; color: #fff; border-color: #185fa5; }
+.reminder-panel textarea { min-height: 64px; }
+.teacher-reminder { margin: 4px 0 0; border-top: 1px solid #eef0f2; }
+.variant-btn { min-height: 24px; font-size: 11.5px; padding: 0 9px; }
+.variant-btn[aria-pressed="true"] { background: #e6f1fb; border-color: #85b7eb; color: #0c447c; }
+.task-group { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid #e5e3da; }
+.task-name { flex: 1; background: none; border: 0; padding: 0; min-height: 0; text-align: left; color: inherit; }
+.task-name:hover { background: none; }
+.task-name b { font-weight: 600; }
+.task-group small { color: #5f5e5a; }
+.task-row { display: flex; gap: 6px; align-items: baseline; padding: 4px 0 4px 10px; font-size: 12px; border-top: 1px dashed #e5e3da; }
+.task-row .task-name { color: #185fa5; }
+.task-row.is-done { opacity: 0.6; }
+.task-step { font-size: 12px; padding: 2px 0; }
+.task-step.is-current { font-weight: 600; }
+.person-tasks { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #f1efe8; }
+.person-tasks > b { font-size: 12.5px; }
+
+/* Small spacing utilities used by the merged panels (instead of inline styles) */
+.mt-3 { margin-top: 3px; }
+.mt-4 { margin-top: 4px; }
+.mt-5 { margin-top: 5px; }
+.mt-6 { margin-top: 6px; }
+.mt-7 { margin-top: 7px; }
+.mt-8 { margin-top: 8px; }
+.my-4 { margin-top: 4px; margin-bottom: 4px; }
+.my-6 { margin-top: 6px; margin-bottom: 6px; }
+.my-8 { margin-top: 8px; margin-bottom: 8px; }
+.ml-auto { margin-left: auto; }
+.pt-0 { padding-top: 0; }
+.pt-2 { padding-top: 2px; }
+.full-width { width: 100%; }
+.is-static { cursor: default; }
+button.is-label:disabled { opacity: 1; cursor: default; }

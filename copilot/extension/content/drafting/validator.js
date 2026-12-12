@@ -235,10 +235,10 @@ export function validateDraft(
       : "Dùng từ của đội (tập, trả bài…)",
   ]);
 
-  // 6. Bubble count limits
+  // 6. Bubble count limits (variant A: 2–9 since 22/11, same as the running server's kiemTra)
   const galleryLinkCount = variant === "T" ? (allowedLinks || []).length : 0;
   const [minBubbles, maxBubbles] =
-    variant === "A" ? [2, 5] : variant === "T" ? [3, 12 + galleryLinkCount] : [3, 10];
+    variant === "A" ? [2, 9] : variant === "T" ? [3, 12 + galleryLinkCount] : [3, 10];
   results.push([
     nonEmptyBubbles.length >= minBubbles && nonEmptyBubbles.length <= maxBubbles,
     `Từ ${minBubbles} đến ${maxBubbles} bong bóng`,

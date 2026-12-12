@@ -6,6 +6,17 @@ export const PANCAKE_SELECTORS = {
   rightColumn: ".info-view__wrapper",
   ordersSection: ".order-list",
   replyComposer: "#replyBoxComposer",
+  // Right-column "Nhập ghi chú" textarea (Pancake DOM survey 17/11).
+  customerNote: "#infoview-customer-note textarea#note-content, textarea#note-content",
+  // Customer avatar at the top of the open message frame: class `customer-avatar-<customerId>`
+  // follows the real frame (not the left list), so it proves which conversation is open.
+  frameCustomerAvatar: "#messageCol .selected-customer [class*='customer-avatar-']",
+  conversationSearchInput: "input.conversation-menu-search-input",
+  conversationListItem: ".conversation-list-item",
+  quickReplySuggestion: ".suggestions-list .suggestion-element",
+  quickReplySuggestionRow: ".suggestion-row",
+  messageList: ".message-list",
+  pageMessage: ".media-message-from-page",
 };
 
 export const TASK_CODE_LABELS = {

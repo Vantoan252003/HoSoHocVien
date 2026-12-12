@@ -149,16 +149,16 @@ function prioritizeAttentionItems(data) {
   }
 
   const baseOrder = [...recentOrActive, ...olderItems];
+  // Major life events lead (bereavement first), then the pinned order. Same kind: NEWEST first by the
+  // source quote's time. thầy 21/11 (ca Hoang Hoang): collapsed view shows exactly ONE item, however many
+  // major events exist; the rest go behind "Xem thêm".
+  const newerFirst = (a, b) =>
+    String(b.lucGoc || parseDateSortableNumber(b.ngay) * 1e4).localeCompare(
+      String(a.lucGoc || parseDateSortableNumber(a.ngay) * 1e4),
+    );
   const majorLifeEvents = allItems
     .filter(isMajorLifeEvent)
-    .sort(
-      (a, b) =>
-        Number(isBereavement(b)) - Number(isBereavement(a)) ||
-        (isBereavement(a)
-          ? parseDateSortableNumber(a.ngay) - parseDateSortableNumber(b.ngay)
-          : parseDateSortableNumber(b.ngay) - parseDateSortableNumber(a.ngay)),
-    )
-    .slice(0, 2);
+    .sort((a, b) => Number(isBereavement(b)) - Number(isBereavement(a)) || newerFirst(a, b));
 
   const ordered = [
     ...majorLifeEvents,
@@ -168,7 +168,7 @@ function prioritizeAttentionItems(data) {
   return {
     ordered,
     recentOrActive,
-    collapsedCount: Math.min(ordered.length, majorLifeEvents.length + 1),
+    collapsedCount: Math.min(ordered.length, 1),
   };
 }
 

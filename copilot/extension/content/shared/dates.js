@@ -57,3 +57,79 @@ export function daysAgoFromDmy(dateText) {
   today.setHours(0, 0, 0, 0);
   return Math.round((today - target) / 864e5);
 }
+
+// ---------------------------------------------------------------------------
+// Day-number and ISO-date helpers used by the student card, Sales and CSKH panels.
+// A "day number" is whole days since 1970-01-01 (same encoding the local server and web Hồ sơ use).
+// ---------------------------------------------------------------------------
+
+export const DAY_MS = 864e5;
+const VN_OFFSET_MS = 7 * 3600e3;
+
+// Today's local calendar day as a day number (matches web Hồ sơ `homNay`).
+export function todayDayNumber() {
+  const now = new Date();
+  return Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS);
+}
+
+// Today in Vietnam time as a day number (server-side lists are keyed by this).
+export function todayVietnamDayNumber() {
+  return Math.floor((Date.now() + VN_OFFSET_MS) / DAY_MS);
+}
+
+export function formatDayNumber(dayNumber) {
+  if (dayNumber == null) return "—";
+  const date = new Date(dayNumber * DAY_MS);
+  return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`;
+}
+
+export function formatDayNumberShort(dayNumber) {
+  const date = new Date(dayNumber * DAY_MS);
+  return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}`;
+}
+
+// "dd/mm" of a timestamp in Vietnam time.
+export function formatTimestampDayMonthVN(ms) {
+  const date = new Date(ms + VN_OFFSET_MS);
+  return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}`;
+}
+
+export function formatClockVN(ms) {
+  return new Date(ms).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function todayIsoVN() {
+  return new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function addDaysIso(iso, days) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+export function isoToDmy(iso) {
+  const [year, month, day] = String(iso).split("-");
+  return `${day}/${month}/${year}`;
+}
+
+// Strict "d/m/yyyy" → ISO, or null when the text is not a full date.
+export function parseDmyToIso(text) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text).trim());
+  return match ? `${match[3]}-${pad2(match[2])}-${pad2(match[1])}` : null;
+}
+
+// Lenient "dd/mm/yyyy" → ISO for values that came from the server already formatted.
+export function dmyToIso(text) {
+  const [day, month, year] = String(text).split("/");
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+// Activation deadline: 6 months after the start date; short months clamp to their last day (same as web Hồ sơ).
+export function activationDeadlineIso(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const rawMonth = month + 6;
+  const deadlineYear = year + Math.floor((rawMonth - 1) / 12);
+  const deadlineMonth = ((rawMonth - 1) % 12) + 1;
+  const lastDay = new Date(Date.UTC(deadlineYear, deadlineMonth, 0)).getUTCDate();
+  return `${deadlineYear}-${pad2(deadlineMonth)}-${pad2(Math.min(day, lastDay))}`;
+}

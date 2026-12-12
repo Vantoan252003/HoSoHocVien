@@ -1,0 +1,435 @@
+// Per-person reminder card for the open conversation (CSKH panel) + all `data-reminder` button handlers
+// (also used by the teacher's lock block). Fills only into an empty composer of the right frame; never sends.
+
+import { callCopilotApi } from "../shared/api.js";
+import { appState, getPanelMode, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
+import { addDaysIso, todayIsoVN } from "../shared/dates.js";
+import { escapeHtml } from "../shared/dom.js";
+import { countPageMessages, fillEmptyReplyComposer, fillQuickReplyShortcut } from "../shared/pancake-dom.js";
+import {
+  draftCustomSentence,
+  fillReviewedSentence,
+  loadSourceSentences,
+  markReminder,
+  setReminderRule,
+} from "./reminder-actions.js";
+import { isWaitingForReview } from "./reminder-autofill.js";
+import { renderChangeHistory, renderLock, renderLockControls, renderSpacedNotice } from "./reminder-lock.js";
+import {
+  describeNewMessages,
+  findNextDue,
+  getReminderLabel,
+  getReviewSignals,
+  highlightRanges,
+} from "./reminder-rules.js";
+import { moveOnIfDone } from "./reminder-runs.js";
+import {
+  findReminderRow,
+  getWebRunItem,
+  getWorkState,
+  goToConversation,
+  groupRun,
+  loadReminders,
+  reminderState,
+  webRun,
+} from "./reminder-store.js";
+
+const SERIES_LENGTH = 35;
+
+const messageLine = (work) =>
+  work.msg ? `<div class="${/^Đã/.test(work.msg) ? "muted" : "error-text"}">${escapeHtml(work.msg)}</div>` : "";
+
+function renderReviewCase(row, work) {
+  const signals = getReviewSignals(row);
+  const signalCodes = new Set(signals.map((signal) => signal.ma));
+  if (signals.length && !work.goc) loadSourceSentences(row);
+  // thầy 02/12 "gen được câu rất ok, nhưng đợi lâu" ⇒ ask the server's pre-made draft on arrival (shown, NOT filled).
+  if (!work.txt && !work.soan && !work.tuSoan) {
+    work.tuSoan = true;
+    work.choSoan = true;
+    setTimeout(() => {
+      work.choSoan = false;
+      if (appState.activeConvId === row.conv) draftCustomSentence(row);
+      else work.tuSoan = false;
+    }, 0);
+  }
+  const drafting = work.soan === "dang" || Boolean(work.choSoan);
+  const source = work.goc || {};
+  const matching = source.tt === "ok" ? source.cau.filter((message) => message.hl.some((range) => signalCodes.has(range[2]))) : [];
+  const sentences = matching.length ? matching : source.cau || [];
+
+  let sourceHtml = "";
+  if (signals.length) {
+    if (source.tt === "dang") sourceHtml = `<div class="mt-5 muted">Đang đọc câu học viên đã nói…</div>`;
+    else if (source.tt === "loi") sourceHtml = `<div class="mt-5 muted">Chưa đọc được tin: ${escapeHtml(source.ly)}</div>`;
+    else if (sentences.length) {
+      sourceHtml = sentences
+        .map((message) => `<div class="source-sentence"><span class="muted">${escapeHtml(message.ai)} · ${message.n ? `${message.n} ngày trước` : "hôm nay"}</span> ${highlightRanges(message.t, message.hl)}</div>`)
+        .join("");
+    } else sourceHtml = `<div class="mt-5 muted">Câu gốc nằm ngoài 40 tin gần nhất.</div>`;
+  }
+
+  let actions;
+  if (work.dat === "tamn") {
+    actions = `<span class="muted">Tạm ngưng</span>${[7, 14, 30].map((days) => `<button data-reminder="pause-days" data-days="${days}">${days} ngày</button>`).join("")}<button class="link-btn" data-reminder="pause">Ngày khác…</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button>`;
+  } else if (work.dat) {
+    actions = renderLockControls(row);
+  } else {
+    actions = `${work.txt ? `<button class="primary-btn" data-reminder="review-fill"${drafting ? " disabled" : ""}>Điền vào ô soạn</button>` : ""}<button${work.txt ? "" : ` class="primary-btn"`} data-reminder="review-draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn"}</button><button data-reminder="review-pause">Tạm ngưng</button><button class="link-btn" data-reminder="review-template">Dùng /${escapeHtml(work.s + work.i)}</button>`;
+  }
+
+  let html = `<div class="review-box"><b>CẦN XEM TRƯỚC KHI NHẮC</b>${sourceHtml}${row.an ? `<div class="mt-5 muted">${escapeHtml(row.an)}</div>` : ""}
+    ${work.txt || drafting ? `<textarea id="reminderTextInput" class="mt-7" placeholder="Máy đang soạn câu…"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>` : ""}
+    <div class="reminder-actions">${actions}</div></div>`;
+  if (!work.dat) {
+    html += `<div class="reminder-actions reminder-footer"><button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button>${getPanelMode() === "cskh" ? `<button class="link-btn" data-reminder="gmail-manual">Gửi không tới?</button>` : ""}</div>`;
+  }
+  return html + renderChangeHistory(row) + messageLine(work);
+}
+
+function renderTemplateChooser(row, work) {
+  const templateText = reminderState.mau?.[work.s + work.i];
+  const series = reminderState.ds.day;
+  const preview = templateText
+    ? escapeHtml(templateText.slice(0, 220))
+    : reminderState.mau
+      ? "Không thấy phím tắt này trên Pancake."
+      : "Đang đọc phím tắt…";
+  const shortcut = escapeHtml(work.s + work.i);
+  const buttons = work.dien
+    ? `<div class="filled-note">${work.mau ? `Câu /${shortcut} kèm ảnh đã nằm trong ô soạn.` : `Đã gõ /${shortcut}: chọn phím tắt trong Pancake (kèm ảnh).`} <b>Đọc lại rồi bấm Gửi.</b></div>
+      <div class="reminder-actions"><button class="link-btn" data-reminder="fill-template">Điền lại</button><button class="link-btn" data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`
+    : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-template">Điền /${shortcut}</button><button data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`;
+  return `<div class="series-chips">${Object.keys(series)
+    .map((code) => `<button data-series="${escapeHtml(code)}" aria-pressed="${work.s === code}">${escapeHtml(series[code].split(" · ")[0])}</button>`)
+    .join("")}</div>
+    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b>/${shortcut}</b> · câu ${work.i}/${SERIES_LENGTH} <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
+    ${buttons}`;
+}
+
+function renderCustomSentence(row, work) {
+  const drafting = work.soan === "dang";
+  const draftLabel = drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn";
+  // 01/12: reminded 5 times without reply ⇒ custom sentence in the teacher's voice.
+  return `${row.cr ? `<div class="reminder-alert is-amber">Đã nhắc ${row.lien} lần chưa đáp: lần này dùng câu riêng, không dùng câu mẫu.</div>` : ""}
+    <textarea id="reminderTextInput" placeholder="${drafting ? "Máy đang soạn câu riêng…" : "Câu nhắc riêng cho học viên này"}"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>
+    ${
+      work.dien
+        ? `<div class="filled-note">Câu đã nằm trong ô soạn. <b>Đọc lại rồi bấm Gửi.</b></div>
+          <div class="reminder-actions"><button class="link-btn" data-reminder="fill-custom">Điền lại</button><button class="link-btn" data-reminder="draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : "Máy soạn lại"}</button><button class="link-btn" data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
+        : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-custom"${drafting ? " disabled" : ""}>Điền vào ô soạn</button><button data-reminder="draft"${drafting ? " disabled" : ""}>${draftLabel}</button><button data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
+    }`;
+}
+
+export function renderReminderCard(row) {
+  const work = getWorkState(row);
+  const [label, tone] = getReminderLabel(row);
+  const meta = [
+    `im lặng ${row.im} ngày`,
+    row.hvCuoi ? `học viên nhắn lần cuối ${row.hvCuoi}` : "chưa thấy học viên nhắn",
+    row.truoc ? `lần nhắc trước: câu ${row.truoc.i} (${row.truoc.ngay})` : "chưa thấy lần nhắc nào",
+  ].join(" · ");
+  const rows = reminderState.ds?.ds;
+  let html = `<div class="reminder-card"><div class="reminder-card-title"><b>${escapeHtml(row.ten || row.ma.join(", "))}</b><span class="muted">${escapeHtml(row.ma.join(" · "))}</span><span class="status-pill ${tone}">${label}</span></div><div class="mt-3 muted">${escapeHtml(meta)}</div>`;
+
+  if (row.nhom === "khong") {
+    const justLocked = !groupRun.chay && !webRun.chay && work.vuaKhoa && Date.now() - work.vuaKhoa < 600e3 && findNextDue(rows, row);
+    return `${html}${renderLock(row)}${renderChangeHistory(row)}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}${
+      justLocked ? `<div class="reminder-actions"><button class="primary-btn" data-reminder="next-person">Người tiếp theo</button></div>` : ""
+    }</div>`;
+  }
+  for (const warning of row.canh || []) html += `<div class="reminder-alert is-red">⚠ ${escapeHtml(warning)}</div>`;
+  for (const note of row.gianGC) {
+    html += `<div class="reminder-alert is-amber">Ghi chú Pancake: ${escapeHtml(note)}${row.gian ? "" : ` <button class="link-btn" data-reminder="space">Đặt Giãn</button>`}</div>`;
+  }
+  const check =
+    reminderState.kiem?.conv === row.conv && reminderState.kiem.tt === "xet" && getWebRunItem()?.conv !== row.conv
+      ? reminderState.kiem
+      : null;
+  if (check) {
+    html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}. Máy chưa điền.${
+      isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Vẫn điền</button>`
+    }</div>`;
+  }
+  html += renderSpacedNotice(row);
+
+  if (row.nhom === "chua") {
+    return `${html}${row.gian ? "" : `<div class="mt-6 muted">Chưa tới hạn nhắc: còn ${row.han - row.im} ngày. Lần tới gửi /${escapeHtml(row.cau.ma)}.</div>`}<div class="reminder-actions">${renderLockControls(row)}</div>${renderChangeHistory(row)}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
+  }
+  if (row.nhom === "da") {
+    html += `<div class="reminder-actions"><span class="muted">Đã nhắc hôm nay${row.kq?.ai ? ` · ${escapeHtml(row.kq.ai)}` : ""}.</span>${row.kq?.tuMay ? "" : `<button class="link-btn" data-reminder="mark-undone">Chưa nhắc</button>`}${
+      findNextDue(rows, row) ? `<button class="primary-btn push-right" data-reminder="next-person">Người tiếp theo</button>` : ""
+    }</div>`;
+    return `${html}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
+  }
+  if (isWaitingForReview(row)) return `${html}${renderReviewCase(row, work)}</div>`;
+
+  html += work.rieng ? renderCustomSentence(row, work) : renderTemplateChooser(row, work);
+  html += `<div class="reminder-actions reminder-footer">${renderLockControls(row)}</div>${renderChangeHistory(row)}`;
+  return `${html}${messageLine(work)}</div>`;
+}
+
+async function fillTemplate(row, work) {
+  const before = countPageMessages();
+  const result = await fillQuickReplyShortcut(work.s + work.i, row.conv);
+  if (result.loi) work.msg = result.loi;
+  else {
+    work.dien = true;
+    work.mau = result.mau;
+    work.n0 = before;
+  }
+}
+
+function readReminderText(work) {
+  work.txt = queryPanel("#reminderTextInput")?.value ?? work.txt;
+}
+
+// Gmail draft textarea: keep typed text + caret across the periodic redraws.
+function preserveGmailDraftInput() {
+  const textarea = queryPanel("#gmailBodyInput");
+  const row = findReminderRow(appState.activeConvId);
+  const draft = row && reminderState.w[row.conv]?.gm;
+  if (!textarea || !draft) return;
+  const remember = () => {
+    draft.body = textarea.value;
+    draft.sel = [textarea.selectionStart, textarea.selectionEnd, textarea.scrollTop];
+  };
+  textarea.oninput = remember;
+  textarea.onkeyup = remember;
+  textarea.onclick = remember;
+  textarea.onfocus = () => {
+    draft.foc = true;
+  };
+  textarea.onblur = () => {
+    if (textarea.isConnected) draft.foc = false;
+  };
+  if (draft.foc && draft.buoc === 1 && !draft.dang) {
+    textarea.focus();
+    if (draft.sel) {
+      try {
+        textarea.setSelectionRange(draft.sel[0], draft.sel[1]);
+      } catch {
+        // caret restore is best-effort
+      }
+      textarea.scrollTop = draft.sel[2];
+    }
+  }
+}
+
+async function handleGmailAction(action, row, work) {
+  if (action === "gmail-open") {
+    work.gm = { dang: true };
+    requestRender();
+    const response = await callCopilotApi("/api/gui-thu/soan", "POST", { conv: row.conv, xem: 1 });
+    work.gm = response.loi ? { loi: response.loi } : { buoc: 1, to: response.to, su: response.su, body: response.body };
+    requestRender();
+    return true;
+  }
+  if (action === "gmail-cancel") {
+    delete work.gm;
+    return false;
+  }
+  if (action === "gmail-edit" && work.gm) {
+    work.gm.buoc = 1;
+    work.gm.loi = "";
+    return false;
+  }
+  if (action === "gmail-confirm" && work.gm) {
+    const draft = work.gm;
+    draft.body = queryPanel("#gmailBodyInput")?.value ?? draft.body;
+    if (!draft.body.trim()) {
+      draft.loi = "Thư đang trống.";
+      requestRender();
+      return true;
+    }
+    draft.dang = true;
+    draft.loi = "";
+    requestRender();
+    // Step 1: server keeps the letter (nothing sent yet).
+    const response = await callCopilotApi("/api/gui-thu/soan", "POST", { conv: row.conv, su: draft.su, body: draft.body, ai: appState.user?.ten });
+    draft.dang = false;
+    if (response.loi) draft.loi = response.loi;
+    else {
+      Object.assign(draft, { buoc: 2, id: response.id, h: response.h, san: Date.now() + 2500 });
+      setTimeout(requestRender, 2600);
+    }
+    requestRender();
+    return true;
+  }
+  if (action === "gmail-send" && work.gm?.buoc === 2) {
+    const draft = work.gm;
+    if (Date.now() < draft.san || draft.dang) return true;
+    draft.dang = true;
+    draft.loi = "";
+    requestRender();
+    // Step 2: the person explicitly pressed Gửi after confirming.
+    const response = await callCopilotApi("/api/gui-thu/gui", "POST", { conv: row.conv, id: draft.id, h: draft.h, ai: appState.user?.ten });
+    draft.dang = false;
+    if (response.loi) {
+      draft.loi = response.loi;
+      if (/Xác nhận lại/.test(response.loi)) draft.buoc = 1;
+      requestRender();
+      return true;
+    }
+    delete work.gm;
+    work.msg = response.canh || `Đã gửi thư từ thayminhpiano@gmail.com.${response.con != null ? ` Hôm nay còn gửi được ${response.con} thư.` : ""}`;
+    reminderState.luc = 0;
+    await loadReminders();
+    requestRender();
+    return true;
+  }
+  return null; // not a Gmail action
+}
+
+export function bindReminderCard() {
+  preserveGmailDraftInput();
+  const textInput = queryPanel("#reminderTextInput");
+  if (textInput) {
+    textInput.oninput = () => {
+      const row = findReminderRow(appState.activeConvId);
+      if (row) getWorkState(row).txt = textInput.value;
+    };
+  }
+  queryPanelAll("[data-series]").forEach((button) => {
+    button.onclick = () => {
+      const row = findReminderRow(appState.activeConvId);
+      if (!row) return;
+      getWorkState(row).s = button.dataset.series;
+      setReminderRule(row, "day", { s: button.dataset.series });
+    };
+  });
+
+  queryPanelAll("[data-reminder]").forEach((button) => {
+    button.onclick = async () => {
+      const row = findReminderRow(appState.activeConvId);
+      if (!row) return;
+      const work = getWorkState(row);
+      const action = button.dataset.reminder;
+      work.msg = "";
+
+      const gmailHandled = await handleGmailAction(action, row, work);
+      if (gmailHandled === true) return;
+
+      switch (action) {
+        case "unlock":
+          work.moKhoa = true;
+          break;
+        case "unlock-cancel":
+          delete work.moKhoa;
+          break;
+        case "unlock-confirm":
+          // Locks from Pancake notes / the machine need an explicit "van" override; manual ones are removed.
+          return setReminderRule(row, row.khoa?.nguon === "gc" || row.khoa?.nguon === "may" ? "van" : "xoa");
+        case "stop":
+        case "pause":
+        case "gmail-manual":
+          work.dat = action === "stop" ? "ngung" : action === "pause" ? "tam" : "gmtay";
+          break;
+        case "gmail-manual-confirm":
+          return setReminderRule(row, "gmail", { lydo: "CSKH báo: tin không gửi tới" });
+        case "lock-cancel":
+          delete work.dat;
+          break;
+        case "stop-confirm":
+          return setReminderRule(row, "khong", { lydo: queryPanel("#lockReasonInput")?.value || "" });
+        case "pause-confirm": {
+          const until = queryPanel("#lockUntilInput")?.value;
+          if (!until) {
+            work.msg = "Chọn ngày mở lại.";
+            break;
+          }
+          return setReminderRule(row, "tam", { den: until, lydo: queryPanel("#lockReasonInput")?.value || "" });
+        }
+        case "prev":
+          work.i = work.i <= 1 ? SERIES_LENGTH : work.i - 1;
+          break;
+        case "next":
+          work.i = work.i >= SERIES_LENGTH ? 1 : work.i + 1;
+          break;
+        case "fill-template":
+          await fillTemplate(row, work);
+          break;
+        case "custom":
+          work.rieng = true;
+          work.dien = false;
+          break;
+        case "draft":
+          readReminderText(work);
+          draftCustomSentence(row, Boolean(work.txt));
+          return;
+        case "template":
+          work.rieng = false;
+          work.dien = false;
+          break;
+        case "fill-anyway":
+          if (reminderState.kiem?.conv === row.conv) {
+            reminderState.kiem.tt = "dien";
+            reminderState.cho = row.conv;
+            reminderState.on = 0;
+          }
+          break;
+        case "review-pause":
+          work.dat = "tamn";
+          break;
+        case "pause-days": {
+          const signals = getReviewSignals(row).map((signal) => signal.nhan).join(", ");
+          return setReminderRule(row, "tam", {
+            den: addDaysIso(todayIsoVN(), Number(button.dataset.days) || 14),
+            lydo: `CSKH xem tại hội thoại${signals ? `: ${signals}` : ""}`,
+          });
+        }
+        case "review-template":
+          work.daXem = reminderState.ds.ngay;
+          work.rieng = false;
+          await fillTemplate(row, work);
+          break;
+        case "review-fill":
+          readReminderText(work);
+          if (!(work.txt || "").trim()) work.msg = "Chưa có câu để điền.";
+          else {
+            work.daXem = reminderState.ds.ngay;
+            work.rieng = true;
+            fillReviewedSentence(row);
+          }
+          break;
+        case "review-draft":
+          // The draft stays in the panel; only "Điền vào ô soạn" puts it into the composer.
+          readReminderText(work);
+          draftCustomSentence(row, Boolean(work.txt));
+          return;
+        case "fill-custom": {
+          const text = (work.txt || "").trim();
+          if (!text) work.msg = "Gõ câu nhắc trước đã.";
+          else {
+            const before = countPageMessages();
+            const result = fillEmptyReplyComposer(text, row.conv);
+            if (result.loi) work.msg = result.loi;
+            else {
+              work.dien = true;
+              work.n0 = before;
+            }
+          }
+          break;
+        }
+        case "mark-done":
+          return markReminder(row, "da", { s: work.s, i: work.i }).then(() => moveOnIfDone(row.conv));
+        case "mark-done-custom":
+          return markReminder(row, "da", { rieng: true }).then(() => moveOnIfDone(row.conv));
+        case "mark-undone":
+          return markReminder(row, "chua");
+        case "next-person": {
+          const next = findNextDue(reminderState.ds?.ds, row);
+          if (next) return goToConversation(next.conv);
+          break;
+        }
+        case "space":
+          return setReminderRule(row, "gian"); // 12/12: one button, no day count
+        case "unspace":
+          return setReminderRule(row, "bogian");
+        default:
+          break;
+      }
+      requestRender();
+    };
+  });
+}

@@ -1,22 +1,41 @@
-// Main content-script entrypoint: mounts the Shadow DOM panel on Pancake,
-// tracks the active conversation, loads context cards, and routes between Context & Drafting tabs.
+// Main content-script entrypoint: mounts the Shadow DOM panel on Pancake, restores the staff sign-in,
+// tracks the active conversation and routes to the panel of the signed-in role:
+// teacher (Context & Drafting tabs), Sales (hand-over) or CSKH (daily tasks & homework reminders).
 /* global chrome */
 
+import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
+import { restoreSession, restoreViewAs } from "./auth/session.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./context/calibration.js";
 import { bindContextTabEvents, renderContextTab } from "./context/tab.js";
+import { startDailyTasks } from "./cskh/daily-tasks.js";
+import { renderCskhPanel } from "./cskh/panel.js";
+import { startReminderAutofill } from "./cskh/reminder-autofill.js";
+import { bindReminderCard } from "./cskh/reminder-card.js";
+import { renderTeacherReminderBlock } from "./cskh/reminder-lock.js";
+import { startReminderPolling } from "./cskh/reminder-store.js";
+import { startSendFailureWatch } from "./cskh/send-failure.js";
 import {
   bindDraftingTabEvents,
   createInitialForm,
   renderDraftingTab,
   syncFormFromDom,
 } from "./drafting/tab.js";
+import { bindPanelHeader, renderPanelHeader } from "./panel-header.js";
+import { renderSyncWarning, startSyncWarningPolling } from "./profile-bridge/sheet-sync.js";
+import { bindStudentCard, initStudentCardStorage, renderStudentCard } from "./profile-bridge/student-card.js";
+import { startSalesWatchers } from "./sales/handover-flow.js";
+import { renderSalesPanel } from "./sales/panel.js";
 import { callCopilotApi } from "./shared/api.js";
+import { appState, getPanelMode } from "./shared/app-state.js";
 import { SESSION_TASKS } from "./shared/constants.js";
 import { formatTimeHm } from "./shared/dates.js";
 import { escapeHtml } from "./shared/dom.js";
 import { createOverlayController, getActiveConversationId } from "./shared/pancake-dom.js";
 
 const POLL_INTERVAL_MS = 700;
+// 30/11: the server returned a saved card while still reading new messages ⇒ ask again silently.
+const UPDATING_RETRY_MS = 8000;
+const UPDATING_MAX_RETRIES = 30;
 
 function mountShadowPanel() {
   const host = document.createElement("div");
@@ -92,14 +111,22 @@ function renderStatusBar(session) {
 
 function bootstrap() {
   const { host, root, panelEl, fabEl } = mountShadowPanel();
-  const sessions = new Map();
-  let activeConvId = null;
+  const sessions = appState.sessions;
 
   const overlay = createOverlayController(host, panelEl, fabEl, () => render());
   fabEl.onclick = () => overlay.openFloating();
 
-  const getActiveId = () => activeConvId;
+  Object.assign(appState, {
+    root,
+    overlay,
+    version: chrome.runtime.getManifest().version,
+    render: () => render(),
+    loadConversation: (...args) => loadConversation(...args),
+  });
 
+  const getActiveId = () => appState.activeConvId;
+
+  // `silentCheck` = only check for new messages, keep the card on screen. The card changes only on new messages or "Đọc lại".
   async function loadConversation(conversationId, forceReread = false, silentCheck = false) {
     const session = sessions.get(conversationId) ?? {};
     sessions.set(conversationId, session);
@@ -115,12 +142,12 @@ function bootstrap() {
       callCopilotApi(`/api/hoi-thoai/${encodeURIComponent(conversationId)}/chemistry`).then(
         (res) => {
           session.standaloneCalibration = res.hieuChuan ?? null;
-          if (conversationId === activeConvId && !session.data) render();
+          if (conversationId === appState.activeConvId && !session.data) render();
         },
       );
     }
 
-    if (conversationId === activeConvId) render();
+    if (conversationId === appState.activeConvId) render();
 
     const response = await callCopilotApi(
       `/api/hoi-thoai/${encodeURIComponent(conversationId)}/the${forceReread ? "?doc_lai=1" : ""}`,
@@ -133,7 +160,8 @@ function bootstrap() {
       const hasChanged =
         forceReread || !session.data || session.data.latestId !== response.latestId;
       session.data = response;
-      if (hasChanged) {
+      // 30/11: a silent re-check while the teacher is filling the form / has a draft keeps what they typed.
+      if (hasChanged && !(silentCheck && (session.form || session.out))) {
         session.form = null;
         session.out = null;
         session.outs = {};
@@ -141,63 +169,66 @@ function bootstrap() {
       }
     }
 
-    if (conversationId === activeConvId) render();
-  }
-
-  function bindHeaderEvents() {
-    const ordersBtn = root.querySelector("#toggleOrdersBtn");
-    if (ordersBtn) {
-      ordersBtn.onclick = () => {
-        overlay.toggleOrders();
-        render();
-      };
+    if (!response.loi && response.dangCapNhat) {
+      session.updateRetries = (session.updateRetries ?? 0) + 1;
+      if (session.updateRetries <= UPDATING_MAX_RETRIES) {
+        setTimeout(() => loadConversation(conversationId, false, true), UPDATING_RETRY_MS);
+      }
+    } else {
+      session.updateRetries = 0;
     }
 
-    const closeBtn = root.querySelector("#closeFloatingBtn");
-    if (closeBtn) closeBtn.onclick = () => overlay.closeFloating();
-
-    const rereadBtn = root.querySelector("#rereadBtn");
-    if (rereadBtn) rereadBtn.onclick = () => loadConversation(activeConvId, true);
+    if (conversationId === appState.activeConvId) render();
   }
 
-  function render() {
+  function renderTeacherHeader(session, activeTab) {
+    const tabsHtml = session?.data
+      ? `<div class="tabs" role="tablist">
+          <button role="tab" data-tab="ctx" aria-selected="${activeTab === "ctx"}">Bối cảnh</button>
+          <button role="tab" data-tab="draft" aria-selected="${activeTab === "draft"}">Soạn trả lời</button>
+        </div>`
+      : "";
+    const header = renderPanelHeader({
+      mode: "gv",
+      tabsHtml,
+      actionsHtml: session?.data
+        ? `<button class="icon-btn" id="rereadBtn" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>`
+        : "",
+      showOrdersToggle: true,
+    });
+    // 28/11: the drafting tab does not need the student card.
+    return header + (activeTab === "ctx" ? renderStudentCard() : "");
+  }
+
+  function bindTeacherHeader(activeTab) {
+    bindPanelHeader();
+    if (activeTab === "ctx") bindStudentCard();
+    const rereadBtn = root.querySelector("#rereadBtn");
+    if (rereadBtn) rereadBtn.onclick = () => loadConversation(appState.activeConvId, true);
+  }
+
+  function renderTeacherPanel() {
+    const activeConvId = appState.activeConvId;
     const session = activeConvId ? sessions.get(activeConvId) : null;
     const activeTab = session?.tab || "ctx";
-
-    const headerHtml = `<div class="header">
-      <b>Trợ lý</b>
-      ${
-        session?.data
-          ? `<div class="tabs" role="tablist">
-              <button role="tab" data-tab="ctx" aria-selected="${activeTab === "ctx"}">Bối cảnh</button>
-              <button role="tab" data-tab="draft" aria-selected="${activeTab === "draft"}">Soạn trả lời</button>
-            </div>`
-          : `<span style="flex:1"></span>`
-      }
-      ${session?.data ? `<button class="icon-btn" id="rereadBtn" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>` : ""}
-      ${
-        overlay.isDocked
-          ? `<button class="icon-btn" id="toggleOrdersBtn" title="${overlay.shouldHideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${overlay.shouldHideOrders ? "Đơn hàng" : "Ẩn đơn"}</button>`
-          : `<button class="icon-btn" id="closeFloatingBtn" title="Thu gọn" aria-label="Thu gọn">✕</button>`
-      }
-    </div>`;
+    const headerHtml = renderTeacherHeader(session, activeTab);
 
     if (!activeConvId) {
       panelEl.innerHTML = `${headerHtml}<p class="note-text">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`;
-      bindHeaderEvents();
+      bindTeacherHeader(activeTab);
       return;
     }
 
     if (session?.loading && !session.data) {
       panelEl.innerHTML = `${headerHtml}<p class="note-text">Đang đọc lịch sử chat và tóm tắt… <b id="loadingTimer">0 giây</b><br>Thường mất 10–20 giây. Học viên có lịch sử rất dài thì lần đầu lâu hơn.</p>${renderCalibrationWidget(session)}`;
-      bindHeaderEvents();
+      bindTeacherHeader(activeTab);
       bindCalibrationEvents(root, session, getActiveId, render);
       return;
     }
 
     if (session?.error && !session.data) {
       panelEl.innerHTML = `${headerHtml}<p class="note-text error-text">${escapeHtml(session.error)}</p><p class="note-text"><button id="retryLoadBtn">Thử lại</button></p>${renderCalibrationWidget(session)}`;
-      bindHeaderEvents();
+      bindTeacherHeader(activeTab);
       bindCalibrationEvents(root, session, getActiveId, render);
       root.querySelector("#retryLoadBtn").onclick = () => loadConversation(activeConvId, false);
       return;
@@ -205,7 +236,7 @@ function bootstrap() {
 
     if (!session?.data) {
       panelEl.innerHTML = headerHtml;
-      bindHeaderEvents();
+      bindTeacherHeader(activeTab);
       return;
     }
 
@@ -218,11 +249,11 @@ function bootstrap() {
 
     const bodyHtml =
       activeTab === "ctx"
-        ? renderContextTab(session, practiceTitle)
+        ? renderContextTab(session, practiceTitle) + renderTeacherReminderBlock()
         : renderDraftingTab(session, practiceTitle, render);
 
     panelEl.innerHTML = headerHtml + renderStatusBar(session) + bodyHtml;
-    bindHeaderEvents();
+    bindTeacherHeader(activeTab);
 
     root.querySelectorAll("[data-tab]").forEach((button) => {
       button.onclick = () => {
@@ -243,6 +274,7 @@ function bootstrap() {
 
     if (activeTab === "ctx") {
       bindContextTabEvents(root, session, getActiveId, render);
+      bindReminderCard();
     } else {
       bindDraftingTabEvents(root, session, {
         getActiveId,
@@ -252,34 +284,69 @@ function bootstrap() {
     }
   }
 
+  function render() {
+    if (!appState.user) {
+      panelEl.innerHTML = renderSignedOutPanel(renderPanelHeader());
+      bindPanelHeader();
+      bindSignedOutPanel();
+      return;
+    }
+    const mode = getPanelMode();
+    if (mode === "sales") renderSalesPanel(panelEl);
+    else if (mode === "cskh") renderCskhPanel(panelEl);
+    else renderTeacherPanel();
+
+    // Managers: sheet-sync warning right under the header, in every mode.
+    const warning = renderSyncWarning();
+    if (warning) panelEl.querySelector(".header")?.insertAdjacentHTML("afterend", warning);
+  }
+
   function pollActiveConversation() {
     overlay.updateLayout();
 
     const timerEl = root.querySelector("#loadingTimer");
-    const activeSession = activeConvId && sessions.get(activeConvId);
+    const activeSession = appState.activeConvId && sessions.get(appState.activeConvId);
     if (timerEl && activeSession?.loading) {
       const elapsedSec = Math.round((Date.now() - activeSession.startedAt) / 1000);
       timerEl.textContent = `${elapsedSec} giây${elapsedSec > 30 ? " · AI bên bán đang chậm hơn thường lệ" : ""}`;
     }
 
+    // Signed out: read no conversation at all.
+    if (!appState.user) return;
+
     const detectedId = getActiveConversationId();
-    if (detectedId && detectedId !== activeConvId) {
-      activeConvId = detectedId;
-      const session = sessions.get(detectedId);
-      if (!session?.data) {
-        if (!session?.loading) {
-          loadConversation(detectedId);
-        } else {
-          render();
-        }
+    if (!detectedId || detectedId === appState.activeConvId) return;
+    appState.activeConvId = detectedId;
+
+    // Sales / CSKH: no automatic AI card; their panels load what they need.
+    if (getPanelMode() !== "gv") {
+      render();
+      return;
+    }
+
+    const session = sessions.get(detectedId);
+    if (!session?.data) {
+      if (!session?.loading) {
+        loadConversation(detectedId);
       } else {
         render();
-        loadConversation(detectedId, false, true);
       }
+    } else {
+      render();
+      loadConversation(detectedId, false, true);
     }
   }
 
   render();
+  restoreViewAs().then(() => restoreSession());
+  initStudentCardStorage();
+  startSyncWarningPolling();
+  startSalesWatchers();
+  startReminderPolling();
+  startReminderAutofill();
+  startSendFailureWatch();
+  startDailyTasks();
+
   pollActiveConversation();
   setInterval(pollActiveConversation, POLL_INTERVAL_MS);
   window.addEventListener("resize", () => overlay.updateLayout());

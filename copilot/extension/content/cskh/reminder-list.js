@@ -1,0 +1,350 @@
+// "Nhắc trả bài" tab: run banners, the open person's card, and the grouped list
+// (Cần xem / Hôm nay / Tồn / Dồn / Giãn / Đã nhắc / Đang nghỉ).
+
+import { renderStaffAttention } from "../context/staff-attention.js";
+import { callCopilotApi } from "../shared/api.js";
+import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
+import { formatClockVN } from "../shared/dates.js";
+import { escapeHtml } from "../shared/dom.js";
+import { isFrameShowingConversation } from "../shared/pancake-dom.js";
+import { isWaitingForReview } from "./reminder-autofill.js";
+import { bindReminderCard, renderReminderCard } from "./reminder-card.js";
+import {
+  describeNewMessages,
+  getReminderLabel,
+  getReviewSignals,
+  getRunGroup,
+  isDue,
+  needsReview,
+  RUN_GROUP_LABELS,
+} from "./reminder-rules.js";
+import {
+  advanceGroupRun,
+  advanceWebRun,
+  checkNewMessages,
+  getGroupRunRemaining,
+  isRunItemStillDue,
+  skipInGroupRun,
+  startGroupRun,
+  startWebRun,
+  stopGroupRun,
+} from "./reminder-runs.js";
+import {
+  findReminderRow,
+  getWebRunItem,
+  getWorkState,
+  goToConversation,
+  groupRun,
+  persistWebRun,
+  reminderState,
+  webRun,
+} from "./reminder-store.js";
+
+const STALE_SCAN_MS = 15 * 60e3;
+
+function renderRow(row) {
+  const [label, tone] = getReminderLabel(row);
+  const hasNoteWarning = row.gianGC.length || row.khongGC.length;
+  const review = needsReview(row);
+  const firstSignal = review ? getReviewSignals(row)[0] : null;
+  const sentence = row.cr ? "câu riêng" : `/${row.cau.ma}`;
+  let detail;
+  if (row.nhom === "khong") {
+    detail = row.hen
+      ? `hẹn nhắc sau ${row.hen}`
+      : row.luat?.loai === "khong"
+        ? `đặt không nhắc · ${row.luat.ai}`
+        : row.khoa?.nguon === "may"
+          ? String(row.khoa.lydo || "").toLowerCase()
+          : row.khoa?.nguon === "gmail"
+            ? row.gmail?.hoi
+              ? "đã trả lời thư"
+              : row.gmail?.thu?.length
+                ? "đã gửi thư, chờ hồi âm"
+                : "gửi không tới, chưa gửi thư"
+            : "ghi chú Pancake dặn không nhắc";
+  } else if (row.nhom === "da") {
+    detail = `${row.kq?.rieng ? "câu soạn riêng" : `/${row.cau.ma}`} · ${row.kq?.ai || ""}`;
+  } else if (row.gian) {
+    detail =
+      (row.gian.baiCuoi ? `bài cuối ${row.gian.baiCuoi}` : "chưa thấy bài") +
+      (row.gian.nhacCuoi ? ` · nhắc cuối ${row.gian.nhacCuoi}` : "") +
+      (row.gian.gn === "nay" || row.gian.gn === "ton" ? ` · ${sentence}` : "");
+  } else if (review) {
+    detail = firstSignal
+      ? `${firstSignal.nhan}${firstSignal.n ? ` · ${firstSignal.n} ngày trước` : ""}`
+      : "ghi chú Pancake dặn nhắc giãn";
+  } else {
+    detail = `im ${row.im} ngày · ${sentence}${hasNoteWarning ? " · ⚠ có ghi chú" : ""}`;
+  }
+  const name = row.ten || row.ma.join(", ");
+  const classes = [
+    "reminder-row",
+    row.conv === appState.activeConvId ? "is-on" : "",
+    row.nhom === "da" || row.nhom === "khong" ? "is-done" : "",
+    review ? "needs-review" : "",
+  ].filter(Boolean);
+  return `<button class="${classes.join(" ")}" data-open-conv="${escapeHtml(row.conv)}" title="Mở hội thoại của ${escapeHtml(name)}"><b>${escapeHtml(name)}</b><span class="status-pill ${tone}">${label}</span><span class="muted">${escapeHtml(row.ma.join(" · "))} · ${escapeHtml(detail)}</span></button>`;
+}
+
+const runButton = (groupKey) =>
+  webRun.chay || groupRun.chay
+    ? ""
+    : `<button class="run-btn" data-start-group="${groupKey}" title="Máy mở lần lượt từng người của nhóm này; người đọc lại và bấm gửi">Làm</button>`;
+
+function renderGroupRunBanner() {
+  if (!groupRun.chay) {
+    return reminderState.diXong
+      ? `<div class="my-6 muted">Đã đi hết nhóm ${RUN_GROUP_LABELS[reminderState.diXong] || ""}.</div>`
+      : "";
+  }
+  const row = findReminderRow(groupRun.muc);
+  const arrived = row && row.conv === appState.activeConvId && isFrameShowingConversation(row.conv);
+  const waiting = arrived
+    ? ""
+    : `<div class="muted">Đang mở ${escapeHtml(row?.ten || row?.ma?.join(", ") || "người kế")}…${
+        Date.now() - (reminderState.choLuc || 0) > 8000 ? ` <button class="link-btn" data-group-run="reopen">Mở lại</button>` : ""
+      }</div>`;
+  const skipForm =
+    reminderState.boLy != null
+      ? `<div class="reminder-inline-form"><input id="skipReasonInput" placeholder="Lý do bỏ qua (bắt buộc)" value="${escapeHtml(reminderState.boLy)}"><button class="primary-btn" data-group-run="skip-confirm">Bỏ qua</button><button class="link-btn" data-group-run="back">Quay lại</button></div>`
+      : "";
+  return `<div class="run-banner is-compact"><div class="run-banner-head"><b>ĐANG LÀM · ${RUN_GROUP_LABELS[groupRun.nhom] || ""} · còn ${getGroupRunRemaining().length}</b>${
+    skipForm ? "" : `<button class="link-btn" data-group-run="skip">Bỏ qua</button>`
+  }<button class="link-btn" data-group-run="stop">Dừng</button></div>${waiting}${skipForm}</div>`;
+}
+
+function renderWebRunBanner() {
+  const run = reminderState.ds?.luot;
+  if (!run) return "";
+  const total = run.ds.length;
+  const done = run.ds.filter((item) => findReminderRow(item.conv)?.nhom === "da").length;
+  if (!webRun.chay) {
+    return `<div class="run-banner"><b>LƯỢT NHẮC HÔM NAY · ${total} người</b><div class="muted">${escapeHtml(run.ai)} chốt trên web · đã gửi ${done}/${total}${reminderState.luotXong ? " · đã đi hết lượt" : ""}</div>${
+      done < total ? `<div class="reminder-actions"><button class="primary-btn" data-web-run="start">${done ? "Chạy tiếp lượt" : "Bắt đầu lượt nhắc"}</button></div>` : ""
+    }</div>`;
+  }
+
+  const item = run.ds[webRun.i];
+  const row = item && findReminderRow(item.conv);
+  const sentence = item?.kieu === "rieng" ? "câu riêng" : `/${escapeHtml((item?.s || "") + (item?.i || ""))}`;
+  const sent = row?.nhom === "da";
+  const check = reminderState.kiem?.conv === item?.conv ? reminderState.kiem : null;
+  const work = row && reminderState.w[row.conv];
+
+  let state;
+  if (sent) state = `<div class="muted run-ok">✓ Máy đã ghi nhận tin nhắc được gửi.</div>`;
+  else if (item?.conv !== appState.activeConvId || !isFrameShowingConversation(item?.conv)) {
+    state = `<div class="muted">Đang đợi Pancake mở đúng hội thoại…</div>${
+      Date.now() - (reminderState.choLuc || 0) > 8000
+        ? `<div class="muted">Lâu hơn thường lệ.</div><div class="reminder-actions"><button data-web-run="reopen">Mở lại</button></div>`
+        : ""
+    }`;
+  } else if (row && !isDue(row)) state = `<div class="muted">Người này vừa được ngưng hoặc tạm ngưng nhắc.</div>`;
+  else if (row && isWaitingForReview(row)) state = `<div class="reminder-alert is-red">Cần xem trước khi nhắc. Máy chưa điền gì.</div>`;
+  else if (!check || check.tt === "dang") state = `<div class="muted">Đang kiểm tin mới của người này…</div>`;
+  else if (check.tt === "loi") {
+    state = `<div class="reminder-alert is-amber">Chưa kiểm được tin mới (${escapeHtml(check.ly)}). Máy chưa điền.</div><div class="reminder-actions"><button data-web-run="recheck">Kiểm lại</button></div>`;
+  } else if (check.tt === "xet") {
+    state = `<div class="reminder-alert is-amber"><b>Cần xét lại:</b> sau lúc chốt lượt có ${describeNewMessages(check)}. Máy chưa điền câu đã chốt.</div><div class="reminder-actions"><button data-web-run="fill-anyway">Đã đọc, vẫn điền ${sentence}</button></div>`;
+  } else {
+    state = `<div class="muted">${sentence} ${work?.dien ? "đã điền sẵn" : "sắp điền"}. Đọc lại rồi bấm Enter để gửi, máy tự sang người sau.</div>`;
+  }
+  if (reminderState.lech && Date.now() - reminderState.lech < 15000) {
+    state += `<div class="reminder-alert is-amber">Khung tin vừa đổi sang người khác nên máy đã xoá câu vừa điền.</div>`;
+  }
+  const autoSkipped = reminderState.tuBo
+    ? `<div class="muted">Máy đã tự bỏ ${reminderState.tuBo} người không còn đủ điều kiện (đã gửi bài, đã khoá, đã nhắc).</div>`
+    : "";
+  // kẽ hở 1: not recorded as sent but want to move on ⇒ warn; go back or skip WITH a reason (stays in Tồn).
+  const skipForm =
+    reminderState.boLy != null && !sent
+      ? `<div class="reminder-alert is-red"><b>Chưa ghi nhận tin nhắc được gửi.</b> Bỏ qua thì người này vẫn nằm trong Còn tồn.</div>
+        <div class="reminder-inline-form"><input id="skipReasonInput" placeholder="Lý do bỏ qua (bắt buộc)" value="${escapeHtml(reminderState.boLy)}"><button class="primary-btn" data-web-run="skip-confirm">Bỏ qua</button><button class="link-btn" data-web-run="back">Quay lại</button></div>`
+      : "";
+  const canAdvance = sent || (row && !isDue(row));
+  const buttons = `<div class="reminder-actions">${
+    canAdvance ? `<button class="primary-btn" data-web-run="next">Người tiếp theo</button>` : `<button data-web-run="next">Bỏ qua người này</button>`
+  }<button class="link-btn" data-web-run="stop">Dừng lượt</button></div>`;
+  return `<div class="run-banner"><b>ĐANG CHẠY LƯỢT · người ${Math.min(webRun.i + 1, total)}/${total}</b><div class="muted">${row ? escapeHtml(row.ten || row.ma.join(", ")) : ""}</div>${state}${autoSkipped}${skipForm || buttons}</div>`;
+}
+
+function renderMoreButton(attribute, shown, total) {
+  return total > shown
+    ? `<button class="my-4 link-btn" ${attribute}>Xem thêm ${Math.min(30, total - shown)} người</button>`
+    : "";
+}
+
+export function renderReminderTab() {
+  const data = reminderState.ds;
+  const counts = data.dem;
+  const dueCount = counts.ton + counts.nay;
+  const activeId = appState.activeConvId;
+  const activeRow = activeId && findReminderRow(activeId);
+  const byGroup = (key) => data.ds.filter((row) => row.nhom === key && !row.gian);
+  const review = getRunGroup(data.ds, "xem");
+  const today = getRunGroup(data.ds, "nay");
+  const overdue = getRunGroup(data.ds, "ton");
+  const piled = getRunGroup(data.ds, "don");
+  const spacedDue = getRunGroup(data.ds, "gian");
+  const spacedAll = data.ds.filter((row) => row.gian && row.nhom !== "khong");
+  const spacedDone = spacedAll.filter((row) => row.gian.gn === "da");
+  const spacedSkip = spacedAll.filter((row) => row.gian.gn === "bo");
+  const spacedWait = spacedAll.filter((row) => row.gian.gn === "cho");
+  const shownReview = reminderState.soXem || 10;
+  const shownOverdue = reminderState.soTon || 30;
+  const shownPiled = reminderState.soDon || 30;
+
+  const currentCard = activeRow
+    ? renderReminderCard(activeRow)
+    : activeId
+      ? `<div class="my-8 muted">Hội thoại này không nằm trong danh sách nhắc trả bài (không có khoá đang học, hoặc chưa có tag HỌC VIÊN).</div>`
+      : "";
+
+  return `<div class="reminder-panel">${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${activeId ? renderStaffAttention() : ""}
+    ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
+    ${data.quetLuc && Date.now() - data.quetLuc > STALE_SCAN_MS ? `<div class="reminder-alert is-red">Máy quét Pancake đã dừng từ ${formatClockVN(data.quetLuc)}. Danh sách có thể đã cũ, báo quản lý.</div>` : ""}
+    <div class="group-heading">CẦN NHẮC HÔM NAY ${escapeHtml(data.ngayChu)} · ${dueCount}</div>
+    ${dueCount ? "" : `<div class="muted">Không còn ai cần nhắc.</div>`}
+    ${review.length ? `<div class="group-heading is-red">CẦN XEM TRƯỚC KHI NHẮC · ${review.length}${runButton("xem")}</div>${review.slice(0, shownReview).map(renderRow).join("")}${renderMoreButton('data-more="xem"', shownReview, review.length)}` : ""}
+    ${today.length ? `<div class="group-heading">HÔM NAY · ${today.length}${runButton("nay")}</div>${today.map(renderRow).join("")}` : ""}
+    ${overdue.length ? `<div class="group-heading is-red">TỒN · ${overdue.length}${runButton("ton")}</div>${overdue.slice(0, shownOverdue).map(renderRow).join("")}${renderMoreButton('data-more="ton"', shownOverdue, overdue.length)}` : ""}
+    ${counts.don ? `<div class="group-heading">DỒN TỪ ĐỢT NGHỈ · ${counts.don}${runButton("don")}<button class="link-btn" data-toggle-group="don">${reminderState.moDon ? "Ẩn" : "Xem"}</button></div>${
+      reminderState.moDon
+        ? `<div class="muted">Tới hạn trong đợt nghỉ nhắc, không tính là tồn. Cũ nhất ở trên.</div>${piled.slice(0, shownPiled).map(renderRow).join("")}${renderMoreButton('data-more="don"', shownPiled, counts.don)}`
+        : ""
+    }` : ""}
+    ${spacedAll.length ? `<div class="group-heading with-divider">GIÃN · CUỐI TUẦN · ${spacedDue.length ? `cần nhắc ${spacedDue.length}` : `${spacedAll.length} người`}${spacedDue.length ? runButton("gian") : ""}<button class="link-btn" data-toggle-group="gian">${reminderState.moGian ? "Ẩn" : "Xem"}</button></div>
+      <div class="muted">Chỉ nhắc thứ 7, chủ nhật, người chưa gửi bài từ 5 ngày. Sang thứ 2 chưa nhắc thì thành tồn.${spacedDone.length ? ` Đã nhắc ${spacedDone.length}.` : ""}${spacedSkip.length ? ` Không cần ${spacedSkip.length} (vừa gửi bài).` : ""}${spacedWait.length ? ` Chờ cuối tuần ${spacedWait.length}.` : ""}</div>
+      ${spacedDue.map(renderRow).join("")}${reminderState.moGian ? [...spacedDone, ...spacedSkip, ...spacedWait].map(renderRow).join("") : ""}` : ""}
+    ${counts.da ? `<div class="group-heading">ĐÃ NHẮC HÔM NAY · ${counts.da}<button class="link-btn" data-toggle-group="da">${reminderState.moDa ? "Ẩn" : "Xem"}</button></div>${reminderState.moDa ? byGroup("da").map(renderRow).join("") : ""}` : ""}
+    ${counts.khong ? `<div class="group-heading">ĐANG NGHỈ NHẮC · ${counts.khong}<button class="link-btn" data-toggle-group="khong">${reminderState.moKhong ? "Ẩn" : "Xem"}</button></div>${reminderState.moKhong ? byGroup("khong").map(renderRow).join("") : ""}` : ""}
+    <div class="mt-8 muted">${data.quetLuc ? `Quét Pancake lúc ${formatClockVN(data.quetLuc)}` : "Chưa quét Pancake"}${data.chuaQuet ? ` · còn ${data.chuaQuet}/${data.dangHoc} hội thoại chưa quét` : ""}</div>
+  </div>`;
+}
+
+function askSkipReason() {
+  reminderState.boLy = "";
+  requestRender();
+  setTimeout(() => queryPanel("#skipReasonInput")?.focus(), 0);
+}
+
+function readSkipReason() {
+  const reason = (queryPanel("#skipReasonInput")?.value || "").trim();
+  reminderState.boLy = reason;
+  if (!reason) {
+    requestRender();
+    queryPanel("#skipReasonInput")?.focus();
+  }
+  return reason;
+}
+
+export function bindReminderTab() {
+  const toggles = { da: "moDa", don: "moDon", gian: "moGian", khong: "moKhong" };
+  const moreKeys = { xem: ["soXem", 10], ton: ["soTon", 30], don: ["soDon", 30] };
+  onPanelClick("[data-more]", (button) => {
+    const [key, initial] = moreKeys[button.dataset.more];
+    reminderState[key] = (reminderState[key] || initial) + 30;
+    requestRender();
+  });
+  onPanelClick("[data-toggle-group]", (button) => {
+    const key = toggles[button.dataset.toggleGroup];
+    reminderState[key] = !reminderState[key];
+    requestRender();
+  });
+  onPanelClick("[data-open-conv]", (button) => {
+    if (button.dataset.openConv !== appState.activeConvId) goToConversation(button.dataset.openConv);
+  });
+  onPanelClick("[data-start-group]", (button) => startGroupRun(button.dataset.startGroup));
+
+  onPanelClick("[data-group-run]", (button) => {
+    const action = button.dataset.groupRun;
+    const row = findReminderRow(groupRun.muc);
+    if (action === "stop") return stopGroupRun(false);
+    if (action === "back") {
+      reminderState.boLy = null;
+      return requestRender();
+    }
+    if (action === "reopen" && row) {
+      reminderState.choLuc = Date.now();
+      goToConversation(row.conv);
+      return requestRender();
+    }
+    if (action === "skip") {
+      if (!row || !isDue(row)) return advanceGroupRun();
+      if (reminderState.kiem?.conv === row.conv && reminderState.kiem.tt === "xet") {
+        return skipInGroupRun(row, "Vừa có tin mới trong hội thoại"); // reason is already clear
+      }
+      return askSkipReason();
+    }
+    if (action === "skip-confirm" && row) {
+      const reason = readSkipReason();
+      if (reason) skipInGroupRun(row, reason);
+    }
+    return undefined;
+  });
+
+  onPanelClick("[data-web-run]", async (button) => {
+    const action = button.dataset.webRun;
+    const item = getWebRunItem();
+    if (action === "start") startWebRun();
+    if (action === "stop") {
+      webRun.chay = false;
+      reminderState.boLy = null;
+      persistWebRun();
+      requestRender();
+    }
+    if (action === "next") {
+      if (item && (findReminderRow(item.conv)?.nhom === "da" || !isRunItemStillDue(item))) {
+        webRun.i++;
+        advanceWebRun();
+      } else {
+        askSkipReason();
+      }
+    }
+    if (action === "back") {
+      reminderState.boLy = null;
+      requestRender();
+    }
+    if (action === "skip-confirm" && item) {
+      const reason = readSkipReason();
+      if (!reason) return;
+      const response = await callCopilotApi("/api/nhac-tra-bai/danh-dau", "POST", {
+        conv: item.conv,
+        kq: "bo",
+        lydo: reason,
+        ai: appState.user?.ten,
+      });
+      const row = findReminderRow(item.conv);
+      if (response.loi) {
+        if (row) getWorkState(row).msg = response.loi;
+        requestRender();
+        return;
+      }
+      const work = row && reminderState.w[row.conv];
+      if (work) work.dien = false; // text left in the composer is for the person to delete
+      webRun.i++;
+      advanceWebRun();
+    }
+    if (action === "recheck" && item) checkNewMessages(item.conv);
+    if (action === "fill-anyway" && item && reminderState.kiem?.conv === item.conv) {
+      reminderState.kiem.tt = "dien";
+      reminderState.cho = item.conv;
+      reminderState.on = 0;
+      requestRender();
+    }
+    if (action === "reopen" && item) {
+      reminderState.choLuc = Date.now();
+      goToConversation(item.conv);
+      requestRender();
+    }
+  });
+
+  const skipInput = queryPanel("#skipReasonInput");
+  if (skipInput) {
+    skipInput.oninput = () => {
+      reminderState.boLy = skipInput.value;
+    };
+  }
+  bindReminderCard();
+}
