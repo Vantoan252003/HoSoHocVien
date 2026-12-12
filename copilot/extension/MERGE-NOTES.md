@@ -106,6 +106,10 @@ Khác biệt bên trong route (cùng tên, khác cách làm), cần IT xem khi c
 
 So thư mục nguồn lúc 21:22 với bản chụp 20:54: `content.js`, `background.js`, `nhan-ho-so.js`, `manifest.json` **không đổi byte nào** ⇒ không có gì phải gộp thêm.
 
+Kiểm lại lúc ~21:40 theo nhắc của chat Điều phối: kho VIBECODE có commit cuối 01/12 và nhiều file sau đó chưa được theo dõi, nên không dựa vào `git diff`. `git status --porcelain -- extension/` chỉ báo 4 file trên đang sửa (không có file mới trong `extension/`), và so thẳng từng file với bản chụp: vẫn giống hệt.
+
+Luật gói (12/12): số ngày mỗi gói nay nằm ở `copilot/data/luat-goi.json` của kho VIBECODE (máy chủ đọc qua `lib/luat-goi.mjs`; kho này chưa có hai file đó). Tiện ích 0.5.25 viết cứng `NGAY_GOI`. Bản 0.6.0 đặt bản chép ở `content/shared/constants.js` (`PACKAGE_DAYS`, ghi chú "phải khớp `copilot/data/luat-goi.json`"); `sales/templates.js` dùng lại hằng đó. Đã so với file chung: khớp (20W = 168, 12W = 98, 8W = 56 ngày). `tests/extension-sales-templates.test.mjs` canh bản chép này, và so thẳng với `copilot/data/luat-goi.json` khi file đó có trong kho.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.
@@ -113,3 +117,4 @@ So thư mục nguồn lúc 21:22 với bản chụp 20:54: `content.js`, `backgr
 3. **Đường dẫn web Hồ sơ** vẫn là bản thử trên máy `http://127.0.0.1:8765/Ho-so-hoc-vien-DU-LIEU-THAT.html` (giống 0.5.25). Khi có web thật thì đổi một chỗ ở `background/config.js` và mẫu trong `manifest.json`.
 4. Danh sách mã thử khi chưa đăng nhập (`/api/ma-thu`) vẫn hiện như 0.5.25 (bản thử). Bản chính thức nên tắt ở máy chủ.
 5. Trên máy đang có cả bản 0.3.32 (cũ) và 0.5.25 nạp song song thì hai khung cùng gắn `#tro-ly-sua-bai` và giẫm nhau; khi thử 0.6.0 nên tắt hai bản kia.
+6. **Luật gói:** sau này nên cho tiện ích đọc thẳng `copilot/data/luat-goi.json` (ví dụ máy chủ trả qua một route) thay vì giữ bản chép `PACKAGE_DAYS` trong `content/shared/constants.js`. Khi gộp `data/luat-goi.json` sang kho này, `tests/luat-goi.test.mjs` bên VIBECODE cũng cần đổi chỗ nó đọc `NGAY_GOI` trong `extension/content.js` sang `PACKAGE_DAYS` trong `extension/content/shared/constants.js`.

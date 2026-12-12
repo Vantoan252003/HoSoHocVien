@@ -79,3 +79,8 @@ export function getVisibleVariants(session) {
   const available = session.data?.banViet || ["A"];
   return available.includes("T") ? ["T"] : available;
 }
+
+// Package length in days incl. bonus weeks (ngay + fp), keyed by package code.
+// MUST match copilot/data/luat-goi.json (shared package rules since 12/12, read by the server via lib/luat-goi.mjs).
+// Kept as a copy because the content script cannot read that file yet; see MERGE-NOTES.md §5.
+export const PACKAGE_DAYS = { "20W": 168, "12W": 98, "8W": 56 };

@@ -1,4 +1,5 @@
 // Sales hand-over texts merged from Trợ lý 0.5.25 (12/12). No real student data.
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -44,4 +45,16 @@ test("date helpers", () => {
   assert.equal(activationDeadlineIso("2026-07-31"), "2027-01-31");
   assert.ok(EMAIL_PATTERN.test("hoc.vien@example.com"));
   assert.ok(!EMAIL_PATTERN.test("hoc vien@example"));
+});
+
+// 12/12: package rules moved to copilot/data/luat-goi.json. The extension keeps a copy; it must stay equal.
+test("package days match the shared package rules (luat-goi.json)", () => {
+  assert.deepEqual(PACKAGE_DAYS, { "20W": 168, "12W": 98, "8W": 56 });
+  const shared = new URL("../data/luat-goi.json", import.meta.url);
+  if (!existsSync(shared)) return; // file lives in the running copilot repo; this repo has no copy yet
+  const rules = JSON.parse(readFileSync(shared, "utf8")).goi;
+  assert.deepEqual(
+    PACKAGE_DAYS,
+    Object.fromEntries(Object.entries(rules).map(([code, item]) => [code, item.ngay + item.fp])),
+  );
 });

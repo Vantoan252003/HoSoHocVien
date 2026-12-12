@@ -2,10 +2,11 @@
 // Message texts are the real quick replies on the main page (read 28/11); gtl2/gtl4 carry images,
 // so they are filled as "/gtl2" and Pancake expands the saved reply with its pictures.
 
+import { PACKAGE_DAYS } from "../shared/constants.js";
 import { addDaysIso, isoToDmy, todayIsoVN } from "../shared/dates.js";
 
-// Package length incl. bonus weeks, same as the Hồ sơ book.
-export const PACKAGE_DAYS = { "20W": 168, "12W": 98, "8W": 56 };
+// Package lengths live in shared/constants.js (copy of copilot/data/luat-goi.json); re-exported for the Sales panel.
+export { PACKAGE_DAYS };
 
 export function buildWelcomeMessage(startDmy, endDmy) {
   return `Mình kiểm tra gmail để nhận file tài liệu "NHẠC LÝ CƠ BẢN" thầy đã gửi nhé. Khóa học của mình có thời hạn là ${startDmy} – ${endDmy}\n\n📝 Chính sách BẢO LƯU (chỉ áp dụng với học viên đăng ký khoá 20 tuần) ✨\nNếu mình có việc bận không tập đàn được từ 7 ngày trở lên thì có thể báo lại thầy. Thầy sẽ bảo lưu khoá học cho mình để tránh bị mất ngày học. Tổng thời hạn bảo lưu TỐI ĐA của một khoá học sẽ là 90 ngày (không giới hạn số lần bảo lưu).`;
