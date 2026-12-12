@@ -8,6 +8,7 @@ import { promptVietT, kiemTra, kiemLoiCu, ngayHen, KHEN_CHUNG } from "../server/
 import { bocKieu, GOC_KHEN } from "../server/kho-cau.mjs";
 import { chuanBiT } from "../server/sua-bai-t.mjs";
 import { nhoRong, luatTranh, capNhatNho } from "../server/nho-cau.mjs";
+import { checkUnconfirmedOldErrors, GENERIC_PRAISE_PATTERN } from "../extension/content/drafting/validator.js";
 const CO_LOI_THAY = existsSync(new URL("../data-private/ref-sua-bai/so-thuoc/loi-thay.json", import.meta.url)); // kho lời thầy thật, chỉ có trên máy có data-private
 
 const form = { kq: "con_loi", sLoi: [{ ma: "khung", viTri: "ô 9–12" }] }, card = { xung_ho: { cap: "em – thầy" } };
@@ -55,16 +56,21 @@ test("phần kiểm: bước Khen có câu chung chung khi thầy chưa cho đi�
 });
 
 test("tiện ích: có nút điểm tốt, giới hạn 4 nút, và bản sao luật kiểm khen chung chung", () => {
-  const ext = readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
-  for (const x of ['data-dt="${esc(d.ma)}"', "st.diemTot", "ds.length < 4", "Khen chung chung (“${m}”) khi thầy chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này", "Điểm tốt thầy thấy trong clip"]) assert.ok(ext.includes(x), `tiện ích thiếu: ${x}`);
-  assert.ok(ext.includes(KHEN_CHUNG.source), "biểu thức khen chung chung ở tiện ích phải giống máy chủ");
+  const oneTapSrc = readFileSync(new URL("../extension/content/drafting/one-tap-form.js", import.meta.url), "utf8");
+  const validatorSrc = readFileSync(new URL("../extension/content/drafting/validator.js", import.meta.url), "utf8");
+  for (const x of ["data-praise-chip", "catalog.diemTot", "MAX_PRAISE_CHIPS = 4", "Điểm tốt thầy thấy trong clip"]) {
+    assert.ok(oneTapSrc.includes(x), `tiện ích thiếu: ${x}`);
+  }
+  assert.ok(validatorSrc.includes("Khen chung chung (“${genericMatch}”) khi thầy chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này"));
+  assert.equal(GENERIC_PRAISE_PATTERN.source, KHEN_CHUNG.source, "biểu thức khen chung chung ở tiện ích phải giống máy chủ");
 });
 
 test("luật “khen lỗi cũ đã sửa” không bắt nhầm câu nêu sự việc nối lần trước; câu nói lỗi cũ đã sửa thì vẫn bắt", () => {
   for (const c of ["thầy nhớ lần trước mình đã ổn 8 ô đầu và tập tiếp tới ô 12 rồi nè", "lần trước thầy dặn tập tới ô 12, nay em đã trả đủ phần đó rồi nè", "lần này chị đã trả tiếp phần ô 9–12 như thầy dặn lần trước rồi ạ"]) assert.equal(kiemLoiCu([c], [])[0], true, c);
   for (const c of ["lỗi lần trước thầy dặn em sửa được rồi nè", "chỗ sai hôm trước giờ hết rồi đó", "lần trước thầy nhắc cổ tay, lần này em đã sửa rồi nè"]) assert.equal(kiemLoiCu([c], [])[0], false, c);
   assert.equal(kiemLoiCu(["mình đã sửa Fa# ở ô 3 rồi nè"], [{ ten: "Fa# ở ô 3", tt: null }])[0], false, "lỗi cũ có tên thì vẫn bắt theo tên");
-  const ext = readFileSync(new URL("../extension/content.js", import.meta.url), "utf8"); assert.ok(ext.includes("TRUOC.test(t) && NOI_LOI.test(t) && !coHet && !coKhen"));
+  assert.equal(checkUnconfirmedOldErrors(["thầy nhớ lần trước mình đã ổn 8 ô đầu và tập tiếp tới ô 12 rồi nè"], [])[0], true);
+  assert.equal(checkUnconfirmedOldErrors(["lỗi lần trước thầy dặn em sửa được rồi nè"], [])[0], false);
 });
 
 test("góc khen: chỉ có khi thầy cho điểm tốt; mỗi lượt một góc, 5 học viên liền nhau nhận 5 góc khác nhau; góc được ghi vào câu lệnh", () => {

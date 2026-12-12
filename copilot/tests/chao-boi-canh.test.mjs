@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boiCanhVietC, promptVietT, kiemTra, ngayHen, tinKem, loaiChuyenRieng } from "../server/prompts.mjs";
 import { canCuChao, TEN_CHAO, chuanBiT } from "../server/sua-bai-t.mjs";
+import { validateDraft as extValidateDraft } from "../extension/content/drafting/validator.js";
 
 const m = (t, vai, text, clip = false) => ({ t, vai, text, clip });
 const card = { xung_ho: { cap: "em – thầy" } };
@@ -69,9 +70,14 @@ test("phần kiểm: báo khi câu chào trích điều không có trong tin nh�
   assert.deepEqual(dong({ loai: "tin_kem", khop: false, kemKhac: true }), [[false, "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại"]]);
   assert.deepEqual(dong({ loai: "binh_thuong", khop: true, kemKhac: true }), [[false, "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại"]]);
   assert.deepEqual(dong({ loai: "binh_thuong", khop: true, kemKhac: false }), []); assert.deepEqual(dong(null), []); assert.deepEqual(dong({ loai: "binh_thuong", kemKhac: true }, "S"), [], "chỉ bản Sửa bài");
-  const ext = readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
-  for (const x of ["Câu chào đáp đúng tin nhắn học viên gửi kèm", "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại", "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại", "Câu chào bám theo: <b>", "Tool dò lượt này:", "chao: s.out.chao"]) assert.ok(ext.includes(x), `tiện ích thiếu: ${x}`);
-  assert.ok(!/điều lạ/i.test(ext), "tiện ích còn chữ của bản hiểu nhầm (điều lạ)");
+  const extCheck = (greetingCheck, variant = "T") =>
+    extValidateDraft(bb, card, 3, { variant, greetingCheck }).filter(([, t]) => /Câu chào|nhắn kèm/.test(t));
+  assert.deepEqual(extCheck({ loai: "tin_kem", khop: true, kemKhac: true }), [[true, "Câu chào đáp đúng tin nhắn học viên gửi kèm"]]);
+  assert.deepEqual(extCheck({ loai: "tin_kem", khop: false, kemKhac: true }), [[false, "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại"]]);
+  assert.deepEqual(extCheck({ loai: "binh_thuong", khop: true, kemKhac: true }), [[false, "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại"]]);
+  const draftTabSrc = readFileSync(new URL("../extension/content/drafting/tab.js", import.meta.url), "utf8");
+  for (const x of ["Câu chào bám theo: <b>", "Tool dò lượt này:"]) assert.ok(draftTabSrc.includes(x), `tiện ích thiếu: ${x}`);
+  assert.ok(!/điều lạ/i.test(draftTabSrc), "tiện ích còn chữ của bản hiểu nhầm (điều lạ)");
 });
 
 test("xưng hô: học viên gọi là chị / anh mà nháp còn “em” thì báo; câu lệnh dặn đổi “em” trong câu của kho; học viên xưng em thì không thêm gì", () => {
@@ -83,5 +89,11 @@ test("xưng hô: học viên gọi là chị / anh mà nháp còn “em” thì 
   assert.ok(!sai(["em ơi thầy xem rồi nè", "ô 5 em còn khựng á", "tập chậm nha", `hẹn em ${h.thu} nhen`], card).some((t) => /không được gọi/.test(t)));
   assert.ok(!sai(["dạ thầy chào chị ạ", "ko sao em hen", "x nha", `hẹn chị ${h.thu} nhen`], chi, "S").includes(loi), "chỉ bản Sửa bài");
   assert.match(promptVietT(chi, { kq: "con_loi", hen: 3 }, "x"), /học viên này KHÔNG gọi là em, nên đổi hết "em" sang đúng cách gọi \(chị\)/); assert.ok(!promptVietT(card, { kq: "con_loi", hen: 3 }, "x").includes("KHÔNG gọi là em"));
-  assert.ok(readFileSync(new URL("../extension/content.js", import.meta.url), "utf8").includes("nháp không được gọi “em”"));
+  const extFails = extValidateDraft(
+    ["dạ thầy chào chị ạ", "gửi trễ cũng ko sao em hen, còn tập được piano là tốt rồi ạ", "khoanh ô 5 tập chậm nha chị", `hẹn chị ${h.thu} nhen`],
+    chi,
+    3,
+    { variant: "T" },
+  ).filter(([ok]) => !ok).map(([, t]) => t);
+  assert.ok(extFails.includes(loi));
 });

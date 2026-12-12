@@ -11,7 +11,8 @@
     "https://web.facebook.com/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background/index.js",
+    "type": "module"
   },
   "content_scripts": [
     {
@@ -19,9 +20,19 @@
         "https://pancake.vn/*"
       ],
       "js": [
-        "content.js"
+        "content/loader.js"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/*"
+      ],
+      "matches": [
+        "https://pancake.vn/*"
+      ]
     }
   ],
   "permissions": [

@@ -1,0 +1,209 @@
+// Context tab ("Bối cảnh"): student honorifics, session tasks, attention notes,
+// current lesson, previous feedback, old errors, quick Q&A, and calibration widget.
+
+import { callCopilotApi } from "../shared/api.js";
+import { QUICK_ASK_SUGGESTIONS, TASK_CODE_LABELS } from "../shared/constants.js";
+import { escapeHtml, renderQuotesByCode, renderWeakSourcePill } from "../shared/dom.js";
+import { renderAttentionNotes } from "./attention-notes.js";
+import { bindCalibrationEvents, renderCalibrationWidget } from "./calibration.js";
+import { bindCurriculumEvents, renderCurrentLesson } from "./curriculum.js";
+
+function renderQuickAskAnswer(askState) {
+  if (askState?.loading) {
+    return `<div class="ask-answer muted">Đang tìm trong lịch sử…</div>`;
+  }
+  if (!askState?.response) return "";
+
+  const { response } = askState;
+  const sourceEntries = response.nguon ? Object.values(response.nguon) : [];
+  const quotesHtml = sourceEntries.length
+    ? `<div class="quotes">${sourceEntries
+        .map(
+          (entry) =>
+            `<div><span class="muted">${escapeHtml(entry.t)} · ${entry.vai === "gv" ? "Thầy" : "HV"}:</span> ${escapeHtml(entry.text)}</div>`,
+        )
+        .join("")}</div>`
+    : "";
+
+  return `<div class="ask-answer">${escapeHtml(response.traLoi || response.loi)}${quotesHtml}</div>`;
+}
+
+export function renderContextTab(session, lessonTitle) {
+  const data = session.data;
+  const card = data.card || {};
+  const form = session.form;
+  const currentPractice = card.dang_tap || {};
+  const previousTurn = card.lan_truoc;
+  const legacyNote = card.can_luu_y;
+
+  const renderExpandableQuotes = (key, codes) =>
+    session.expanded[key] ? renderQuotesByCode(session, codes) : "";
+
+  let html = "";
+
+  if (card.phien_moi?.tac_vu === "Chưa có yêu cầu mới") {
+    html += `<div class="note-text" style="padding-bottom:0">${escapeHtml(card.phien_moi.ly_do)}</div>`;
+  }
+
+  html += `<div class="meta-row" data-expand="honorific" title="Bấm để xem câu gốc">Gọi: <b>${escapeHtml(card.xung_ho?.cap || "chưa rõ")}</b> · ${escapeHtml(card.xung_ho?.tep || "chưa rõ")}${renderExpandableQuotes("honorific", card.xung_ho?.nguon)}</div>`;
+
+  const actionItems = card.phien_moi?.viec || [];
+  if (actionItems.length) {
+    const ruleNotes = card.phien_moi.ghi_chu_luat || [];
+    html += `<div class="meta-row" data-expand="session-tasks" title="Bấm để xem câu gốc">Cần làm: ${actionItems
+      .map(
+        (item) =>
+          `<b>${escapeHtml(TASK_CODE_LABELS[item.luong] || TASK_CODE_LABELS[item.nhom] || item.nhom)}</b>${
+            item.tom_tat ? ` <span class="muted">(${escapeHtml(item.tom_tat)})</span>` : ""
+          }`,
+      )
+      .join(" · ")}${
+      ruleNotes.length
+        ? `<div class="muted" style="margin-top:2px" title="${escapeHtml(ruleNotes.join("\n"))}">Đã áp luật Quy cách: ${escapeHtml(ruleNotes.map((line) => line.split(":")[0]).join(", "))}</div>`
+        : ""
+    }${renderExpandableQuotes(
+      "session-tasks",
+      actionItems.flatMap((item) => item.nguon || []),
+    )}</div>`;
+  }
+
+  html += renderAttentionNotes(session);
+
+  if (!data.phamVi && legacyNote && !legacyNote.da_qua) {
+    html += `<div class="card-block tone-amber" data-expand="legacy-note">
+      <div class="card-label">CẦN LƯU Ý</div>
+      ${escapeHtml(legacyNote.noi_dung)}${renderWeakSourcePill(legacyNote)}
+      ${legacyNote.goi_y ? `<div class="card-sub" style="margin-top:3px"><b>Nên:</b> ${escapeHtml(legacyNote.goi_y)}</div>` : ""}
+      ${renderExpandableQuotes("legacy-note", legacyNote.nguon)}
+    </div>`;
+  }
+
+  const lessonSubtitle = currentPractice.bai
+    ? String(currentPractice.bai).split(/:\s*/).slice(1).join(": ")
+    : "";
+  const isStuckLong = Number(currentPractice.so_ngay) >= 21 || Number(currentPractice.so_phien) >= 4;
+
+  html += `<div class="card-block tone-blue" data-expand="current-lesson">
+    <div class="card-label">ĐANG TẬP</div>
+    ${renderCurrentLesson(session, lessonTitle, lessonSubtitle)}
+    ${
+      currentPractice.bai && currentPractice.bat_dau
+        ? `<div style="margin-top:5px"><span class="pill ${isStuckLong ? "pill-amber" : "pill-blue"}" style="margin-left:0">${escapeHtml(currentPractice.so_ngay)} ngày · ${escapeHtml(currentPractice.so_phien)} lần sửa</span> <span class="card-sub">từ ${escapeHtml(currentPractice.bat_dau)}</span></div>`
+        : ""
+    }
+    ${renderWeakSourcePill(currentPractice)}
+    ${renderExpandableQuotes("current-lesson", currentPractice.nguon)}
+  </div>`;
+
+  if (previousTurn) {
+    html += `<div class="card-block tone-gray" data-expand="previous-turn">
+      <div class="card-label">LẦN TRƯỚC${previousTurn.ngay ? ` · ${escapeHtml(previousTurn.ngay)}` : ""}</div>
+      ${escapeHtml(previousTurn.giao)}
+      ${previousTurn.khen ? `<div class="praise-line">Khen: ${escapeHtml(previousTurn.khen)}</div>` : ""}
+      ${renderWeakSourcePill(previousTurn)}
+      ${renderExpandableQuotes("previous-turn", previousTurn.nguon)}
+    </div>`;
+  } else {
+    html += `<div class="card-block tone-gray" style="cursor:default"><div class="card-label">LẦN TRƯỚC</div><span class="muted">Chưa có lần sửa trước</span></div>`;
+  }
+
+  if ((card.loi_cu || []).length) {
+    html += `<div class="card-block tone-red" data-expand="old-errors">
+      <div class="card-label">LỖI CŨ</div>
+      ${card.loi_cu
+        .map(
+          (err) =>
+            `<div>${escapeHtml(err.ten)}<span class="pill ${/xác nhận hết/.test(err.trang_thai || "") ? "pill-green" : "pill-red"}">${escapeHtml(err.trang_thai)}</span>${renderWeakSourcePill(err)}</div>`,
+        )
+        .join("")}
+      ${renderExpandableQuotes(
+        "old-errors",
+        card.loi_cu.flatMap((err) => err.nguon || []),
+      )}
+    </div>`;
+  }
+
+  if (card.canh_bao_lap) {
+    html += `<div class="card-block tone-red" style="cursor:default"><div class="card-label">CÂN NHẮC BÁO CASE KHÓ</div>${escapeHtml(card.canh_bao_lap)}</div>`;
+  }
+
+  if (!data.phamVi && legacyNote && legacyNote.da_qua) {
+    html += `<div class="note-text" data-expand="legacy-note" style="cursor:pointer;padding-top:0">Chuyện đã qua: ${escapeHtml(legacyNote.noi_dung)}${renderExpandableQuotes("legacy-note", legacyNote.nguon)}</div>`;
+  }
+
+  if (/Sửa bài/.test(form.tacVu)) {
+    html += `<div class="cta-wrap"><button class="primary-btn" data-tab="draft">Soạn trả lời →</button></div>`;
+  }
+
+  const pronoun = String(card.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
+  html += `<hr>
+    <div class="quick-ask" style="margin-top:8px">
+      <form id="quickAskForm">
+        <input id="quickAskInput" placeholder="Hỏi về ${escapeHtml(pronoun)} này…" value="${escapeHtml(session.ask?.question || "")}">
+        <button>Hỏi</button>
+      </form>
+      <div class="suggestion-chips">
+        ${QUICK_ASK_SUGGESTIONS.map((q) => `<button type="button" data-quick-question="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}
+      </div>
+      ${renderQuickAskAnswer(session.ask)}
+    </div>`;
+
+  html += renderCalibrationWidget(session);
+  return html;
+}
+
+export function bindContextTabEvents(root, session, getActiveId, onRender) {
+  root.querySelectorAll("[data-expand]").forEach((element) => {
+    element.onclick = (event) => {
+      if (event.target.closest(".quotes, .curriculum-editor")) return;
+      const key = element.dataset.expand;
+      session.expanded[key] = !session.expanded[key];
+      onRender();
+    };
+  });
+
+  root.querySelectorAll("[data-note-index]").forEach((element) => {
+    element.onclick = (event) => {
+      if (event.target.closest(".quotes")) return;
+      const key = `note-${element.dataset.noteIndex}`;
+      session.expanded[key] = !session.expanded[key];
+      onRender();
+    };
+  });
+
+  const toggleNotesBtn = root.querySelector("#toggleAllNotes");
+  if (toggleNotesBtn) {
+    toggleNotesBtn.onclick = () => {
+      session.showAllNotes = !session.showAllNotes;
+      onRender();
+    };
+  }
+
+  bindCurriculumEvents(root, session, getActiveId, onRender);
+  bindCalibrationEvents(root, session, getActiveId, onRender);
+
+  const submitQuestion = async (question) => {
+    if (!question.trim()) return;
+    session.ask = { question, loading: true };
+    onRender();
+    const response = await callCopilotApi(
+      `/api/hoi-thoai/${encodeURIComponent(getActiveId())}/hoi`,
+      "POST",
+      { cauHoi: question },
+    );
+    session.ask = { question, response };
+    onRender();
+  };
+
+  const askForm = root.querySelector("#quickAskForm");
+  if (askForm) {
+    askForm.onsubmit = (event) => {
+      event.preventDefault();
+      submitQuestion(root.querySelector("#quickAskInput").value);
+    };
+  }
+
+  root.querySelectorAll("[data-quick-question]").forEach((button) => {
+    button.onclick = () => submitQuestion(button.dataset.quickQuestion);
+  });
+}
