@@ -182,6 +182,10 @@ Chưa rõ, cần thầy xác nhận: "khách mới" ở đây là mọi khách m
 - Bằng chứng lấy từ Pancake: "thông qua tag pancake và thông qua nội dung tin nhắn".
 - Hồ sơ nào được lên thì gắn "1 dạng huy hiệu tạm thời" trên web Hồ sơ, để lúc áp sản phẩm mới lên web cho dễ.
 
+**Đổi 12/12: lấy theo tag, không lọc tay.** Thầy: "số lượng lớn lắm sao tôi lọc nổi. Cách tốt nhất là xác định những tay nào có tag đồng hành trong pancake page lớn là ổn". Vậy ai mang tag "Đồng hành" trên page lớn thì được lên. Kế hoạch quét theo nội dung tin bên dưới không cần nữa.
+- Đã làm 12/12 (thư mục cũ `VIBECODE TEAM SB/copilot`): máy `scripts/ho-so/tag-dong-hanh.mjs` chỉ đọc Pancake, ghi mã khoá vào `data-private/dong-hanh/duoc-len.json`. Web Hồ sơ gắn huy hiệu ★ Đồng Hành theo người (cùng Gmail), phủ khoá còn hạn tới 01/01/2027 và khoá chưa kích hoạt; có nút lọc "★ Đồng Hành".
+- Lần chạy đầu 12/12 17:29 (số đếm, không có tên): 837 hội thoại mang tag; 789 tìm ra mã khoá, 48 chưa tìm ra. Dự kiến 689 học viên sáng huy hiệu. 124 người có tag nhưng mọi khoá trong hồ sơ hết hạn trước 01/01/2027, nên không sáng (có thể khoá mới chưa được tạo hồ sơ).
+
 **Thầy chốt thêm (02/12):**
 - Tag trên page lớn tên là "Đồng hành". Sales là người gắn.
 - "Chốt là có trả tiền."
