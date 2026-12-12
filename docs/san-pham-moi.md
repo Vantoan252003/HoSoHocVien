@@ -163,19 +163,24 @@ Tóm lại:
 
 > "Tất cả khách mới hiện tại đều dc bán theo gói mới. Kiểu auto đồng hành, gửi hẳn sách mới luôn, nhưng lại vẫn gửi drive cũ kèm theo pdf sách bản cũ, học cái cũ cho đến 1.1 là chính thức update. Vì drive bản mới chưa sẵn sàng sử dụng, và thay đổi hiện tại chưa đồng bộ."
 
-Nghĩa là gói Đồng hành **đã bán từ bây giờ**, không phải chờ tới 01/01:
+Nghĩa là khách mới **đã được bán gói Đồng hành từ bây giờ**, nhưng hệ thống chưa ghi được chữ đó:
 
 | | Từ nay tới 31/12/2026 | Từ 01/01/2027 |
 |---|---|---|
-| Gói ghi trong hồ sơ của khách mới | Đồng hành | Đồng hành |
+| Gói ghi trong hồ sơ của khách mới | 20W (đã bán là Đồng hành) | Đồng hành, máy tự đổi |
 | Sách giấy | Gửi sách bản mới ngay | Như trước |
 | Video | Drive cũ | Drive mới ("chính thức update") |
 | Sách để học tạm | PDF sách bản cũ | Không cần nữa |
 | Chương trình đang học | Bản cũ | Bản mới |
 
-Hệ quả cho web: một hồ sơ cần ghi hai điều riêng nhau. Một là **gói đã bán** (Đồng hành). Hai là **đang học chương trình nào** (cũ hay mới). Ngày 01/01/2027 chỉ đổi điều thứ hai.
+**Hồ sơ ghi gì trong giai đoạn này (thầy chốt 03/12):** "theo cơ chế vận hành hiện tại thì là 20W, vì đồng hành đang chưa có value trong hệ thống hạ tầng vận hành hiện tại, nhưng 1/1 là auto thành đồng hành."
 
-Chưa rõ, cần thầy xác nhận: "khách mới" ở đây là mọi khách mua 20 tuần, hay kể cả khách mua 8W, 12W. Và từ nay còn tạo hồ sơ 20W thường nữa không.
+Vậy:
+- Từ nay tới 31/12/2026, hồ sơ của khách mới **vẫn ghi 20W** như đang làm. Web, sheet và Trợ lý chưa có giá trị "Đồng hành".
+- Ngày 01/01/2027, các hồ sơ đó **tự thành Đồng hành**, không ai phải đổi tay từng hồ sơ.
+- Web cần một dấu trên hồ sơ 20W để biết hồ sơ nào sẽ lên Đồng hành ngày 01/01. Đây chính là "huy hiệu tạm" thầy nói.
+
+Chưa rõ: hồ sơ 20W nào được gắn dấu này. Theo lời thầy thì gồm khách mới hiện tại và khách cũ được tư vấn Đồng hành rồi chốt. Khách mới tính từ ngày đăng ký nào thì chưa có.
 
 **Luật ai được lên đồng hành (thầy chốt 02/12):** "Ai đc tư vấn về gói đồng hành rồi chốt, thì người đó lên!"
 - Không xét theo "đơn gia hạn" hay "mọi đơn 20 tuần trong đợt Black Friday".
@@ -212,6 +217,61 @@ Chạy thử 20 hội thoại trước, báo số đếm, rồi mới chạy h�
 
 Số đếm để ước lượng (02/12): đơn Sales gói 20 tuần ngày 15/11–02/12 là 583 đơn; hồ sơ 20W đăng ký cùng kỳ là 283.
 
+### Thầy chốt thêm ngày 03/12
+
+- **Khách 20W đang học mà không lên Đồng hành:** "Hướng dẫn theo giáo trình cũ cho đến hết lộ trình nếu ko upgrade. Và ko nhận khách mới theo giáo trình cũ hay mô típ cũ nữa, lúc này những người đó sẽ chết đi dần." Vậy nhóm này **giữ nhãn 20W và quyền lợi cũ** tới khi hết hạn, không đổi thành Sửa bài.
+  - Về cách nói với khách: Sales nói rõ là giáo trình cũ sẽ không được cập nhật thêm, muốn học chương trình mới thì nâng cấp gói. Thầy nói chủ trương thật cũng theo hướng đó.
+- **Ngày 01/01/2027, cấp Drive mới cho nhóm lên Đồng hành:** "Máy cấp, chắc chắn rồi."
+- **Thời hạn khi lên Đồng hành:** "subs y nguyên, ko cộng ko trừ thêm ngày gì."
+- **Khoá chưa kích hoạt:** "ai có khoá chưa kích hoạt thì khoá đó cũng hưởng đồng hành."
+- **Sheet nhạc riêng:** "hiện tại theo như sale nói đi, tặng 1 sheet free nhé." Không kèm điều kiện "hợp lộ trình" như sổ tay. **Đã đổi 11/12: thầy chốt 3 sheet custom mỗi khoá.**
+- **Khách mới tính từ ngày nào, có gồm 8W, 12W không:** thầy bảo soát tin nhắn chốt trong suốt đợt Black Friday ở cả 3 nơi: page lớn, page nhỏ và Zalo trên Pancake. "Đó là nơi nguồn thông tin quan trọng nhất."
+- **Hành trình chi tiết của khách Đồng hành** (form đầu vào, lesson plan, sườn lộ trình, việc của Senior theo từng mốc): chưa bàn. Thầy: "đây là điểm mù của ông, chúng ta sẽ cần bàn sâu về việc này."
+
+### Kết quả soát tin nhắn chốt ở 3 nơi (chạy 03/12, SỐ TẠM vì Black Friday chưa xong)
+
+Thầy bảo chạy luôn ngày 03/12 để gom tri thức về khoá Đồng hành. Lượt chính thức vẫn là sau 06/12.
+
+Cách chạy: máy chỉ đọc, bằng `copilot/scripts/ho-so/quet-chot-dong-hanh.mjs` ở thư mục cũ. Chạy 04:58–23:34, 44.048 lượt gọi Pancake. Kết quả nằm trên máy ở `data-private/dong-hanh/`, chỉ lưu ngày, loại dấu hiệu và mã khoá. Dưới đây chỉ có số đếm hội thoại.
+
+| | Page lớn | Page nhỏ | Zalo |
+|---|---|---|---|
+| Hội thoại đã đọc | 19.763 | 19.905 | 360 |
+| Page có tư vấn Đồng hành | 648 | 82 | 13 |
+| Tư vấn rồi có dấu hiệu chốt | 569 | 58 | 13 |
+| Trong đó page có câu xác nhận nâng cấp | 157 | 36 | 12 |
+| Tư vấn nhưng chưa thấy chốt | 79 | 24 | 0 |
+| Có dấu hiệu chốt, không thấy câu tư vấn Đồng hành | 254 | 84 | 15 |
+| Có tag "Đồng hành" | 639 | 0 | 0 |
+| Tư vấn rồi chốt, đã nối được với hồ sơ | 460 | 0 | 0 |
+| Ngày đầu thấy tư vấn Đồng hành | 21/11 | 22/11 | 21/11 |
+
+Cộng ba nơi: 640 hội thoại tư vấn rồi có dấu hiệu chốt. Để so: đơn Sales gói 20 tuần ngày 15/11–02/12 là 583 đơn.
+
+**Tag so với nội dung tin, trên page lớn (639 hội thoại có tag):**
+- 473 có tag, có tư vấn, có dấu hiệu chốt.
+- 145 có tag, có dấu hiệu chốt, nhưng máy không bắt được câu tư vấn.
+- 6 có tag, có tư vấn, chưa thấy chốt. 15 có tag mà không có dấu hiệu nào.
+- 96 tư vấn rồi chốt nhưng **không có tag**. 73 tư vấn chưa chốt, không có tag.
+- Page nhỏ và Zalo không có tag "Đồng hành" nào.
+
+**Gói 8 và 12 tuần:** trong 640 hội thoại tư vấn rồi chốt, có 41 hội thoại mà page nhắc gói 8 hoặc 12 tuần nhiều nhất (page lớn 32, page nhỏ 5, Zalo 4). Đây là dấu hiệu yếu, chưa biết khách mua gói nào. Cần người xem.
+
+**Câu Sales dùng nhiều nhất khi nhắc Đồng hành** (câu mẫu của nhân viên, lặp từ 3 lần, cộng các biến thể):
+- Khoảng 433 lần: khoá gia hạn 20 tuần được tặng 4 tuần, tặng bộ sách NLCB bản 8, "nâng cấp thẳng lên khoá Đồng hành từ 1/1/2027", học phí giảm 40% còn 2.250K.
+- Khoảng 183 lần: các khoá 20 tuần **gia hạn** trong đợt này thì từ 1/1/2027 được đổi sang "pp học mới (khoá Đồng hành)" và giáo trình bản 8.
+- Khoảng 40 lần: cùng câu đó nhưng cho khoá 20 tuần **đăng ký** trong đợt này (khách mới).
+- 172 lần: "đặc quyền riêng cho khoá 3: được upgrade thẳng lên khoá Đồng hành với giáo trình mới nhất từ 01/01/2027". Thầy giải thích (04/12): "khoá 3 là 24W".
+- 44 lần: "bạn sẽ thật sự được đồng hành học với thầy theo thời gian biểu của chính bạn".
+- 30 lần: "thầy sẽ theo sát và kèm cặp chi tiết hơn cho mình", kèm quyền lợi tự chọn bài. Sales vẫn viết "gallery" cho thư viện sheet nhạc, chữ đúng là **Library**.
+
+**Chỗ còn thiếu của lượt này:**
+- **Page nhỏ là số tối thiểu.** Máy chỉ lấy 20.000 hội thoại mới nhất mỗi page. Page nhỏ có 18.852 hội thoại có tin cuối ngày 30/11, nên danh sách bị cắt ngay trong ngày đó. Hội thoại im lặng từ trước chưa được đọc. Có 36 hội thoại page nhỏ đọc lỗi.
+- **Page lớn bị cắt ở 22/11**, ảnh hưởng nhỏ vì Đồng hành mới được tư vấn từ 21–22/11.
+- **"Dấu hiệu chốt" là máy dò theo chữ** (khách báo chuyển khoản, gửi bill, page xác nhận). Chưa đối chiếu đơn Sales hay tiền về ngân hàng (bước 3 của kế hoạch).
+- **Page nhỏ và Zalo chưa nối được với hồ sơ.** Bảng nối hiện chỉ có page lớn. 71 hội thoại tư vấn rồi chốt ở hai nơi này cần cách nối khác.
+- **Việc cần sửa ở máy quét trước lượt chính thức:** bỏ mức cắt 20.000; bỏ qua hội thoại chỉ nhận tin gửi hàng loạt mà không ai trả lời, để khỏi mất gần 19 tiếng.
+
 ## 3. Hành trình khách hàng (CJ) (02/12)
 
 | Bước | Có khác bây giờ không (lời thầy) |
@@ -246,6 +306,204 @@ Lộ trình riêng ghép từ 3 nguồn:
 1. Form học viên điền lúc đầu.
 2. Lesson plan.
 3. Lộ trình xương sống.
+
+### Khách Đồng hành: tri thức nền, trình tự vận hành, và CJ (03/12, CHƯA BÀN XONG)
+
+> Thầy đã kể CJ Đồng hành ngày 11/12, xem mục "CJ Đồng hành theo lời thầy kể" ở cuối phần 3. Bảng CJ phỏng đoán dưới đây chỉ còn để tham khảo.
+
+**Đã đọc từ dữ liệu trên máy (03/12):**
+- **Giáo trình bản 8** (`copilot/data/giao-trinh/nlcb-8.json`, đang ghi "NHÁP, chờ thầy Minh duyệt"): 3 grade, 6 chương, 25 bài học, 81 mục. Sách có 2 cuốn: Grade 1, và Grade 2-3.
+
+  | Grade | Chương | Tuần ước tính |
+  |---|---|---|
+  | 1 | Nhạc lý cơ bản | 16 |
+  | 1 | Kỹ thuật chơi đàn piano | 28 |
+  | 2 | Nghệ thuật biến cường | 12 |
+  | 2 | Nghệ thuật tiết tấu | 28 |
+  | 3 | Nghệ thuật trang âm | 6 |
+  | 3 | Luyện tập tổng hợp (3 chặng) | 10 |
+
+  Cộng lại là 100 tuần, trong khi một khoá Đồng hành là 24 tuần.
+- **Bản 7** có 5 chương, 2 grade, 73 mục.
+- **Web Hồ sơ đã có ô "Lộ trình cá nhân"** với 9 mã: NLCB-NT0, 1A, 1B, 1C, 2A, 2B, 2C, 2D, 2E.
+- **Thư mục sheet nhạc lẻ** của NLCB có 73 file PDF.
+- **Tin Black Friday page gửi hàng loạt** (hơn 400 lần trong các hội thoại đã lưu): đợt ghi là 27/11–02/12; dành cho "học viên mới/đã/đang học"; được "nâng cấp thẳng lên khóa Đồng Hành của chương trình mới (áp dụng cho khóa 20 tuần)".
+- **Sales giải thích:** "Thay vì chia thành các khóa 8 - 12 - 20 tuần như trước, lộ trình mới sẽ được thiết kế lại thành 3 hình thức... Tự học – Sửa bài – Đồng hành."
+
+**Thầy nhắc (03/12):** 8 bước dưới đây "ko phải hành trình khách hàng (CJ) mà là trình tự vận hành & cung ứng dịch vụ". Đúng vậy: đây là việc phía mình phải làm. CJ là hành trình nhìn từ phía khách: khách đang ở đâu, muốn gì, lo gì, chạm vào đâu. CJ phải bàn trước, trình tự vận hành suy ra sau.
+
+**Trình tự vận hành và cung ứng (Claude đề xuất, KHÔNG phải CJ, chờ thầy sửa):**
+1. Chốt đơn (Sales), gắn tag "Đồng hành", tạo hồ sơ.
+2. Đầu vào: khách điền form cá nhân hoá.
+3. Lộ trình riêng: AI ghép từ form, lesson plan và sườn lộ trình.
+4. Giao tài liệu: tặng 1 cuốn sách theo lộ trình, cấp video theo grade.
+5. Học: khách gửi bài, Senior sửa và nhìn cả hồ sơ bệnh án, lộ trình, tiến độ. Tiến độ tự nhích và hiện trên app của khách.
+6. Chọn và đổi bài trong Library. Tặng 1 sheet nhạc riêng.
+7. Cận cuối khoá: 1 vé video call với thầy. Bảng đánh giá cuối khoá, GV cũng đọc được.
+8. Kết thúc: gia hạn, hoặc hết khoá.
+
+**Chưa biết, đang hỏi thầy:** form hỏi gì và ai gửi; lesson plan là gì; sườn lộ trình có phải 9 mã đang có không; ai duyệt lộ trình riêng; một khoá 24 tuần nhắm đi tới đâu trong 100 tuần giáo trình.
+
+**Bản nháp CJ nhìn từ phía khách (Claude phỏng đoán từ tin khách hỏi trên Pancake đợt 21–29/11, CHỜ THẦY SỬA):**
+
+| Chặng | Khách đang nghĩ gì | Khách lo hoặc mong gì | Chạm vào đâu |
+|---|---|---|---|
+| 1. Nghe tới | "Khoá Đồng hành là gì? Khác gì cái mình đang học?" | Tò mò, nhưng rối vì nhiều tên khoá và nhiều mức giá | Tin page gửi, hình chính sách, Sales |
+| 2. Cân nhắc | "Mình có theo nổi không? Có đáng tiền không?" | Lo bận, lo lớn tuổi, lo bị thầy đánh giá kém. Thích vì được chọn bài mình mê | Chat với Sales |
+| 3. Vừa chốt | "Giờ mình sẽ được gì khác?" | Háo hức. Dễ hụt hẫng nếu thấy mọi thứ vẫn như cũ | Tin xác nhận, sách về tới nhà |
+| 4. Bắt đầu | "Thầy có hiểu mình không?" | Mong được hỏi về mình, và có một con đường riêng tới đích | Form, lộ trình riêng |
+| 5. Tháng đầu | "Thầy có nhớ mình không?" | Sợ phải kể lại từ đầu, sợ bị sửa chung chung | Tin sửa bài, app tiến độ |
+| 6. Giữa khoá | "Mình đã đi được bao xa rồi?" | Tụt hứng, bận. Trước đây "ko rõ tiến độ, học tới đâu hay tới đó" | App, đổi bài trong Library, sheet riêng |
+| 7. Cận cuối | "Mình đã tiến bộ thật chưa?" | Mong một lời đánh giá trực tiếp từ thầy | Video call, bảng đánh giá |
+| 8. Sau khoá | "Học tiếp, hay dừng?" | Tiếc nếu lộ trình còn dở | Tin gia hạn |
+
+### CJ Đồng hành theo lời thầy kể (11/12)
+
+Phần này thay cho bản nháp phỏng đoán ở trên. Chữ trong ngoặc kép là lời thầy.
+
+**Ba khoá, thầy nhắc lại:**
+- **Tự học:** "hốt khách phân khúc giá rẻ, quăng videos, tự học kệ mày, đúng 6 tháng mất quyền truy cập."
+- **Sửa bài:** "gần như giống hết với hiện tại, thiệt thòi hơn ở chỗ thầy ko hứa sửa bài tức thời mà chỉ sửa trong vài khung giờ trong ngày, hoặc sau 4 tiếng (chỗ này chưa chốt)."
+- **Đồng hành:** các chặng dưới đây.
+
+**Các chặng của khách Đồng hành:**
+
+| # | Chặng | Lời thầy | Chạm vào đâu |
+|---|---|---|---|
+| 1 | Chốt, rồi điền form | "sau khi chốt, điền một quả form (form này cũng do tôi cần biên soạn ra) - là một chất liệu cá nhân hoá". Khách chọn sở thích, tính cách, phong cách, dòng nhạc; "thậm chí có thể tích hợp thư viện để pick những bài nhạc mình thích add on hoặc thay thế vào giáo trình" | Form (chưa có) |
+| 2 | Chờ lộ trình riêng | "thầy sẽ nói học viên rằng chờ thầy 1-2 ngày thầy soạn lộ trình riêng cho mình" | Pancake |
+| 3 | Nhận lộ trình, trao đổi | "gửi thẳng PDF lộ trình cá nhân này cho học viên bên pancake". "Dự phóng là có thể TRAO ĐỔI và ĐIỀU CHỈNH trong khoảng thời gian 3-5 ngày để finalize lộ trình" | PDF trên Pancake |
+| 4 | Tải app | "Chốt xong, học viên sẽ đc yêu cầu tải app xuống. App này là dạng JOURNEY THE GAME" | App |
+| 5 | Học và trả bài | "Sau đó đc yêu cầu xem clip và trả bài như thường" | App (video), Pancake (trả bài) |
+| 6 | Được chăm theo chặng | GV xem khách "ĐANG Ở ĐÂU trên CHẶNG HÀNH TRÌNH", "mỗi khúc mỗi đoạn sẽ có một action riêng cần làm" | Tin của GV |
+| 7 | Đổi bài (Pick & Swap) | 5 lượt mỗi khoá, xem dưới | App |
+| 8 | Đặt sheet nhạc riêng | 3 sheet mỗi khoá, xem dưới | GV, Pancake |
+
+**Năm chất liệu để AI soạn lộ trình cá nhân** (thầy: "chất liệu mà sẽ dùng để AI cook cái lộ trình riêng này"):
+- (a) "Sườn lộ trình gốc - luôn bám theo logic này". Thầy gửi 9 file PDF: lộ trình Grade 1, 2, 3 và chương 1 tới 6.
+- (b) "Lesson plan của tôi cụ thể, chủ đích sư phạm chi tiết của từng chặng, từng dạng bài tập". Chưa có trên máy.
+- (c) Form khách đã điền: bản nhạc thích chọn từ Library, "tính cách, thích học nhanh chậm (styles), tần suất tập luyện khả dĩ". "form chưa ra đời nên chưa quá rõ".
+- (d) "trình độ đầu vào đc xác định của hv đó".
+- (e) "Framework gen lộ trình cá nhân (trong đó có nêu các vùng cấm ko nên xâm phạm, những chỗ có thể replaces bài tập, dựa trên tham chiếu lesson plan, và nhiều yếu tố khác)". Chưa có.
+
+**App "Journey the game"** là nơi khách:
+- xem video khoá học ("tích hợp platform phát videos trong đây");
+- xem tiến độ "theo kiểu bay qua từng tinh cầu, gặp những chông gai khó khăn (con rắn) và có những small rewards (ngôi sao) khi đạt các thành quả";
+- xem "lịch sử đăng ký, hạn học, mục tiêu và LỘ TRÌNH CÁ NHÂN".
+
+Dữ liệu vào app: "lấy từ tiến độ học viên từ web hồ sơ, khi quét tự động hàng ngày - và lesson plan có nêu rõ rào cản và thặng dư ở mỗi bài mỗi chặng".
+
+**Việc của GV đổi hẳn:**
+- "GV sẽ ko còn chỉ tiếp xúc với học viên qua TỪNG PHIÊN nữa, mà dự phóng mỗi GV sẽ đc gắn trách nhiệm với kết quả và trải nghiệm của từng học viên khác nhau (dù nhiều GV khác cùng sửa)."
+- Trợ lý (tiện ích) "cần phát triển lên một level khác": khi vào hội thoại, GV "phải nhìn thấy đc module hiển thị bản đồ tiến độ đó như kiểu thanh loading (Journey the game)".
+- "thay vì cứ gặp bài là sửa, thì phải xem họ đang ở khúc nào trên chặng". "Đồng nghĩa cần phải SOP luôn cái này để đảm bảo CJ đc đồng bộ và chuẩn hoá."
+- Ví dụ của thầy: "học trong lộ trình riêng tới chặng 30% (bài 5 chẳng hạn) thì đề xuất viết 1 sheet nhạc custom (ví dụ vậy) - cái này trước kia ko bao giờ có." Trước đây GV chỉ sửa từng bài, không có việc nào theo chặng.
+
+**Hướng phát triển team GV, "KIM TỰ THÁP NGƯỢC":**
+- Hiện nay GV làm theo từng phiên, gặp bài nào sửa bài đó, không theo một học viên nào tới cùng. Thầy lo rằng có AI trợ giúp thì GV càng ít phải tự nghĩ, và khó đòi hỏi con người tự tiến lên nếu cách vận hành không đổi. (Ý của thầy, Claude viết lại cho nhẹ lời ngày 11/12.)
+- Hướng mới: AI và công nghệ là công cụ, và "sẽ có sự trao quyền phù hợp GV đc phép linh động và take care sao cho các học viên có KQ". Ví dụ: "sheet nhạc đó AI gen, nhưng dở, thì có thể trao đổi với học viên và chủ động fix lại."
+- "trước kia GV hoàn toàn ko có quyền, nhưng trong tương lai sẽ làm sao để GV có quyền thực hiện nhiều điều, nhiều thứ, để khách hàng đạt KQ và có trải nghiệm tốt."
+- "Đòi hỏi cơ chế lương lại phải khác, chắc chắn là khác, vì cơ chế lợi ích sẽ khác."
+
+**Pick & Swap** ("một ý tưởng lai gamification"). **HOÃN, thầy chốt 11/12:** "delay lại, giờ ko làm nữa, tương lai xa mới làm". Phần dưới giữ lại để sau này làm:
+- Khách "có giao diện trong app của mình, thấy lộ trình, và swap những bản nhạc mình thích từ Library, vào thay thế những bản nhạc trong giáo trình mà mình ko thích".
+- "Nên có trình để học viên bấm một phát là nghe đc bản nhạc (bản phối) ngay, dễ lựa chọn."
+- Bài thay vào "cần phải ở đúng level trình độ ở chỗ họ muốn thay thế".
+- "Sẽ có nhiều bài bị khoá lại, là bất khả thay thế."
+- "Số lần swap là 5 lần/ khoá." "Sau khi thay thế sẽ chốt lại."
+- Lúc nào được đổi: "sau khi chốt lộ trình cá nhân thầy soạn. Dự phóng là vậy, hoặc là swap ngay trong lúc học." Chưa chốt.
+
+**Sheet nhạc riêng (custom):**
+- "học viên có quyền 'đặt hàng' 3 sheet nhạc custom cho họ", tức "3 sheet custom / khoá".
+- "GV có thể xem xét và quyết định cho học viên tập sheet đó đúng level, hay đặt làm một mục tiêu ngắn hạn ở level cao hơn."
+- Khung trình độ để viết sheet nằm trong file Excel thầy gửi, xem dưới.
+- Thầy chốt 11/12: "giờ chốt 3 sheet custom đi." Thay cho "tặng 1 sheet free" ghi ngày 03/12. Sales cần đổi câu tư vấn.
+
+**Đọc từ 9 file PDF sườn lộ trình (bản beta, delta):**
+
+| Grade | Chương | Bài học | Thời gian ước tính trong PDF |
+|---|---|---|---|
+| 1 | 1 Nhạc lý cơ bản; 2 Kỹ thuật chơi piano | 1–6; 7–12 | 44 tuần (11 tháng) |
+| 2 | 3 Nghệ thuật biến cường; 4 Nghệ thuật tiết tấu | 13–15; 16–22 | 40 tuần (10 tháng) |
+| 3 | 5 Nghệ thuật trang âm; 6 Luyện tập tổng hợp | 23–25; 3 đợt | 32 tuần (8 tháng) |
+
+- Cộng 3 grade là 116 tuần. File `nlcb-8.json` trên máy đang ghi 100 tuần (Grade 3 là 16 tuần). Hai nguồn lệch nhau ở Grade 3.
+- Chương 6 đã có sẵn kiểu "chọn bài": mỗi đợt khách chọn 1 trong các bản của đợt đó, 3 đợt là 3 bản.
+- Một khoá Đồng hành là 24 tuần, ngắn hơn cả Grade 1 (44 tuần). Lộ trình cá nhân phủ đoạn nào thì chưa rõ, đang hỏi thầy.
+
+**Đọc từ file Excel "Bàn giao hệ quy chiếu trình độ sheet nhạc theo NLCB":**
+- Có 4 trang: sách Grade 1, sách Grade 2-3, Đề cương, Khung tiêu chí.
+- Mỗi bài tập, bản nhạc trong sách được gắn 2 nhãn: chặng và trình độ sheet.
+
+  | Mã đề cương | Chặng | Chương | Trình độ sheet |
+  |---|---|---|---|
+  | NLCB-NT0, 1A | Foundation | 1 | Beginner Lv.1 |
+  | NLCB-1B | Play your song | 2 (bài 7–9) | Beginner Lv.2 |
+  | NLCB-1C | Performance | 2 (bài 10–12) | Beginner Lv.3 |
+  | NLCB-2A | Beyond the note | 3 | Intermediate Lv.1 |
+  | NLCB-2B | The art of emotion | 4 (bài 16–18) | Intermediate Lv.2 |
+  | NLCB-2C | Tell your story | 4 (bài 19–22) | Intermediate Lv.3 |
+  | NLCB-2D | See creativity in music | 5 | Advanced Lv.1 |
+  | NLCB-2E | Pianist | 6 | Advanced Lv.1 |
+
+- 9 mã này trùng với 9 mã ô "Lộ trình cá nhân" đang có trên web Hồ sơ.
+- Trang Khung tiêu chí ghi cho từng trình độ 3 cột: bắt buộc có, được có, không được có. Ví dụ Beginner Lv.1 không được có móc đơn, hoá biểu, pedal; Beginner Lv.3 bắt buộc có quãng di chuyển từ quãng 8 và câu nhạc cần kỹ thuật Rotation. Có thêm cột định dạng chung cho mọi sheet (tên bài, số ngón, pedal, tempo...).
+- Khung này là thước đo cho hai việc: bài thay vào khi swap phải "đúng level", và sheet custom được viết theo "khung trình độ dc đặt ra".
+- Thời lượng trong trang Đề cương: Grade 1 là 11 tháng, Grade 2 là 10 tháng, Grade 3 ghi 7 tháng (PDF ghi 8 tháng).
+
+**Chất liệu chưa có, cần thầy soạn:** form cá nhân hoá; lesson plan; framework gen lộ trình (vùng cấm, chỗ được thay bài); SOP việc GV làm theo từng chặng; danh sách bài bị khoá không cho swap.
+
+### Thầy trả lời 8 khúc mắc (11/12)
+
+1. **Khoá 24 tuần phủ đoạn nào:** "dựa trên đúng chính xác lộ trình gốc để ước lượng 24 tuần từ level đầu vào của học viên có thể đi đến đâu". "Khi gia hạn thì lộ trình cá nhân hoá mới sẽ đc gen ra tiếp tục, xét theo trình độ đầu vào lúc gia hạn."
+2. **Trình độ đầu vào:** "một dạng ước lượng theo cách cũ thôi. Hoặc từ số 0 hoặc đc gv check trình độ và xác định bắt đầu từ bài học nào."
+3. **Ai duyệt lộ trình:** "GV duyệt lộ trình này."
+   - Ai trao đổi với khách để điều chỉnh: "theo tôi là sales, nhưng nghĩ lại tôi muốn đưa GV hơn. Nhưng cơ chế lợi ích phải thực sự rất bén để GV theo sát và làm một cách triệt để."
+   - "việc assign cho GV phải diễn ra ngay từ đầu lúc sales chốt xong đơn đó. Để dễ quy trách nhiệm."
+4. **GV chịu trách nhiệm:** "Một GV sẽ chịu trách nhiệm với một nhóm học viên. Gán tự động theo cách đại loại hơi giống với gán check trình độ trong sheet đăng ký ca. Công nghệ lo phần này."
+5. **Sheet custom:** "giờ chốt 3 sheet custom đi." Vậy là 3 sheet mỗi khoá, thay cho "tặng 1 sheet free".
+6. **App:** "App sẽ kịp, nó chỉ là giao diện hiển thị, giao diện đó lấy input từ backend của chúng ta (tiến độ học trong web hồ sơ)."
+7. **Pick & Swap:** "delay lại, giờ ko làm nữa, tương lai xa mới làm."
+8. **Việc giao Dũng:** "ông đề xuất đi." Xem mục dưới.
+
+Suy ra từ các câu trả lời (Claude ghi, chờ thầy sửa nếu sai):
+- Vì app chỉ là giao diện, phần phải kịp 01/01/2027 là **backend của web Hồ sơ**: lộ trình cá nhân đã duyệt, tiến độ, GV chịu trách nhiệm, số sheet custom đã dùng. Đây là việc phía tính năng (thầy), không phải Dũng.
+- Gán GV tự động lúc Sales chốt đơn cũng là việc phía tính năng (web Hồ sơ, Đăng ký ca).
+- Form vẫn có thể hỏi bản nhạc khách thích để AI cân nhắc khi soạn lộ trình. Thứ hoãn là tính năng swap trong app.
+- Còn mở: cơ chế lợi ích cho GV chịu trách nhiệm; nhóm khách lên Đồng hành ngày 01/01/2027 nhận lộ trình riêng theo nhịp nào để GV duyệt kịp.
+
+### Việc giao Dũng từ CJ Đồng hành (Claude đề xuất thứ tự 11/12, CHƯA GIAO)
+
+> **Thầy nói 11/12:** "tạm thời giờ gửi cho Dũng phần chủ trương và onboarding mạnh về sản phẩm mới đi đã nhé. Chưa giao phân việc gì cả." Thư chủ trương đã gửi Dũng ngày 11/12, không có phần giao việc. Bảng dưới đây chỉ là đề xuất để dành, **chưa ai được giao**.
+
+Dũng lo bộ máy (khả năng) và cả tính năng của Trợ lý GV sửa bài. Nguyên tắc xếp thứ tự: không chen vào việc P0 của đợt công bố 15/12; việc nào không cần chất liệu mới từ thầy thì làm trước; ngày 01/01/2027 GV phải nhìn ra khách Đồng hành và biết khách đang ở đâu.
+
+**Tới 15/12: không giao thêm việc làm.** Dũng giữ các việc P0 của kế hoạch công bố. Chỉ nhờ một việc giấy: đọc và góp ý hình dạng dữ liệu "lộ trình cá nhân, tiến độ, GV chịu trách nhiệm" trong `docs/hop-dong-tinh-nang-kha-nang.md`.
+
+**Đợt 1, từ 16/12 tới 31/12, để kịp 01/01/2027:**
+
+| # | Việc | Loại | Vì sao làm trước |
+|---|---|---|---|
+| 1 | **Thanh hành trình bản tối giản trong Trợ lý.** Mở hội thoại thì GV thấy: khách thuộc gói nào, GV nào chịu trách nhiệm, đang ở bài nào, đã đi bao nhiêu phần của lộ trình 24 tuần, còn mấy sheet custom | Tính năng Trợ lý | Đây là thứ đổi cách GV làm việc. Dữ liệu tiến độ đã có sẵn |
+| 2 | **Hồ sơ bệnh án bản 1**, AI tổng hợp từ chat | Khả năng | Không cần chất liệu mới. GV nào vào cũng nắm được khách |
+| 3 | **Bộ máy lộ trình bản 0.** Từ sườn gốc và bài bắt đầu, ước lượng 24 tuần đi tới đâu. Ra bản nháp cho GV duyệt, rồi xuất PDF. Chưa cá nhân hoá theo form | Khả năng | Chỉ cần sườn gốc, thứ đã có. Đúng cách thầy trả lời câu 1 |
+
+**Đợt 2, tháng 01/2027, khi thầy có chất liệu:**
+
+| # | Việc | Loại | Chờ gì từ thầy |
+|---|---|---|---|
+| 4 | **Lộ trình bản 1:** thêm form, lesson plan, framework. "Vùng cấm" là luật cứng, máy không được vượt | Khả năng | Form, lesson plan, framework |
+| 5 | **Nhắc việc theo chặng.** Trợ lý nhắc GV việc của đúng chặng đó. SOP nạp vào như dữ liệu, không viết cứng trong mã | Tính năng Trợ lý | SOP theo chặng |
+| 6 | **Câu sửa bài biết ngữ cảnh:** gói, chặng đang học, hồ sơ bệnh án | Khả năng | Không |
+| 7 | **Sheet custom:** đếm 3 lượt mỗi khoá, GV ghi quyết định "đúng level" hay "mục tiêu ở level cao hơn", theo Khung tiêu chí trong file Excel | Tính năng Trợ lý và khả năng | Không |
+
+**Hoãn:** Pick & Swap và việc kiểm trình độ bài thay vào.
+
+Chỗ nối dữ liệu (đề nghị): web Hồ sơ là nơi giữ gói, lộ trình cá nhân đã duyệt, tiến độ, GV chịu trách nhiệm, số sheet custom đã dùng. Trợ lý và app của khách chỉ đọc từ đó.
+
+Không thuộc Dũng: app của khách; backend web Hồ sơ cho app; gán GV tự động lúc Sales chốt; nội dung form, lesson plan, framework, SOP; cơ chế lợi ích và lương.
+
+Luật giữ nguyên: máy không tự gửi tin cho khách, người bấm gửi; không đưa tên, Gmail, số điện thoại hay tin nhắn học viên vào file thử.
 
 ## 4. Nền tảng và công cụ (02/12)
 
@@ -336,7 +594,15 @@ Thầy đã chốt ngày 02/12 (sau khi đối chiếu sổ tay):
 - Khách 8W, 12W còn hạn sau 01/01/2027: học giáo trình "bản 7".
 
 Còn chờ thầy:
-1. **Sheet nhạc riêng.** Sổ tay: "Free custom sheet IF phù hợp vs lộ trình", tức là có điều kiện. Sales đang nói "Tặng 1 sheet nhạc thiết kế riêng... theo yêu cầu", không nêu điều kiện. Theo bên nào?
+1. **Sheet nhạc riêng.** Sổ tay: "Free custom sheet IF phù hợp vs lộ trình", tức là có điều kiện. Sales đang nói "Tặng 1 sheet nhạc thiết kế riêng... theo yêu cầu", không nêu điều kiện. Theo bên nào? **Đã đổi 11/12: thầy chốt 3 sheet custom mỗi khoá.**
+
+Còn mở sau khi thầy kể CJ Đồng hành và trả lời 8 khúc mắc (11/12):
+1. Cơ chế lợi ích cho GV chịu trách nhiệm nhóm học viên. Thầy: "phải thực sự rất bén".
+2. Người trao đổi với khách khi điều chỉnh lộ trình: thầy nghiêng về GV, chưa chốt hẳn.
+3. Nhóm khách lên Đồng hành ngày 01/01/2027 nhận lộ trình riêng theo nhịp nào để GV duyệt kịp.
+4. Chất liệu thầy soạn: form, lesson plan, framework, SOP theo chặng. Chưa có hạn.
+5. Khoá Sửa bài: sửa "trong vài khung giờ trong ngày, hoặc sau 4 tiếng", chưa chốt.
+6. Thời lượng Grade 3: PDF ghi 8 tháng, Excel ghi 7 tháng; file giáo trình trên máy ghi tổng 100 tuần thay vì 116.
 
 ## 7. Ảnh hưởng tới mã
 
