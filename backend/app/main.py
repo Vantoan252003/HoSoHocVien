@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .core import auth, staff
+from .core import auth, ma_thu, staff
 from . import models_all  # noqa: F401  (nạp đủ bảng)
 from .core.config import get_settings
 from .core.db import Base, engine
@@ -44,6 +44,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth.router)
+app.include_router(ma_thu.router)
 app.include_router(staff.router)
 app.include_router(ho_so_read.router)
 app.include_router(ho_so_write.router)

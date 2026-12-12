@@ -11,12 +11,9 @@ import unicodedata
 
 from ..core.ngay import EPOCH, d2n, fmt, fmt_s, from_iso, iso, n2d  # noqa: F401  (dùng chung, gọi qua rules cho gọn)
 
-# Gói: số ngày gói, ưu đãi cố định, có được bảo lưu không, "khoá N tuần" trong tin nhắn
-PACKAGES = {
-    "20W": {"days": 140, "bonus": 28, "res": True, "weeks": 24},
-    "12W": {"days": 84, "bonus": 14, "res": False, "weeks": 14},
-    "8W": {"days": 56, "bonus": 0, "res": False, "weeks": 8},
-}
+# Gói: số ngày gói, ưu đãi cố định, có được bảo lưu không, "khoá N tuần" trong tin nhắn.
+# 12/12: đọc từ file chung copilot/data/luat-goi.json (luat_goi.py), không viết cứng ở đây nữa.
+from .luat_goi import DEFAULT_PACKAGE, PACKAGES, goi as package_rule  # noqa: E402,F401
 COURSES = ["NLCB GRADE 1", "NLCB GRADE 2", "DCB GRADE 1", "DNC GRADE 2", "COVER GRADE 1", "COVER GRADE 2", "DTC GRADE 1"]
 STUDY_PATHS = ["NLCB-NT0", "NLCB-1A", "NLCB-1B", "NLCB-1C", "NLCB-2A", "NLCB-2B", "NLCB-2C", "NLCB-2D", "NLCB-2E"]
 EXTRA_KINDS = {

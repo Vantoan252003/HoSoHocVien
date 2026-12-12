@@ -25,7 +25,9 @@ export interface Meta {
   today: string
   realToday: string
   allowDateTravel: boolean
-  packages: { code: string; days: number; bonus: number; res: boolean; weeks: number }[]
+  /** 12/12: luật gói đọc từ file chung copilot/data/luat-goi.json (máy chủ trả về, không viết cứng ở giao diện) */
+  packages: { code: string; days: number; bonus: number; res: boolean; weeks: number; name: string }[]
+  defaultPackage: string
   courses: string[]
   studyPaths: string[]
   extraKinds: Record<string, string>
@@ -64,7 +66,11 @@ export interface Task {
     end: string | null
     resStart: string | null
     pancakeName: string
+    /** 11/12: nhắc lần 1 mà học viên đã có khoá mới chưa kích hoạt (KIEU_KM bản gốc); kieu = kiểu máy chọn sẵn */
+    newCourse?: { code: string; activateFrom: string; activateBy: string; lastWork: string | null; kieu: 'A' | 'B' }
   }
+  /** 02/12: việc Hết bảo lưu: dòng "máy định tháo tag Bảo lưu" (chỉ báo) */
+  tag?: string | null
 }
 
 export interface VideoItem { key?: string; why: string; gmail?: string; held?: boolean; kind?: string; enrollment: EnrollmentSummary }
@@ -74,8 +80,9 @@ export interface TaskBoard {
   overdue: Task[]
   groups: { kh: Task[]; hoc: Task[]; l1: Task[]; l2: Task[]; bl: Task[] }
   video: { go: VideoItem[]; give: VideoItem[]; keep: VideoItem[] }
-  activationCountdown: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string }[]
-  activationOverdue: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string }[]
+  /** fromOld: 12/12, đăng ký khi khoá cũ chưa hết ⇒ hạn tính từ ngày hết hạn khoá cũ */
+  activationCountdown: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null }[]
+  activationOverdue: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null }[]
   expiryCountdown: { enrollment: EnrollmentSummary; end: string; left: number; remindedL1: boolean; renewed: boolean }[]
   lights: { read: string | null; from: string | null; to: string | null } | null
   /** Việc CSKH tự đánh dấu mà máy chưa thấy tin trên Pancake (chỉ quản lý xem) */
@@ -95,10 +102,16 @@ export interface NtbNguoi {
   dh?: NtbDauHieu[]
   canh?: string[]
   gianGC: string[]
+  /** 12/12: người GIÃN (nhắc cuối tuần): gn = nay | ton | da | bo | cho */
+  gian?: { gn: string; tre?: number; nguon?: string; baiCuoi?: string | null; nhacCuoi?: string | null } | null
+  /** 01/12 đêm: tới hạn trong đợt nghỉ nhắc (Dồn từ đợt nghỉ) */
+  don?: { han: string; hanN: number; ten: string } | null
+  /** đã nhắc 5 lần chưa đáp ⇒ câu riêng do máy soạn */
+  cr?: boolean
   an?: string
   ev?: { ai: string; k: string; n: number }[]
   kq?: { rieng?: boolean; ai?: string }
-  khoa?: { loai?: string; den?: string; nguon?: string; ai?: string; lydo?: string }
+  khoa?: { loai?: string; den?: string; nguon?: string; ai?: string; lydo?: string; luc?: number }
   /** 01/12: số lần đã nhắc chưa đáp, Gmail và xưng hô của học viên, mục Liên hệ qua Gmail */
   lien?: number
   gm?: string
@@ -110,13 +123,16 @@ export interface NtbNguoi {
 export interface Ntb {
   luc: number
   ds: NtbNguoi[]
-  dem: { ton: number; nay: number; da: number; khong: number }
+  dem: { ton: number; nay: number; da: number; khong: number; cr?: number }
   luot?: { ds: { conv: string }[]; ai: string; luc: number } | null
   quetLuc?: number
   chuaQuet?: number
   dangHoc?: number
   /** 01/12: máy chủ Trợ lý đã nối Apps Script gửi thư bằng thayminhpiano (true) — không thì CSKH tự gửi trong Gmail rồi bấm Đã gửi */
   guiMay?: boolean
+  /** Đợt nghỉ nhắc (quản lý khai) và bảng theo ngày */
+  nghi?: { tu: string; den: string; tuN: number; ten: string; ai?: string; dang?: boolean }[]
+  theoNgay?: { ngay: string; toiHan: number; xuLy: number; tuNhan?: number; rot: number | null; bu: number; nghi?: boolean }[]
 }
 
 export interface PersonRow {
@@ -133,6 +149,8 @@ export interface PersonRow {
   regCount: number
   code: string
   pancake: Pancake | null
+  /** 12/12: được lên Khoá Đồng Hành */
+  dh?: boolean
 }
 
 export interface PeopleList {
@@ -142,6 +160,9 @@ export interface PeopleList {
   counts: { status: string; n: number }[]
   renewalRate: { yes: number; no: number; pct: number }
   courses: string[]
+  packages: string[]
+  /** số người được lên Khoá Đồng Hành (nút lọc "★ Đồng Hành") */
+  dhCount: number
 }
 
 export interface ReservationView {
@@ -156,6 +177,8 @@ export interface ReservationView {
   edited: boolean
   reason: string
   by: string | null
+  /** 02/12: giờ máy đã tháo tag Bảo lưu của đợt này */
+  tagOff?: string | null
 }
 
 export interface ExtraRequest {
@@ -222,6 +245,8 @@ export interface PersonDetail {
   timeline: { d: number; text: string; future: boolean; ongoing: boolean; day: string; day2: string | null; range?: boolean; pending?: boolean; actor?: string; code?: string }[]
   notes: { body: string; author: string; on: string | null; code: string; source: 'web' | 'sheet' }[]
   gmailChanges: { old: string; new: string; reason: string; by: string; on: string; code: string }[]
+  /** 12/12: các khoá được lên Khoá Đồng Hành (rỗng = không có huy hiệu) */
+  dongHanh: { code: string; notActivated: boolean }[]
   progress: {
     code: string
     range: string
@@ -287,4 +312,17 @@ export interface MissingCodes {
   read: number | null
   count: Record<string, number> | null
   rows: (EnrollmentSummary & { tt: string | null; conv: string | null; page: string | null; rd: string | null; note: string; how: string })[]
+}
+
+/** 02/12: ô "Máy tập gắn, tháo tag Bảo lưu" (chỉ báo, không làm), máy chủ dựng từ tag-bao-luu.json */
+export interface HopTag {
+  read: string
+  mang: number | null
+  gan: number
+  ganKhop: number
+  thao: number
+  thaoKhop: number
+  rows: { id: string; ly: string; luc: string; tone: string; real: string; enrollment: EnrollmentSummary }[]
+  tay: { luc: string; enrollment: EnrollmentSummary }[]
+  ganTay: { luc: string; enrollment: EnrollmentSummary }[]
 }

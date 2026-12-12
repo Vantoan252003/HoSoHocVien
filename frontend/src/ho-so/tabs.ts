@@ -1,12 +1,14 @@
 // Tab của Hồ sơ học viên: tên, thứ tự theo vai và màu giữ đúng bản gốc (TABS0, MAU_TAB trong demo/ho-so-hoc-vien-thu.html).
 import type { Role } from './types'
 
-export type TabKey = 'viec' | 'duyet' | 'bl' | 'moi' | 'hv' | 'tq' | 'cong' | 'ns'
+export type TabKey = 'viec' | 'duyet' | 'bl' | 'moi' | 'hv' | 'tq' | 'cong' | 'ns' | 'qt' | 'hd'
 
 export interface TabDef {
   key: TabKey
   path: string
   label: string
+  /** Tên riêng theo vai (Quản lý thấy "Quy trình CSKH") */
+  labelRole?: Partial<Record<Role, string>>
   /** Màu loại việc của bản gốc (data-mau): chấm màu trên tab, viền màu trên thẻ */
   mau?: 'bl' | 'moi' | 'cong'
 }
@@ -20,13 +22,18 @@ export const TABS: Record<TabKey, TabDef> = {
   tq: { key: 'tq', path: '/tong-quan', label: 'Tổng quan' },
   cong: { key: 'cong', path: '/cong-ngay', label: 'Cộng ngày hàng loạt', mau: 'cong' },
   ns: { key: 'ns', path: '/nhan-su', label: 'Nhân sự & mã' },
+  // 02/12 thầy: Quy trình (một ngày làm việc của CSKH) và Hướng dẫn cho giáo viên
+  qt: { key: 'qt', path: '/quy-trinh', label: 'Quy trình', labelRole: { ql: 'Quy trình CSKH' } },
+  hd: { key: 'hd', path: '/huong-dan', label: 'Hướng dẫn' },
 }
 
+export const tabLabel = (t: TabDef, role: Role) => t.labelRole?.[role] || t.label
+
 export const ROLE_TABS: Record<Role, TabKey[]> = {
-  cskh: ['viec', 'tq', 'moi', 'hv'],
-  gv: ['moi', 'bl', 'hv'],
+  cskh: ['viec', 'tq', 'moi', 'hv', 'qt'],
+  gv: ['moi', 'bl', 'hv', 'hd'],
   sales: ['moi', 'hv'],
-  ql: ['duyet', 'cong', 'moi', 'hv', 'tq', 'ns'],
+  ql: ['duyet', 'cong', 'moi', 'hv', 'tq', 'ns', 'qt'],
 }
 
 /** Thứ tự nút đổi vai trên thanh trên (chỉ Quản lý thấy) */

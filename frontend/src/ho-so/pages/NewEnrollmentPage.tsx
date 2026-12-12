@@ -150,7 +150,7 @@ export function NewEnrollmentPage() {
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
   const T = meta?.today || ''
-  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: '20W', course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null })
+  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null })
   const [f, datF0] = useState<Form>(() => nho.f || trang())
   const [cu, datCu0] = useState<Cu | null>(nho.cu)
   const [cham, datCham0] = useState(nho.cham)

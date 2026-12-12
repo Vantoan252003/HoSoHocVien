@@ -3,7 +3,7 @@
 // Máy chủ chọn học viên (bulk/check) đúng luật chonCong; trang chỉ vẽ và gửi.
 import { useDebouncedValue } from '@mantine/hooks'
 import { useState } from 'react'
-import { useBatches, usePreview, useWrite } from '../api'
+import { useBatches, useMeta, usePreview, useWrite } from '../api'
 import type { EnrollmentSummary } from '../types'
 import { bao } from '../../core/components/GocUi'
 import { OngNgay } from '../../core/components/OngNgay'
@@ -12,11 +12,10 @@ import { fmt } from '../../core/lib/format'
 import { Ava } from '../../core/shell/Ava'
 
 interface BulkOut { error: string; count: number; days: number | null; rows: (EnrollmentSummary & { end: string | null; endNew: string | null })[]; dup: number; missing: string[]; inactive: string[] }
-const GOI = ['20W', '12W', '8W']
 
 /** Giữ lại khi đổi tab (S.cl bản gốc) */
 const nho = {
-  f: { loai: 'Nghỉ lễ', ngay: '', lydo: '', cach: 'khoang' as 'khoang' | 'ma', tu: '', den: '', goi: { '20W': true, '12W': true, '8W': true } as Record<string, boolean>, boBL: false, ma: '', n: 8 },
+  f: { loai: 'Nghỉ lễ', ngay: '', lydo: '', cach: 'khoang' as 'khoang' | 'ma', tu: '', den: '', goi: {} as Record<string, boolean> /* gói chưa bấm = đang chọn (mặc định chọn mọi gói của luật gói) */, boBL: false, ma: '', n: 8 },
 }
 type F = typeof nho.f
 
@@ -24,11 +23,13 @@ const AvaAi = ({ ai }: { ai: string }) => <span className="ten-ava"><Ava ten={St
 
 export function BulkPage() {
   const [f, datF0] = useState<F>(nho.f)
+  const GOI = (useMeta()?.packages || []).map((p) => p.code) // 12/12: gói lấy từ luật gói chung (máy chủ)
+  const chonGoi = (g: string) => f.goi[g] !== false
   const datF = (p: Partial<F>) => datF0((o) => { const v = { ...o, n: 8, ...p }; nho.f = v; return v })
   const n = +f.ngay, okN = Number.isInteger(n) && n >= 1 && n <= 365 && f.ngay !== ''
   const body = {
     kind: f.loai, days: okN ? n : null, reason: f.lydo, mode: f.cach === 'khoang' ? 'range' : 'codes', from: f.tu || null, to: f.den || null,
-    packages: GOI.filter((g) => f.goi[g]), skipReserved: f.boBL, codes: f.ma, limit: f.n,
+    packages: GOI.filter(chonGoi), skipReserved: f.boBL, codes: f.ma, limit: f.n,
   }
   const [db] = useDebouncedValue(body, 150)
   const r = usePreview<BulkOut>(['bulk'], '/bulk/check', db).data
@@ -73,7 +74,7 @@ export function BulkPage() {
                 <div><label htmlFor="cl-den">Đến ngày</label><OngNgay id="cl-den" value={f.den} onChange={(v) => datF({ den: v })} /></div>
               </div>
               <div className="fld"><span className="lbl">Gói</span>
-                <div className="xh">{GOI.map((g) => <button key={g} className={f.goi[g] ? 'on' : ''} onClick={() => datF({ goi: { ...f.goi, [g]: !f.goi[g] } })}>{g}</button>)}</div>
+                <div className="xh">{GOI.map((g) => <button key={g} className={chonGoi(g) ? 'on' : ''} onClick={() => datF({ goi: { ...f.goi, [g]: !chonGoi(g) } })}>{g}</button>)}</div>
               </div>
               <label className="check"><input type="checkbox" checked={f.boBL} onChange={(e) => datF({ boBL: e.currentTarget.checked })} /> Bỏ qua học viên bảo lưu suốt khoảng ngày này</label>
             </>

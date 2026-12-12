@@ -154,6 +154,12 @@ button.chip{cursor:pointer}
 .kqgh button.on,.xh button.on,.nhanh button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:600}
 
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.3}
+/* 12/12: huy hiệu Đồng Hành phát sáng */
+.dh-huy{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.4;color:#6b4200;background:linear-gradient(135deg,#fff1c2,#ffd35c);vertical-align:middle;white-space:nowrap;animation:dhSang 2.4s ease-in-out infinite}
+.dh-huy.to{font-size:13px;padding:3px 11px}
+@keyframes dhSang{0%,100%{box-shadow:0 0 0 1px #eab53a,0 0 5px 1px rgba(255,196,50,.35)}50%{box-shadow:0 0 0 1px #eab53a,0 0 14px 4px rgba(255,196,50,.8)}}
+@media (prefers-reduced-motion:reduce){.dh-huy{animation:none;box-shadow:0 0 0 1px #eab53a}}
+.dh-ghi{margin-top:6px;font-size:13px;color:var(--fg-2)}
 .p-ok{background:var(--accent-bg);color:var(--accent)}.p-warn{background:var(--warn-bg);color:var(--warn-fg)}.p-bad{background:var(--danger-bg);color:var(--danger-fg)}.p-mute{background:var(--sunk);color:var(--fg-2)}.p-acc{background:var(--vuot-bg);color:var(--vuot)}
 
 .sub-seg{margin:0 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -437,3 +443,30 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
   .ngay{margin-left:0}
 }
 @media (max-width:600px){.dn-ds{grid-template-columns:minmax(0,1fr)}}
+/* 02/12 thầy: tab Quy trình — hướng dẫn một ngày làm việc của CSKH, đọc lại khi quên */
+.qt{max-width:840px;margin:6px 0 48px}
+.qt h1{font-size:20px;margin:8px 0 4px;letter-spacing:-.01em}
+.qt .dan{color:var(--fg-2);font-size:14px;line-height:1.55;margin:0}
+.qt-k{margin-top:24px}
+.qt-k h2{font-size:15px;font-weight:600;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.qt-k h2 small{font-weight:400;color:var(--fg-3);font-size:12.5px}
+.qt-b{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qt-d{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:start;padding:11px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+.qt-d:first-child{border-top:0}
+.qt-so{width:24px;height:24px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-weight:700;font-size:12.5px;display:grid;place-items:center;margin-top:1px;font-variant-numeric:tabular-nums}
+.qt-d b{font-weight:600}
+.qt-d .vs{color:var(--fg-3);font-size:13px;display:block;margin-top:1px}
+.qt-d .ben{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:12.5px;color:var(--fg-3);padding-top:2px}
+.qt-d .ben b{font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums}
+.qt-d .ben.het b{color:var(--fg-3)}
+.qt-k h2 .ben{display:inline-flex;align-items:center;gap:10px;font-size:12.5px;font-weight:400;color:var(--fg-3);white-space:nowrap}
+.qt-k h2 .ben b{font-size:14px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.qt-neu{grid-template-columns:minmax(170px,.75fr) 1.7fr}
+.qt-neu>span:first-child{color:var(--fg);font-weight:600}
+.qt-neu.tay>span:first-child{font-weight:400;color:var(--fg-2)}
+.qt kbd{font:inherit;font-size:12.5px;font-weight:600;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+@media(max-width:640px){.qt-d{grid-template-columns:26px 1fr}.qt-d .ben{grid-column:2}.qt-neu{grid-template-columns:1fr;gap:2px}}
+/* 02/12: Nhắc trả bài — tách Hôm nay / Tồn, hàng chọn tạm ngưng */
+.ntb-tach{font-size:12px;font-weight:600;color:var(--fg-3);margin:10px 0 4px}
+.ntb-tach.ton{color:var(--danger-fg)}
+.ntb-tn{margin-top:8px}

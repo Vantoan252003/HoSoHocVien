@@ -1,10 +1,11 @@
 // Soạn tin nhắn mẫu cho CSKH, dựa trên phím tắt thật trên Pancake (giữ đúng luật của bản HTML cũ).
 import type { Task, Template } from './types'
 import { cap, fmt, fmtS } from '../core/lib/format'
+import { coKhoaMoi, doanDau, KIEU_KM, type KieuKM } from './khoaMoi'
 
 export const XUNG = ['anh', 'chị', 'em', 'con', 'bạn'] as const
 
-export interface Kieu { k: string; ten: string; sc: Record<string, string> }
+export interface Kieu { k: string; ten: string; sc: Record<string, string>; doan?: KieuKM['doan'] }
 
 export const KIEU: Record<string, Kieu[]> = {
   l1: [
@@ -22,7 +23,14 @@ export const KIEU: Record<string, Kieu[]> = {
 /** Kiểu tin người dùng đã chọn cho từng việc (theo Task.id); dùng chung với tin gửi sang Trợ lý */
 export const KIEU_CHON: Record<string, string> = {}
 
-export const defaultKieu = (v: Task) => (v.kind === 'l1' && v.msg.regType === 'renewal' ? 'C' : KIEU[v.kind]?.[0].k ?? '')
+/** dsKieu: bộ kiểu của việc (11/12: nhắc lần 1 mà đã có khoá mới chưa kích hoạt ⇒ bộ KIEU_KM) */
+export const dsKieu = (v: Task): Kieu[] | undefined => (coKhoaMoi(v) ? KIEU_KM : KIEU[v.kind])
+
+export const defaultKieu = (v: Task) => {
+  const km = coKhoaMoi(v)
+  if (km) return km.kieu
+  return v.kind === 'l1' && v.msg.regType === 'renewal' ? 'C' : KIEU[v.kind]?.[0].k ?? ''
+}
 
 // Đổi "em" / "anh/chị/em" trong phím tắt sang xưng hô đã chọn
 export const doiXung = (t: string, x: string) =>
@@ -34,7 +42,7 @@ export interface Composed { text: string; shortcut: string | null; hasImage: boo
 
 export function compose(v: Task, templates: Record<string, Template>, kieuChoice?: string): Composed {
   const x = v.msg.salutation || 'bạn'
-  const ds = KIEU[v.kind]
+  const ds = dsKieu(v)
   if (ds) {
     const kk = kieuChoice ?? defaultKieu(v)
     const kieu = ds.find((d) => d.k === kk) || ds[0]
@@ -42,6 +50,8 @@ export function compose(v: Task, templates: Record<string, Template>, kieuChoice
     const goc = templates[sc]
     if (goc) {
       let t = kieu.sc[x] ? goc.t : doiXung(goc.t, x)
+      const km = coKhoaMoi(v)
+      if (kieu.doan && km) t = doanDau(t, kieu.doan(km, x))
       if (sc === 'hhbl') {
         t = t.replace('#{FULL_NAME}', v.msg.pancakeName || v.enrollment.fb).replace('từ ngày \n', 'từ ngày ' + fmt(v.msg.resStart || v.day) + '.\n')
       }

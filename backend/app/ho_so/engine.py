@@ -10,11 +10,11 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models as M
-from . import tro_ly
+from . import kich_hoat, tag_bao_luu, tro_ly
 from .rules import (
     PACKAGES,
     REG_LABEL,
@@ -33,6 +33,7 @@ from .rules import (
     norm_gmail_loose,
     norm_phone,
     num_code,
+    package_rule,
 )
 
 ACTIVE = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu")
@@ -106,7 +107,7 @@ class Enr:
     # ---------- tính
     @property
     def pkg(self) -> dict:
-        return PACKAGES[self.goi]
+        return package_rule(self.goi)  # gói lạ ⇒ gói mặc định của luật gói
 
     @property
     def renewal(self) -> bool:
@@ -224,6 +225,11 @@ class World:
             self.notes_text[eid] += " " + _fold(body)
         self.released = sorted(c for (c,) in db.execute(select(M.ReleasedCode.code)))
 
+        # 12/12: ngày gửi bài gần nhất của từng mã (tiến độ học) ⇒ kiểu nhắc lần 1 khi đã có khoá mới
+        self.last_work_on: dict[str, int] = {
+            c: d2n(d) for c, d in db.execute(select(M.ProgressEvent.enrollment_code, func.max(M.ProgressEvent.last_on)).group_by(M.ProgressEvent.enrollment_code)) if d
+        }
+
         # nhóm theo học viên
         self.P: dict[int, list[Enr]] = defaultdict(list)
         for e in self.E.values():
@@ -315,20 +321,52 @@ class World:
         cache["renew"] = out
         return out
 
-    def _renewal(self, h: Enr, T: int) -> tuple[str | None, str]:
-        e = h.end()
-        if e is None:
-            return (None, "")
+    def same_person(self, h: Enr) -> dict[int, Enr]:
+        """Cùng một học viên: cùng người (Gmail đã gộp) hoặc cùng hội thoại Pancake (cung trong giaHanTu bản gốc)."""
         cung = {x.id: x for x in self.person(h.sid)}
         if h.pk and h.pk[3]:
             for x in self.by_conv.get(h.pk[3], []):
                 cung[x.id] = x
+        return cung
+
+    def _after(self, h: Enr, cung: dict[int, Enr]) -> list[Enr]:
         big = 10**9
-        sau = sorted(
+        return sorted(
             (x for x in cung.values() if x.id != h.id and (x.rd > h.rd or (x.rd == h.rd and (x.sd if x.sd is not None else big) > (h.sd if h.sd is not None else big)))),
             key=lambda x: x.rd,
         )
-        moi = next((x for x in sau if x.renewal or x.rd <= e + RENEW_RETURN_WINDOW), None)
+
+    def new_course(self, h: Enr) -> Enr | None:
+        """Hồ sơ mới của khoá này (h._moi bản gốc 12/12): hồ sơ gia hạn, hoặc đăng ký lại trong 30 ngày sau hết hạn."""
+        c = self.__dict__.setdefault("_moi", {})
+        if h.id not in c:
+            e = h.end()
+            c[h.id] = None if e is None else next((x for x in self._after(h, self.same_person(h)) if x.renewal or x.rd <= e + RENEW_RETURN_WINDOW), None)
+        return c[h.id]
+
+    def activate_from(self, h: Enr) -> int | None:
+        """_tuKH bản gốc 12/12: khoá chưa kích hoạt đăng ký khi khoá cũ chưa hết ⇒ hạn kích hoạt tính từ ngày hết hạn khoá cũ."""
+        c = self.__dict__.setdefault("_tuKH", {})
+        if h.id not in c:
+            c[h.id] = kich_hoat.tu_kich_hoat(h, self.same_person(h).values())
+        return c[h.id]
+
+    def activation(self, h: Enr) -> tuple[int, int | None]:
+        """(hạn kích hoạt, ngày bắt đầu tính nếu là ngày hết hạn khoá cũ)."""
+        tu = self.activate_from(h)
+        return kich_hoat.han_kich_hoat(h.rd, tu), tu
+
+    def last_work(self, h: Enr) -> int | None:
+        """baiCuoiTD bản gốc: ngày gần nhất học viên gửi bài (tiến độ học, tien-do.json)."""
+        return self.last_work_on.get(h.code, self.last_work_on.get(h.base))
+
+    def _renewal(self, h: Enr, T: int) -> tuple[str | None, str]:
+        e = h.end()
+        if e is None:
+            return (None, "")
+        cung = self.same_person(h)
+        sau = self._after(h, cung)
+        moi = self.new_course(h)
         if moi:
             return ("Đã gia hạn", "có hồ sơ mới " + moi.code)
         if self.has_sales:
@@ -378,10 +416,10 @@ class World:
     def tasks_on(self, h: Enr, D: int, T: int) -> list[dict]:
         out = []
         if h.sd is None and h.rd is not None:
-            hk = activation_deadline(h.rd)
+            hk, tu = self.activation(h)
             if month_start(hk) == D:
                 out.append({"key": f"kh@{iso(hk)}", "group": "kh",
-                            "text": f"Nhắc kích hoạt: hạn {fmt(hk)} (6 tháng từ ngày đăng ký {fmt_s(h.rd)})"})
+                            "text": f"Nhắc kích hoạt: hạn {fmt(hk)} (6 tháng từ {kich_hoat.tu_chu(h.rd, tu)})"})
         if h.sd == D and h.sd - h.rd >= 3:
             out.append({"key": "hoc", "group": "hoc", "text": "Bắt đầu học"})
         e = h.end()
@@ -497,6 +535,14 @@ class World:
         # Thông tin để giao diện soạn tin nhắn mẫu
         v["msg"] = {"salutation": self.salutation.get(h.sid), "regType": h.reg_type, "rd": iso(h.rd), "sd": iso(h.sd), "end": iso(h.end()),
                     "resStart": iso(rs), "pancakeName": h.pk[0] if h.pk else ""}
+        # 11/12 thầy: nhắc lần 1 mà học viên đã có khoá mới chưa kích hoạt ⇒ bộ kiểu riêng (KIEU_KM bản gốc)
+        if self.kind_of(key) == "l1":
+            km = kich_hoat.khoa_moi_info(h, self.new_course(h), self.last_work(h), T)
+            if km:
+                v["msg"]["newCourse"] = {**km, "activateFrom": iso(km["activateFrom"]), "activateBy": iso(km["activateBy"]), "lastWork": iso(km["lastWork"])}
+        # 02/12: dòng "máy định tháo tag Bảo lưu" (tag-bao-luu.json, chỉ báo)
+        if t["group"] == "bl":
+            v["tag"] = tag_bao_luu.dong(tid) or None
         if t["group"] == "khoa" and done:
             kq, ly = self.renewals(T)[h.id]
             v["renewal"] = {"result": kq, "why": ly}

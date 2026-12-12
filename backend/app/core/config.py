@@ -35,6 +35,17 @@ class Settings(BaseSettings):
     tro_ly_dir: str = ""
     tro_ly_url: str = "http://127.0.0.1:8787"
 
+    # 12/12: luật gói dùng chung (copilot/data/luat-goi.json). Không ghi = file trong kho.
+    luat_goi_file: str | None = None
+    # 12/12: danh sách mã khoá được lên Khoá Đồng Hành do thầy duyệt (copilot/data-private/dong-hanh/duoc-len.json).
+    # Không ghi = suy từ tro_ly_dir (…/data-private/ho-so-hoc-vien → …/data-private/dong-hanh/duoc-len.json). Ghi rỗng = tắt.
+    dong_hanh_file: str | None = None
+
+    # Ô "Bản thử: mã của từng người" ở màn đăng nhập (như bản gốc). CHỈ bật ở bản thử trên máy này (HIEN_MA_THU=true);
+    # bản thật để tắt. Mã đọc từ file ma-dang-nhap.txt (tạo lúc nạp dữ liệu), chỉ hiện mã còn đúng với mã đang dùng.
+    hien_ma_thu: bool = False
+    ma_thu_file: str | None = None
+
     # Địa chỉ giao diện được gọi API (cách nhau dấu phẩy)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:3000"
 
@@ -44,6 +55,22 @@ class Settings(BaseSettings):
             f"mysql+pymysql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/"
             f"{self.db_name}?charset=utf8mb4"
         )
+
+    @property
+    def ma_thu_path(self) -> Path:
+        return Path(self.ma_thu_file) if self.ma_thu_file else BACKEND_DIR / "ma-dang-nhap.txt"
+
+    @property
+    def luat_goi_path(self) -> Path:
+        return Path(self.luat_goi_file) if self.luat_goi_file else BACKEND_DIR.parent / "copilot" / "data" / "luat-goi.json"
+
+    @property
+    def dong_hanh_path(self) -> Path | None:
+        """None = tắt (ghi rỗng, hoặc không có tro_ly_dir để suy ra)."""
+        if self.dong_hanh_file is not None:
+            return Path(self.dong_hanh_file) if self.dong_hanh_file.strip() else None
+        d = self.tro_ly_dir.strip()
+        return Path(d).parent / "dong-hanh" / "duoc-len.json" if d else None
 
 
 @lru_cache

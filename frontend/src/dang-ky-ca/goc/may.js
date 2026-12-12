@@ -3,9 +3,11 @@
 // Khác bản gốc:
 //  - Dữ liệu lấy từ máy chủ (/api/ca/du-lieu, /api/ca/tuan, /api/ava) thay cho dữ liệu giả / lưu trong trình duyệt.
 //  - Ghi (vi phạm, cấp bậc, ghi chú, ava, tăng ca) gửi lên máy chủ; máy chủ ghi nhật ký rồi giao diện tải lại.
-//  - Đăng nhập, Đăng ký, Độ phủ, Đổi giờ, Thẩm quyền, Mã đăng nhập, Nhật ký do React vẽ (frontend/src/dang-ky-ca/pages).
+//  - Đăng nhập, Đăng ký, Độ phủ, Đổi giờ, Thẩm quyền, Mã đăng nhập, Nhật ký, Quy trình do React vẽ (frontend/src/dang-ky-ca/pages).
+//  - Cấp bậc theo kỳ lương, abNhan, làm tròn WU/giờ (bản gốc 03/12) nằm ở goc/ky-luong.js.
 //  - Tuần đang xem đổi được (bản gốc chỉ có tuần 30/11 – 06/12).
 /* Mã chép nguyên từ bản gốc, không theo luật viết của phần React. */
+import { taoKyLuong, tron2, wgTron } from './ky-luong.js'
 import { AVA_DA, AVA_DB, AVA_LUU, AVA_MAT, AVA_MAT_SHAPE, AVA_MAU_TOC, AVA_NEN, AVA_TOC, avaCoBan, avaDbDs, avaDbMau, avaDbNgauNhien, avaNenMacDinh, avaSvg, avaSvgCu, napAva } from '../../core/shell/avaVe.js'
 
 // ---- nối với React ----
@@ -181,7 +183,8 @@ const soNgay=(a,b)=>Math.round((b-a)/864e5);
 const thangNay=()=>{const t=thangKey(cbHomNay());return t<KY_DATA?KY_DATA:t;};
 function capTai(n,thang){const ls=(CB.ds[n]||[]).filter(x=>x.tu<=thang).sort((a,b)=>a.tu<b.tu?-1:a.tu>b.tu?1:a.luc-b.luc);return ls.length?ls[ls.length-1]:null;}
 const capSau=n=>(CB.ds[n]||[]).filter(x=>x.tu>thangNay()).sort((a,b)=>a.tu<b.tu?-1:1)[0]||null; // thay đổi đã hẹn trước
-const hsCap=n=>CAP_BAC[(capTai(n,KY_DATA)||{}).cap||"Junior"];
+// 03/12: cấp bậc theo KỲ LƯƠNG của ngày đang xem, lương ngày + thưởng tuần nhân hệ số của chính kỳ đó (goc/ky-luong.js)
+const {kyThang,kyCua,capKy,hsKy,hsCap,abNhan}=taoKyLuong({thangKey:d=>thangKey(d),ngayI:i=>ngayI(i),thangCua:i=>thangCua(i),soNgay:()=>SO_NGAY,capTai:(n,t)=>capTai(n,t),hsCua:c=>CAP_BAC[c],luongNgay:(n,i)=>luongNgay(n,i),thuongTuan:(n,w)=>thuongTuan(n,w),kqDen:()=>kqDen});
 const doiTxt=(cu,moi)=>!moi?"":!cu?`Xếp ${moi}`:cu===moi?"Giữ nguyên":CAP_DS.indexOf(moi)>CAP_DS.indexOf(cu)?`Thăng lên ${moi}`:`Hạ xuống ${moi}`;
 const nhanCap=(c,them="")=>c?`<span class="cap-bac ${c}${them}">${c}</span>`:`<span class="cap-bac chua${them}">Chưa xếp</span>`;
 // Việc quản lý bắt buộc làm: xếp lần đầu (có GV chưa có cấp bậc), rồi từng quý tới kỳ mà chưa chốt.
@@ -505,9 +508,9 @@ const tenGiai=k=>k==="wu"?"Khối lượng cao nhất":k==="hs"?"Hiệu suất c
 const tenNgan=k=>k==="wu"?"Khối lượng":k==="hs"?"Hiệu suất":"Thời lượng";
 // WU/giờ cả tuần theo cột EC của sheet: chỉ cộng các ngày liền nhau từ thứ Hai đã qua VÀ đủ WU cả 5 ca; gặp ngày chưa đủ là dừng. Làm tròn 2 số lẻ.
 function wgEC(n,w){let g=0,u=0;for(let i=w*7;i<w*7+7;i++){const gi=gioNgay(n,i),du=CA_T&&CA_T.du&&CA_T.du[n]?CA_T.du[n][i]==="1":KQN[n][i].every(x=>!x.gio||x.wu>0);
-  if(!(i<HOM_NAY_I&&(gi===0||du)))break;g+=gi;u+=wuNgay(n,i);}return g?Math.round(u/g*100)/100:0;}
+  if(!(i<HOM_NAY_I&&(gi===0||du)))break;g+=gi;u+=wuNgay(n,i);}return wgTron(u,g);}
 // WU/giờ cho bảng cả đội ở khoảng không trọn 1 tuần: chỉ cộng ngày đã qua VÀ đủ WU (cùng luật "xong" của cột EC), để nhãn khớp Ghi nhận tuần.
-function wgXong(n,a,b){let g=0,u=0;for(let i=a;i<=Math.min(b,HOM_NAY_I-1);i++){const gi=gioNgay(n,i);if(!gi)continue;const du=CA_T&&CA_T.du&&CA_T.du[n]?CA_T.du[n][i]==="1":KQN[n][i].every(x=>!x.gio||x.wu>0);if(du){g+=gi;u+=wuNgay(n,i);}}return g?Math.round(u/g*100)/100:0;}
+function wgXong(n,a,b){let g=0,u=0;for(let i=a;i<=Math.min(b,HOM_NAY_I-1);i++){const gi=gioNgay(n,i);if(!gi)continue;const du=CA_T&&CA_T.du&&CA_T.du[n]?CA_T.du[n][i]==="1":KQN[n][i].every(x=>!x.gio||x.wu>0);if(du){g+=gi;u+=wuNgay(n,i);}}return wgTron(u,g);}
 const DONG_HANG_TIEN="chia"; // thầy chốt 28/11: đồng hạng ở mục có tiền thì CHIA ĐỀU
 const laDau=(gk,n)=>!!(gk&&gk.ds.some(x=>x.ai===n));
 function giaiTuan(w){
@@ -589,10 +592,10 @@ function chonKhoang(me){
 }
 const tien=x=>Math.round(x).toLocaleString("vi-VN")+"đ";
 const so=x=>x.toLocaleString("vi-VN");
-const so2=x=>(Math.round(x*100)/100).toLocaleString("vi-VN");
+const so2=x=>tron2(x).toLocaleString("vi-VN");
 const CHOT_TXT=w=>`chốt khi hết Chủ Nhật ${dmI(w*7+6)}`;
 function cachTinh(n,k){
-  const cbx=capTai(n,KY_DATA),capBac=cbx?cbx.cap:"Junior",hs=CAP_BAC[capBac],capNhan=cbx?capBac:"chưa xếp, tạm tính Junior";
+  const cbx=capKy(n,kqDen),capBac=cbx?cbx.cap:"Junior",hs=CAP_BAC[capBac],capNhan=cbx?capBac:"chưa xếp, tạm tính Junior";
   const tuanA=[];for(let w=Math.floor(kqTu/7);w<=Math.floor(kqDen/7);w++){
     const ngay=[];for(let i=Math.max(kqTu,w*7);i<=Math.min(kqDen,w*7+6);i++)if(gioNgay(n,i))ngay.push(i);
     if(!ngay.length)continue;
@@ -604,13 +607,13 @@ function cachTinh(n,k){
   const bo=k.motNgay?`<div class="muted"><span>Xem theo ngày chỉ gồm lương theo ca. Thưởng giờ và thưởng ghi nhận tính theo tuần, bấm Tuần này hoặc Tuần trước để xem.</span></div>`:k.tuanBo.length?`<div class="muted"><span>Thưởng của tuần ${k.tuanBo.map(tenTuan).join(", ")} chưa tính vì Chủ Nhật của tuần nằm ngoài khoảng đã chọn (giống phiếu lương).</span></div>`:"";
   const giai=k.giai.map(g=>`<div><span>Tuần ${tenTuan(g.w)} · <span class="ten-gn" data-gn="${g.k}">${tenGiai(g.k)}</span>: ${so(g.wu)} WU × ${so2(g.wg)} WU/giờ × 100đ <span class="muted">(${g.chot?"đã chốt":"tạm tính, "+CHOT_TXT(g.w)})</span></span><span>${tien(g.tien)}</span></div>`).join("");
   return `<div class="ct-dau"><span>(a) Lương theo ca: giờ của ca × đơn giá theo WU/giờ của chính ca đó</span><b>${tien(k.luong)}</b></div>${tuanA.join("")||'<div class="muted"><span>Không có ca nào.</span></div>'}
-    ${k.motNgay?`${bo}<div class="ct-dau"><span>(a) × hệ số cấp bậc ${capNhan} x${so(hs)}</span><b>${tien(Math.round(k.luong*hs))}</b></div>`:`
+    ${k.motNgay?`${bo}<div class="ct-dau"><span>(a) × hệ số cấp bậc ${capNhan} x${so(hs)}</span><b>${tien(Math.round(abNhan(n,k,kqTu,kqDen)))}</b></div>`:`
     <div class="ct-dau"><span>(b) Thưởng giờ: giờ thưởng của tuần × đơn giá theo WU/giờ cả tuần</span><b>${tien(k.thuong)}</b></div>${tuanB||(cho||k.motNgay?"":'<div class="muted"><span>Không có tuần nào đã xong trong khoảng này.</span></div>')}${cho}${bo}
-    <div class="ct-dau"><span>(a + b) × hệ số cấp bậc ${capNhan} x${so(hs)}</span><b>${tien(Math.round((k.luong+k.thuong)*hs))}</b></div>
+    <div class="ct-dau"><span>(a + b) × hệ số cấp bậc ${capNhan} x${so(hs)}</span><b>${tien(Math.round(abNhan(n,k,kqTu,kqDen)))}</b></div>
     <div class="ct-dau"><span>(c) Thưởng ghi nhận tuần: cộng thẳng, không nhân cấp bậc</span><b>${tien(k.giaiChot+k.giaiTam)}</b></div>${giai||(k.motNgay?"":'<div class="muted"><span>Khoảng này chưa có khoản thưởng ghi nhận.</span></div>')}`}
     <div class="ct-dau"><span>(d) Khấu trừ vi phạm: theo điều khoản Nội quy, quản lý ghi</span><b>${k.tru?"−"+tien(k.tru):tien(0)}</b></div>${k.vp.map(x=>{const q=nqCua(x.ma)||{ten:x.ma};return `<div><span>${thuI(x.ngay)} ${dmI(x.ngay)} · ${q.ten} (${x.lan})</span><span>${x.tien?"−"+tien(x.tien):"nhắc nhở"}</span></div>`;}).join("")||'<div class="muted"><span>Không có vi phạm trong khoảng này.</span></div>'}
     ${k.phat.length?`<div class="ct-dau"><span>(e) Thưởng phát hiện vi phạm: nửa tiền phạt, cộng thẳng</span><b>+${tien(k.thuongPH)}</b></div>${k.phat.map(x=>`<div><span>${thuI(x.ngay)} ${dmI(x.ngay)} · ${(nqCua(x.ma)||{ten:x.ma}).ten}</span><span>+${tien(x.tien/2)}</span></div>`).join("")}`:""}
-    <div class="ct-dau"><span>Tổng = (a + b) × cấp bậc + c${k.phat.length?" + e":""} − d</span><b>${tien(Math.round((k.luong+k.thuong)*hs+k.giaiChot+k.giaiTam+k.thuongPH-k.tru))}</b></div>
+    <div class="ct-dau"><span>Tổng = (a + b) × cấp bậc + c${k.phat.length?" + e":""} − d</span><b>${tien(Math.round(abNhan(n,k,kqTu,kqDen)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru))}</b></div>
     <div class="muted"><span>${cbx?`Cấp bậc ${capBac} tính từ tháng ${thangTxt(cbx.tu)}.`:"Quản lý chưa xếp cấp bậc nên tạm tính Junior x1,0."} Khoản cộng / trừ khác do quản lý nhập ở phiếu lương. Lương chính thức theo phiếu lương cuối tháng.</span></div>`;
 }
 const tenHien=(n,me)=>BAN_GV&&me?(n===me?"Bạn":TEN_GIA[NAMES.indexOf(n)]):n;
@@ -1190,7 +1193,7 @@ function renderKQ(me){
     dau3.wu.forEach(n=>gan(n,"wu"));dau3.wg.forEach(n=>gan(n,"hs"));dau3.gio.forEach(n=>gan(n,"gio"));}
   // Chi phí GV (chỉ quản lý thấy): cùng công thức phiếu lương = ROUND((a+b)×cấp bậc + c + e − d), giống "Thu nhập tạm tính" GV thấy.
   // Đối chiếu sheet: (a) = cột PA, (b) = PF, (a+b) = PI, tổng đội từng tuần ở dòng 19 (+38 mỗi tuần).
-  const cp=n=>{const k=R[n];return Math.round((k.luong+k.thuong)*hsCap(n)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru);};
+  const cp=n=>{const k=R[n];return Math.round(abNhan(n,k,kqTu,kqDen)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru);};
   const sortF={gio:n=>R[n].gio,wu:n=>R[n].wu,wg:wgB,cp}[kqSort]||(n=>R[n].wu);
   const xep=[...ds].sort((a,b)=>sortF(b)-sortF(a)),phQL=!me&&role==="ql"&&kqKieu==="thang";
   const GN_COT={wu:"wu",wg:"hs",gio:"gio"};
@@ -1214,12 +1217,12 @@ function renderKQ(me){
     const pct=next?Math.max(4,Math.min(100,(t.wg-BAC[b][0])/(next[0]-BAC[b][0])*100)):100;
     bac=`<div class="bac-l"><span>WU/giờ cả tuần: Bậc ${b+1} · <b>${tien(t.dg)}/giờ</b> <span class="muted">(dùng tính thưởng giờ)</span></span><span class="muted">${next?`Còn ${so2(next[0]-t.wg)} WU/giờ lên bậc ${b+2} (${tien(next[2])}/giờ)`:"Bậc cao nhất"}</span></div><div class="bac-bar"><span style="width:${pct}%"></span></div>`;}
   else if(k.gio)bac=`<p class="note" style="margin:0">Mỗi ca tính đơn giá theo WU/giờ của chính ca đó. Thưởng giờ tính theo WU/giờ cả tuần${k.tuanCho.length?`, tuần này ${CHOT_TXT(TUAN_CHAY)}`:""}.</p>`;
-  const tong=Math.round((k.luong+k.thuong)*hsCap(me)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru); // = ROUND((a+b)*k+c+e-d) của phiếu lương
+  const tong=Math.round(abNhan(me,k,kqTu,kqDen)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru); // = ROUND((a+b)*k+c+e-d) của phiếu lương
   const chip=k.giai.map((g,i)=>`<span class="giai${g.chot?"":" tam"}" data-gn="${g.k}" data-giai="${i}" data-tien="${Math.round(g.tien)}"><span>${tenGiai(g.k)}<small> · tuần ${tenTuan(g.w)} · ${g.chot?"đã chốt":"tạm tính"}</small></span><b>+${tien(g.tien)}</b></span>`).join("");
   const mat=matNgoi.length?`<div class="mat-ngoi" role="status">Tuần này đã có bạn cao hơn ở ${matNgoi.map(x=>tenGiai(x.k)).join(" và ")}. Khoản ${matNgoi.map(x=>tien(x.tien)).join(" + ")} tạm thời không cộng vào. Nếu hết Chủ Nhật ${dmI(TUAN_CHAY*7+6)} bạn cao nhất lại thì khoản này được cộng lại.</div>`:"";
   const thu=dangGiu.length?`<button class="btn sm ghost" data-gialap="1" title="Bản thử: giả lập có bạn khác cao hơn ở mục bạn đang được ghi nhận">Thử: có bạn cao hơn</button>`:"";
   const cuaToi=`<section class="card board" aria-label="Kết quả của tôi">
-    <div class="board-head"><h2>${BAN_GV?"Kết quả của bạn":"Kết quả của "+me}</h2><span class="muted num">${nhanKhoang()}</span>${(()=>{const c=capTai(me,KY_DATA);return `<span class="cap-goc" title="${c?`Cấp bậc tính lương kỳ ${thangTxt(KY_DATA)} · từ tháng ${thangTxt(c.tu)} · hệ số x${so(CAP_BAC[c.cap])}`:"Quản lý chưa xếp cấp bậc"}">${nhanCap(c&&c.cap)}</span>`;})()}</div>
+    <div class="board-head"><h2>${BAN_GV?"Kết quả của bạn":"Kết quả của "+me}</h2><span class="muted num">${nhanKhoang()}</span>${(()=>{const c=capKy(me,kqDen);return `<span class="cap-goc" title="${c?`Cấp bậc tính lương kỳ ${thangTxt(kyCua(kqDen))} · từ tháng ${thangTxt(c.tu)} · hệ số x${so(CAP_BAC[c.cap])}`:"Quản lý chưa xếp cấp bậc"}">${nhanCap(c&&c.cap)}</span>`;})()}</div>
     <div class="kq-big"><div><b>${so(k.wu)}</b><span>WU</span></div><div><b class="vang">${wgB(me)?so2(wgB(me)):"–"}</b><span>WU/giờ</span></div><div><b>${k.gio}</b><span>giờ</span></div></div>
     ${k.gio?bac:'<p class="muted" style="margin:0">Không có giờ làm trong khoảng này.</p>'}
     ${(()=>{const t=thieuWU(me,kqTu,Math.min(kqDen,HOM_NAY_I-1));return t?`<div class="mat-ngoi" style="background:var(--warn-bg);color:var(--warn-fg)">Có ${t} ca đã làm nhưng quản lý chưa nhập WU (dấu ! trên sheet). Lương các ca này chưa tính.</div>`:"";})()}
@@ -1256,8 +1259,8 @@ function tienChu(n){
 }
 const maPhieu=(me,nam,thg)=>`PL-${nam}${String(thg).padStart(2,"0")}-${String(me).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"D").replace(/[^A-Za-z0-9]/g,"").toUpperCase()}`;
 function phieuHTML(me){
-  const t=thangCua(kqTu),k=kqKhoang(me,t.tu,t.den),cbx=capTai(me,KY_DATA),cap=cbx?cbx.cap:"Junior",hs=CAP_BAC[cap];
-  const nam=ngayI(t.den).getUTCFullYear(),kyTxt=`${t.ten}/${nam}`,thieu=thieuWU(me,t.tu,Math.min(t.den,HOM_NAY_I-1));
+  const t=thangCua(kqTu),k=kqKhoang(me,t.tu,t.den),kyK=kyThang(t),cbx=capTai(me,kyK),cap=cbx?cbx.cap:"Junior",hs=CAP_BAC[cap];
+  const nam=+kyK.slice(0,4),kyTxt=`${t.ten}/${nam}`,thieu=thieuWU(me,t.tu,Math.min(t.den,HOM_NAY_I-1));
   const tam=HOM_NAY_I<=t.den||k.tuanCho.length>0||k.giaiTam>0||thieu>0;
   const ngay=[];for(let i=t.tu;i<=t.den;i++){const chua=i>=HOM_NAY_I,g=gioNgay(me,i),u=wuNgay(me,i),l=luongNgay(me,i),th=KQN[me][i].some(x=>x.gio>0&&!(x.wu>0));
     ngay.push(`<tr class="${chua||!g?"mo":""}"><td>${thuI(i)} ${dmI(i)}</td><td>${chua?"–":g||"–"}</td><td>${chua||!g?"–":so(Math.round(u*10)/10)}${th?' <span class="chu">!</span>':""}</td><td>${g&&!chua?so2(u/g):"–"}</td><td>${g&&!chua?tien(l/g):"–"}</td><td>${g&&!chua?tien(l):"–"}</td></tr>`);}
@@ -1269,13 +1272,13 @@ function phieuHTML(me){
   const tc=c.reduce((s,x)=>s+x[2],0),a=k.luong,b=k.thuong,d=k.tru,tong=Math.round((a+b)*hs+tc-d);
   const vpGhi=k.vp.map(x=>`${dmI(x.ngay)} ${(nqCua(x.ma)||{ten:x.ma}).ten}${x.tien?" −"+tien(x.tien):" (nhắc nhở)"}`).join(" · ");
   const p2=v=>String(v).padStart(2,"0"),nd=new Date(),homNay=`${p2(nd.getDate())}/${p2(nd.getMonth()+1)}/${nd.getFullYear()}`; // ngày lập phiếu = hôm nay thật (sheet: TODAY())
-  const soPhieu=maPhieu(me,nam,ngayI(t.den).getUTCMonth()+1);
+  const soPhieu=maPhieu(me,nam,+kyK.slice(5));
   return `<article class="phieu" aria-label="Phiếu lương ${esc(me)} ${kyTxt}">
     <div class="p-dau"><div class="p-ct"><b>${CONG_TY[0]}</b>${CONG_TY[1]}</div><h1>PHIẾU LƯƠNG${tam?"<small>Tạm tính · chưa chốt tháng</small>":""}</h1><div class="p-ngay">Số phiếu: <b>${esc(soPhieu)}</b><br>Ngày lập phiếu: <b>${homNay}</b>${tam?'<br><span class="tam">TẠM TÍNH</span>':""}</div></div>
     <div class="p-tt"><span>Bộ phận:</span><b>Phòng đào tạo - GV sửa bài Piano online</b><span></span><span></span>
       <span>Tên GV:</span><b>${esc(me)}</b><span></span><span></span>
       <span>Cấp bậc:</span><b>${cbx?cap:"Chưa xếp (tạm tính Junior)"} · hệ số x${so(hs)}</b><span></span><span></span>
-      <span>Kỳ lương:</span><b>${kyTxt} · ${dmI(t.tu)} – ${dmI(t.den)}/${nam}</b><span>Tổng thu nhập:</span><span class="p-tong">${tien(tong)}</span></div>
+      <span>Kỳ lương:</span><b>${kyTxt} · ${dmI(t.tu)} – ${dmI(t.den)}/${ngayI(t.den).getUTCFullYear()}</b><span>Tổng thu nhập:</span><span class="p-tong">${tien(tong)}</span></div>
     <h2>Thu nhập theo ngày (a)</h2>
     <div class="bang dai"><table><thead><tr><th>Ngày</th><th>Số giờ làm</th><th>Tổng WU</th><th>WU/giờ trung bình</th><th>Đơn giá bình quân</th><th>Thu nhập gốc (a)</th></tr></thead>
       <tbody>${ngay.join("")}<tr class="p-sum"><td>TỔNG (a)</td><td>${k.gio}</td><td>${so(k.wu)}</td><td>${k.gio?so2(k.wg):"–"}</td><td>${k.gio?tien(a/k.gio):"–"}</td><td>${tien(a)}</td></tr></tbody></table></div>
@@ -1295,7 +1298,7 @@ function phieuHTML(me){
     <div class="p-cuoi"><div><b>TỔNG THU NHẬP</b><span class="chu-so">Bằng chữ: ${tienChu(tong)}</span></div><span class="tong">${tien(tong)}</span>
       <div class="cach">Cách tính: <b>(a + b) × k + c − d</b>, k là hệ số cấp bậc (${cbx?cap:"Junior"}: k = ${so(hs)})<br>= (${tien(a)} + ${tien(b)}) × ${so(hs)} + ${tien(tc)} − ${tien(d)}, làm tròn tới đồng</div></div>
     <p class="p-nhac">* Quý Thầy Cô vui lòng kiểm tra kỹ từng mục trong phiếu lương trước khi ký xác nhận.</p>
-    <div class="p-chan"><div class="ky">Người lập phiếu<i>(máy tự lập)</i><b>Hệ thống Đăng ký ca</b></div><div class="ky">Giáo viên xác nhận<i>(ký, ghi rõ họ tên)</i><b>${esc(me)}</b></div></div>
+    <div class="p-chan"><div class="ky">Người lập phiếu<i>(ký, ghi rõ họ tên)</i><b>Thầy Minh</b></div><div class="ky">Giáo viên xác nhận<i>(ký, ghi rõ họ tên)</i><b>${esc(me)}</b></div></div>
     <div class="p-luu">Xuất từ web Đăng ký ca lúc ${p2(nd.getHours())}:${p2(nd.getMinutes())} ngày ${homNay}, số liệu ${CA_T?`từ sheet Đăng ký ca, tính tới hết ngày ${dmI(HOM_NAY_I-1)}`:"bản thử"}.${tam?" Phiếu còn tạm tính: số tiền có thể đổi khi quản lý nhập thêm WU hoặc chốt tuần, chốt thưởng.":""}</div>
     </div>
   </article>`;
@@ -1313,7 +1316,7 @@ function luuRieng(){
   if(PH_RIENG.dang)return;
   if(!TRO_LY_CO||!/^https?:$/.test(location.protocol)){PH_RIENG.kq={loi:"Nút này cần mở web trên máy có tiện ích Trợ lý và máy chủ Trợ lý đang chạy. Có thể dùng Xuất phiếu cả đội, hoặc bấm Phiếu ở từng dòng."};render();return;}
   const ds=NAMES.filter(n=>kqKhoang(n,kqTu,kqDen).gio>0);if(!ds.length)return;
-  const t=thangCua(kqTu),d=ngayI(t.den),thang=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`;
+  const t=thangCua(kqTu),thang=kyThang(t);
   PH_RIENG.dang=true;PH_RIENG.kq=null;PH_RIENG.id="pl"+Date.now();render();
   window.postMessage({type:"phieu-luong",id:PH_RIENG.id,d:{thang,ds:ds.map(n=>({ten:n,html:trangPhieu(n)}))}},location.origin);
   const id=PH_RIENG.id;setTimeout(()=>{if(PH_RIENG.dang&&PH_RIENG.id===id){PH_RIENG.dang=false;PH_RIENG.kq={loi:"Máy chủ Trợ lý chưa trả lời. Kiểm tra máy chủ đang chạy rồi thử lại."};if(qlTab==="td")render();}},180e3);
@@ -1322,7 +1325,7 @@ function luuRieng(){
 // mọi phiếu nằm chung 1 lớp, mỗi GV bắt đầu trang mới → In / Lưu PDF ra 1 file gồm phiếu của cả đội.
 let phieuMo=null;
 function moPhieu(ds,nut){
-  dongPhieu();phieuMo=nut||null;ds=[].concat(ds);const t=thangCua(kqTu),nam=ngayI(t.den).getUTCFullYear(),mot=ds.length===1;
+  dongPhieu();phieuMo=nut||null;ds=[].concat(ds);const t=thangCua(kqTu),nam=+kyThang(t).slice(0,4),mot=ds.length===1;
   const loiNhan=role==="gv"?"Chỉ bạn thấy. ":mot?`Phiếu của ${esc(ds[0])}. `:`${ds.length} phiếu, mỗi giáo viên một trang mới. `;
   const lop=document.createElement("div");lop.id="phieu-lop";lop.setAttribute("role","dialog");lop.setAttribute("aria-modal","true");lop.setAttribute("aria-label","Phiếu lương");
   lop.innerHTML=`<div class="phieu-nut"><span class="l"><b>Phiếu lương ${t.ten.toLowerCase()}/${nam}${mot?"":" · cả đội"}</b>${loiNhan}Bấm In / Lưu PDF, chọn "Lưu dưới dạng PDF" để có ${mot?"file":"1 file gồm tất cả phiếu"}.</span><button class="btn" data-pin="1">In / Lưu PDF</button><button class="btn ghost" data-pdong="1">Đóng</button></div>${ds.map(phieuHTML).join("")}`;
@@ -1478,11 +1481,11 @@ function khoangHoi(k){
   if(/tuan truoc|tuan roi/.test(k)&&TUAN_CHAY>0)return[(TUAN_CHAY-1)*7,(TUAN_CHAY-1)*7+6,"tuần trước ("+tenTuan(TUAN_CHAY-1)+")"];
   return[TUAN_CHAY*7,TUAN_CHAY*7+6,"tuần này ("+tenTuan(TUAN_CHAY)+")"];
 }
-const tongTN=(n,k)=>Math.round((k.luong+k.thuong)*hsCap(n)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru);
+const tongTN=(n,k,a,b)=>Math.round(abNhan(n,k,a,b)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru);
 function gvThuNhap(k0){
-  const [a,b,nhan]=khoangHoi(k0),k=kqKhoang(ME,a,b),t=tongTN(ME,k),ch=thieuWU(ME,a,Math.min(b,HOM_NAY_I-1));
+  const [a,b,nhan]=khoangHoi(k0),k=kqKhoang(ME,a,b),t=tongTN(ME,k,a,b),ch=thieuWU(ME,a,Math.min(b,HOM_NAY_I-1));
   const dong=(x,v,dau="")=>v?`<li>${x}: <b>${dau}${tien(v)}</b></li>`:"";
-  return `Thu nhập tạm tính ${nhan}: <b>${tien(t)}</b><ul>${dong("Lương theo ca",k.luong)}${dong("Thưởng giờ",k.thuong)}${hsCap(ME)!==1?`<li>Nhân hệ số cấp bậc x${so(hsCap(ME))}</li>`:""}${dong("Ghi nhận tuần",k.giaiChot+k.giaiTam,"+")}${dong("Phát hiện vi phạm",k.thuongPH,"+")}${dong("Trừ vi phạm",k.tru,"−")}</ul>
+  return `Thu nhập tạm tính ${nhan}: <b>${tien(t)}</b><ul>${dong("Lương theo ca",k.luong)}${dong("Thưởng giờ",k.thuong)}${hsKy(ME,b)!==1?`<li>Nhân hệ số cấp bậc x${so(hsKy(ME,b))}</li>`:""}${dong("Ghi nhận tuần",k.giaiChot+k.giaiTam,"+")}${dong("Phát hiện vi phạm",k.thuongPH,"+")}${dong("Trừ vi phạm",k.tru,"−")}</ul>
     ${k.gio?`${so(k.wu)} WU · ${k.gio} giờ.`:"Khoảng này bạn không có giờ làm."}${k.tuanCho.length?` Thưởng giờ tuần ${k.tuanCho.map(tenTuan).join(", ")} chưa tính, ${CHOT_TXT(k.tuanCho[0])}.`:""}${k.motNgay?" Xem theo ngày chỉ có lương theo ca.":""}${ch?` <b>${ch} ca</b> chưa có WU nên chưa có lương (hỏi "ca nào chưa có WU").`:""}
     <div class="muted">Lương chính thức theo phiếu lương cuối tháng.</div>${diBot("kq","Mở Kết quả")}`;
 }
@@ -1496,7 +1499,7 @@ function gvSoSanh(){
   const ch=thieuWU(ME,w*7,HOM_NAY_I-1);if(ch)ly.push(`<b>${ch} ca</b> chưa có WU nên chưa có lương`);
   if(A.tru)ly.push(`trừ vi phạm <b>−${tien(A.tru)}</b>`);
   ly.push(`tuần này đang chạy nên chưa có <b>thưởng giờ</b> (tuần trước cả tuần là ${tien(Bf.thuong)}), ${CHOT_TXT(w)}`);
-  return `So ${nay} ngày đầu tuần này với ${nay} ngày đầu tuần trước: tạm tính <b>${tien(tongTN(ME,A))}</b> so với ${tien(tongTN(ME,B))}. Lý do chính:<ul>${ly.map(x=>`<li>${x}</li>`).join("")}</ul>${diBot("kq","Mở Kết quả")}`;
+  return `So ${nay} ngày đầu tuần này với ${nay} ngày đầu tuần trước: tạm tính <b>${tien(tongTN(ME,A,w*7,w*7+Math.max(0,nay-1)))}</b> so với ${tien(tongTN(ME,B,(w-1)*7,(w-1)*7+Math.max(0,nay-1)))}. Lý do chính:<ul>${ly.map(x=>`<li>${x}</li>`).join("")}</ul>${diBot("kq","Mở Kết quả")}`;
 }
 function gvChuaWU(){
   const ds=[];for(let i=0;i<HOM_NAY_I;i++)KQN[ME][i].forEach((x,ci)=>{if(x.gio>0&&!(x.wu>0))ds.push(`${thuI(i)} ${dmI(i)} · ${CA[ci].ten} (${x.gio} giờ)`);});
@@ -1512,7 +1515,7 @@ function gvGhiNhan(){
     const st=g.st[ME];ra.push(`<li>Tuần ${tenTuan(w)} (${g.chot?"đã chốt":"tạm tính"}): ${co.length?`<b>${co.join(", ")}</b>`:"chưa có ghi nhận"} · bạn ${so(st.wu)} WU, ${so2(st.wg)} WU/giờ, ${st.gio} giờ</li>`);});
   return `Ghi nhận tuần:<ul>${ra.join("")}</ul><div class="muted">Thưởng ghi nhận = WU × WU/giờ × 100đ, cộng thẳng không nhân cấp bậc. Đồng hạng thì chia đều.</div>`;
 }
-function gvCapBac(){const c=capTai(ME,KY_DATA);return c?`Cấp bậc của bạn: <b>${c.cap}</b> (hệ số x${so(CAP_BAC[c.cap])}), tính từ tháng ${thangTxt(c.tu)}. Hệ số nhân vào lương theo ca và thưởng giờ.`:`Quản lý chưa xếp cấp bậc cho bạn nên đang tạm tính <b>Junior x1,0</b>. Trainee x0,85 · Junior x1,0 · Senior x1,2.`;}
+function gvCapBac(){const c=capKy(ME,NGAY_CUOI);return c?`Cấp bậc của bạn: <b>${c.cap}</b> (hệ số x${so(CAP_BAC[c.cap])}), tính từ tháng ${thangTxt(c.tu)}. Hệ số nhân vào lương theo ca và thưởng giờ.`:`Quản lý chưa xếp cấp bậc cho bạn nên đang tạm tính <b>Junior x1,0</b>. Trainee x0,85 · Junior x1,0 · Senior x1,2.`;}
 function nhomGio(sis){const ra=[];sis.sort((a,b)=>a-b).forEach(s=>{const l=ra[ra.length-1];if(l&&s===l[1]+1)l[1]=s;else ra.push([s,s]);});return ra.map(([a,b])=>`${gioFmt(SLOTS[a].h)}–${gioFmt(SLOTS[b].h+1)}`).join(", ");}
 function gvLich(k){
   const g=gv[ME],tt=weekLocked?"chot":g.tt,ngay=DAYS.map((d,i)=>{const s=[...g.sel].filter(x=>Math.floor(x/100)===i).map(x=>x%100);return s.length?`<li>${d[0]} ${d[1]}: ${nhomGio(s)}</li>`:"";}).join("");
@@ -1642,3 +1645,5 @@ export function tinMock(){
   return "Bản mới đang làm thử: chưa nạp số của sheet Đăng ký ca nên tab Kết quả đang dùng SỐ GIẢ. Lịch đăng ký lưu ở máy chủ trên máy này, không ghi vào sheet thật.";
 }
 export const laKhoangKq=t=>t==="kq"||t==="td";
+/** Nút "Mở" ở tab Quy trình của GV (data-qtmo bản gốc 02/12): Lịch làm mở ở "Của tôi", Kết quả như vừa mở tab */
+export function moTuQuyTrinh(t){if(t==="lich")lichMode="toi";if(t==="kq")kqVuaMo=true;H.diTab(t);}

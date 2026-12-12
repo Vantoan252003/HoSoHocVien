@@ -43,15 +43,16 @@ Giao diện gọi `/api`, Vite chuyển tiếp sang `API_PROXY` (mặc định h
 - Mã của từng người nằm trong `backend/ma-dang-nhap.txt` (tạo lúc nạp dữ liệu). Gửi riêng cho từng người rồi **xoá file này**.
 - Máy chỉ giữ mã ở dạng mã hoá. Ai quên mã: quản lý vào tab **Nhân sự** → **Cấp mã mới**.
 - Sai 5 lần liền thì khoá 15 phút.
+- Bản thử: đặt `HIEN_MA_THU=true` trong `backend/.env` thì màn đăng nhập (Hồ sơ và Đăng ký ca) có ô "Bản thử: mã của từng người" như bản gốc, lấy mã từ `backend/ma-dang-nhap.txt` (chỉ hiện mã còn đúng, chỉ trả lời máy này). Bản thật để tắt.
 
 ## Vai và các tab
 
 | Vai | Tab |
 |---|---|
-| CSKH | Việc hôm nay · Tổng quan · Hồ sơ mới · Học viên |
-| Giáo viên | Hồ sơ mới · Bảo lưu · Học viên |
+| CSKH | Việc hôm nay · Tổng quan · Hồ sơ mới · Học viên · Quy trình |
+| Giáo viên | Hồ sơ mới · Bảo lưu · Học viên · Hướng dẫn |
 | Sales | Hồ sơ mới · Học viên |
-| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Nhân sự (và xem thử giao diện của vai khác ở menu tên) |
+| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Nhân sự · Quy trình CSKH (và xem thử giao diện của vai khác ở menu tên) |
 
 Đăng ký ca (vai riêng, cột "Đăng ký ca" ở tab Nhân sự):
 
@@ -101,7 +102,12 @@ backend/app/
   core/              DÙNG CHUNG: cấu hình, MySQL, đăng nhập (một mã cho mọi công cụ), nhân sự & mã, nhật ký, dải thông báo, ngày
   ho_so/             HỒ SƠ HỌC VIÊN
     models.py          các bảng của Hồ sơ
-    rules.py           luật: gói 20W/12W/8W, 90 ngày bảo lưu, hạn kích hoạt 6 tháng…
+    rules.py           luật: 90 ngày bảo lưu, hạn kích hoạt 6 tháng…
+    luat_goi.py        luật gói 20W/12W/8W đọc từ file chung copilot/data/luat-goi.json (LUAT_GOI_FILE)
+    kich_hoat.py       hạn kích hoạt tính từ hết hạn khoá cũ; nhắc lần 1 khi đã có khoá mới (kiểu A/B)
+    dong_hanh.py       huy hiệu "★ Đồng Hành" từ 01/01/2027 (danh sách mã thầy duyệt, DONG_HANH_FILE)
+    tag_bao_luu.py     ô "Máy tập gắn, tháo tag Bảo lưu" (chỉ báo, đọc tag-bao-luu.json của Trợ lý)
+    canh_dong_bo.py    cảnh báo đồng bộ sheet cho quản lý (dong-bo.json của Trợ lý)
     engine.py          tính trạng thái, ngày hết hạn, việc nhắc, gia hạn, quyền video
     checks.py          kiểm tra trước khi lưu (hồ sơ mới, sửa, bảo lưu, cộng ngày…)
     views.py           gom dữ liệu cho từng trang
@@ -120,10 +126,13 @@ backend/scripts/nap_ca.py        nạp số giờ / WU của sheet Đăng ký ca
 frontend/src/
   core/              DÙNG CHUNG: gọi máy chủ, phiên đăng nhập, khung thanh trên, dải thông báo, ava,
                      ô ngày, CSS gốc, trang đăng nhập, trang Nhân sự & mã, kênh nói chuyện với tiện ích Trợ lý
-  ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/), hộp sửa, nhắc trả bài, Hỏi nhanh, phiếu đánh giá,
-                     Drive thật (features/), việc gửi tiện ích Trợ lý (tro-ly/), tin nhắn mẫu
+  ho-so/             HỒ SƠ HỌC VIÊN: tab, thanh trên, trang (pages/: cả Quy trình, Hướng dẫn), hộp sửa, nhắc trả bài
+                     (NhacTraBai, NtbQuanLy), Hỏi nhanh, phiếu đánh giá, Drive thật, Đồng Hành, ô tag Bảo lưu, neo dòng (features/),
+                     việc gửi tiện ích Trợ lý (tro-ly/), tin nhắn mẫu (messages.ts, khoaMoi.ts)
   dang-ky-ca/        ĐĂNG KÝ CA: CSS gốc riêng (ca.css), luật, khung + thanh trên (CaApp), trang từng tab (pages/)
     goc/may.js         mã bản gốc chép nguyên: Lịch làm, Kết quả, Vi phạm, Cấp bậc, chọn ava, Hỏi nhanh
+    goc/ky-luong.js    cấp bậc theo kỳ lương, (a + b) × hệ số từng kỳ, làm tròn WU/giờ như sheet (bản gốc 03/12)
+    pages/QuyTrinh.tsx tab Quy trình: hướng dẫn GV / quản lý dùng web (bản gốc 02/12)
   App.tsx            /dang-ky-ca/… → Đăng ký ca, còn lại → Hồ sơ; mỗi bên chỉ gắn CSS gốc của mình
 copilot/             TIỆN ÍCH TRỢ LÝ gắn vào Pancake + máy chủ Trợ lý (xem copilot/VE_KHO_NAY.md)
 ban-goc/             BẢN GỐC để so (demo/*.html, số liệu giả) + tài liệu cũ; chép lại bằng ./scripts/dong-bo-ban-goc.sh

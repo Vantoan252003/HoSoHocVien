@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../core/api/client'
+import { HopTagBaoLuu } from '../features/HopTag'
 import { usePreview, useSearch, useStudent, useSuggestions, useWrite, useMeta } from '../api'
 import type { EnrollmentDetail, EnrollmentSummary, PersonDetail, Suggestion, SuggestionMsg, Suggestions } from '../types'
 import { bao, GoiY } from '../../core/components/GocUi'
@@ -165,7 +166,8 @@ function BLHv({ h }: { h: EnrollmentDetail }) {
               <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>
               <tbody>{h.reservations.map((b) => (
                 <tr key={b.id}><td>{b.index}</td><td>{fmtS(b.s)}</td><td>{fmtS(b.e)}</td><td>{b.days}</td>
-                  <td><Pill tone={b.tone}>{b.state}</Pill>{!b.pending && <> <span title="Đã chốt">🔒</span></>}</td></tr>
+                  <td><Pill tone={b.tone}>{b.state}</Pill>{!b.pending && <> <span title="Đã chốt">🔒</span></>}
+                    {b.tagOff && <div className="meta">Máy tháo tag Bảo lưu {b.tagOff}</div>}</td></tr>
               ))}</tbody>
             </table>
           ) : <p className="meta">Chưa bảo lưu lần nào.</p>}
@@ -358,7 +360,11 @@ export function ReservationsPage() {
             <BLForm key={h.id} h={h} d={sv.data} />
           </div>
         )
-      ) : <DeXuat chon={(e, t) => { chonMa(e.code, t); window.scrollTo(0, 0) }} />}
+      ) : <>
+        <DeXuat chon={(e, t) => { chonMa(e.code, t); window.scrollTo(0, 0) }} />
+        {/* 02/12: ô "Máy tập gắn, tháo tag Bảo lưu" dưới đề xuất (hopTagGV bản gốc) */}
+        <div id="hopTagGV" style={{ marginTop: 14 }}><HopTagBaoLuu /></div>
+      </>}
     </>
   )
 }

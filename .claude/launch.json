@@ -1,0 +1,51 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ban-goc-demo",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8899",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "ban-goc/demo"
+      ],
+      "port": 8899
+    },
+    {
+      "name": "thu-nghiem",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8898",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/thu-nghiem"
+      ],
+      "port": 8898
+    },
+    {
+      "name": "thu-api-8010",
+      "runtimeExecutable": "zsh",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && HIEN_MA_THU=true exec .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8010"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "thu-web-5181",
+      "runtimeExecutable": "zsh",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && API_PROXY=http://127.0.0.1:8010 exec npx vite --host 127.0.0.1 --port 5181 --strictPort"
+      ],
+      "port": 5181
+    }
+  ]
+}

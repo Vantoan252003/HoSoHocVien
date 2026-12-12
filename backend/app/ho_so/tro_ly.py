@@ -7,6 +7,9 @@ Máy chủ Trợ lý đọc Pancake rồi ghi file .json cạnh bản HTML cũ. 
   de-xuat-bl.json     tin học viên xin bảo lưu        → nạp vào bảng reservation_suggestions
   gia-han.json        dấu hiệu gia hạn trên Pancake    → nạp vào bảng renewal_signals
   tien-do.json        tiến độ bài học                  → nạp vào các bảng curriculum/progress
+  tag-bao-luu.json    máy tập gắn / tháo tag Bảo lưu (chỉ báo, 02/12)   → tag_bao_luu.py
+  dong-hanh.json      mã khoá được lên Khoá Đồng Hành (12/12)          → dong_hanh.py
+  dong-bo.json        cảnh báo đồng bộ sheet cho quản lý (06/12)       → canh_dong_bo.py
 
 Ghi duy nhất một chỗ: dấu bấm tay của CSKH gửi về máy chủ Trợ lý (/api/nhac-tay), đúng chỗ bản cũ đang lưu,
 để hai bản thấy cùng một dấu. Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
@@ -32,13 +35,13 @@ from ..core.config import get_settings
 
 log = logging.getLogger("tro_ly")
 
-LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json"}
+LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json", "tg": "tag-bao-luu.json"}
 PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-\d{1,2}\.png|\.pdf|\.html)$")
 TABLE_FILES = {"dx": "de-xuat-bl.json", "gh": "gia-han.json", "td": "tien-do.json"}
-CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc"}
+CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc", "hv": "học viên tự gửi bài"}
 
 _lock = threading.Lock()
-_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "meta": {}}, "ver": 0}
+_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "tg": None, "meta": {}}, "ver": 0}
 CHECK_EVERY = 15  # giây
 
 
@@ -115,6 +118,8 @@ def refresh(db: Session, force: bool = False) -> bool:
                 elif k == "nt":
                     L["nt"], L["nt_bo"] = o.get("ds") or {}, o.get("bo") or {}
                     L["meta"]["nt"] = {"luc": o.get("luc")}
+                elif k == "tg":  # 02/12: máy tập gắn / tháo tag Bảo lưu, chế độ chỉ báo (tag_bao_luu.py đọc)
+                    L["tg"] = o if isinstance(o, dict) else None
                 elif k == "pd":  # phiếu đánh giá cuối khoá (máy chủ Trợ lý viết, phieu/ds.json)
                     L["pd"] = o if isinstance(o, dict) else {}
                     L["meta"]["pd"] = {"n": len(L["pd"])}

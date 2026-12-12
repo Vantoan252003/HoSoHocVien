@@ -9,6 +9,7 @@ import re
 from .engine import Enr, World
 from .rules import (
     GMAIL_RE,
+    DEFAULT_PACKAGE,
     PACKAGES,
     PHONE_RE,
     REMIND_START_MIN_GAP,
@@ -43,7 +44,7 @@ def overlap(w: World, sd: int | None, goi: str, gmail: str, skip: Enr | None, pr
     """Khoá mới không được chồng lên khoá cũ còn hạn của cùng học viên."""
     if sd is None:
         return None
-    g = PACKAGES.get(goi) or PACKAGES["20W"]
+    g = PACKAGES.get(goi) or PACKAGES[DEFAULT_PACKAGE]
     e = sd + g["days"] + g["bonus"]
     kg = sid_of_gmail(w, gmail)
     for x in w.E.values():
@@ -86,7 +87,7 @@ def check_new(w: World, f: dict, T: int) -> dict:
     warn: list[dict] = []
     fb = (f.get("fb") or "").strip()
     gmail = (f.get("gmail") or "").strip()
-    goi = f.get("goi") or "20W"
+    goi = f.get("goi") or DEFAULT_PACKAGE
     reg = f.get("regType") or "first"
     rd, sd = _day(f.get("rd")), _day(f.get("sd"))
     prev = w.E.get(f.get("previousId")) if f.get("previousId") else None

@@ -1,9 +1,10 @@
-// Đăng nhập Đăng ký ca: giống renderLogin bản gốc (gõ đủ 6 số là tự vào), không có ô "Bản thử: mã của từng người".
+// Đăng nhập Đăng ký ca: giống renderLogin bản gốc (gõ đủ 6 số là tự vào). Ô "Bản thử: mã của từng người" chỉ hiện ở bản thử (MaThu).
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../core/api/client'
 import { useSession } from '../core/session'
 import { useKhoaDangNhap } from '../core/useKhoaDangNhap'
+import { MaThu } from '../core/MaThu'
 
 export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
   const { login, user, logout } = useSession()
@@ -60,6 +61,7 @@ export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
         <div className={'msg ' + (khoaTam ? 'lock' : '')} id="login-msg" role="alert">{chu(msg)}</div>
         <p className="muted" style={{ margin: '12px 0 0' }}>Quên mã thì nhắn thầy Minh hoặc Dũng cấp mã mới.</p>
       </section>
+      <MaThu loai="ca" onChon={(m) => { setCode(m); void thu(m) }} />
     </div>
   )
 }

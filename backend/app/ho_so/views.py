@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
-from . import tro_ly
+from . import dong_hanh, tag_bao_luu, tro_ly
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
 from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start, norm_phone
 
@@ -124,7 +124,8 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
             "requests": reqs[h.id], "deletion": {**h.deletion, "on": iso(h.deletion["on"])} if h.deletion else None,
             "reservations": [{"id": b.id, "index": i + 1, "s": iso(b.s), "e": iso(b.e), "days": b.days, "pending": b.pending,
                               "state": res_state(b, T)[0], "tone": res_state(b, T)[1], "edited": b.edited, "reason": b.reason,
-                              "by": b.requested_by} for i, b in enumerate(rs)],
+                              "by": b.requested_by, "tagOff": tag_bao_luu.thao_luc(f"{h.code}|{tro_ly.old_key(h, f'bl:{b.id}')}")}
+                             for i, b in enumerate(rs)],
             "resUsed": h.tla(), "resMax": RES_MAX, "renewal": {"result": kq, "why": ly}, "createdVia": h.via,
         })
     pk_src = next((x for x in reversed(ds) if x.pk and x.pk[3]), ds[-1])
@@ -146,6 +147,8 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
                   "remaining": e - T if e is not None and e >= T and cur.sd <= T else None,
                   "sd": iso(cur.sd), "regCount": len(ds), "firstReg": iso(ds[0].rd)},
         "enrollments": enr, "timeline": ev, "notes": notes, "gmailChanges": gch, "progress": progress,
+        # 12/12: được lên Khoá Đồng Hành từ 01/01/2027 (huy hiệu + dòng "★ Lên Khoá Đồng Hành…")
+        "dongHanh": [{"code": h.code, "notActivated": h.sd is None} for h in dong_hanh.khoa_dh(ds)],
     }
 
 
@@ -224,7 +227,10 @@ def people_list(w: World, T: int, f: dict) -> dict:
     q = fold(f.get("q") or "").strip()
     qs = digits_query(f.get("q") or "")
     st, goi, course = f.get("status") or "all", f.get("goi") or "all", f.get("course") or "all"
-    ds = [p for p in allp if (st == "all" or p["tt"] == st) and (goi == "all" or p["cur"].goi == goi)
+    # 12/12: nút lọc "★ Đồng Hành" (goi = "dh")
+    dh_ma = dong_hanh.ma_duoc_len()
+    dh = {p["sid"] for p in allp if dong_hanh.khoa_dh(p["ds"], dh_ma)} if dh_ma else set()
+    ds = [p for p in allp if (st == "all" or p["tt"] == st) and (goi == "all" or (p["sid"] in dh if goi == "dh" else p["cur"].goi == goi))
           and (course == "all" or p["cur"].course == course) and (not q or any(w.match(h, q, qs) for h in p["ds"]))]
     sort = f.get("sort") or "het"
 
@@ -245,12 +251,13 @@ def people_list(w: World, T: int, f: dict) -> dict:
             "studentId": p["sid"], "fb": p["fb"], "gmail": c.gmail, "goi": c.goi, "course": c.course, "status": p["tt"], "tone": c.status(T)[1],
             "end": iso(p["e"]), "remaining": p["e"] - T if p["e"] is not None and p["e"] >= T and c.sd <= T else None,
             "res": f"{c.tla()}/{RES_MAX}" if c.pkg["res"] and c.sd is not None else None, "regCount": len(p["ds"]), "code": c.code,
-            "pancake": w.pk_info(c),
+            "pancake": w.pk_info(c), "dh": p["sid"] in dh,
         })
     used = {h.course for h in w.E.values() if h.course and h.course != "—"}
     courses = [c for c in COURSES if c in used] + sorted(used - set(COURSES))  # như bản gốc: khoá chuẩn trước
     return {"total": len(allp), "matched": len(ds), "rows": rows, "counts": [{"status": s, "n": counts.get(s, 0)} for s in STATUS_ORDER if counts.get(s)],
-            "renewalRate": {"yes": yes, "no": no, "pct": round(yes * 100 / (yes + no)) if yes + no else 0}, "courses": courses}
+            "renewalRate": {"yes": yes, "no": no, "pct": round(yes * 100 / (yes + no)) if yes + no else 0}, "courses": courses,
+            "packages": list(PACKAGES), "dhCount": len(dh)}
 
 
 def task_board(w: World, T: int, holds: set[str]) -> dict:
@@ -272,8 +279,10 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
              "keep": [{"why": r["why"], "enrollment": w.summary(r["e"], T)} for r in vt["keep"]]}
 
     # Đang chờ kích hoạt (đếm ngược 6 tháng)
-    kh = sorted(((h, activation_deadline(h.rd)) for h in w.E.values() if h.sd is None and h.rd is not None), key=lambda x: (x[1], x[0].rd))
-    kh_rows = [{"enrollment": w.summary(h, T), "deadline": iso(hk), "left": hk - T, "remindOn": iso(month_start(hk)), "rd": iso(h.rd)} for h, hk in kh]
+    # 12/12: đăng ký khi khoá cũ chưa hết ⇒ hạn tính từ ngày hết hạn khoá cũ ("fromOld")
+    kh = sorted(((h, *w.activation(h)) for h in w.E.values() if h.sd is None and h.rd is not None), key=lambda x: (x[1], x[0].rd))
+    kh_rows = [{"enrollment": w.summary(h, T), "deadline": iso(hk), "left": hk - T, "remindOn": iso(month_start(hk)), "rd": iso(h.rd),
+                "fromOld": iso(tu) if tu is not None and tu > h.rd else None} for h, hk, tu in kh]
     # Đếm ngược 7 ngày hết hạn
     hh = []
     for h in w.E.values():

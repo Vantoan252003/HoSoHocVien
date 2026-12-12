@@ -166,7 +166,7 @@ class Bot:
 
     def danh_sach(self, ds: list, tieu_de: str, nut: str | None = None) -> str:
         N = 8
-        theo_goi = [(g, sum(1 for h, _ in ds if h.goi == g)) for g in ("20W", "12W", "8W")]
+        theo_goi = [(g, sum(1 for h, _ in ds if h.goi == g)) for g in PACKAGES]
         theo_goi = [x for x in theo_goi if x[1]]
         hien = ds[:N]
         with _lock:

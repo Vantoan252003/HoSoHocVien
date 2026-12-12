@@ -16,3 +16,4 @@ export function soViecCB(): number
 export function nhacCB(): string
 export function tinMock(): string
 export function laKhoangKq(tab: string): boolean
+export function moTuQuyTrinh(tab: string): void

@@ -14,7 +14,7 @@ from ..core.db import get_db
 from .deps import Me, current_user, real_today, require, require_ql, today, world
 from . import checks, tro_ly
 from .engine import World, bump_rev
-from .rules import CODE_RE, EXTRA_KINDS, PACKAGES, REG_LABEL, RES_MAX, fmt, fmt_s, n2d, norm_phone
+from .rules import CODE_RE, DEFAULT_PACKAGE, EXTRA_KINDS, PACKAGES, REG_LABEL, RES_MAX, fmt, fmt_s, n2d, norm_phone
 
 router = APIRouter(prefix="/api", tags=["Ghi"])
 Kind = Literal["Nghỉ lễ", "Bảo trì", "Đền bù", "Tặng thêm"]
@@ -57,7 +57,7 @@ class NewIn(BaseModel):
     gmail: str = ""
     fullName: str = ""
     phone: str = ""
-    goi: str = "20W"
+    goi: str = DEFAULT_PACKAGE
     course: str | None = None
     studyPath: str = ""
     rd: str | None = None

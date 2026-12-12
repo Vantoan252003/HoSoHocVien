@@ -1,8 +1,8 @@
 // Khung chung sau khi đăng nhập, giống bản gốc: thanh trên → dải thông báo → hàng tab → nội dung tab.
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useTabs } from './api'
+import { useCanhDongBo, useTabs } from './api'
 import { useSession } from '../core/session'
-import { ROLE_TABS, TABS, tabOfPath, type TabKey } from './tabs'
+import { ROLE_TABS, TABS, tabLabel, tabOfPath, type TabKey } from './tabs'
 import { ThongBao } from '../core/shell/ThongBao'
 import { TIN_HE_THONG } from '../core/shell/tinHeThong'
 import { useCuonToiTab } from '../core/shell/useCuonToiTab'
@@ -25,7 +25,7 @@ function TabRow({ cur }: { cur: TabKey | undefined }) {
         const n = counts?.[k]
         return (
           <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? 'on' : ''} data-mau={t.mau} onClick={() => nav(t.path)}>
-            {t.label}
+            {tabLabel(t, role)}
             {n ? <span className={'n-tab' + (k === 'viec' ? ' gap' : '')}>{n}</span> : null}
           </button>
         )
@@ -38,13 +38,17 @@ export function AppLayout() {
   const loc = useLocation()
   const tab = tabOfPath(loc.pathname)
   const { co: troLy } = useTroLy()
+  // 06/12: máy chủ Trợ lý báo đồng bộ sheet hỏng / quá 26 giờ chưa đồng bộ ⇒ quản lý thấy dòng đỏ đứng đầu (ganTB bản gốc)
+  const { role, isQl } = useSession()
+  const canh = useCanhDongBo(isQl && role === 'ql').data?.canh
+  const heThong = role === 'ql' && canh?.length ? [...canh, ...TIN_HE_THONG] : TIN_HE_THONG
   return (
     <>
       {troLy && <GuiViecCSKH />}
       {troLy && <DongBoThe />}
       <NhanTuPancake />
       <TopBar />
-      <ThongBao heThong={TIN_HE_THONG} daDangNhap />
+      <ThongBao heThong={heThong} daDangNhap />
       <main className="wrap">
         <TabRow cur={tab} />
         <div id="view" data-mau={tab ? TABS[tab].mau : undefined}>

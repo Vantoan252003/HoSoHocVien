@@ -13,7 +13,7 @@ from ..core.db import get_db
 from .deps import Me, current_user, real_today, require_ql, today, world
 from . import checks, tro_ly, views
 from .engine import World
-from .rules import COURSES, EXTRA_KINDS, PACKAGES, RES_MAX, STUDY_PATHS, iso
+from .rules import COURSES, DEFAULT_PACKAGE, EXTRA_KINDS, PACKAGES, RES_MAX, STUDY_PATHS, iso
 
 router = APIRouter(prefix="/api", tags=["Xem"])
 PHIM = json.loads((Path(__file__).resolve().parent / "phim_tat.json").read_text(encoding="utf-8"))
@@ -24,7 +24,7 @@ def meta(me: Me = Depends(current_user), w: World = Depends(world), T: int = Dep
     return {
         "user": {"id": me.id, "name": me.name, "role": me.role},
         "today": iso(T), "realToday": iso(real_today()), "allowDateTravel": get_settings().allow_date_travel,
-        "packages": [{"code": k, **v} for k, v in PACKAGES.items()], "courses": COURSES, "studyPaths": STUDY_PATHS,
+        "packages": [{"code": k, **v} for k, v in PACKAGES.items()], "defaultPackage": DEFAULT_PACKAGE, "courses": COURSES, "studyPaths": STUDY_PATHS,
         "extraKinds": EXTRA_KINDS, "resMax": RES_MAX, "templates": PHIM,
         "troLy": tro_ly.status(),
         "snapshot": {"sheetDay": iso(w.TS), "source": (w.snap.get("main") or {}).get("nguon"), "loadedAt": (w.snap.get("main") or {}).get("nap_luc")},
@@ -54,6 +54,22 @@ def nhac_tra_bai(me: Me = Depends(current_user), w: World = Depends(world), T: i
         by_base.setdefault(s["baseCode"], s)
     ds = [{**x, "hv": next((by_base[m] for m in (x.get("ma") or []) if m in by_base), None)} for x in (o.get("ds") or [])]
     return {**o, "ds": ds}
+
+
+@router.get("/tag-bao-luu")
+def tag_bao_luu(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    """Ô "Máy tập gắn, tháo tag Bảo lưu" (chỉ báo, không làm). null = máy chủ Trợ lý chưa ghi file hoặc không ở chế độ chỉ báo."""
+    from . import tag_bao_luu as tg
+
+    return tg.hop(w.by_code, lambda h: w.summary(h, T))
+
+
+@router.get("/dong-bo")
+def dong_bo(me: Me = Depends(current_user)):
+    """Cảnh báo đồng bộ sheet (dong-bo.json của máy chủ Trợ lý). Chỉ quản lý thấy."""
+    from . import canh_dong_bo
+
+    return {"canh": canh_dong_bo.canh() if me.role == "ql" else []}
 
 
 @router.get("/search")
@@ -208,5 +224,12 @@ def the_hv(me: Me = Depends(current_user), w: World = Depends(world), T: int = D
             "bl": sorted([r.s, r.e] for r in h.res if not r.pending), "them": [[x.kind, x.days] for x in h.extras],
             "gh": (ren.get(h.id) or (None, ""))[0] or "", "blgc": (h.sheet_res_note or "")[:160], "gm": gm if gm.find("@") > 0 else "",
             "nguon": h.legacy_book or "",
+            # 04/12 (xuat-the-hv.py): máy chủ tự tính Việc hôm nay của CSKH ⇒ thêm tên, tên Pancake, ngày sheet ghi đã nhắc 1/2
+            "fb": h.fb or "", "tpk": (h.pk[0] if h.pk else "") or "",
+            "n1": next((d for k, (d, src, _) in h.rem.items() if k.startswith("l1@") and src == "sheet"), None),
+            "n2": next((d for k, (d, src, _) in h.rem.items() if k.startswith("l2@") and src == "sheet"), None),
         }
+        blg = [[r.s, r.e] for r in sorted(h.res, key=lambda r: r.id) if not r.pending]  # thứ tự như sheet (bl0, bl1…)
+        if blg != out[h.code]["bl"]:
+            out[h.code]["blg"] = blg
     return {"ngay": w.TS, "the": out}

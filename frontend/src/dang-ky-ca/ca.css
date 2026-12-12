@@ -738,3 +738,26 @@ main:has(.rong){max-width:1720px}.solo.rong{max-width:none}.wrap2.rong{grid-temp
 .tn details div{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}
 .badge{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--accent-bg);color:var(--accent);margin-left:6px;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:13px;font-weight:500;z-index:20;max-width:calc(100% - 32px)}
+/* 02/12 thầy: tab Quy trình — hướng dẫn dùng web Đăng ký ca, viết cho GV đọc lại khi quên (cùng kiểu với tab Quy trình của Hồ sơ học viên) */
+.qt{grid-column:1/-1;max-width:860px;margin:2px 0 30px}
+.qt h1{font-size:20px;margin:6px 0 4px;letter-spacing:-.01em}
+.qt .dan{color:var(--fg-2);font-size:14px;line-height:1.55;margin:0}
+.qt-nay{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13.5px}
+.qt-k{margin-top:24px}
+.qt-k h2{font-size:15px;font-weight:600;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.qt-k h2 small{font-weight:400;color:var(--fg-3);font-size:12.5px}
+.qt-b{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qt-d{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:start;padding:11px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+.qt-d:first-child{border-top:0}
+.qt-so{width:24px;height:24px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-weight:700;font-size:12.5px;display:grid;place-items:center;margin-top:1px;font-variant-numeric:tabular-nums}
+.qt-d b{font-weight:600}
+.qt-d .vs{color:var(--fg-3);font-size:13px;display:block;margin-top:1px}
+.qt-neu{grid-template-columns:minmax(170px,.75fr) 1.7fr}
+.qt-neu>span:first-child{color:var(--fg);font-weight:600}
+.qt kbd{font:inherit;font-size:12.5px;font-weight:600;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+.qt .mo{color:var(--accent);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;background:none;border:0;padding:2px 0;white-space:nowrap}
+.qt .mo:hover{text-decoration:underline}
+.qt a.mo{text-decoration:none}
+.qt-tabs{display:inline-flex;margin:8px 0 12px;flex-wrap:wrap}
+.qt-neu.tay>span:first-child{font-weight:400;color:var(--fg-2)}
+@media(max-width:640px){.qt-d{grid-template-columns:26px 1fr}.qt-d .mo{grid-column:2;justify-self:start}.qt-neu{grid-template-columns:1fr;gap:2px}}

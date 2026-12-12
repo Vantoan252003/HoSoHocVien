@@ -3,29 +3,34 @@
 // Giữ đúng dạng tin của bản gốc để tiện ích không phải sửa: id "<mã khoá>|<khoá việc cũ>", ngày là số ngày.
 import { useEffect, useRef } from 'react'
 import { useTasks, useMeta } from '../api'
-import type { Task, Template } from '../types'
+import type { Meta, Task, Template } from '../types'
 import { cap, fmt } from '../../core/lib/format'
-import { defaultKieu, KIEU, KIEU_CHON } from '../messages'
+import { defaultKieu, dsKieu, KIEU_CHON } from '../messages'
+import { coKhoaMoi } from '../khoaMoi'
 import { tuIso } from '../../core/lib/ngay'
 import { useSession } from '../../core/session'
 import { gui } from '../../core/tro-ly/kenh'
 
-const TUAN_GOI: Record<string, number> = { '20W': 24, '12W': 14, '8W': 8 }
+// 12/12: số tuần mỗi gói tính từ luật gói chung (máy chủ đọc copilot/data/luat-goi.json): 20W→24, 12W→14, 8W→8
+const tuanGoi = (meta: Meta, goi: string) => meta.packages.find((p) => p.code === goi)?.weeks
 
 type Buoc = Record<string, unknown>
-function kieuTL(v: Task, PHIM: Record<string, Template>, T: string) {
+function kieuTL(v: Task, meta: Meta, T: string) {
+  const PHIM: Record<string, Template> = meta.templates
   const x = v.msg.salutation || 'bạn', X = cap(x), L = v.kind
   if (L === 'kh') {
     const hk = v.key.slice(3)
-    return [{ k: '', ten: '', buoc: [{ t: `Hi ${X}, như thầy đã gửi thông báo từ trước về việc mình có thời gian 6 tháng để kích hoạt khóa ${v.msg.regType === 'renewal' ? 'gia hạn' : 'học'} ${TUAN_GOI[v.enrollment.goi] || ''} tuần. Hôm nay là đầu tháng ${+T.slice(5, 7)} rồi nè, ${x} nhớ tranh thủ sắp xếp thời gian nhắn thầy để kích hoạt trước ngày ${fmt(hk)} kẻo hệ thống hủy khóa học của mình nha` }] }]
+    return [{ k: '', ten: '', buoc: [{ t: `Hi ${X}, như thầy đã gửi thông báo từ trước về việc mình có thời gian 6 tháng để kích hoạt khóa ${v.msg.regType === 'renewal' ? 'gia hạn' : 'học'} ${tuanGoi(meta, v.enrollment.goi) || ''} tuần. Hôm nay là đầu tháng ${+T.slice(5, 7)} rồi nè, ${x} nhớ tranh thủ sắp xếp thời gian nhắn thầy để kích hoạt trước ngày ${fmt(hk)} kẻo hệ thống hủy khóa học của mình nha` }] }]
   }
   if (L === 'hoc') return [{ k: '', ten: '', buoc: [{ mau: 'gtl1', bd: fmt(v.msg.sd), kt: fmt(v.msg.end) }, { sc: 'gtl2' }, { mau: 'gtl3', bai: 1 }, { sc: 'gtl4' }] }]
-  const ds = KIEU[L]
+  const ds = dsKieu(v)
   if (!ds) return []
+  const km = coKhoaMoi(v)
   return ds.map((k) => {
     const sc = k.sc[x] || k.sc['*'] || k.sc.em, b: Buoc = { sc }
     if (!k.sc[x] && x !== 'em' && PHIM[sc] && /(^|[^\p{L}])(em|Em)([^\p{L}]|$)|anh\/chị\/em/u.test(PHIM[sc].t)) b.xung = x
     if (sc === 'hhbl') b.sua = ['từ ngày \n', 'từ ngày ' + fmt(v.msg.resStart || v.day) + '.\n']
+    if (k.doan && km) { b.doan = k.doan(km, x); delete b.xung; if (!k.sc[x] && x !== 'em') b.xung = x }
     return { k: k.k, ten: k.ten, buoc: [b] }
   })
 }
@@ -47,7 +52,7 @@ export function GuiViecCSKH() {
       return {
         id: v.oldId, ma: v.enrollment.code, ten: pk?.name || v.enrollment.fb, conv: pk && pk.page === 'LON' ? pk.conv : null,
         loai: v.kind, D: tuIso(v.day), ton, xong: v.done ? 1 : 0, txt: v.text, xung: v.msg.salutation || '', goi: v.enrollment.goi,
-        kieu: kieuTL(v, meta.templates, d.today), kmd: KIEU_CHON[v.id] ?? (KIEU[v.kind] ? defaultKieu(v) : ''),
+        kieu: kieuTL(v, meta, d.today), kmd: KIEU_CHON[v.id] ?? (dsKieu(v) ? defaultKieu(v) : ''),
         bo: v.leftToday ? v.leftToday.reason : '', phieu: null,
       }
     })

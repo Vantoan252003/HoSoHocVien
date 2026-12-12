@@ -18,9 +18,12 @@ import { congNgay } from '../../core/lib/ngay'
 import { useSession } from '../../core/session'
 import { ROLE_TABS } from '../tabs'
 import { useTroLy } from '../../core/tro-ly/useTroLy'
+import { HopTagBaoLuu } from '../features/HopTag'
+import { useNeoDong } from '../features/NeoDong'
+import { mucViec } from '../mucViec'
 
 /** Giữ lựa chọn khi rời tab rồi quay lại (như biến S của bản gốc) */
-const nho: { muc: string; q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string> } = { muc: '', q: '', mo: null, tin: {}, kieu: KIEU_CHON }
+const nho: { q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string> } = { q: '', mo: null, tin: {}, kieu: KIEU_CHON }
 
 const MAU_NHOM: Record<string, string> = { hoc: 'hoc', khoa: 'khoa', bl: 'bl' }
 const TK_TEN: Record<string, string> = { kh: 'Nhắc kích hoạt', hoc: 'Nhắc học', l1: 'Nhắc lần 1', l2: 'Nhắc lần 2', bl: 'Hết bảo lưu' }
@@ -119,7 +122,7 @@ function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | 
     )
 
   return (
-    <div className={`row${xong ? ' xong' : ''}`} data-mau={sot ? MAU_NHOM[v.group] : undefined}>
+    <div className={`row${xong ? ' xong' : ''}`} data-mau={sot ? MAU_NHOM[v.group] : undefined} data-neo={v.id + '@' + v.day}>
       <CotTen e={v.enrollment} />
       <div className="viec">
         {sot ? <><b>{fmtS(v.day)}</b> · {v.text}</> : v.text}
@@ -131,6 +134,7 @@ function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | 
         <div className="kqgh">Kết quả: <b>{v.renewal?.result || 'chưa có'}</b>{v.renewal?.why && <> <span className="meta">{v.renewal.why}</span></>}</div>
       )}
       {v.phieu && (v.phieu.done || v.phieu.makeOn) && <div className="kqgh"><NutPhieu p={v.phieu} /></div>}
+      {v.group === 'bl' && v.tag && <div className="kqgh">{v.tag}</div>}
       {dangMo && <Soan v={v} />}
     </div>
   )
@@ -153,7 +157,7 @@ function Nhom({ id, ten, sub, ds, sot, mo, datMo }: { id: string; ten: string; s
 
 /** Dòng của danh sách đếm ngược (dongDem) */
 function DongDem({ e, phai, children }: { e: EnrollmentSummary; phai: React.ReactNode; children: React.ReactNode }) {
-  return <div className="row"><CotTen e={e} /><div className="viec">{children}</div><div className="dem-phai">{phai}</div></div>
+  return <div className="row" data-neo={'dem@' + e.id}><CotTen e={e} /><div className="viec">{children}</div><div className="dem-phai">{phai}</div></div>
 }
 
 function DemKH({ d }: { d: TaskBoard }) {
@@ -165,7 +169,7 @@ function DemKH({ d }: { d: TaskBoard }) {
       <div className="list">
         {ds.length ? ds.map((x) => (
           <DongDem key={x.enrollment.id} e={x.enrollment} phai={x.left <= 31 ? <span className="pill p-warn">còn {x.left} ngày</span> : <span className="meta">còn {x.left} ngày</span>}>
-            Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}
+            Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}{x.fromOld && ` · tính từ hết hạn khoá cũ ${fmtS(x.fromOld)}`}
             <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>
           </DongDem>
         )) : <div className="trong-list">Không có khoá nào chờ kích hoạt.</div>}
@@ -290,9 +294,10 @@ export function TasksPage() {
   const meta = useMeta()
   const { co: troLy } = useTroLy()
   const ntbQ = useNtb(true)
-  const [muc, datMuc] = useState(nho.muc)
+  const [muc, datMuc] = useState(mucViec.k)
   const [mo, datMoRaw] = useState(nho.mo)
   const datMo = (id: string | null) => { nho.mo = id; datMoRaw(id) }
+  useNeoDong(`${q.dataUpdatedAt}|${ntbQ.dataUpdatedAt}`)
   const d = q.data
   if (!d) return <Loading />
   const ntb = ntbQ.data || null
@@ -312,8 +317,8 @@ export function TasksPage() {
     { k: 'go', n: soGo + soCap, video: true },
   ] as (Muc | null)[]).filter((m): m is Muc => !!m)
   const M = MUC.some((m) => m.k === muc) ? muc : (MUC.find((m) => m.n > 0) || MUC[0]).k
-  nho.muc = M
-  const chon = (k: string) => { nho.muc = k; datMuc(k) }
+  mucViec.k = M
+  const chon = (k: string) => { mucViec.k = k; datMuc(k) }
   const DEN = ['sot', 'hoc', 'l1', 'l2', 'bl', 'kh'].includes(M)
   const L = d.lights
   const p = { mo, datMo }
@@ -344,7 +349,7 @@ export function TasksPage() {
       {M === 'hoc' && <Nhom id="n-hoc" ten="Nhắc học" sub="Học viên đã hẹn ngày, bắt đầu học hôm nay." ds={g.hoc} {...p} />}
       {M === 'l1' && <><Nhom id="n-l1" ten="Nhắc lần 1 hôm nay" sub="Còn 7 ngày nữa hết hạn." ds={g.l1} {...p} /><DemHH d={d} /></>}
       {M === 'l2' && <Nhom id="n-l2" ten="Hết hạn hôm nay" sub="Nhắc lần 2 đúng ngày hết hạn." ds={g.l2} {...p} />}
-      {M === 'bl' && <Nhom id="n-bl" ten="Nhắc hết hạn bảo lưu" sub="Học viên hết bảo lưu hôm nay, mời học lại." ds={g.bl} {...p} />}
+      {M === 'bl' && <><Nhom id="n-bl" ten="Nhắc hết hạn bảo lưu" sub="Học viên hết bảo lưu hôm nay, mời học lại." ds={g.bl} {...p} /><HopTagBaoLuu /></>}
       {M === 'ntb' && ntb && <NhomNTB ntb={ntb} troLy={troLy} />}
       {M === 'go' && <NhomGo d={d} />}
     </>

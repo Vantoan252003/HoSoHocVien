@@ -1,0 +1,36 @@
+{
+  "_ghi_chu": [
+    "Luat goi dung chung, gom 12/12/2026 theo lenh thay Minh (muc 4G ke hoach 15/12). Moi cho can biet goi thi doc file nay, khong viet cung.",
+    "ngay = so ngay cua goi; fp = ngay uu dai co dinh cong them; bl = goi duoc bao luu khong. Tong tuan = (ngay + fp) / 7.",
+    "goi_mac_dinh: ten goi dung khi gap ten la (giu dung cach cu cua web Ho so).",
+    "sap_mo: cac khoa cua dong san pham moi. CHUA BAT: chi ghi nhung gi thay da chot; muc chua_chot phai hoi thay truoc khi dien.",
+    "Ban chep con lai phai khop file nay (kiem bang copilot/tests/luat-goi.test.mjs): web Ho so demo/ho-so-hoc-vien-thu.html (ban du phong khi mo thu khong co du lieu), extension/content.js NGAY_GOI, server/viec-cskh.mjs va server/phieu-danh-gia.mjs TUAN_GOI."
+  ],
+  "goi_mac_dinh": "20W",
+  "goi": {
+    "20W": { "ten": "Khoá 24 tuần", "dong": "cu", "ngay": 140, "fp": 28, "bl": true },
+    "12W": { "ten": "Khoá 14 tuần", "dong": "cu", "ngay": 84, "fp": 14, "bl": false },
+    "8W": { "ten": "Khoá 8 tuần", "dong": "cu", "ngay": 56, "fp": 0, "bl": false }
+  },
+  "sap_mo": {
+    "_mo_ban": "2027-01-01",
+    "TU_HOC": {
+      "ten": "Khoá Tự học",
+      "dong": "moi",
+      "da_chot": ["6 tháng (24 tuần)", "không có GV", "không ưu đãi cộng ngày", "video gửi theo cả grade (G1, hoặc G2+3)", "tự mua sách", "hết hạn tự thu hồi video"],
+      "chua_chot": ["có bảo lưu không (thầy: CÓ THỂ có)", "giá"]
+    },
+    "SUA_BAI": {
+      "ten": "Khoá Sửa bài",
+      "dong": "moi",
+      "da_chot": ["chính là gói 24 tuần đang bán, mọi thứ như cũ", "sửa bài trong vài khung giờ cố định", "video gửi theo cả grade", "tự mua sách"],
+      "chua_chot": ["mã gói ghi trên hồ sơ"]
+    },
+    "DONG_HANH": {
+      "ten": "Khoá Đồng hành",
+      "dong": "moi",
+      "da_chot": ["24 tuần", "được bảo lưu", "3 sheet custom mỗi khoá", "tặng sách theo lộ trình riêng", "một GV chịu trách nhiệm"],
+      "chua_chot": ["mức bảo lưu (như hiện tại hoặc nhiều hơn)", "số ngày ưu đãi", "mã gói ghi trên hồ sơ"]
+    }
+  }
+}

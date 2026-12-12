@@ -7,13 +7,12 @@ import type { PeopleBucket } from '../types'
 import { GoiY } from '../../core/components/GocUi'
 import { fmt, fmtS } from '../../core/lib/format'
 
-const GG = ['20W', '12W', '8W']
 const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 const TT_LIST = ['Đang học', 'Đang bảo lưu', 'Sắp hết hạn', 'Hết hạn hôm nay', 'Đã hẹn ngày học', 'Chưa kích hoạt', 'Đã hết hạn']
 /** Dòng đang mở (S.tqMo), giữ lại khi đổi tab */
 const nho = { mo: null as string | null }
 
-const Dau = () => <thead><tr><th />{GG.map((g) => <th key={g} className="so">{g}</th>)}<th className="so">Tổng</th></tr></thead>
+const Dau = ({ GG }: { GG: string[] }) => <thead><tr><th />{GG.map((g) => <th key={g} className="so">{g}</th>)}<th className="so">Tổng</th></tr></thead>
 
 export function OverviewPage() {
   const q = useOverview()
@@ -23,6 +22,7 @@ export function OverviewPage() {
   const datMo = (v: string | null) => { nho.mo = v; datMo0(v) }
   if (!q.data) return <p className="meta">Đang tải…</p>
   const d = q.data
+  const GG = d.packages // 12/12: gói lấy từ luật gói chung (máy chủ)
 
   const Hang = ({ ten, so, k }: { ten: ReactNode; so: number[]; k?: string }) => (
     <tr className={k ? 'bam' : undefined} onClick={k ? () => datMo(mo === k ? null : k) : undefined}>
@@ -32,7 +32,7 @@ export function OverviewPage() {
     </tr>
   )
   const DanhSach = ({ k, b }: { k: string; b: PeopleBucket }) => mo !== k ? null : (
-    <tr className="ds"><td colSpan={5}>{b.people.length ? b.people.map((h, i) => (
+    <tr className="ds"><td colSpan={GG.length + 2}>{b.people.length ? b.people.map((h, i) => (
       <Fragment key={h.id}>{i > 0 && ' · '}<button className="lk" onClick={() => nav(`/hoc-vien/${h.studentId}`)}>{h.fb}</button> <span className="meta">{h.code} · {h.goi}</span></Fragment>
     )) : <span className="meta">Không có ai.</span>}</td></tr>
   )
@@ -46,7 +46,7 @@ export function OverviewPage() {
   return (
     <div className="tq">
       <section className="card"><h3>Hôm nay {fmt(homNay)}</h3>
-        <table className="dot"><Dau /><tbody>
+        <table className="dot"><Dau GG={GG} /><tbody>
           {nhom('Đăng ký mới', 'moi', d.today.new)}
           {nhom('Gia hạn', 'gh', d.today.renew)}
           {nhom('Bắt đầu học', 'bd', d.today.start)}
@@ -54,19 +54,19 @@ export function OverviewPage() {
         </tbody></table>
       </section>
       <section className="card"><h3>Hết hạn trong 7 ngày tới<GoiY t="Chỉ tính học viên đang học. Bấm một dòng để xem tên." /></h3>
-        <table className="dot"><Dau /><tbody>
+        <table className="dot"><Dau GG={GG} /><tbody>
           {d.week.map((x) => <Fragment key={x.day}>{nhom(`${thu(x.day)} ${fmtS(x.day)}`, 'd' + x.day, x)}</Fragment>)}
           <Hang ten={<b>Cả 7 ngày</b>} so={ca7} />
         </tbody></table>
       </section>
       <section className="card"><h3>Tháng {+m}/{y} (tới hôm nay)</h3>
-        <table className="dot"><Dau /><tbody>
+        <table className="dot"><Dau GG={GG} /><tbody>
           <Hang ten="Đăng ký mới" so={dem(d.month.new)} />
           <Hang ten="Gia hạn" so={dem(d.month.renew)} />
         </tbody></table>
       </section>
       <section className="card"><h3>Theo trạng thái<GoiY t={'Đếm theo hồ sơ, giống sheet: học viên gia hạn có hồ sơ cũ ở dòng "Đã hết hạn".'} /></h3>
-        <table className="dot"><Dau /><tbody>
+        <table className="dot"><Dau GG={GG} /><tbody>
           {TT_LIST.map((t) => {
             const b = tt[t] || { counts: {}, total: 0, people: [] }
             return t === 'Đã hết hạn' ? <Hang key={t} ten={t} so={dem(b.counts)} /> : <Fragment key={t}>{nhom(t, 'tt' + t, b)}</Fragment>

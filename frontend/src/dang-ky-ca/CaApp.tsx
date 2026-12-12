@@ -18,6 +18,7 @@ import { DoPhu } from './pages/DoPhu'
 import { DoiGio } from './pages/DoiGio'
 import { MaDangNhap } from './pages/MaDangNhap'
 import { NhatKy } from './pages/NhatKy'
+import { QuyTrinh } from './pages/QuyTrinh'
 import { ThamQuyen } from './pages/ThamQuyen'
 import { ngheToast, toast } from './toast'
 import { TuanCtx, useTuanDangXem } from './tuan'
@@ -26,8 +27,9 @@ import { TuanCtx, useTuanDangXem } from './tuan'
 const VAI: [string, string, string][] = [
   ['phu', 'Độ phủ', 'do-phu'], ['yc', 'Đổi giờ', 'doi-gio'], ['lich', 'Lịch làm', 'lich-lam'], ['td', 'Kết quả đội', 'ket-qua-doi'],
   ['vp', 'Vi phạm', 'vi-pham'], ['cb', 'Cấp bậc', 'cap-bac'], ['quyen', 'Thẩm quyền', 'tham-quyen'], ['ma', 'Mã đăng nhập', 'ma-dang-nhap'], ['log', 'Nhật ký', 'nhat-ky'],
+  ['qt', 'Quy trình', 'quy-trinh'],
 ]
-const VAI_GV: [string, string, string][] = [['dk', 'Đăng ký', 'dang-ky'], ['lich', 'Lịch làm', 'lich-lam'], ['kq', 'Kết quả', 'ket-qua']]
+const VAI_GV: [string, string, string][] = [['dk', 'Đăng ký', 'dang-ky'], ['lich', 'Lịch làm', 'lich-lam'], ['kq', 'Kết quả', 'ket-qua'], ['qt', 'Quy trình', 'quy-trinh']]
 /** Tab do bộ máy bản gốc vẽ (goc/may.js); các tab khác React vẽ (pages/) */
 const TAB_MAY = new Set(['lich', 'kq', 'td', 'vp', 'cb'])
 
@@ -97,7 +99,7 @@ function Khung({ children, top, nhac }: { children: ReactNode; top: ReactNode; n
 }
 
 const TRANG: Record<string, () => ReactNode> = {
-  dk: () => <DangKy />, phu: () => <DoPhu />, yc: () => <DoiGio />, ma: () => <MaDangNhap />, log: () => <NhatKy />, quyen: () => <ThamQuyen />,
+  dk: () => <DangKy />, phu: () => <DoPhu />, yc: () => <DoiGio />, ma: () => <MaDangNhap />, log: () => <NhatKy />, quyen: () => <ThamQuyen />, qt: () => <QuyTrinh />,
 }
 
 /** Khung cho bộ máy bản gốc vẽ (display: contents để các thẻ nằm thẳng trong lưới main như bản gốc) */

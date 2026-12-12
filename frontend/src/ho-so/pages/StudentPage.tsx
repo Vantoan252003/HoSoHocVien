@@ -1,5 +1,6 @@
 // Trang một học viên: chép theo renderNguoi của bản gốc (demo/ho-so-hoc-vien-thu.html).
 // Bố cục, chữ, class giữ nguyên để dùng chung styles/goc.css. Số liệu tính ở máy chủ (/api/students/:id).
+import { GhiDH, HuyHieuDH } from '../features/DongHanh'
 import { DongPhieu } from '../features/PhieuDanhGia'
 import { DriveThat } from '../features/DriveThat'
 import { notifications } from '@mantine/notifications'
@@ -358,8 +359,9 @@ export function StudentPage() {
       <div className="card ph">
         <div className="mhead" style={{ margin: 0 }}>
           <div>
-            <h2>{s.fb}<NutPancake d={d} /> <Pill tone={s.tone}>{s.status}</Pill></h2>
+            <h2>{s.fb}<NutPancake d={d} /> <Pill tone={s.tone}>{s.status}</Pill>{d.dongHanh.length > 0 && <HuyHieuDH to />}</h2>
             <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail}{s.salutation ? ' · xưng hô: ' + s.salutation : ''} {VIDEO[s.video]}</div>
+            <GhiDH ds={d.dongHanh} />
             {s.phones.length ? (
               <div className="sdt">
                 📞 {s.phones.map((x, i) => <span key={x}>{i > 0 && ' · '}<b>{hienSDT(x)}</b></span>)}{' '}

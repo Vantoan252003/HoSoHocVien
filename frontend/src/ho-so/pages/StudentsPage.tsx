@@ -8,10 +8,10 @@ import type { PersonRow } from '../types'
 import { Loading } from '../../core/components/bits'
 import { Pill } from '../../core/components/Pill'
 import { fmt } from '../../core/lib/format'
+import { HuyHieuDH } from '../features/DongHanh'
 
 const MOI_LAN = 40
 const SAP_XEP = [['het', 'Sắp hết hạn trước'], ['moi', 'Đăng ký mới nhất'], ['ten', 'Tên A–Z']] as const
-const GOI = ['all', '20W', '12W', '8W']
 /** Ngày hết hạn quá bao lâu mà chưa thấy gì thì máy tính là không gia hạn (GH_KHONG_SAU bản gốc) */
 const GH_KHONG_SAU = 14
 
@@ -46,9 +46,13 @@ export function StudentsPage() {
       <div className="loc">
         <input placeholder="Tìm tên, Gmail, SĐT, mã khoá hoặc chữ trong ghi chú" value={o.q} autoComplete="off" onChange={(e) => doi({ q: e.currentTarget.value, n: MOI_LAN })} />
         <div className="seg sm">
-          {GOI.map((g) => (
+          {['all', ...d.packages].map((g) => (
             <button key={g} className={o.goi === g ? 'on' : ''} onClick={() => doi({ goi: g, n: MOI_LAN })}>{g === 'all' ? 'Mọi gói' : g}</button>
           ))}
+          {/* 12/12: lọc người được lên Khoá Đồng Hành */}
+          {d.dhCount > 0 && (
+            <button className={o.goi === 'dh' ? 'on' : ''} title="Học viên được lên Khoá Đồng Hành từ 01/01/2027" onClick={() => doi({ goi: 'dh', n: MOI_LAN })}>★ Đồng Hành <b>{d.dhCount}</b></button>
+          )}
         </div>
         <select aria-label="Khoá học" value={o.khoa} onChange={(e) => doi({ khoa: e.currentTarget.value, n: MOI_LAN })}>
           <option value="all">Mọi khoá học</option>
@@ -66,7 +70,7 @@ export function StudentsPage() {
         <div className="r hd"><div>Học viên</div><div className="c-goi">Gói</div><div>Trạng thái</div><div className="c-ed">Kết thúc</div><div className="c-con">Còn lại</div><div className="c-bl">Bảo lưu</div></div>
         {d.rows.length ? d.rows.map((p) => (
           <div key={p.studentId} className="r" role="button" tabIndex={0} onClick={() => mo(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mo(p) } }}>
-            <div><b>{p.fb}</b><div className="meta">{p.gmail}</div></div>
+            <div><b>{p.fb}</b>{p.dh && <HuyHieuDH />}<div className="meta">{p.gmail}</div></div>
             <div className="c-goi">{p.goi}{p.regCount > 1 && <div className="meta">{p.regCount} lần đăng ký</div>}</div>
             <div><Pill tone={p.tone}>{p.status}</Pill></div>
             <div className="c-ed">{fmt(p.end)}</div>

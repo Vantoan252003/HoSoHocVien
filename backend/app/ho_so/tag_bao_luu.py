@@ -1,0 +1,103 @@
+"""Ô "Máy tập gắn, tháo tag Bảo lưu" (chế độ CHỈ BÁO, KHÔNG LÀM), theo bản gốc 02/12/2026 (tagTai, tagThucTe, tagDong, hopTag).
+
+Máy chủ Trợ lý (server/tag-bao-luu.mjs) ghi tag-bao-luu.json cạnh web: việc nó ĐỊNH làm, KHÔNG đổi tag nào trên Pancake.
+CSKH vẫn tháo tag tay, GV vẫn gắn tay. Ô này để thầy / quản lý so ý định của máy với thực tế trước khi cho bật thật.
+File đọc qua tro_ly.py (cùng cách với xac-nhan-nhac.json). Chưa có file thì mọi hàm trả rỗng.
+Khoá trong file: "<mã khoá>|bl<thứ tự đợt>", "<mã khoá>|gan@<ngày>", "<mã khoá>|cho@<ngày>", "<mã khoá>|treo".
+"""
+from __future__ import annotations
+
+import datetime as dt
+import time
+from typing import Any
+
+from . import tro_ly
+
+GIO = 3600e3
+
+
+def gio_ngay(ms: float | None) -> str:
+    """gioNgay bản gốc: "HH:MM ngày dd/mm" theo giờ Việt Nam."""
+    if ms is None:
+        return ""
+    d = dt.datetime.fromtimestamp((ms + 7 * GIO) / 1000, tz=dt.timezone.utc)
+    return f"{d.hour:02d}:{d.minute:02d} ngày {d.day:02d}/{d.month:02d}"
+
+
+def file_tag() -> dict | None:
+    return tro_ly.live().get("tg")
+
+
+def thuc_te(x: dict) -> tuple[str, str]:
+    """tagThucTe: (màu viên, chữ) cho cột "thực tế trên Pancake"."""
+    kq, con = x.get("kq"), x.get("con")
+    if kq == "dinh":
+        return ("p-warn", "Tag vẫn còn trên Pancake") if con else ("p-ok", "CSKH đã tháo tay" + (" " + gio_ngay(x["lucHet"]) if x.get("lucHet") else "") + " · khớp")
+    if kq == "giu":
+        return ("p-ok", "Tag vẫn còn · khớp") if con else ("p-warn", "Tag đã bị tháo")
+    if kq == "dinhgan":
+        if con:
+            return ("p-ok", "GV đã gắn tay" + (" " + gio_ngay(x["lucCo"]) if x.get("lucCo") else "") + " · khớp")
+        return ("p-mute", "Hết đợt, chưa ai gắn") if x.get("het") else ("p-warn", "Chưa có tag trên Pancake")
+    if kq == "thao":
+        return ("p-ok", "Máy đã tháo " + gio_ngay(x.get("luc")))
+    if kq == "gan":
+        return ("p-ok", "Máy đã gắn " + gio_ngay(x.get("luc")))
+    return ("p-mute", "")
+
+
+def dong(tid: str) -> str:
+    """tagDong: dòng dưới việc Hết bảo lưu (tid = "<mã khoá>|bl<i>"). Rỗng nếu máy không có ý kiến."""
+    o = file_tag()
+    g = ((o or {}).get("ds") or {}).get(tid)
+    if not g or g.get("kq") not in ("dinh", "giu", "thao", "loi"):
+        return ""
+    t = thuc_te(g)[1]
+    return (g.get("ly") or "") + (" · chỉ báo, chưa làm" if o.get("cheDo") == "bao" else "") + (" · " + t if t else "")
+
+
+def thao_luc(tid: str) -> str | None:
+    """veBLHv: "Máy tháo tag Bảo lưu <giờ>" dưới đợt bảo lưu máy đã tháo tag thật."""
+    g = ((file_tag() or {}).get("ds") or {}).get(tid)
+    return gio_ngay(g.get("luc")) if g and g.get("kq") == "thao" else None
+
+
+def hop(by_code: dict[str, Any], summary, now_ms: float | None = None) -> dict | None:
+    """hopTag: dữ liệu ô "Máy tập gắn, tháo tag Bảo lưu". Chỉ hiện ở chế độ chỉ báo ("bao")."""
+    o = file_tag()
+    if not o or o.get("cheDo") != "bao":
+        return None
+    now = now_ms if now_ms is not None else time.time() * 1000
+
+    def co(id_: str):
+        return by_code.get(str(id_).split("|")[0])
+
+    tat = [(k, x, co(k)) for k, x in (o.get("ds") or {}).items() if isinstance(x, dict)]
+    tat = sorted((r for r in tat if r[2] is not None), key=lambda r: -(r[1].get("luc") or 0))
+    thao = [r for r in tat if r[1].get("kq") == "dinh"]
+    giu = [r for r in tat if r[1].get("kq") == "giu"]
+    gan = [r for r in tat if r[1].get("kq") == "dinhgan"]
+
+    def le(ds: list, cho: float) -> list:
+        rs = [(t, co(t.get("ma", ""))) for t in ds or [] if isinstance(t, dict) and not t.get("khop") and now - (t.get("luc") or 0) > cho]
+        return sorted((r for r in rs if r[1] is not None), key=lambda r: -(r[0].get("luc") or 0))
+
+    tay = le(o.get("tay"), GIO)
+    # người gắn tag mà hồ sơ chưa có bảo lưu: hồ sơ cập nhật từ sheet mỗi sáng, nên chờ quá 30 giờ mới coi là lệch
+    gan_tay = le(o.get("ganTay"), 30 * GIO)
+
+    def khop(a: list) -> int:
+        return sum(1 for _, x, _ in a if (x.get("con") if x.get("kq") == "dinhgan" else not x.get("con")))
+
+    def row(r) -> dict:
+        k, x, h = r
+        c, t = thuc_te(x)
+        return {"id": k, "ly": x.get("ly") or "", "luc": gio_ngay(x.get("luc")), "tone": c, "real": t, "enrollment": summary(h)}
+
+    return {
+        "read": gio_ngay(o.get("luc")), "mang": o.get("mang"),
+        "gan": len(gan), "ganKhop": khop(gan), "thao": len(thao), "thaoKhop": khop(thao),
+        "rows": [row(r) for r in gan + thao + giu],
+        "tay": [{"luc": gio_ngay(t.get("luc")), "enrollment": summary(h)} for t, h in tay],
+        "ganTay": [{"luc": gio_ngay(t.get("luc")), "enrollment": summary(h)} for t, h in gan_tay],
+    }
