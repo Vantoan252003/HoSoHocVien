@@ -126,7 +126,7 @@ function renderSuggestion(state, course) {
 
 function renderPreview(state) {
   const { preview, form } = state;
-  if (!form.start || !form.end) return `<span class="muted">Nhập số ngày để xem hạn khoá mới.</span>`;
+  if (!form.start || !form.end) return ""; // 15/12 thầy: no empty box before there are dates
   if (!preview || preview.start !== form.start || preview.end !== form.end) return `<span class="muted">Đang tính…</span>`;
   if (preview.loi) return errorLine(preview.loi);
   const limit = getCourse(state)?.toiDa;

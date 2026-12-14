@@ -1435,6 +1435,7 @@ hr {
 .date-field input[aria-invalid="true"] { border-color: #c0392b; background: #fdf0ee; }
 .reminder-inline-form .date-field { width: 124px; }
 .resv-preview { min-height: 38px; padding: 6px 8px; border-radius: 8px; background: #f7f4fb; line-height: 1.5; }
+.resv-preview:empty { display: none; }
 .resv-preview .error-text { margin: 0; }
 .resv-line { margin: 4px 0 0; }
 .resv-warn { color: #854f0b; }
