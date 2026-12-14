@@ -330,3 +330,9 @@ export interface HopTag {
   tay: { luc: string; enrollment: EnrollmentSummary }[]
   ganTay: { luc: string; enrollment: EnrollmentSummary }[]
 }
+
+// ---------------------------------------------------------------- Sản phẩm & giá (backend/app/ho_so/san_pham.py)
+export type ProductKind = 'goi' | 'sach' | 'combo'
+/** price: học phí của gói / combo, giá của sách (null = chưa có giá) · books: id các sách trong combo · warning: vì sao Sales chưa thấy combo này */
+export interface Product { id: number; kind: ProductKind; name: string; package: string | null; price: number | null; bookPrice: number | null; books: number[]; active: boolean; warning: string }
+export interface Products { items: Product[]; history: { at: string; by: string; text: string }[] }

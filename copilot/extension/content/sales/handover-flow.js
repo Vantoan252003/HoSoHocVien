@@ -141,23 +141,34 @@ export async function readSession() {
 // Loaded once from the server: bank accounts that receive the money (data-private, not in code), curriculum lessons
 // (nlcb-7) and which picture quick replies the server holds pictures for.
 // `pages` = { lon: <main page id>, … } (13/12: tells the main page from the small page / Zalo).
-// 13/12 21:34–21:40 thầy: books = catalog of books; prices = { goi: {8W: …}, sach: {name: …} } for the closing slip.
-export const createCatalog = { banks: null, lessons: null, books: null, prices: null, hasImages: {}, pages: null, loading: false, errorAt: 0 };
-export async function loadCreateCatalog() {
-  if (createCatalog.banks || createCatalog.loading || Date.now() - createCatalog.errorAt < 30000) return; // error ⇒ ask again after 30 s
-  createCatalog.loading = true;
+// 14/12 thầy: books, prices and combos are set by the manager in the Hồ sơ web (Sản phẩm & giá), never written in code.
+// prices = { goi: {8W: …}, sach: {name: …} }, null = no price yet; combos = [{ ten, goi, hocPhi, tienSach, sach: [names] }].
+export const createCatalog = { banks: null, lessons: null, books: null, prices: null, combos: [], priceListMissing: false, hasImages: {}, pages: null, errorAt: 0 };
+// fresh = ask again although it is already loaded (a slip is opened ⇒ today's prices).
+// priceListMissing: the Hồ sơ web did not answer ⇒ no prices at all, the form says so and Sales types them. Never an old price.
+let catalogRequest = null;
+export function loadCreateCatalog({ fresh = false } = {}) {
+  if (catalogRequest) return catalogRequest;
+  if (!fresh && (createCatalog.banks || Date.now() - createCatalog.errorAt < 30000)) return null; // error ⇒ ask again after 30 s
+  catalogRequest = fetchCreateCatalog().finally(() => {
+    catalogRequest = null;
+  });
+  return catalogRequest;
+}
+async function fetchCreateCatalog() {
   const response = await callCopilotApi("/api/tao-ho-so/danh-muc", "POST", { phien: await readSession() });
-  createCatalog.loading = false;
+  createCatalog.books = response.sach || [];
+  createCatalog.prices = response.gia || null;
+  createCatalog.combos = response.combo || [];
+  createCatalog.priceListMissing = !response.coBangGia;
   if (response.loi) createCatalog.errorAt = Date.now();
   else {
     createCatalog.pages = response.trang || {};
     createCatalog.banks = response.nganHang || [];
     createCatalog.lessons = response.baiHoc || [];
     createCatalog.hasImages = response.coAnh || {};
-    createCatalog.books = response.sach || [];
-    createCatalog.prices = response.gia || { goi: {}, sach: {} };
-    requestRender();
   }
+  requestRender();
 }
 
 export const parseMoney = (value) => Number(String(value || "").replace(/\D/g, "")) || 0;

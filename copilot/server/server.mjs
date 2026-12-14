@@ -20,11 +20,11 @@ import { viecCSKH } from "./viec-cskh.mjs";
 import { dongBoHoSo, trangThaiDongBo, ghiTaiSheet, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
 import { quyenVideo } from "./quyen-video.mjs";
 import { ghiChuPancake } from "./ghi-chu-pancake.mjs"; // 13/12 thầy duyệt: Sales Chốt ⇒ máy tự ghi dòng mã khoá vào ghi chú Pancake
-import { kiem as kiemTaoHS, tao as taoHS, danhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
+import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
 import { soanThu, guiThu, hanGui, batXemHoiAm } from "./gui-thu.mjs"; // 01/12 thầy: thư thayminhpiano, CSKH duyệt 2 lần
-import { dangNhap, phienCua, maThu } from "./dang-nhap.mjs";
+import { dangNhap, phienCua, toi, maThu } from "./dang-nhap.mjs";
 import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
@@ -448,9 +448,9 @@ http.createServer(async (req, res) => {
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
     // 28/11: đăng nhập mã 6 số (dùng chung Đăng ký ca / Hồ sơ học viên). Log chỉ ghi tên nhân sự, không ghi mã.
-    if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
-    if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: maThu() });
-    if (url.pathname === "/api/toi" && req.method === "POST") { const r = phienCua((await readBody(req)).phien); return send(res, r ? 200 : 401, r || { loi: "Phiên đăng nhập đã hết, nhập lại mã." }); }
+    if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = await dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
+    if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: await maThu() });
+    if (url.pathname === "/api/toi" && req.method === "POST") { const r = await toi((await readBody(req)).phien); return send(res, r.loi ? 401 : 200, r); }
     // 28/11: đồng bộ sheet Hồ sơ thật (tiện ích tải sheet trong Chrome rồi gửi file về; máy chủ dựng lại dữ liệu). Một chiều, không ghi sheet.
     // 28/11: pilot cấp / gỡ quyền xem video Drive (web Hồ sơ → tiện ích → đây → Apps Script của thầy)
     // 29/11: quản lý xuất phiếu lương mỗi GV một file PDF (web Đăng ký ca gửi trang phiếu đã dựng, máy in bằng Chrome không giao diện)
@@ -469,11 +469,11 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/nhac-tay" && req.method === "POST") { const b = await readBody(req); const r = nhacTay(b); if (!r.loi) { log(`hồ sơ: ${b.ai || "CSKH"} ${b.kq === "da" ? "xác nhận tay đã nhắc" : b.kq === "gui" ? "Trợ lý thấy đã gửi" : b.kq === "bo" ? `để lại: ${String(b.lydo || "").trim().slice(0, 200)}` : "bỏ xác nhận tay"} ${b.k}`); if (b.kq === "da") kiemXacNhan(b.ma, log); } return send(res, r.loi ? 400 : 200, r); } // 30/11: dấu bấm tay CSKH lưu máy chủ
     // 30/11: phiếu đánh giá cuối khoá (AI viết theo giọng thầy từ lời sửa GV trên Pancake). Chỉ ghi file trong data-private.
     if (url.pathname === "/api/quyen-video" && req.method === "POST") { const r = await quyenVideo(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
-    if (url.pathname === "/api/pancake/ghi-chu" && req.method === "POST") { const b = await readBody(req); const ai = phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được ghi" }); const r = await ghiChuPancake(b, ai, log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/pancake/ghi-chu" && req.method === "POST") { const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được ghi" }); const r = await ghiChuPancake(b, ai, log); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname.startsWith("/api/tao-ho-so/") && req.method === "POST") { // 13/12: chỉ Sales / Quản lý đã đăng nhập Trợ lý
-      const b = await readBody(req); const ai = phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được tạo hồ sơ" });
+      const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được tạo hồ sơ" });
       const viec = url.pathname.slice("/api/tao-ho-so/".length);
-      if (viec === "danh-muc") return send(res, 200, { ...dmTaoHS(), coAnh: coAnhHS(), trang: maTrangPC() });
+      if (viec === "danh-muc") return send(res, 200, { ...(await dmTaoHS(ai)), coAnh: coAnhHS(), trang: maTrangPC() });
       // 13/12 thầy: PHIẾU CHỐT ở Page nhỏ / Zalo (chỉ đọc Pancake) ⇒ Page lớn tự nhận lại khi Tạo hồ sơ.
       if (viec === "phieu-de-xuat") return send(res, 200, await phieuDeXuat(b, ai));
       if (viec === "phieu-chot") { const r = await phieuChot(b, ai); log(`phiếu chốt ${maskId(String(b.conv || ""))}: ${r.ok ? (r.sua ? "sửa" : "mới") + " " + r.id : r.loi}`); return send(res, r.ok ? 200 : 400, r); }

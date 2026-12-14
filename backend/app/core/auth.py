@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 import hmac
 import math
 from pathlib import Path
@@ -36,11 +37,10 @@ def _bao_khoa(st, sec: int):
                         headers={"Retry-After": str(sec)})
 
 
-@router.post("/login")
-def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
+def _kiem_ma(body: LoginIn, key: str, db: Session, noi: str = "") -> tuple[M.Staff, M.LoginAttempt]:
+    """Tìm người theo mã 6 số, đếm lần sai theo `key` và khoá tạm. Dùng chung cho web và khung Trợ lý."""
     st = get_settings()
     now = dt.datetime.now()
-    key = _client(req)
     att = db.get(M.LoginAttempt, key) or M.LoginAttempt(client=key, fails=0)
     if att.locked_until and att.locked_until > now:
         _bao_khoa(st, math.ceil((att.locked_until - now).total_seconds()))
@@ -54,12 +54,20 @@ def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
         khoa = att.fails >= st.login_max_fail
         if khoa:
             att.fails, att.locked_until = 0, now + dt.timedelta(minutes=st.login_lock_minutes)
-            _ghi(db, "Không rõ ai", "dang-nhap-xau", f"Nhập sai mã {st.login_max_fail} lần liền, khoá {st.login_lock_minutes} phút")
+            _ghi(db, "Không rõ ai", "dang-nhap-xau", f"Nhập sai mã {st.login_max_fail} lần liền{noi}, khoá {st.login_lock_minutes} phút")
         db.merge(att)
         db.commit()
         if khoa:  # như bản gốc: lần sai cuối là khoá ngay, màn đăng nhập đếm ngược luôn
             _bao_khoa(st, st.login_lock_minutes * 60)
         raise HTTPException(401, msg)
+    return p, att
+
+
+@router.post("/login")
+def login(body: LoginIn, req: Request, db: Session = Depends(get_db)):
+    st = get_settings()
+    now = dt.datetime.now()
+    p, att = _kiem_ma(body, _client(req), db)
     if not (p.role or p.shift_role):
         raise HTTPException(403, f"Chào {p.name}. Bạn chưa được mở công cụ nào.")
     att.fails, att.locked_until = 0, None
@@ -113,6 +121,35 @@ def login_tro_ly(body: TroLyIn, req: Request, db: Session = Depends(get_db)):
     _ghi(db, f"{p.name} · {p.id}", "dang-nhap", "Đăng nhập qua Trợ lý (Tạo hồ sơ)")
     db.commit()
     return {"token": tok, "user": {"id": p.id, "name": p.name, "role": p.role}}
+
+
+def _nguoi_tro_ly(p: M.Staff) -> dict:
+    """Người + vai ở khung Trợ lý. `dau` đổi khi người đó được cấp mã mới, nên phiên Trợ lý cũ tự hết; không suy ra được mã."""
+    return {"id": p.id, "ten": p.name, "vai": p.assistant_role or p.role,
+            "dau": hmac.new(get_settings().secret_key.encode(), f"tro-ly:{p.id}:{p.login_code_hash}".encode(), hashlib.sha256).hexdigest()[:32]}
+
+
+@router.post("/tro-ly/ma")
+def kiem_ma_tro_ly(body: LoginIn, req: Request, db: Session = Depends(get_db)):
+    """14/12 thầy "Dùng chung mã": khung Trợ lý không giữ mã nào, gửi mã người dùng vừa gõ sang đây để hỏi đó là ai.
+    Không cấp phiên app. Đếm lần sai riêng, để gõ sai ở Trợ lý không khoá luôn web."""
+    kiem_khoa_tro_ly(req)
+    p, att = _kiem_ma(body, "tro-ly", db, " ở khung Trợ lý")
+    if not (p.assistant_role or p.role):
+        raise HTTPException(403, f"Chào {p.name}. Bạn chưa được mở khung Trợ lý.")
+    att.fails, att.locked_until = 0, None
+    db.merge(att)
+    _ghi(db, f"{p.name} · {p.id}", "dang-nhap", "Đăng nhập khung Trợ lý")
+    db.commit()
+    return _nguoi_tro_ly(p)
+
+
+@router.get("/tro-ly/nhan-su")
+def nhan_su_tro_ly(req: Request, db: Session = Depends(get_db)):
+    """Người đang làm và được mở khung Trợ lý, để máy chủ Trợ lý kiểm phiên đã lưu. Không có mã."""
+    kiem_khoa_tro_ly(req)
+    ds = db.scalars(select(M.Staff).where(M.Staff.active.is_(True)).order_by(M.Staff.sort, M.Staff.id))
+    return {"ds": [_nguoi_tro_ly(p) for p in ds if p.assistant_role or p.role]}
 
 
 @router.post("/logout")

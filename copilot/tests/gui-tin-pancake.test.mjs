@@ -79,14 +79,6 @@ test("lỗi giữa chừng ⇒ dừng, báo tin đã đi, không tự gửi lạ
 test("Nhận tiền: TIỀN MẶT ⇒ tiền mặt; KHÁC phải điền tay; danh mục có bài học theo giáo trình", async () => {
   const dm = T.danhMuc();
   assert.equal(dm.baiHoc[0].so, 1); assert.equal(dm.baiHoc[0].ten, "Trường độ & Cao độ"); assert.equal(dm.baiHoc.length, 19);
-  assert.deepEqual(dm.sach, ["NLCB GRADE 1 (8th)", "NLCB GRADE 2-3 (8th)", "Flashcards", "NLCB (7th)"], "13/12 21:34 thầy: danh mục sách tạm thời");
-  assert.deepEqual(dm.gia.goi, { "20W": 2800000, "12W": 2400000, "8W": 1700000 }, "13/12 21:40: giá gói theo câu báo giá Sales đang dùng");
-  assert.deepEqual(dm.gia.sach, {}, "giá sách chờ thầy"); assert.equal(dm.gia.tam, true, "BÍ THƯ: chưa có lời thầy chốt thì là GIÁ TẠM");
-  const goiLuat = Object.keys(JSON.parse(fs.readFileSync(new URL("../data/luat-goi.json", import.meta.url), "utf8")).goi);
-  assert.deepEqual(Object.keys(dm.gia.goi), goiLuat, "BÍ THƯ: danh sách gói lấy từ luat-goi.json, đúng các gói đang bán");
-  fs.writeFileSync(H.goc + "/data-private/tao-ho-so/bang-gia.json", JSON.stringify({ thay_chot: true, goi: { "20W": 2540000, "99W": 1 }, sach: { Flashcards: 60000 } }));
-  assert.deepEqual(T.danhMuc().gia, { goi: { "20W": 2540000, "12W": 2400000, "8W": 1700000 }, sach: { Flashcards: 60000 }, tam: false }, "gói không có trong luật thì bỏ"); fs.rmSync(H.goc + "/data-private/tao-ho-so/bang-gia.json");
-  fs.writeFileSync(H.goc + "/data-private/tao-ho-so/sach.json", JSON.stringify(["Sách A", "Sách B"])); assert.deepEqual(T.danhMuc().sach, ["Sách A", "Sách B"]); fs.rmSync(H.goc + "/data-private/tao-ho-so/sach.json");
   const r = await T.tao({ conv: CONV, hs: { loai: "moi", gmail: "a@gmail.com", goi: "20W", sd: "2026-12-14" }, don: { thanhTien: 1, nganHang: "KHÁC" } }, AI);
   assert.match(r.loi, /mục KHÁC phải điền tay/);
 });

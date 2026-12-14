@@ -167,3 +167,20 @@ test("13/12 17:20: chặn trùng chỉ trong 10 phút; lần tạo cũ hơn (h�
   const r2 = await M.tao(VAO(), AI);
   assert.equal(r2.daCo, true);
 });
+
+test("14/12 thầy: giá, sách, combo đọc từ web Hồ sơ, không viết cứng; app tắt thì báo không có bảng giá, không dùng số cũ", async () => {
+  const goiLuat = Object.keys(JSON.parse(fs.readFileSync(new URL("../data/luat-goi.json", import.meta.url), "utf8")).goi);
+  let sp = null; const cu = globalThis.__APP_FETCH;
+  globalThis.__APP_FETCH = async (url, init) => (url.endsWith("/api/san-pham/dang-ban") ? (assert.equal(init.method, "GET"), sp ? tl(200, sp) : tl(404, {})) : cu(url, init));
+  let dm = await M.layDanhMuc(AI);
+  assert.deepEqual(dm.gia.goi, Object.fromEntries(goiLuat.map((g) => [g, null])), "chưa hỏi được giá ⇒ không có giá, không tự bịa");
+  assert.deepEqual([dm.sach, dm.gia.sach, dm.combo, dm.coBangGia], [[], {}, [], false]);
+  sp = { goi: [{ ma: "20W", gia: 2540000 }, { ma: "99W", gia: 1 }], sach: [{ ten: "Sách A", gia: 90000 }, { ten: "Sách B", gia: null }], combo: [{ ten: "Combo giả", goi: "20W", hocPhi: 2500000, tienSach: 50000, sach: ["Sách A"] }, { ten: "Lạ", goi: "99W" }] };
+  dm = await M.layDanhMuc(AI);
+  assert.deepEqual(dm.gia, { goi: { "20W": 2540000 }, sach: { "Sách A": 90000, "Sách B": null } }, "gói ngừng bán hoặc không có trong luật thì không hiện");
+  assert.deepEqual([dm.sach, dm.combo.map((c) => c.ten)], [["Sách A", "Sách B"], ["Combo giả"]]);
+  globalThis.__APP_FETCH = async () => { throw new Error("tắt"); };
+  dm = await M.layDanhMuc(AI);
+  assert.deepEqual([dm.coBangGia, Object.values(dm.gia.goi), dm.sach, dm.combo], [false, goiLuat.map(() => null), [], []]);
+  assert.doesNotMatch(fs.readFileSync(new URL("../server/tao-ho-so.mjs", import.meta.url), "utf8"), /[12][._,]?[478]00[._,]?000/, "không còn giá trong mã");
+});

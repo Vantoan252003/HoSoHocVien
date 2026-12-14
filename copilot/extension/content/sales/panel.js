@@ -123,6 +123,7 @@ function renderReviewForm(profile, flow) {
   const input = (id, value, placeholder, extra = "") => `<input id="${id}" value="${escapeHtml(value || "")}" placeholder="${placeholder}"${extra}>`;
   const endText = check.xem?.endText || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi] || 0));
   const packageButtons = `<div class="segmented" id="packageSeg">${Object.keys(PACKAGE_DAYS)
+    .filter((code) => !createCatalog.prices || code in createCatalog.prices.goi || flow.goi === code) // stopped by the manager ⇒ not offered
     .map((code) => `<button data-package="${code}" aria-pressed="${flow.goi === code}">${code}</button>`)
     .join("")}</div>`;
 
@@ -571,6 +572,7 @@ function bindHandover(state, profile, conversationId) {
       ["#handoverBankSelect", "nh"],
       ["#handoverOtherBankInput", "nhKhac"],
       ["#handoverPhoneInput", "sdt"],
+      ["#handoverBookMenuText", "sach"],
       ["#handoverBookPriceInput", "tienSach"],
       ["#handoverAddressInput", "diaChi"],
       ["#handoverRegionSelect", "khuVuc"],
@@ -592,6 +594,7 @@ function bindHandover(state, profile, conversationId) {
     });
 
   on("#startHandoverBtn", () => {
+    loadCreateCatalog({ fresh: true }); // the manager may have changed packages or books since this tab was opened
     flow.buoc = "xem";
   });
   on("#postponeHandoverBtn", () => {

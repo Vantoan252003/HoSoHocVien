@@ -211,7 +211,7 @@ export async function chot(b, ai) {
   const p = b?.phieu || {}, s = (x, n = 200) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const phieu = { sdt: s(p.sdt, 20), gmail: s(p.gmail, 120).toLowerCase(), diaChi: s(p.diaChi, 400), khuVuc: s(p.khuVuc, 20), nuocNgoai: !!p.nuocNgoai,
     goi: GOI_BAN.includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
-    sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
+    combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
   if (phieu.gmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phieu.gmail)) return { loi: "Gmail chưa đúng dạng." };
   if (!phieu.sdt && !phieu.gmail) return { loi: "Phiếu cần ít nhất SĐT hoặc Gmail của khách." };
   // BÍ THƯ 13/12: số ghi vào phiếu phải ĐÚNG con số Sales nhìn thấy lúc bấm. Thành tiền = học phí + tiền sách; khung gửi số khác thì chặn, không tự sửa.

@@ -17,10 +17,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core import auth, ma_thu, staff
 from . import models_all  # noqa: F401  (nạp đủ bảng)
 from .core.config import get_settings
-from .core.db import Base, engine
+from .core.db import Base, SessionLocal, engine
 from .dang_ky_ca import api as dang_ky_ca_api
 from .dang_ky_ca import them as dang_ky_ca_them
 from .ho_so import read as ho_so_read
+from .ho_so import san_pham
 from .ho_so import write as ho_so_write
 
 
@@ -32,6 +33,11 @@ async def lifespan(_app: FastAPI):
         Base.metadata.create_all(engine, checkfirst=True)
     except Exception:  # noqa: BLE001 — không tạo được bảng thì vẫn chạy phần đã có
         logging.getLogger(__name__).exception("Không tạo được bảng còn thiếu")
+    try:
+        with SessionLocal() as db:
+            san_pham.nap_ban_dau(db)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("Không nạp được bảng sản phẩm ban đầu")
     yield
 
 
@@ -48,6 +54,7 @@ app.include_router(ma_thu.router)
 app.include_router(staff.router)
 app.include_router(ho_so_read.router)
 app.include_router(ho_so_write.router)
+app.include_router(san_pham.router)
 app.include_router(dang_ky_ca_api.router)
 app.include_router(dang_ky_ca_them.router)
 

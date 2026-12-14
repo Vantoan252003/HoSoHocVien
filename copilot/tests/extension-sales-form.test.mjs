@@ -2,8 +2,8 @@
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySlip, createCatalog, dropSlip, missingFields } from "../extension/content/sales/handover-flow.js";
-import { renderBookChoices } from "../extension/content/sales/closing-slip.js";
+import { applySlip, createCatalog, dropSlip, loadCreateCatalog, missingFields } from "../extension/content/sales/handover-flow.js";
+import { applyCombo, renderBookChoices } from "../extension/content/sales/closing-slip.js";
 
 const FULL = { gh: false, gmail: "khach.gia@example.com", goi: "20W", sd: "2026-12-15", bai: 1, xung: "chị", xungTu: "", tien: "3,060,000 đ", nh: "ACB GIẢ" };
 
@@ -69,4 +69,25 @@ test("14/12 GỘP: dropping a wrong slip gives the package back and forgets the 
   Object.assign(flow, { goi: "12W", goiNguoi: true }); // the person picked another package
   dropSlip(flow);
   assert.equal(flow.goi, "12W");
+});
+
+test("14/12 thầy: a combo set by the manager fills package, fee, books and book money; no price lives in the extension", () => {
+  createCatalog.combos = [{ ten: "Combo giả", goi: "12W", hocPhi: 2300000, tienSach: 50000, sach: ["Sách A", "Sách B"] }];
+  const form = { goi: "20W", hocPhi: "", sach: "", tienSach: "" };
+  applyCombo(form, "Combo giả");
+  assert.deepEqual(form, { goi: "12W", hocPhi: "2,300,000 đ", hpTuTin: false, sach: "Sách A + Sách B", tienSach: "50,000 đ", combo: "Combo giả" });
+  applyCombo(form, "");
+  assert.deepEqual([form.combo, form.goi, form.hocPhi], ["", "12W", "2,300,000 đ"]);
+  createCatalog.combos = [];
+});
+
+test("14/12 BÍ THƯ: price list not readable ⇒ no old price and no old books kept, Sales types the book name", async () => {
+  const before = { ...createCatalog };
+  Object.assign(createCatalog, { books: ["Sách A"], prices: { goi: { "20W": 3000 }, sach: {} }, combos: [{ ten: "C" }], priceListMissing: false });
+  globalThis.chrome = { runtime: { sendMessage: (message, done) => done({ loi: "mất kết nối" }) }, storage: { local: { get: async () => ({}) } } };
+  await loadCreateCatalog({ fresh: true }).catch(() => {});
+  assert.deepEqual([createCatalog.books, createCatalog.prices, createCatalog.combos, createCatalog.priceListMissing], [[], null, [], true]);
+  assert.match(renderBookChoices("slipBookMenu", "Sách gõ tay"), /<input id="slipBookMenuText" value="Sách gõ tay"/);
+  delete globalThis.chrome;
+  Object.assign(createCatalog, before);
 });

@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../core/api/client'
 import { useSession } from '../core/session'
-import type { HopTag, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes } from './types'
+import type { HopTag, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products } from './types'
 
 export const useTabs = (o: { enabled?: boolean } = {}) =>
   useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
@@ -24,6 +24,8 @@ export const useSearch = (q: string) =>
 export const useRecent = () => useQuery({ queryKey: ['recent'], queryFn: () => api<Recent>('/enrollments/recent') })
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/overview') })
 export const useSuggestions = () => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000 })
+/** 14/12: Sản phẩm & giá (chỉ quản lý) */
+export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: () => api<Products>('/san-pham') })
 export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api<Approvals>('/approvals') })
 export const useBatches = () =>
   useQuery({ queryKey: ['batches'], queryFn: () => api<{ id: number; kind: string; days: number; reason: string; by: string; on: string; count: number }[]>('/bulk-batches') })

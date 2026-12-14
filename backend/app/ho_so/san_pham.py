@@ -1,0 +1,207 @@
+"""Sản phẩm & giá (thầy 14/12/2026): giá, sách, combo KHÔNG viết cứng trong mã, quản lý tự sửa trên web (sau này chuyển sang giao diện giám đốc).
+
+Bảng products, ba loại:
+  - goi:   mỗi gói của luật gói (copilot/data/luat-goi.json) một dòng. Ở đây chỉ đổi giá và bật/tắt bán; số ngày, ưu đãi, bảo lưu vẫn theo luật gói.
+  - sach:  sách, học liệu. Thêm mới được.
+  - combo: một gói + một hay nhiều sách, có học phí và tiền sách riêng (hai ô này đúng hai ô trên phiếu chốt). Thêm mới được.
+Không xoá, chỉ "ngừng bán". Mỗi lần đổi ghi nhật ký (audit_log, action = san-pham).
+Phiếu chốt của Trợ lý đọc GET /api/san-pham/dang-ban.
+
+Giá thật chỉ nằm trong MySQL. Giá lúc mới dựng bảng đọc MỘT LẦN từ data-private của Trợ lý (tao-ho-so/gia-ban-dau.json, không lên git):
+  {"goi": {"<mã gói>": <giá>}, "sach": ["<tên sách>"]}
+Không có file thì gói chưa có giá, quản lý tự điền. Không nơi nào dùng file này làm giá dự phòng.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import JSON, Boolean, DateTime, Integer, SmallInteger, String, func, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from ..core.config import get_settings
+from ..core.db import Base, get_db
+from ..core.models import AuditLog, _now
+from ..core.ngay import n2d
+from .deps import Me, current_user, require_ql, today
+from .rules import PACKAGES
+
+VIEC = "san-pham"
+GIA_TOI_DA = 1_000_000_000
+
+router = APIRouter(prefix="/api/san-pham", tags=["Sản phẩm & giá"])
+
+
+class Product(Base):
+    __tablename__ = "products"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(8), index=True)  # goi / sach / combo
+    name: Mapped[str] = mapped_column(String(60))  # gói: chính là mã gói (20W)
+    package_code: Mapped[str | None] = mapped_column(String(4))  # gói, combo
+    price: Mapped[int | None] = mapped_column(Integer)  # gói: học phí · sách: giá · combo: học phí. Trống = chưa có giá
+    book_price: Mapped[int | None] = mapped_column(Integer)  # combo: tiền sách
+    books: Mapped[list | None] = mapped_column(JSON)  # combo: id các sách (đổi tên sách thì combo theo)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort: Mapped[int] = mapped_column(SmallInteger, default=0)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    updated_by: Mapped[str] = mapped_column(String(80), default="")
+
+
+def file_ban_dau() -> Path | None:
+    d = get_settings().tro_ly_dir.strip()
+    return Path(d).parent / "tao-ho-so" / "gia-ban-dau.json" if d else None
+
+
+def nap_ban_dau(db: Session, f: Path | None = None) -> None:
+    """Lúc bật máy: gói nào của luật gói chưa có dòng thì thêm (chưa có giá). Giá ban đầu chỉ nạp MỘT LẦN, khi đủ hai điều:
+    nhật ký chưa có việc san-pham nào, và bảng chưa có sách, combo hay giá nào. Bảng đã có sẵn mà nhật ký trống (bản 12:06 ngày 14/12)
+    thì chỉ ghi dấu, không nạp. Nhờ dấu đó, sau này xoá hết bảng cũng không nạp lại."""
+    ghi = lambda cau: db.add(AuditLog(day=_now().date(), actor="máy", enrollment_code="", action=VIEC, detail=cau))  # noqa: E731
+    co_dau = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == VIEC))
+    co_san = db.scalar(select(func.count()).select_from(Product).where((Product.kind != "goi") | Product.price.is_not(None)))
+    co = {p.package_code: p for p in db.scalars(select(Product).where(Product.kind == "goi"))}
+    for i, g in enumerate(PACKAGES):
+        if g not in co:
+            co[g] = Product(kind="goi", name=g, package_code=g, sort=i)
+            db.add(co[g])
+    f = f or file_ban_dau()
+    if not co_dau and co_san:
+        ghi("Bảng giá đã có sẵn, không nạp lại giá ban đầu")
+    elif not co_dau and f and f.is_file():
+        dau = json.loads(f.read_text(encoding="utf-8"))
+        for g, gia in (dau.get("goi") or {}).items():
+            if g in co:
+                co[g].price = int(gia)
+        for i, ten in enumerate(dau.get("sach") or []):
+            db.add(Product(kind="sach", name=str(ten), sort=i))
+        ghi("Nạp bảng giá ban đầu")
+    db.commit()
+
+
+def tat_ca(db: Session) -> list[Product]:
+    ds = db.scalars(select(Product).order_by(Product.sort, Product.id))
+    return [p for p in ds if p.kind != "goi" or p.package_code in PACKAGES]
+
+
+def vi_sao_khong_ban(p: Product, theo_id: dict[int, Product]) -> str:
+    """Combo đang bật nhưng có món đã ngừng bán thì Sales không thấy combo đó."""
+    if p.kind != "combo" or not p.active:
+        return ""
+    tat = [g.name for g in theo_id.values() if g.kind == "goi" and g.package_code == p.package_code and not g.active]
+    tat += [theo_id[i].name for i in p.books or [] if i in theo_id and not theo_id[i].active]
+    return f"Sales chưa thấy combo này: {', '.join(tat)} đã ngừng bán" if tat else ""
+
+
+@router.get("")
+def xem(db: Session = Depends(get_db), me: Me = Depends(require_ql)):
+    ds = tat_ca(db)
+    theo_id = {p.id: p for p in ds}
+    nk = db.scalars(select(AuditLog).where(AuditLog.action == VIEC).order_by(AuditLog.id.desc()).limit(30))
+    return {
+        "items": [{"id": p.id, "kind": p.kind, "name": p.name, "package": p.package_code, "price": p.price, "bookPrice": p.book_price,
+                   "books": [i for i in p.books or [] if i in theo_id], "active": p.active, "warning": vi_sao_khong_ban(p, theo_id)} for p in ds],
+        "history": [{"at": x.at.isoformat(timespec="minutes"), "by": x.actor, "text": x.detail} for x in nk],
+    }
+
+
+@router.get("/dang-ban")
+def dang_ban(db: Session = Depends(get_db), me: Me = Depends(current_user)):
+    """Bảng giá cho phiếu chốt: chỉ những món đang bán. Giá null = chưa có giá, Sales gõ tay."""
+    ds = tat_ca(db)
+    theo_id = {p.id: p for p in ds}
+    return {
+        "goi": [{"ma": p.package_code, "gia": p.price} for p in ds if p.kind == "goi" and p.active],
+        "sach": [{"ten": p.name, "gia": p.price} for p in ds if p.kind == "sach" and p.active],
+        "combo": [{"ten": p.name, "goi": p.package_code, "hocPhi": p.price, "tienSach": p.book_price or 0, "sach": [theo_id[i].name for i in p.books or [] if i in theo_id]}
+                  for p in ds if p.kind == "combo" and p.active and not vi_sao_khong_ban(p, theo_id)],
+    }
+
+
+class SanPhamIn(BaseModel):
+    id: int | None = None
+    kind: Literal["goi", "sach", "combo"]
+    name: str = ""
+    package: str | None = None
+    price: int | None = None
+    bookPrice: int | None = None
+    books: list[int] = []
+    active: bool = True
+
+
+def _tien(v: int | None) -> str:
+    return "chưa có giá" if v is None else f"{v:,} đ"
+
+
+def _loi(cau: str):
+    raise HTTPException(400, cau)
+
+
+@router.post("")
+def luu(b: SanPhamIn, db: Session = Depends(get_db), me: Me = Depends(require_ql), T: int = Depends(today)):
+    p = db.get(Product, b.id) if b.id else None
+    if b.id and (not p or p.kind != b.kind):
+        raise HTTPException(404, "Không thấy sản phẩm này")
+    if b.kind == "goi" and not p:
+        _loi("Gói học mới phải khai số ngày ở luật gói trước")
+    for v in (b.price, b.bookPrice):
+        if v is not None and not 0 <= v <= GIA_TOI_DA:
+            _loi("Giá chưa đúng")
+
+    ten = p.name if b.kind == "goi" else re.sub(r"\s+", " ", b.name).strip()
+    if not ten:
+        _loi("Chưa có tên")
+    if len(ten) > 60:
+        _loi("Tên dài quá 60 ký tự")
+    if b.kind == "sach" and "+" in ten:
+        _loi("Tên sách không dùng dấu +, vì phiếu chốt ngăn các sách bằng dấu +")
+    ds = tat_ca(db)
+    if any(x.kind == b.kind and x is not p and x.name.casefold() == ten.casefold() for x in ds):
+        _loi(f"Đã có “{ten}”")
+
+    goi, sach, tien_sach = (p.package_code if b.kind == "goi" else None), None, None
+    ten_sach = {x.id: x.name for x in ds if x.kind == "sach"}
+    if b.kind == "combo":
+        goi, sach, tien_sach = b.package, list(dict.fromkeys(b.books)), b.bookPrice or 0
+        if goi not in PACKAGES:
+            _loi("Chưa chọn gói cho combo")
+        if not b.price:
+            _loi("Combo phải có học phí")
+        if any(i not in ten_sach for i in sach):
+            _loi("Có sách không còn trong danh mục")
+        if tien_sach and not sach:
+            _loi("Có tiền sách thì phải chọn sách")
+
+    nhan = {"goi": "Gói", "sach": "Sách", "combo": "Combo"}[b.kind] + f" {ten}"
+    mon = lambda ids: " + ".join(ten_sach.get(i, "?") for i in ids or []) or "không sách"  # noqa: E731
+    if not p:
+        chi = [_tien(b.price)] if b.kind == "sach" else [goi, f"học phí {_tien(b.price)}", mon(sach), f"tiền sách {_tien(tien_sach)}"]
+        viec = f"{nhan}: thêm mới, " + ", ".join(chi)
+        p = Product(kind=b.kind, sort=max((x.sort for x in ds if x.kind == b.kind), default=-1) + 1)
+        db.add(p)
+    else:
+        doi = []
+        if p.name != ten:
+            doi.append(f"đổi tên từ “{p.name}”")
+        if p.package_code != goi:
+            doi.append(f"gói {p.package_code} → {goi}")
+        if p.price != b.price:
+            doi.append(f"{'học phí' if b.kind == 'combo' else 'giá'} {_tien(p.price)} → {_tien(b.price)}")
+        if b.kind == "combo" and (p.books or []) != sach:
+            doi.append(f"{mon(p.books)} → {mon(sach)}")
+        if b.kind == "combo" and (p.book_price or 0) != tien_sach:
+            doi.append(f"tiền sách {_tien(p.book_price or 0)} → {_tien(tien_sach)}")
+        if p.active != b.active:
+            doi.append("bán lại" if b.active else "ngừng bán")
+        if not doi:
+            return {"ok": True, "id": p.id, "changed": False}
+        viec = f"{nhan}: " + ", ".join(doi)
+    p.name, p.package_code, p.price, p.books, p.book_price, p.active = ten, goi, b.price, sach, tien_sach, b.active
+    p.updated_at, p.updated_by = _now(), me.label
+    db.add(AuditLog(day=n2d(T), actor=me.label, enrollment_code="", action=VIEC, detail=viec))
+    db.commit()
+    return {"ok": True, "id": p.id, "changed": True}

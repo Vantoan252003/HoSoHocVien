@@ -8,8 +8,8 @@ import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
-import { createCatalog, formatMoney, formatVnTime, getSalesState, parseMoney, readSession } from "./handover-flow.js";
-import { bookList, bookPriceTotal, EMAIL_PATTERN, PACKAGE_DAYS, toggleBook } from "./templates.js";
+import { createCatalog, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, readSession } from "./handover-flow.js";
+import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, PACKAGE_DAYS, toggleBook } from "./templates.js";
 
 const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam"];
 
@@ -19,7 +19,8 @@ let openBookMenu = "";
 export function renderBookChoices(id, value) {
   const chosen = bookList(value);
   const books = [...new Set([...(createCatalog.books || []), ...chosen])];
-  if (!books.length) return `<div class="muted">Đang tải danh mục sách…</div>`;
+  if (createCatalog.priceListMissing) return `<input id="${id}Text" value="${escapeHtml(value || "")}" placeholder="gõ tên sách">`;
+  if (!books.length) return `<div class="muted">${createCatalog.books ? "Chưa có sách nào đang bán" : "Đang tải danh mục sách…"}</div>`;
   const open = openBookMenu === id;
   const options = books
     .map((book) => {
@@ -44,6 +45,17 @@ export function toggleBookMenu(id) {
   document.removeEventListener("pointerdown", closeBookMenuOutside, true);
   if (openBookMenu) document.addEventListener("pointerdown", closeBookMenuOutside, true);
 }
+// 14/12 thầy: a combo fills package, fee, books and book money at once; "" only forgets the combo, the amounts stay.
+export function applyCombo(form, name) {
+  const combo = (createCatalog.combos || []).find((item) => item.ten === name);
+  form.combo = combo ? name : "";
+  if (!combo) return;
+  form.goi = combo.goi;
+  form.hocPhi = formatMoney(combo.hocPhi);
+  form.hpTuTin = false;
+  form.sach = combo.sach.join(BOOK_JOINER);
+  form.tienSach = formatMoney(combo.tienSach);
+}
 export const toggleBookIn = (value, book) => toggleBook(value, book, createCatalog.books || []);
 
 // 13/12 21:40 thầy: the slip needs a PACKAGE; the machine works out the money: fee (price list) + books = total.
@@ -57,7 +69,10 @@ async function loadSlip(conversationId) {
   state.slip = { loading: true };
   state.slipForm = null;
   requestRender();
-  const response = await callCopilotApi("/api/tao-ho-so/phieu-de-xuat", "POST", { conv: conversationId, phien: await readSession() });
+  const [response] = await Promise.all([
+    callCopilotApi("/api/tao-ho-so/phieu-de-xuat", "POST", { conv: conversationId, phien: await readSession() }),
+    loadCreateCatalog({ fresh: true }),
+  ]);
   state.slip = response.loi ? { error: response.loi } : { data: response };
   if (conversationId === (appState.activeConvId || appState.zaloConvId)) requestRender();
 }
@@ -84,6 +99,7 @@ function initialForm(data) {
     sach: proposal.sach || "",
     tienSach: proposal.tienSach ? formatMoney(proposal.tienSach) : "",
     goi: proposal.goi || "",
+    combo: "",
     hocPhi: feeOf(proposal) ? formatMoney(feeOf(proposal)) : "",
     hpTuTin: Boolean(feeOf(proposal)), // fee read from what Sales quoted in the chat
     nganHang: proposal.nganHang || "",
@@ -102,6 +118,7 @@ function renderClosedSlip(form, closed) {
     ["Gmail", form.gmail],
     ["Địa chỉ", form.nuocNgoai ? "Ở nước ngoài" : form.diaChi],
     ["Khu vực", form.khuVuc],
+    ["Combo", form.combo],
     ["Gói", form.goi],
     ["Học phí", formatMoney(form.hocPhi)],
     ["Sách", book],
@@ -127,7 +144,12 @@ function renderSlipForm(form, proposal, closed) {
     !parseMoney(form.hocPhi) && "học phí",
   ].filter(Boolean);
   const total = slipTotal(form);
-  // BÍ THƯ 13/12: packages on sale come from data/luat-goi.json via the server's price list.
+  // Packages on sale and combos: the manager's price list. No combo on sale ⇒ no Combo row.
+  const combos = createCatalog.combos || [];
+  const comboNames = [...new Set([...combos.map((combo) => combo.ten), form.combo].filter(Boolean))];
+  const comboRow = comboNames.length
+    ? row("Combo", `<select id="slipComboSelect"><option value="">— không —</option>${comboNames.map((name) => `<option value="${escapeHtml(name)}"${form.combo === name ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>`)
+    : "";
   const packages = `<div class="segmented" id="slipPackageSeg">${Object.keys(createCatalog.prices?.goi || PACKAGE_DAYS)
     .map((pkg) => `<button data-slip-package="${pkg}" aria-pressed="${form.goi === pkg}">${pkg}</button>`)
     .join("")}</div>`;
@@ -152,6 +174,8 @@ function renderSlipForm(form, proposal, closed) {
     ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail"))}
     ${address}
     ${proposal.khacNlcb ? `<div class="error-text">Sales đang báo giá lớp videocall / trực tiếp trong hội thoại này. Phiếu chốt chỉ dùng cho khoá NLCB online.</div>` : ""}
+    ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá trên web Hồ sơ. Gõ tay học phí, sách và tiền sách.</div>` : ""}
+    ${comboRow}
     ${row("Gói", packages)}
     ${row("Học phí", input("slipFeeInput", form.hocPhi, "chọn gói để máy điền", ' inputmode="numeric"'))}
     ${row("Sách", renderBookChoices("slipBookMenu", form.sach))}
@@ -232,6 +256,7 @@ function bindSlip(state, form, conversationId) {
       ["#slipGmailInput", "gmail"],
       ["#slipAddressInput", "diaChi"],
       ["#slipRegionSelect", "khuVuc"],
+      ["#slipBookMenuText", "sach"],
       ["#slipBookPriceInput", "tienSach"],
       ["#slipFeeInput", "hocPhi"],
       ["#slipBankSelect", "nganHang"],
@@ -272,6 +297,7 @@ function bindSlip(state, form, conversationId) {
   on("#slipBookMenu [data-book]", (button) => {
     readInputs();
     form.sach = toggleBookIn(form.sach, button.dataset.book);
+    form.combo = ""; // no longer what the combo says
     // every chosen book has a price ⇒ the machine adds them up; a missing price keeps the typed amount
     const sum = bookPriceTotal(form.sach, createCatalog.prices?.sach || {});
     if (!bookList(form.sach).length) form.tienSach = "";
@@ -281,13 +307,23 @@ function bindSlip(state, form, conversationId) {
   });
   on("#slipPackageSeg [data-slip-package]", (button) => {
     readInputs();
+    const changed = form.goi !== button.dataset.slipPackage;
     form.goi = button.dataset.slipPackage;
+    form.combo = "";
     const price = createCatalog.prices?.goi?.[form.goi];
     if (price) {
       form.hocPhi = formatMoney(price);
       form.hpTuTin = false;
-    }
+    } else if (changed) form.hocPhi = ""; // no price for this package ⇒ never keep the fee of the previous one
   });
+  const comboSelect = queryPanel("#slipComboSelect");
+  if (comboSelect) {
+    comboSelect.onchange = () => {
+      readInputs();
+      applyCombo(form, comboSelect.value);
+      requestRender();
+    };
+  }
   on("[data-slip-phone]", (button) => {
     readInputs();
     form.sdt = button.dataset.slipPhone;
@@ -307,6 +343,8 @@ function bindSlip(state, form, conversationId) {
         moneyInput.setSelectionRange(caret, caret);
       } catch {}
       if (selector === "#slipFeeInput") form.hpTuTin = false;
+      form.combo = "";
+      if (comboSelect) comboSelect.value = "";
       readInputs();
       const totalEl = queryPanel("#slipTotal");
       if (totalEl) totalEl.textContent = slipTotal(form) ? formatMoney(slipTotal(form)) : "—";
@@ -337,6 +375,7 @@ function bindSlip(state, form, conversationId) {
           khuVuc: form.khuVuc,
           nuocNgoai: Boolean(form.nuocNgoai),
           goi: form.goi || "",
+          combo: form.combo || "",
           hocPhi: parseMoney(form.hocPhi),
           sach: form.sach,
           tienSach: parseMoney(form.tienSach),

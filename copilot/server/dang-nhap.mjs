@@ -1,55 +1,79 @@
-// 28/11: đăng nhập khung Trợ lý bằng mã 6 số, dùng chung mã với Đăng ký ca và Hồ sơ học viên (thầy: "làm luôn").
-// Bản thử: người và mã đọc từ demo/nhan-su-chung.js, cùng nguồn với 2 web. Bản thật: mã đã băm, lưu ở máy chủ chung.
-// Không ghi mã ra log. Phiên = mã nhân sự + chữ ký HMAC (khoá bí mật nằm ở data-private, không in ra). Đổi mã thì phiên cũ tự hết.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import vm from "node:vm";
+// 28/11: đăng nhập khung Trợ lý bằng mã 6 số. 14/12 thầy "Dùng chung mã": cùng mã với web Hồ sơ và Đăng ký ca.
+// Máy chủ này KHÔNG giữ mã nào. Người dùng gõ mã ⇒ hỏi app Hồ sơ đó là ai (khoá chung của hai máy chủ, không cấp phiên app).
+// Phiên = mã nhân sự + chữ ký HMAC (khoá ở data-private). Người được cấp mã mới hoặc nghỉ làm thì phiên cũ tự hết.
+// App Hồ sơ tắt: ai đang đăng nhập vẫn dùng tiếp theo danh sách gần nhất; đăng nhập mới thì phải chờ. Không log mã.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { env } from "../lib/ai.mjs";
 
-const F_NS = new URL("../../demo/nhan-su-chung.js", import.meta.url);
-const F_KHOA = new URL("../data-private/tro-ly/khoa-phien.txt", import.meta.url);
+const duong = (f) => fileURLToPath(new URL("../data-private/tro-ly/" + f, import.meta.url));
+const F_KHOA = duong("khoa-phien.txt"), F_KHOA_APP = duong("khoa-ho-so-app.txt"), F_NS = duong("nhan-su.json");
+const APP = () => (globalThis.__HO_SO_APP || env.HO_SO_APP_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const goiFetch = (...a) => (globalThis.__APP_FETCH || fetch)(...a); // bài kiểm thay bằng app giả
 const VAI = { gv: "GV", ql: "Quản lý", cskh: "CSKH", sales: "Sales" };
+const NHOM_VAI = [["gv", "GV"], ["cskh", "CSKH"], ["sales", "Sales"], ["ql", "Quản lý"]];
+const LOI_TAT = "Web Hồ sơ chưa chạy nên chưa kiểm được mã. Thử lại sau ít phút."; // có chữ "chưa chạy": tiện ích giữ phiên đã lưu
 
-function napNS() {
-  const kho = { getItem: () => null, setItem() {}, removeItem() {} };
-  const ctx = vm.createContext({ sessionStorage: kho, localStorage: kho });
-  vm.runInContext(readFileSync(F_NS, "utf8") + "\n;globalThis.__ns = { NHAN_SU, MA_DN, SAI_TOI_DA, KHOA_PHUT, vaiTroLy, NHOM_VAI };", ctx, { timeout: 2000 });
-  return ctx.__ns;
-}
 const khoa = (() => {
-  if (!existsSync(F_KHOA)) writeFileSync(F_KHOA, crypto.randomBytes(32).toString("hex"), { mode: 0o600 });
+  if (!existsSync(F_KHOA)) { mkdirSync(path.dirname(F_KHOA), { recursive: true }); writeFileSync(F_KHOA, crypto.randomBytes(32).toString("hex"), { mode: 0o600 }); }
   return readFileSync(F_KHOA, "utf8").trim();
 })();
-const ky = (id, ma) => crypto.createHmac("sha256", khoa).update(id + ":" + ma).digest("hex").slice(0, 32);
-const nguoi = (p, vai) => ({ ten: p.ten, id: p.id, vai, tenVai: VAI[vai] || vai });
+const ky = (id, dau) => crypto.createHmac("sha256", khoa).update(id + ":" + dau).digest("hex").slice(0, 32);
+const nguoi = (p) => ({ ten: p.ten, id: p.id, vai: p.vai, tenVai: VAI[p.vai] || p.vai });
+const hopLe = (p) => p && typeof p.id === "string" && typeof p.ten === "string" && typeof p.dau === "string" && p.dau.length >= 16 && VAI[p.vai];
 
-// Sai quá SAI_TOI_DA lần liên tiếp thì khoá KHOA_PHUT phút (giống 2 web).
-let sai = 0, khoaDen = 0;
-export function dangNhap(ma) {
-  const ns = napNS();
-  if (Date.now() < khoaDen) return { loi: `Sai mã quá ${ns.SAI_TOI_DA} lần. Thử lại sau ${Math.ceil((khoaDen - Date.now()) / 60e3)} phút.` };
+/** Hỏi app Hồ sơ. Trả { st, b }; app tắt ⇒ null. */
+async function hoi(duongDan, init = {}) {
+  let k = ""; try { k = readFileSync(F_KHOA_APP, "utf8").trim(); } catch {}
+  try {
+    const r = await goiFetch(APP() + duongDan, { ...init, headers: { "content-type": "application/json", "x-tro-ly-khoa": k }, signal: AbortSignal.timeout(8e3) });
+    return { st: r.status, b: await r.json().catch(() => ({})) };
+  } catch { return null; }
+}
+
+export async function dangNhap(ma) {
   ma = String(ma || "").replace(/\D/g, "");
   if (ma.length !== 6) return { loi: "Mã gồm 6 số." };
-  const p = ns.NHAN_SU.find((x) => ns.MA_DN[x.ten] === ma);
-  if (!p) {
-    if (++sai >= ns.SAI_TOI_DA) { sai = 0; khoaDen = Date.now() + ns.KHOA_PHUT * 60e3; return { loi: `Sai mã ${ns.SAI_TOI_DA} lần. Khoá ${ns.KHOA_PHUT} phút.` }; }
-    return { loi: `Mã chưa đúng. Còn ${ns.SAI_TOI_DA - sai} lần thử.` };
-  }
-  const vai = ns.vaiTroLy(p);
-  if (!vai) return { loi: `Chào ${p.ten}. Bạn chưa được mở khung Trợ lý.` };
-  sai = 0;
-  return { ...nguoi(p, vai), phien: p.id + "." + ky(p.id, ma) };
-}
-export function phienCua(phien) {
-  const [id, chu] = String(phien || "").split(".");
-  if (!id || !chu) return null;
-  const ns = napNS(), p = ns.NHAN_SU.find((x) => x.id === id), vai = p && ns.vaiTroLy(p);
-  if (!p || !vai) return null;
-  const dung = ky(id, ns.MA_DN[p.ten]);
-  return chu.length === dung.length && crypto.timingSafeEqual(Buffer.from(chu), Buffer.from(dung)) ? nguoi(p, vai) : null;
+  const r = await hoi("/api/auth/tro-ly/ma", { method: "POST", body: JSON.stringify({ code: ma }) });
+  if (!r) return { loi: LOI_TAT };
+  if (r.st !== 200 || !hopLe(r.b)) return { loi: [401, 403, 423].includes(r.st) && typeof r.b.detail === "string" ? r.b.detail : LOI_TAT };
+  return { ...nguoi(r.b), phien: r.b.id + "." + ky(r.b.id, r.b.dau) };
 }
 
-// Bản thử: danh sách mã theo nhóm (GV, CSKH, Sales, Quản lý) để bấm điền nhanh ở màn đăng nhập, giống 2 web. Bản thật không có.
-export function maThu() {
-  const ns = napNS();
-  return ns.NHOM_VAI.map(([v, ten]) => ({ ten, ds: ns.NHAN_SU.filter((p) => ns.vaiTroLy(p) === v).map((p) => ({ ten: p.ten, id: p.id, ma: ns.MA_DN[p.ten] })) })).filter((n) => n.ds.length);
+/** Danh sách người đang làm: hỏi app, app tắt thì dùng bản gần nhất đã lưu. Không có gì ⇒ null. */
+async function dsNhanSu() {
+  const r = await hoi("/api/auth/tro-ly/nhan-su");
+  if (r?.st === 200 && Array.isArray(r.b.ds)) {
+    const ds = r.b.ds.filter(hopLe), chu = JSON.stringify({ ds });
+    let cu = ""; try { cu = readFileSync(F_NS, "utf8"); } catch {}
+    if (cu !== chu) { const tam = `${F_NS}.${crypto.randomUUID()}.tam`; writeFileSync(tam, chu, { mode: 0o600 }); renameSync(tam, F_NS); }
+    return ds;
+  }
+  try { return JSON.parse(readFileSync(F_NS, "utf8")).ds.filter(hopLe); } catch { return null; }
+}
+
+/** Người đang giữ phiên, hoặc null. `doDuoc` = false khi không hỏi được ai (app tắt, chưa có bản lưu). */
+export async function kiemPhien(phien) {
+  const [id, chu] = String(phien || "").split(".");
+  if (!id || !chu) return { ai: null, doDuoc: true };
+  const ds = await dsNhanSu();
+  if (!ds) return { ai: null, doDuoc: false };
+  const p = ds.find((x) => x.id === id);
+  if (!p) return { ai: null, doDuoc: true };
+  const a = Buffer.from(chu), b = Buffer.from(ky(id, p.dau));
+  return { ai: a.length === b.length && crypto.timingSafeEqual(a, b) ? nguoi(p) : null, doDuoc: true };
+}
+export const phienCua = async (phien) => (await kiemPhien(phien)).ai;
+/** Cho /api/toi: người, hoặc câu báo lỗi (app tắt thì tiện ích giữ phiên, thử lại sau). */
+export async function toi(phien) {
+  const { ai, doDuoc } = await kiemPhien(phien);
+  return ai || { loi: doDuoc ? "Phiên đăng nhập đã hết, nhập lại mã." : LOI_TAT };
+}
+
+/** Ô "Bản thử: mã của từng người" ở màn đăng nhập. Mã lấy từ app Hồ sơ, chỉ khi ở đó bật HIEN_MA_THU; tắt ⇒ ô này trống. */
+export async function maThu() {
+  const r = await hoi("/api/auth/ma-thu"), ds = r?.st === 200 && Array.isArray(r.b.ds) ? r.b.ds : [];
+  return NHOM_VAI.map(([v, ten]) => ({ ten, ds: ds.filter((p) => p.vai === v).map((p) => ({ ten: p.ten, ma: p.ma })) })).filter((n) => n.ds.length);
 }

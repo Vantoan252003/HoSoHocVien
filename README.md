@@ -52,7 +52,7 @@ Giao diện gọi `/api`, Vite chuyển tiếp sang `API_PROXY` (mặc định h
 | CSKH | Việc hôm nay · Tổng quan · Hồ sơ mới · Học viên · Quy trình |
 | Giáo viên | Hồ sơ mới · Bảo lưu · Học viên · Hướng dẫn |
 | Sales | Hồ sơ mới · Học viên |
-| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Nhân sự · Quy trình CSKH (và xem thử giao diện của vai khác ở menu tên) |
+| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Sản phẩm & giá · Nhân sự · Quy trình CSKH (và xem thử giao diện của vai khác ở menu tên) |
 
 Đăng ký ca (vai riêng, cột "Đăng ký ca" ở tab Nhân sự):
 

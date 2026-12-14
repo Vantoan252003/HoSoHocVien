@@ -55,7 +55,7 @@ async function tokenApp(ai) {
 async function app(ai, path, body) {
   for (let lan = 0; lan < 2; lan++) {
     const tk = await tokenApp(ai);
-    const r = await goiFetch(APP() + path, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tk }, body: JSON.stringify(body), signal: AbortSignal.timeout(20e3) })
+    const r = await goiFetch(APP() + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", authorization: "Bearer " + tk }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20e3) })
       .catch(() => null);
     if (!r) throw new Error("App Hồ sơ chưa chạy (localhost:3000)");
     if (r.status === 401 && lan === 0) { phienApp.delete(ai.id); continue; } // phiên app hết ⇒ xin lại một lần
@@ -86,25 +86,21 @@ function thieuBatBuoc(b) {
   return l;
 }
 
-/** Danh mục cho khung: ngân hàng nhận. */
-// 13/12 21:34 thầy: ô Sách là hộp chọn, chọn được nhiều mục một lần. Về sau danh mục do quản lý / giám đốc đổi trên web;
-// tạm thời 4 mục dưới đây (đổi nhanh bằng data-private/tao-ho-so/sach.json nếu cần).
-const SACH_MAC_DINH = ["NLCB GRADE 1 (8th)", "NLCB GRADE 2-3 (8th)", "Flashcards", "NLCB (7th)"];
-// 13/12 21:40 thầy: phiếu phải có gói và "tự quy ra số tiền". Giá gói lấy theo câu báo giá Sales đang dùng (đo 13/12 trên Page nhỏ + Zalo):
-// 8 tuần 1,700k; 12 tuần 2,400k; khoá đặc biệt 20 tuần 3,800k trợ phí 1tr còn 2,800k. Giá từng cuốn sách CHƯA có (chờ thầy), nên để trống.
-// Đổi giá: data-private/tao-ho-so/bang-gia.json dạng { "goi": { "20W": 2800000 }, "sach": { "Flashcards": 0 } }.
-const GIA_MAC_DINH = { goi: { "8W": 1700000, "12W": 2400000, "20W": 2800000 }, sach: {} };
-// BÍ THƯ 13/12: (1) giá mặc định là GIÁ TẠM cho tới khi thầy chốt (file bang-gia.json có "thay_chot": true thì hết tạm);
-// (2) danh sách gói lấy từ data/luat-goi.json (chỉ các gói đang bán ở mục "goi"), không gõ tay; gói không có trong luật thì bỏ.
+/** Danh mục cho khung: ngân hàng nhận, bài học, sách, giá, combo. */
+// 14/12 thầy: giá, sách, combo KHÔNG viết cứng trong mã. Quản lý sửa trên web Hồ sơ (tab Sản phẩm & giá, backend/app/ho_so/san_pham.py).
+// Mỗi lần khung mở phiếu, máy hỏi app Hồ sơ. KHÔNG giữ bản cũ: không đọc được bảng giá thì coBangGia = false, không có giá nào,
+// khung báo rõ và Sales gõ tay. Gói không có trong luật gói thì bỏ.
 export const GOI_BAN = Object.keys(GOI);
-export function bangGia() {
-  const j = docJ("bang-gia.json", null) || {}, so = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number(v) >= 0 && v !== null && v !== "").map(([k, v]) => [k, Number(v)]));
-  const goi = { ...GIA_MAC_DINH.goi, ...so(j.goi) };
-  return { goi: Object.fromEntries(GOI_BAN.filter((g) => goi[g] != null).map((g) => [g, goi[g]])), sach: { ...GIA_MAC_DINH.sach, ...so(j.sach) }, tam: j.thay_chot !== true };
+export function danhMuc(sp = null) {
+  const nh = docJ("ngan-hang.json", null);
+  const gia = (ds, ten) => Object.fromEntries(ds.map((x) => [x[ten], x.gia ?? null]));
+  return { nganHang: Array.isArray(nh) && nh.length ? nh : NH_MAC_DINH, baiHoc: baiHoc(), coBangGia: !!sp, sach: (sp?.sach || []).map((x) => x.ten),
+    gia: { goi: sp ? gia(sp.goi.filter((x) => GOI_BAN.includes(x.ma)), "ma") : Object.fromEntries(GOI_BAN.map((g) => [g, null])), sach: gia(sp?.sach || [], "ten") },
+    combo: (sp?.combo || []).filter((x) => GOI_BAN.includes(x.goi)) };
 }
-export function danhMuc() {
-  const nh = docJ("ngan-hang.json", null), sach = docJ("sach.json", null);
-  return { nganHang: Array.isArray(nh) && nh.length ? nh : NH_MAC_DINH, baiHoc: baiHoc(), sach: Array.isArray(sach) && sach.length ? sach.map(String) : SACH_MAC_DINH, gia: bangGia() };
+export async function layDanhMuc(ai) {
+  const r = await app(ai, "/api/san-pham/dang-ban").catch(() => null);
+  return danhMuc(r?.ok && Array.isArray(r.b?.goi) && Array.isArray(r.b?.sach) ? r.b : null);
 }
 
 /** Bước xem lại: app kiểm hồ sơ (lỗi, cảnh báo, mã sẽ cấp, dòng ghi chú) + tìm hồ sơ cũ theo hội thoại / Gmail. Không ghi gì. */
