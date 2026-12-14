@@ -360,3 +360,25 @@ test("the reason is found in the lines around the request; illness in the reques
   assert.equal(store.getReservationReason(ill), null);
   assert.equal(store.getSeriousEvent(ill), "benhNha");
 });
+
+// 15/12 thầy: "giấu đi. Nhưng để lại khả năng GV có thể bảo lưu nếu cần".
+test("already reserving ⇒ the empty form is hidden, one press brings it back starting after the last period", async () => {
+  const open = async (extra, deXuat = null) => {
+    const conversation = `111_${++nextConversation}`;
+    page.answers.xem = () => ({ ngay: TODAY, khoa: [course(extra)], deXuat, guiBai: [] });
+    await store.loadReservation(conversation);
+    const state = store.getReservationState(conversation);
+    return { state, hidden: () => store.isFormHidden(state, store.getCourse(state)) };
+  };
+  const period = { id: 7, so: 1, s: "2026-12-10", e: "2026-12-23", ngay: 13, cho: false, tt: "Đang bảo lưu" };
+  assert.equal((await open({})).hidden(), false);
+  assert.equal((await open({ dot: [{ ...period, s: "2026-11-01", e: "2026-11-10" }] })).hidden(), false); // finished long ago
+  assert.equal((await open({ dot: [period] }, { khoa: 1, t: "", cau: "cho em bảo lưu thêm", soNgay: null })).hidden(), false);
+  const { state, hidden } = await open({ dot: [period] });
+  assert.equal(hidden(), true);
+  store.startAnotherPeriod(state);
+  assert.equal(hidden(), false);
+  assert.equal(state.form.start, "2026-12-23");
+  store.resetForm(state);
+  assert.equal(hidden(), true);
+});

@@ -450,6 +450,9 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 ### 15/12 rạng sáng · 0.6.8: nút 📅 dùng lịch tự vẽ
 - Thầy bấm 📅 trên Pancake mà lịch không hiện: `showPicker()` chạy không báo lỗi nhưng lịch của Chrome không mở. Nay lịch vẽ trong `shared/date-field.js` (tiện ích) và `frontend/src/core/lib/lich.ts` (web: `OngNgay`, Đăng ký ca). Tuần từ thứ Hai, chữ Việt. Không dùng lại `showPicker` hay `<input type="date">`.
 
+### 15/12 rạng sáng · 0.6.9: đang bảo lưu thì giấu ô tạo đợt mới
+- Thầy: "giấu đi, nhưng để lại khả năng GV có thể bảo lưu nếu cần". Có đợt đang chạy, sắp tới hoặc chờ duyệt ⇒ chỉ hiện đợt đó + nút "Bảo lưu thêm đợt" (`isFormHidden`, `startAnotherPeriod`: đợt thêm bắt đầu từ ngày đợt cũ kết thúc). Học viên vừa xin thêm thì ô tự hiện.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

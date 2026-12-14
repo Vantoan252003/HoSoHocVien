@@ -9,7 +9,7 @@ import { daysAgoFromDmy } from "../shared/dates.js";
 import { getStudentPronoun } from "../shared/student-pronoun.js";
 import { clearReplyComposerIfUnchanged, fillEmptyReplyComposer, getActiveConversationId, isFrameShowingConversation } from "../shared/pancake-dom.js";
 import { setLiveCourses } from "../profile-bridge/student-card.js";
-import { buildReservationMessage, createForm, describeTag, findSeriousEvent, pickCourse, readReason, readReturnDate, readSeriousText, updateForm } from "./reservation-form.js";
+import { buildReservationMessage, createForm, describeTag, findSeriousEvent, listOpenPeriods, pickCourse, readReason, readReturnDate, readSeriousText, updateForm } from "./reservation-form.js";
 
 const STALE_MS = 10 * 60e3;
 // 15/12 thầy: "cho khả năng hoàn tác 10 giây giống Sales, nhưng hiển thị là đã cập nhật bảo lưu, 10 giây chỉ là ân hạn".
@@ -65,6 +65,21 @@ export async function loadReservation(conversationId, { force = false } = {}) {
   renderIfActive(state);
 }
 
+// 15/12 thầy: already on a reservation ⇒ only that period is shown, the empty form would look like nothing was saved.
+// It stays one press away ("Bảo lưu thêm đợt"), and shows by itself when the student asks again.
+export function isFormHidden(state, course) {
+  return !state.editing && !state.addingPeriod && state.data.deXuat?.khoa !== course.id && listOpenPeriods(course, state.data.ngay).length > 0;
+}
+
+// The next period starts where the last one ends, otherwise the web refuses it as overlapping.
+export function startAnotherPeriod(state) {
+  state.done = null;
+  resetForm(state);
+  state.addingPeriod = true;
+  const ends = listOpenPeriods(getCourse(state), state.data.ngay).map((period) => period.e).sort();
+  if (ends.length) state.form = updateForm(state.form, "start", ends.at(-1));
+}
+
 export function resetForm(state) {
   const suggestion = state.data?.deXuat;
   // The teacher already told the student exact dates ⇒ do not guess over them.
@@ -74,6 +89,7 @@ export function resetForm(state) {
   const returnDate = suggestion && !suggestion.gvDaBao && !days ? readReturnDate(suggestion.cau, state.data.ngay) : null;
   if (returnDate) state.form = updateForm(state.form, "end", returnDate);
   state.editing = null;
+  state.addingPeriod = false;
   state.preview = null;
   state.touched = false;
   state.previewAsked = null;
@@ -189,6 +205,7 @@ export async function undoLastChange(state) {
   await finish(state, { kind: "hoanTac", undone: true, pending: Boolean(response.cho), maybeSent, tag: describeTag(response.tag) });
   if (undo.form && state.form) {
     state.form = undo.form; // back to the dates just typed, ready to correct
+    state.addingPeriod = true; // visible also when an earlier period is still there
     state.previewAsked = null;
     renderIfActive(state);
   }

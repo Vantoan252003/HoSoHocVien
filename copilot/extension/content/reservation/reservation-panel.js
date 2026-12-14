@@ -20,7 +20,9 @@ import {
   keepPeriod,
   loadReservation,
   previewReservation,
+  isFormHidden,
   resetForm,
+  startAnotherPeriod,
   submitConfirmed,
   submitReservation,
   undoLastChange,
@@ -162,7 +164,8 @@ function renderForm(state) {
     ${state.confirm ? "" : errorLine(state.saveError)}
     <button class="primary-btn" id="resvSubmitBtn"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
     ${editing ? `<button class="link-btn" id="resvStopEditBtn">Thôi sửa</button>` : ""}
-    ${editing || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô trả lời, chưa lưu gì">Hỏi học viên trước</button>`}
+    ${state.addingPeriod && !editing ? `<button class="link-btn" id="resvStopAddBtn">Thôi</button>` : ""}
+    ${editing || state.addingPeriod || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô trả lời, chưa lưu gì">Hỏi học viên trước</button>`}
   </div>`;
 }
 
@@ -185,6 +188,8 @@ function renderCourseChoice(state, course) {
     .join("")}</div></div>`;
 }
 
+const renderAddPeriodButton = () => `<button class="link-btn" id="resvAgainBtn">Bảo lưu thêm đợt</button>`;
+
 function renderBody(state, course) {
   if (state.confirm) return renderConfirm(state);
   const parts = [state.done ? renderDone(state) : "", renderCourseChoice(state, course)];
@@ -192,9 +197,11 @@ function renderBody(state, course) {
     parts.push(renderSuggestion(state, course));
     if (state.done && !state.done.undone) {
       parts.push(errorLine(state.saveError), renderPeriods(state, course));
-      if (!course.chan) parts.push(`<button class="link-btn" id="resvAgainBtn">Làm đợt khác</button>`);
+      if (!course.chan) parts.push(`${renderAddPeriodButton()}`);
     } else if (course.chan) {
       parts.push(errorLine(course.chan), renderPeriods(state, course));
+    } else if (isFormHidden(state, course)) {
+      parts.push(errorLine(state.saveError), renderPeriods(state, course), renderAddPeriodButton());
     } else {
       parts.push(renderPeriods(state, course), state.form ? renderForm(state) : ""); // no form for a moment right after an undo
     }
@@ -410,7 +417,10 @@ export function bindReservationPanel() {
     requestRender();
   });
   onPanelClick("#resvAgainBtn", () => {
-    state.done = null;
+    startAnotherPeriod(state);
+    requestRender();
+  });
+  onPanelClick("#resvStopAddBtn", () => {
     resetForm(state);
     requestRender();
   });
