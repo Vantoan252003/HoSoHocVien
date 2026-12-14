@@ -442,6 +442,11 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - **Hoàn tác 10 giây**: bảo lưu lưu ngay, hiện "Đã cập nhật bảo lưu", vòng đếm chỉ là ân hạn. Hoàn tác = ghi thay đổi ngược lại.
 - **Ô ngày**: mọi ô dùng `shared/date-field.js` (gõ 23/12 hoặc 23/12/2026, hoặc bấm lịch). Không dùng `<input type="date">` trần vì Chrome tiếng Anh hiện tháng trước ngày.
 
+### 15/12 rạng sáng · 0.6.6: học từ ca thầy tự làm
+- **Đáp lý do trước, báo ngày sau**: học viên xin nghỉ vì ôn thi, thầy nhắn hai câu về chuyện thi rồi mới gửi câu báo ngày. Câu máy điền nay có phần mở theo lý do (`readReason`, `buildOpening`): thi (nguyên chữ của thầy), công tác, đi chơi, bận việc. Không rõ lý do thì không thêm. Ba câu sau chờ thầy duyệt chữ.
+- **Điền sẵn ngày học lại** khi học viên nói "tới ngày 23/12" (`readReturnDate`, 1 ngày duy nhất, trong 90 ngày). Người kiểm rồi mới Chốt.
+- **Người nhà bệnh** tách khỏi học viên bệnh: "yên tâm lo việc gia đình" thay cho "yên tâm nghỉ ngơi".
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

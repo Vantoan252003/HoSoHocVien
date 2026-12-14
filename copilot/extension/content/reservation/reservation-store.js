@@ -9,7 +9,7 @@ import { daysAgoFromDmy } from "../shared/dates.js";
 import { getStudentPronoun } from "../shared/student-pronoun.js";
 import { clearReplyComposerIfUnchanged, fillEmptyReplyComposer, getActiveConversationId, isFrameShowingConversation } from "../shared/pancake-dom.js";
 import { setLiveCourses } from "../profile-bridge/student-card.js";
-import { buildReservationMessage, createForm, describeTag, findSeriousEvent, pickCourse, readSeriousText } from "./reservation-form.js";
+import { buildReservationMessage, createForm, describeTag, findSeriousEvent, pickCourse, readReason, readReturnDate, readSeriousText, updateForm } from "./reservation-form.js";
 
 const STALE_MS = 10 * 60e3;
 // 15/12 thầy: "cho khả năng hoàn tác 10 giây giống Sales, nhưng hiển thị là đã cập nhật bảo lưu, 10 giây chỉ là ân hạn".
@@ -70,6 +70,9 @@ export function resetForm(state) {
   // The teacher already told the student exact dates ⇒ do not guess over them.
   const days = suggestion && !suggestion.gvDaBao ? suggestion.soNgay : null;
   state.form = createForm(state.data?.ngay || "", days);
+  // The student named the day ("tới ngày 23/12") ⇒ filled in, the person checks it before saving.
+  const returnDate = suggestion && !suggestion.gvDaBao && !days ? readReturnDate(suggestion.cau, state.data.ngay) : null;
+  if (returnDate) state.form = updateForm(state.form, "end", returnDate);
   state.editing = null;
   state.preview = null;
   state.touched = false;
@@ -89,6 +92,19 @@ export function getPronoun(state) {
 export function getSeriousEvent(state) {
   const data = appState.sessions.get(state.conv)?.data;
   return readSeriousText(state.data?.deXuat?.cau) || findSeriousEvent([...(data?.suCoCu || []), ...(data?.card?.su_co || [])], daysAgoFromDmy);
+}
+
+// Why the student pauses ("thi", "ban"…). The request itself often does not say it; the AI card has the lines around it.
+export function getReservationReason(state) {
+  const data = appState.sessions.get(state.conv)?.data;
+  const tasks = (data?.card?.phien_moi?.viec || []).filter((item) => [item.luong, item.nhom].includes("BAO_LUU"));
+  const request = `${state.data?.deXuat?.cau || ""}. ${tasks.map((item) => item.tom_tat).join(". ")}`;
+  if (readSeriousText(request)) return null; // "bố em nằm viện nên em bận": the illness speaks, not the work
+  const notes = [...(data?.suCoCu || []), ...(data?.card?.su_co || [])].filter((item) => {
+    const age = daysAgoFromDmy(item.ngay);
+    return age !== null && age >= 0 && age <= 7 && /Tâm lý|Bảo lưu|Gia đình/.test(item.loai || "");
+  });
+  return readReason(request) || readReason(notes.map((item) => item.tom_tat).join(". "));
 }
 
 // Open the module on purpose (header button, or "Phiên này" changed to Bảo lưu), whether or not the student asked.
@@ -192,7 +208,7 @@ export async function submitReservation(state) {
   const courseEnd = response.hetMoi || preview.hetMoi;
   const done = { kind: editing ? "sua" : "chot", pending: Boolean(response.cho), days: preview.ngay, courseEnd, tag: describeTag(response.tag) };
   if (!editing && !response.cho) {
-    done.message = buildReservationMessage({ start: form.start, end: form.end, courseEnd, pronoun: getPronoun(state), serious: getSeriousEvent(state) });
+    done.message = buildReservationMessage({ start: form.start, end: form.end, courseEnd, pronoun: getPronoun(state), serious: getSeriousEvent(state), reason: editing ? null : getReservationReason(state) });
     done.fill = fillEmptyReplyComposer(done.message, state.conv).loi || "";
     done.filled = !done.fill;
   }

@@ -8,7 +8,7 @@ import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { bindDateField, renderDateField, writeDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
-import { buildHomeworkQuestion, buildProposal, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
+import { buildHomeworkQuestion, buildProposal, readReturnDate, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
 import {
   UNDO_SECONDS,
   askConfirm,
@@ -118,7 +118,7 @@ function renderSuggestion(state, course) {
   const quote = suggestion.ai ? escapeHtml(suggestion.cau) : `“${escapeHtml(suggestion.cau)}”`;
   const hint = suggestion.gvDaBao
     ? "Đã báo học viên ngày bảo lưu nhưng hồ sơ chưa có đợt này. Điền đúng ngày đã báo."
-    : suggestion.soNgay
+    : suggestion.soNgay || readReturnDate(suggestion.cau, state.data.ngay)
       ? "Máy điền sẵn theo tin này, kiểm lại."
       : "";
   return `<div class="resv-quote"><span class="muted">${escapeHtml(suggestion.t)}</span> ${quote}${hint ? `<div class="muted">${hint}</div>` : ""}</div>`;
@@ -230,7 +230,7 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
   // Collapsed CSKH line still tells the person there is something to handle.
   const waiting = !quiet || isOpen ? "" : state.data.guiBai.some((item) => !item.giu) ? "đã gửi bài khi đang bảo lưu" : state.data.deXuat ? "vừa xin bảo lưu" : "";
   const serious = !isOpen && !course?.chan && !course?.dot.some((period) => period.e > state.data.ngay) && getSeriousEvent(state);
-  const seriousHint = serious ? ` · <span class="resv-warn">${serious === "tang" ? "nhà có tang" : "đang bệnh"}, cân nhắc bảo lưu</span>` : "";
+  const seriousHint = serious ? ` · <span class="resv-warn">${{ tang: "nhà có tang", benh: "đang bệnh", benhNha: "người nhà đang bệnh" }[serious]}, cân nhắc bảo lưu</span>` : "";
   const notices = state.confirm || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
   return `<section class="resv${isOpen || state.confirm ? " is-open" : ""}" aria-label="Bảo lưu">
     <div class="resv-head">

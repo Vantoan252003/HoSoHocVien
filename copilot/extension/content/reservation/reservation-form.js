@@ -62,18 +62,20 @@ export function listOpenPeriods(course, todayIso) {
 
 // "Câu GV hay dùng" of web Hồ sơ (tinBL). Unknown pronoun ⇒ left out, never guessed.
 // In mourning or illness: no "^^", no cheerful ending.
-export function buildReservationMessage({ start, end, courseEnd, pronoun, serious = null }) {
-  if (serious) {
-    const opening = serious === "tang" ? "mình cứ yên tâm lo việc gia đình" : "mình cứ yên tâm nghỉ ngơi";
+export function buildReservationMessage({ start, end, courseEnd, pronoun, serious = null, reason = null }) {
+  if (serious && !reason) {
+    const opening = serious === "benh" ? "mình cứ yên tâm nghỉ ngơi" : "mình cứ yên tâm lo việc gia đình";
     return (
       `${opening}, thầy bảo lưu cho mình từ ngày ${formatShort(start)} đến ${formatShort(end)} rồi${pronoun ? ` ${pronoun}` : ""} nhé\n` +
       `khoá học của mình sẽ kéo dài tới ngày ${courseEnd}`
     );
   }
+  const opening = buildOpening(reason, pronoun);
   return (
+    (opening ? `${opening}\n\n` : "") +
     `thầy bảo lưu cho mình từ ngày ${formatShort(start)} nha, ngày kết thúc của mình sẽ là ngày ${formatShort(end)} nè\n` +
     `khoá học của mình sẽ kéo dài tới ngày ${courseEnd} nhé\n\n` +
-    `thầy hẹn gặp lại ${pronoun ? `${pronoun} ` : ""}sau đợt bảo lưu nhé ^^`
+    `thầy hẹn gặp lại ${pronoun ? `${pronoun} ` : ""}sau đợt bảo lưu nhé${serious ? "" : " ^^"}`
   );
 }
 
@@ -101,12 +103,15 @@ const TAG_TEXTS = {
 };
 
 // 15/12 thầy: a student often tells of a death or an illness without saying "bảo lưu"; the teacher then proposes it,
-// or reserves at once. Newest serious event of the AI card ⇒ "tang" | "benh" | null. `daysAgo` = age of the note.
+// or reserves at once. Newest serious event of the AI card ⇒ "tang" | "benh" (the student) | "benhNha" (a relative) | null. `daysAgo` = age of the note.
 const BEREAVEMENT = /qua đời|từ trần|tạ thế|đám tang|tang lễ|đám ma|(?:có|chịu|việc|về quê) tang(?!\p{L})|(?<!\p{L})mất (?:mẹ|bố|cha|chồng|vợ|con trai|con gái|người thân)(?!\p{L})|(?<!\p{L})(?:mẹ|má|bố|ba|cha|chồng|vợ|ông|bà|nội|ngoại|con trai|con gái|anh trai|chị gái|em trai|em gái)(?: \p{L}+){0,2}? mất(?=\s*(?:$|[.,!?\n])| (?:rồi|hôm|sáng|tối|đêm|chiều|đột ngột|vì|do|nên|tuần|tháng trước|cách đây))/iu;
 const ILLNESS = /nhập viện|nằm viện|vào viện|bệnh viện|cấp cứu|tai nạn|phẫu thuật|(?<!\p{L})(?:mổ|ốm|bệnh)(?!\p{L})/iu;
+// A relative is ill, not the student: "cứ yên tâm nghỉ ngơi" would be wrong. "con" alone may be the student.
+const RELATIVE_ILL = /(?<!\p{L})(?:mẹ|má|bố|ba|cha|chồng|vợ|ông|bà|nội|ngoại|cháu|anh trai|chị gái|em trai|em gái|con trai|con gái|con bé|bé nhà|người nhà|người thân|con (?:em|chị|anh|mình|cô|chú))(?: \p{L}+){0,4}? (?:nhập viện|nằm viện|vào viện|bệnh|cấp cứu|tai nạn|phẫu thuật|mổ|ốm)(?!\p{L})/iu;
+const illnessKind = (text) => (RELATIVE_ILL.test(text || "") ? "benhNha" : "benh");
 const SERIOUS_DAYS = { tang: 60, benh: 21 };
 
-export const readSeriousText = (text) => (BEREAVEMENT.test(text || "") ? "tang" : ILLNESS.test(text || "") ? "benh" : null);
+export const readSeriousText = (text) => (BEREAVEMENT.test(text || "") ? "tang" : ILLNESS.test(text || "") ? illnessKind(text) : null);
 
 export function findSeriousEvent(notes, daysAgoOf) {
   const recent = (item, kind) => {
@@ -116,7 +121,44 @@ export function findSeriousEvent(notes, daysAgoOf) {
   const isOver = (item) => /đã qua|xử lý xong/i.test(item.tinh_trang ?? item.trang_thai ?? "");
   if ((notes || []).some((item) => item.loai === "Tang/mất mát" && item.muc_do === "cao" && recent(item, "tang"))) return "tang";
   const ill = (item) => item.loai === "Sức khoẻ/tai nạn/nhập viện" && item.muc_do !== "nhẹ" && !isOver(item) && recent(item, "benh");
-  return (notes || []).some(ill) ? "benh" : null;
+  const illness = (notes || []).find(ill);
+  return illness ? illnessKind(illness.tom_tat) : null;
+}
+
+// 15/12, learnt from thầy's own reply to a student with exams: answer the REASON first, then give the dates.
+// "thi" is thầy's wording; the others come from what teachers already write. No clear reason ⇒ nothing is added.
+const REASONS = [
+  ["thi", /(?<!\p{L})thi(?!\p{L})(?! (?:thoảng|công|hành|đấu|đua))|(?:cuối|giữa|học) k[ìỳ]/iu],
+  ["congTac", /(?<!chuyển )công tác/iu],
+  ["diChoi", /du lịch|đi chơi|nghỉ mát/iu],
+  ["ban", /(?<!\p{L})(?:bận|deadline|tăng ca|lu bu|nhiều việc|công việc)(?!\p{L})/iu],
+];
+export const readReason = (text) => REASONS.find(([, pattern]) => pattern.test(text || ""))?.[0] || null;
+
+function buildOpening(reason, pronoun) {
+  const name = pronoun || "mình";
+  const call = pronoun ? ` ${pronoun}` : "";
+  switch (reason) {
+    case "thi": return `ráng thi cử nhe${call}, xong lại quay lại với cây đàn nè\nchúc ${name} thi tốt nè`;
+    case "congTac": return `chúc ${name} đi công tác thuận lợi nè`;
+    case "diChoi": return `chúc ${name} đi chơi vui vẻ nè`;
+    case "ban": return `${name} cứ yên tâm lo công việc, nhớ giữ gìn sức khoẻ nhe`;
+    default: return "";
+  }
+}
+
+// "bảo lưu tới ngày 23/12" ⇒ return date. Only when the sentence names one single date, 1–90 days ahead.
+// Teachers kept exactly that day in 9 of 13 past cases; the person still checks before saving.
+export function readReturnDate(text, todayIso) {
+  if (!/bảo lưu|(?<!\p{L})(?:nghỉ|off)(?!\p{L})|tạm (?:dừng|hoãn|ngưng)/iu.test(text || "")) return null;
+  const found = [...text.matchAll(/(?<!\p{L})(?:hết|tới|đến|sang)\s+(?:khoảng |tầm )?(?:ngày\s*)?(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}))?(?!\d)/giu)];
+  if (found.length !== 1) return null;
+  const [, day, month, year] = found[0];
+  const make = (y) => `${y}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  let iso = make(year || todayIso.slice(0, 4));
+  if (!year && iso < todayIso) iso = make(Number(todayIso.slice(0, 4)) + 1);
+  const days = countDays(todayIso, iso);
+  return days >= 1 && days <= 90 && new Date(Date.parse(iso)).toISOString().slice(0, 10) === iso ? iso : null;
 }
 
 // Based on how teachers already offer a reservation in Pancake.

@@ -266,7 +266,8 @@ test("student card shows the live dates; periods waiting for approval do not cou
 test("a death or an illness is recognised from the student's words, everyday 'mất' is not", () => {
   for (const text of ["bà ngoại em vừa mất hôm qua", "nhà chị có tang thầy ạ", "mẹ em mới mất rồi thầy ơi", "ba em qua đời"])
     assert.equal(form.readSeriousText(text), "tang", text);
-  for (const text of ["mẹ em nằm viện", "bé nhà chị phải nhập viện"]) assert.equal(form.readSeriousText(text), "benh", text);
+  for (const text of ["mẹ em nằm viện", "bé nhà chị phải nhập viện"]) assert.equal(form.readSeriousText(text), "benhNha", text);
+  for (const text of ["em đang bị ốm", "con bị bệnh nên chưa tập", "chị mới mổ xong"]) assert.equal(form.readSeriousText(text), "benh", text);
   for (const text of ["em mất 2 tiếng mới tập xong", "con mất ngủ", "em bận quá quên mất rồi", "chị làm mất điện thoại", "bà nội khoẻ, em chỉ bận", "", null])
     assert.equal(form.readSeriousText(text), null, String(text));
 });
@@ -287,7 +288,7 @@ test("notes of the AI card: recent and serious only", () => {
 
 test("in mourning the sentence has no '^^' and no 'chăm chỉ'", () => {
   const dates = { start: "2026-12-15", end: "2026-12-29", courseEnd: "15/02/2027", pronoun: "chị" };
-  for (const serious of ["tang", "benh"]) {
+  for (const serious of ["tang", "benh", "benhNha"]) {
     const text = form.buildReservationMessage({ ...dates, serious });
     assert.doesNotMatch(text, /\^|chăm|vui/);
     assert.match(text, /15\/12.*29\/12[\s\S]*15\/02\/2027/);
@@ -320,4 +321,42 @@ test("approved sentences follow the saved pronoun, whatever its form; unknown �
   await store.loadReservation(conversation);
   appState.sessions.set(conversation, { data: { card: { xung_ho: { cap: "chị – thầy" } } } });
   assert.equal(store.getPronoun(store.getReservationState(conversation)), "sư cô"); // the profile wins over the AI's guess
+});
+
+// 15/12, learnt from thầy's real reply to a student with exams: the reason is answered first, then the dates.
+test("reason first: exams, business trip, holiday, busy; nothing is added when the reason is unknown", () => {
+  for (const [text, reason] of [["em đang ôn thi ạ", "thi"], ["tuần này em vướng cuối kỳ", "thi"], ["chị đi công tác 2 tuần", "congTac"], ["nhà em đi du lịch", "diChoi"], ["dạo này em bận quá", "ban"],
+    ["em chuyển công tác tỉnh khác", null], ["thi thoảng em mới tập", null], ["cho em bảo lưu nhé", null], [null, null]]) assert.equal(form.readReason(text), reason, String(text));
+  const dates = { start: "2026-12-15", end: "2026-12-23", courseEnd: "26/04/2027", pronoun: "em" };
+  const plain = form.buildReservationMessage(dates);
+  assert.equal(form.buildReservationMessage({ ...dates, reason: "thi" }), `ráng thi cử nhe em, xong lại quay lại với cây đàn nè\nchúc em thi tốt nè\n\n${plain}`);
+  assert.match(plain, /^thầy bảo lưu/);
+  assert.doesNotMatch(form.buildReservationMessage({ ...dates, reason: "ban", serious: "tang" }), /\^\^|việc gia đình/); // mourning weeks ago, busy now
+});
+
+test("'tới ngày 23/12' fills the return date; unclear dates are left to the person", () => {
+  const read = (text) => form.readReturnDate(text, TODAY);
+  assert.equal(read("Cho em xin bảo lưu tới ngày 23/12 được không ạ"), "2026-12-23");
+  assert.equal(read("thầy cho em nghỉ đến hết 5/1 nha"), "2027-01-05");
+  for (const text of ["bảo lưu đến 20/10", "bảo lưu đến 32/12", "bảo lưu từ 15/12 đến 20/12 hoặc tới 25/12", "em gửi bài tới ngày 23/12", "bảo lưu 1/2 khoá", "", null]) {
+    const date = read(text);
+    assert.ok(date === null, `${text} → ${date}`);
+  }
+});
+
+test("the reason is found in the lines around the request; illness in the request wins", async () => {
+  const open = async (cau, card) => {
+    const conversation = `111_${++nextConversation}`;
+    page.answers.xem = () => ({ ngay: TODAY, khoa: [course()], deXuat: { khoa: 1, t: "", cau, soNgay: null, gvDaBao: false }, guiBai: [] });
+    appState.sessions.set(conversation, { data: { card } });
+    await store.loadReservation(conversation);
+    return store.getReservationState(conversation);
+  };
+  const viec = (tom_tat) => ({ phien_moi: { viec: [{ nhom: "BAO_LUU", luong: null, tom_tat }] } });
+  const exam = await open("Cho em xin bảo lưu tới ngày 23/12 ạ", viec("Em xin bảo lưu vì đang ôn thi."));
+  assert.equal(store.getReservationReason(exam), "thi");
+  assert.deepEqual([exam.form.end, exam.form.days], ["2026-12-23", "9"]);
+  const ill = await open("mẹ em nằm viện nên em bận quá, cho em bảo lưu", viec("Em xin bảo lưu."));
+  assert.equal(store.getReservationReason(ill), null);
+  assert.equal(store.getSeriousEvent(ill), "benhNha");
 });
