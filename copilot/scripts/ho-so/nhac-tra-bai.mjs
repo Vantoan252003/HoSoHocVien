@@ -13,12 +13,12 @@
 import { env } from "../../lib/ai.mjs";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { timDauHieu, laCSKH } from "../../lib/dau-hieu-nhac.mjs";
+import { timDauHieu, laCSKH, laTinMay } from "../../lib/dau-hieu-nhac.mjs";
 // 30/11 thầy: màn duyệt cần CHỨNG CỨ ⇒ bộ đệm giữ thêm (vẫn KHÔNG lưu chữ tin nhắn):
 //   ev = 8 sự kiện gần nhất {ms, ai: hv|cs|gv, k: mau|clip|anh|tim|hoi|tin}; dh = mã dấu hiệu nhạy cảm {ms, ma, ai} trong 60 ngày.
 const LINK_CLIP = /drive\.google|youtu\.?be|tiktok|facebook\.com\/.*video|fb\.watch|instagram\.com\/(reel|p)\//i, BAN = 6;
 
-const LAP_PHUT = 5;
+const LAP_PHUT = 2; // 02/12 thầy: học viên nhắn lại phải rời danh sách gần như tức thời
 const D_HS = new URL("../../data-private/ho-so-hoc-vien/", import.meta.url);
 const D = new URL("../../data-private/nhac-tra-bai/", import.meta.url);
 fs.mkdirSync(D, { recursive: true });
@@ -29,14 +29,17 @@ const bo = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").repla
 const phang = (s) => bo(s).replace(/<[^>]+>/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const MAU = JSON.parse(fs.readFileSync(new URL("mau.json", D))).ds.map(([s, i, dau]) => ({ s, i, dau: dau.slice(0, 30) }));
 // Câu không xưng hô giống nhau giữa các dãy (vd câu 3, 12, 24…) ⇒ biết số câu, dãy thì đoán theo lần nhắc trước / xưng hô.
+// 13/12: hồ sơ có cách gọi riêng ("Bom", "sr", "cô"…) ⇒ Trợ lý dùng dãy "em" rồi đổi chữ "em". Nhận lại câu đã đổi: chỗ "em" là 1–3 chữ bất kỳ.
+const MAU_DOI = MAU.filter((m) => (m.s === "nt" || m.s === "nat") && / em |^em /.test(m.dau)).map((m) => ({ ...m, re: new RegExp("^" + m.dau.replace(/(^| )em(?= )/g, "$1[a-z0-9]+(?: [a-z0-9]+){0,2}")) }));
 function nhanMau(txt) {
   const p = phang(txt); if (p.length < 20) return null;
-  const k = MAU.filter((m) => p.startsWith(m.dau)); if (!k.length) return null;
+  let k = MAU.filter((m) => p.startsWith(m.dau)); if (!k.length) k = MAU_DOI.filter((m) => m.re.test(p)); if (!k.length) return null;
   return { i: k[0].i, ds: [...new Set(k.map((m) => m.s))] };
 }
 // Ghi chú dặn nhắc. "khong" ⇒ đưa vào mục Không nhắc; "gian" ⇒ chỉ cảnh báo, CSKH tự quyết.
 const GC_KHONG = /\b(khong|ko|k|dung|deo|ngung|tam ngung|thoi|cam) (duoc )?nhac\b|\bkhong muon (bi |duoc )?nhac\b|\bkhong (can|nen) nhac\b|\bmien nhac\b|\bno nhac\b/;
-const GC_GIAN = /\bnhac gian\b|\bgian (ra|nhac|thoi gian)\b|\bnhac (it|thua|nhe|cham)\b|\bhan che nhac\b|\bap luc\b|\bkho chiu (khi|vi) (bi )?nhac\b/;
+// 12/12: GV hay ghi "ntb vào cuối tuần", "giãn ngày nhắc" ⇒ Trợ lý gợi ý bấm Giãn (máy không tự đặt).
+const GC_GIAN = /\bnhac gian\b|\bgian (ra|nhac|thoi gian|ngay nhac)\b|\bnhac (it|thua|nhe|cham)\b|\bhan che nhac\b|\bap luc\b|\bkho chiu (khi|vi) (bi )?nhac\b|\b(ntb|nhac( tra bai)?|tra bai) (vao |moi )?cuoi tuan\b/;
 
 // 29/11: CSKH đang ghi trong ghi chú Pancake dãy + số câu vừa nhắc: "nữ trẻ' 21", "nam trẻ' 11", "nữ già' 24"… và hẹn "ntb sau 21/11".
 // Dãy phím tắt: nt = nữ trẻ, nat = nam trẻ, ng = nữ già (chị), nag = nam già (anh), te = trẻ em.
@@ -108,13 +111,13 @@ async function doc(conv, cu, sauLop) {
       moiNhat = Math.max(moiNhat, ms);
       if (cu?.doc && ms <= cu.doc) { cham = true; moc = cu.doc; break; }
       const f = m.from ?? {}, gv = !!(f.uid || f.id === PID), txt = String(m.original_message ?? m.message ?? "");
-      tin.push({ ms, gv, nguoi: !!f.uid, mau: gv && !!nhanMau(txt) });
+      tin.push({ ms, gv, nguoi: !!f.uid && !laTinMay(f.admin_name), mau: gv && !!nhanMau(txt) }); // 13/12: tin máy gửi (Public API) không phải người nhắc
       const att = (m.attachments ?? []).map((a) => a?.type), ai = !gv ? "hv" : laCSKH(f.admin_name) ? "cs" : "gv", laMau = gv && !!nhanMau(txt);
       const kieu = laMau ? "mau" : att.includes("video") || (!gv && LINK_CLIP.test(txt)) ? "clip" : att.includes("photo") ? "anh"
         : (m.attachments ?? []).some((a) => a?.type === "sticker" && String(a.url || "").includes("369239263222822")) ? "tim" : /\?\s*$|\?\s/.test(txt) ? "hoi" : "tin";
       ev.push({ ms, ai, k: kieu });
       if (!laMau) for (const d of timDauHieu(txt)) if (ai === "hv" || d.ma === "tang_su") dh.push({ ms, ma: d.ma, ai }); // nhân viên: chỉ câu chia buồn
-      if (!gv) { if (!o.hv || ms > o.hv) o.hv = ms; continue; }
+      if (!gv) { if (!o.hv || ms > o.hv) o.hv = ms; if (kieu === "clip" && (!o.bai || ms > o.bai)) o.bai = ms; continue; } // 12/12: ngày bài cuối (luật Giãn)
       const k = nhanMau(txt);
       if (k && (!o.nh || ms > o.nh.ms)) o.nh = { ms, i: k.i, ds: k.ds };
       const p = " " + phang(txt) + " ";
@@ -142,7 +145,7 @@ async function doc(conv, cu, sauLop) {
   if (tong >= 3) o.xh = Object.entries(xh).sort((a, c) => c[1] - a[1])[0][0];
   const gop = (moi, cu2, n) => { const m = new Map(); for (const x of [...moi, ...(cu2 || [])]) m.set(x.ms + "|" + (x.ma || x.ai), x); return [...m.values()].sort((a, b) => b.ms - a.ms).slice(0, n); };
   o.ev = gop(ev, cu?.ev, 8); o.dh = gop(dh, cu?.dh, 12).filter((x) => Date.now() - x.ms < 60 * 864e5);
-  o.doc = Math.max(moiNhat, cu?.doc || 0); o.luc = Date.now();
+  o.doc = Math.max(moiNhat, cu?.doc || 0); o.luc = Date.now(); if (!cu?.doc) o.baiQ = 1; // đã đọc trọn lịch sử gần ⇒ o.bai đáng tin
   return o;
 }
 
@@ -161,37 +164,45 @@ async function capNhatTu(tuGiay) {
 
 // 29/11 thầy: chỉ nhắc học viên thật sự đang học ⇒ chỉ lấy hội thoại mang tag HỌC VIÊN (id 144) trên Pancake, đọc lại mỗi 30 phút.
 const TAG_HV = 144, TAG_PHUT = 30;
+// 12/12 thầy: tag NTB (id 161, "nhắc trả bài cuối tuần") cũ ⇒ máy coi là GIÃN. Đọc chung lượt tag HỌC VIÊN (hội thoại trả về kèm danh sách tag), không thêm lượt gọi.
+const TAG_NTB = 161;
 async function dsTagHV() {
-  const m = new Set(); let until = Math.floor(Date.now() / 1000) + 60, dung = 0; const TU = Math.floor(Date.UTC(2023, 0, 1) / 1000);
+  const m = new Set(), ntb = new Set(); let until = Math.floor(Date.now() / 1000) + 60, dung = 0; const TU = Math.floor(Date.UTC(2023, 0, 1) / 1000);
   for (let vong = 0; vong < 2000; vong++) {
     const b = await get(`https://pages.fm/api/public_api/v2/pages/${encodeURIComponent(PID)}/conversations?tags=${TAG_HV}&since=${TU}&until=${until}&page_access_token=${encodeURIComponent(TK)}`);
     if (!b) return null;
     const all = (b.conversations ?? []).filter((c) => c?.id); if (!all.length) break;
-    const moi = all.filter((c) => !m.has(c.id)); for (const c of moi) if ((c.tags ?? []).some((t) => +(t?.id ?? t) === TAG_HV)) m.add(c.id);
+    const moi = all.filter((c) => !m.has(c.id));
+    for (const c of moi) { const tg = (c.tags ?? []).map((t) => +(t?.id ?? t)); if (tg.includes(TAG_HV)) { m.add(c.id); if (tg.includes(TAG_NTB)) ntb.add(c.id); } }
     if (!moi.length) { if (++dung > 3) break; until -= 1; continue; }
     dung = 0; until = Math.min(until - 1, Math.floor(Math.min(...all.map((c) => utcMs(c.updated_at))) / 1000));
     if (until < TU) break;
   }
-  return [...m];
+  return { ds: [...m], ntb: [...ntb] };
 }
 
+// người đang đặt Giãn trên tool (trang-thai.json do máy chủ ghi) — chỉ đọc
+const docTTGian = () => { try { return Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(new URL("trang-thai.json", D))).luat || {}).filter(([, l]) => l?.loai === "gian")); } catch { return {}; } };
 const docDem = () => { try { return JSON.parse(fs.readFileSync(F_DEM)); } catch { return { hoi: {}, lanCuoi: 0 }; } };
 const P_DEM = fileURLToPath(F_DEM);
 const ghiDem = (d) => { fs.writeFileSync(P_DEM + ".tam", JSON.stringify(d)); fs.renameSync(P_DEM + ".tam", P_DEM); };
 
 async function mot(lap) {
   const dem = docDem(), batDau = Math.floor(Date.now() / 1000);
-  if (!dem.tagHV || Date.now() - dem.tagHV.luc > TAG_PHUT * 60e3) { const ds = await dsTagHV(); if (ds && ds.length) { dem.tagHV = { luc: Date.now(), ds }; ghiDem(dem); console.log(`tag HỌC VIÊN: ${ds.length} hội thoại`); } }
+  if (!dem.tagHV || Date.now() - dem.tagHV.luc > TAG_PHUT * 60e3) { const r = await dsTagHV(); if (r && r.ds.length) { dem.tagHV = { luc: Date.now(), ds: r.ds }; dem.tagNTB = { luc: Date.now(), ds: r.ntb }; ghiDem(dem); console.log(`tag HỌC VIÊN: ${r.ds.length} hội thoại · tag NTB: ${r.ntb.length}`); } }
   const act = hocVienDangHoc(), tag = dem.tagHV ? new Set(dem.tagHV.ds) : null;
   if (tag) for (const c of [...act.keys()]) if (!tag.has(c)) act.delete(c);
-  let can = [...act.keys()].filter((c) => !dem.hoi[c] || dem.hoi[c].v !== BAN);
+  // 12/12: người Giãn (nút Giãn hoặc tag NTB cũ) cần ngày bài cuối ⇒ đọc trọn một lần nếu bộ đệm chưa có (o.baiQ)
+  const gian = new Set([...(dem.tagNTB?.ds || []), ...Object.entries(docTTGian()).map(([c]) => c)]);
+  let can = [...act.keys()].filter((c) => !dem.hoi[c] || dem.hoi[c].v !== BAN || (gian.has(c) && !dem.hoi[c].baiQ));
   if (lap && dem.lanCuoi) { const moi = await capNhatTu(dem.lanCuoi - 120); can = [...new Set([...can, ...moi.filter((c) => act.has(c))])]; }
   const gioi = Number((process.argv.find((a) => a.startsWith("--thu=")) || "").slice(6)) || 0; if (gioi) can = can.slice(0, gioi);
   let ok = 0, loi = 0;
   for (const [j, c] of can.entries()) {
-    const h = dem.hoi[c], cu = h?.v === BAN ? h : null;
+    const h = dem.hoi[c], cu = h?.v === BAN && (h.baiQ || !gian.has(c)) ? h : null;
     // bản cũ (v2) ⇒ đọc lại trang tin mới nhất để có ev/dh, giữ các mốc đã biết (lần nhắc theo mẫu, ghi chú…)
-    const r = await doc(c, cu ?? (h && h.v >= 2 ? { ...h, doc: 0, ev: [], dh: [] } : null), cu ? 2 : 4);
+    // đọc lại từ đầu (bản cũ, hoặc người Giãn chưa có ngày bài cuối): giữ mốc đã biết, đếm lại số lần nhắc liền trong phần vừa đọc (kd: null)
+    const r = await doc(c, cu ?? (h && h.v >= 2 ? { ...h, doc: 0, ev: [], dh: [], kd: null } : null), cu ? 2 : 4);
     if (r) { dem.hoi[c] = r; ok++; } else loi++;
     if ((j + 1) % 50 === 0) { ghiDem(dem); console.log(`… ${j + 1}/${can.length}`); }
   }

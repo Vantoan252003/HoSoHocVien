@@ -401,6 +401,33 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - `prevId` không cần tìm lại khi Gmail đổi: `server/tao-ho-so.mjs` tìm khoá cũ theo hội thoại, mã ghi chú và `gmailTin` (GỘP đã đối chiếu mã máy chủ).
 - `copilot` 341 bài, 309 qua, 0 hỏng. SALES đã bấm thử trang giả; GỘP đọc mã + chạy bài kiểm. Chưa thử Pancake thật.
 
+### 14/12 trưa · Ghép phần máy chủ CSKH, đồng bộ sheet, tag Bảo lưu vào bản git (BÍ THƯ giao, thầy duyệt)
+
+Đích: lấy bản git về, có khoá và dữ liệu, chạy `copilot/server` là CSKH đủ tính năng như máy chủ 8787. Chưa commit.
+
+**File mới:** `server/viec-cskh.mjs`, `server/cau-rieng.mjs`, `server/hoi-han-het-han.mjs`, `server/tag-bao-luu.mjs` (giữ chế độ chỉ báo), `scripts/tu-chay/` (4 file), 7 bài kiểm: `viec-cskh`, `nhac-tra-bai`, `xac-nhan-nhac`, `tag-bao-luu`, `dong-bo-sheet`, `luat-goi`, `xung-ho`.
+
+**Lấy trọn bản đang chạy** (đã so: phía git chưa ai sửa riêng các file này): `server/{nhac-tra-bai,gui-thu,xac-nhan-nhac}.mjs`, `lib/dau-hieu-nhac.mjs`, `scripts/ho-so/{nhac-tra-bai,quet-de-xuat-bao-luu,gia-han-pancake,tien-do-bai}.mjs`.
+
+**Ghép từng chỗ:**
+- `server/dong-bo-ho-so.mjs`: bản đang chạy, BỎ bước `docTagDHNen` (gọi `tag-dong-hanh.mjs`, sản phẩm mới chưa đưa lên git).
+- `server/pancake.mjs`: mọi lượt đọc quá 30 giây thì bỏ và thử lại. Giữ nguyên `docTag`, `soClip` của Dũng.
+- `server/phieu-danh-gia.mjs`: số tuần mỗi gói đọc từ `lib/luat-goi.mjs`.
+- `server/server.mjs`: thêm `GET /api/viec-cskh`, `POST /api/ho-so/tai-sheet`, `batTagBaoLuu`, `batSoanTruoc`; 3 đường đồng bộ sheet ghi nhật ký khi không nhận file. Không đụng phần của Dũng.
+
+**Đường gọi:** trước lượt này `copilot/server` chỉ thiếu 2 đường trên so với 8787. App Hồ sơ gọi `/api/suc-khoe`, `/api/nhac-tay`: có sẵn.
+
+**Đã thay để không lộ dữ liệu thật:** mã khoá giả dạng A000xx (trùng mã thật) ⇒ A990xx; Gmail giả ⇒ `@example.com` (bài `viec-cskh`, `xung-ho`); lời kể chuyện riêng của một học viên ở đầu `hoi-han-het-han.mjs` ⇒ câu chung; tên nhân viên trong 2 chú thích `viec-cskh.mjs` và bài `nhac-tra-bai`; số phần cứng máy M1 trong `chi-may-*.sh` ⇒ đọc từ `~/.config/kimlanmusic/uuid-may-m1.txt` (chưa khai thì script không chạy gì). Bản `~/.local/bin` và `van-hanh/` đang chạy không đổi.
+
+**Kiểm:** `npm test` trên máy này 416 bài: 382 đạt, 0 hỏng, 34 bỏ qua (chưa cài `openai`, không có `demo/`, thiếu kho lời thầy). Bản sao tạm có `openai`, khoá giả, `demo/`: 406 đạt, 0 hỏng, 10 bỏ qua. `viecCSKH()` hai cây trên cùng dữ liệu thật, 4 mốc ngày (61 / 40 / 58 / 26 việc): giống hệt. Máy chủ bật ở cổng 8931 trong bản sao, dữ liệu giả, chặn mạng: các đường mới trả đúng.
+
+**Còn lệch với `van-hanh/copilot`, cố ý chưa ghép:** `server/lam-the.mjs`, `server/tho-quet.mjs`; `server/quet-dem.mjs` (nhóm K ưu tiên CSKH lúc quét đêm, CSKH vẫn đủ tính năng khi thiếu, chỉ là thẻ của người tới hạn không được làm trước); `prompts`, `ref-sua-bai`; `tag-dong-hanh`, `bo-cuoc-theo-bai`, `quet-chot-dong-hanh`; `xuat-hoa-don`, `ref-02-12`. Bài kiểm chưa mang sang: `tro-ly` (trang thử viết cho `content.js` cũ), `web-ho-so-cu-phap` (kiểm web cũ và Đồng hành), `tho-quet`.
+
+**Cần làm ngoài `copilot/` thì bản git mới chạy đủ:**
+- Máy chủ tìm `demo/` ở gốc kho (đăng nhập, đồng bộ sheet), trên git thư mục đó là `ban-goc/demo`. Thử trong bản sao: lối tắt `demo -> ban-goc/demo` ở gốc kho là bài kiểm và máy chủ tìm thấy. Chưa chạy thử một lượt đồng bộ sheet thật.
+- `ban-goc/demo/ho-so-hoc-vien-thu.html` và `nap-ho-so-that.py` phải lên cùng lượt: bản trên git chưa có luật gói và dòng cảnh báo đồng bộ, có lối tắt mà thiếu 2 file này thì 3 bài kiểm hỏng.
+- Đừng chạy `copilot/scripts/tu-chay/tu-chay.sh cai …` trên máy thầy: cùng nhãn với 4 chương trình đang chạy, nó sẽ đổi chúng sang cây git. Cũng đừng chạy hai máy chủ trên cùng dữ liệu: cả hai sẽ tự soạn câu riêng, tốn tiền AI gấp đôi.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

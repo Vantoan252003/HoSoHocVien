@@ -4,7 +4,7 @@ import { test, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import { hopCat, homNay } from "./ho-tro/hop-cat.mjs";
 
-const THEM = []; // bản gốc kho chưa có server/viec-cskh.mjs ⇒ bỏ qua bài kiểm của riêng phần đó
+const THEM = ["server/viec-cskh.mjs"];
 const H = hopCat(["server/nhac-tra-bai.mjs", "server/pancake.mjs", "lib/dau-hieu-nhac.mjs", ...THEM], {
   "lib/ai.mjs": 'export const env = { PANCAKE_PAGE_LON_ID: "111", PANCAKE_PAGE_LON_TOKEN: "giả" };\n',
 });

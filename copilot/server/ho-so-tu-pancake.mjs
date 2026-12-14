@@ -40,7 +40,7 @@ export async function hoSoTuPancake(convId) {
   for (const g of ghiChu.match(EMAIL) ?? []) gmail.push(g.toLowerCase());
   sdt.push(...tachSdt(ghiChu));
 
-  // Mã khoá trong ghi chú Pancake, dạng "A05403 (11/09/2026 - 26/02/2027) - GRADE 1"
+  // Mã khoá trong ghi chú Pancake, dạng "A09999 (01/01/2026 - 18/06/2026) - GRADE 1"
   const ma = [...new Set(ghiChu.match(/\b[A-Z]\d{5}\b/g) ?? [])];
 
   // Gợi ý khoá học + gói: tìm trong 40 tin gần nhất (cả GV lẫn HV) rồi ghi chú

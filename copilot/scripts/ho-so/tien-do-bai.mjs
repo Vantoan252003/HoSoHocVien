@@ -9,6 +9,7 @@
 // Chạy:  node scripts/ho-so/tien-do-bai.mjs --het          quét mọi hội thoại đã nối mã khoá (bỏ qua hội thoại đã quét; --lai để quét lại)
 //        node scripts/ho-so/tien-do-bai.mjs --moi          chỉ quét hội thoại có tin mới từ lần chạy trước
 //        node scripts/ho-so/tien-do-bai.mjs --gioi 100     dừng sau 100 hội thoại
+//        node scripts/ho-so/tien-do-bai.mjs --co-bai n7-10 --den 06:45   đọc lại các hội thoại từng khớp một bài, dừng lúc 06:45
 //        node scripts/ho-so/tien-do-bai.mjs --ra           chỉ gom lại file ra từ bộ đệm
 // Chỉ in số đếm, không in tên, không in nội dung tin.
 import fs from "node:fs";
@@ -30,6 +31,7 @@ fs.mkdirSync(D_DEM, { recursive: true });
 const DEM = fs.existsSync(F_DEM) ? JSON.parse(fs.readFileSync(F_DEM)) : { ban: BAN, luc: null, hoi: {} };
 const luuDem = () => { const t = new URL("bo-dem.tmp", D_DEM); fs.writeFileSync(t, JSON.stringify(DEM)); fs.renameSync(t, F_DEM); };
 const dm = napDanhMuc(BAN);
+const VDM = "14-12"; // đổi khi sửa tên bài trong danh mục: biết hội thoại nào đã đọc lại theo tên mới
 const ngayVN = (utc) => { const d = new Date(String(utc).replace(/(\.\d+)?Z?$/, "Z")); return isNaN(d) ? null : new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10); };
 
 // Một tin GV → các bài khớp (dạng gọn, không giữ chữ tin)
@@ -55,7 +57,7 @@ async function quet(conv) {
     const d = ngayVN(m.utc); if (!d) continue;
     tin.push({ d, h: crypto.createHash("sha1").update(boDau(m.text)).digest("hex").slice(0, 12), k });
   }
-  DEM.hoi[conv] = { latestId, tong: list.length, tin };
+  DEM.hoi[conv] = { latestId, tong: list.length, tin, dm: VDM };
 }
 
 function gom() {
@@ -93,16 +95,21 @@ if (!co("--ra")) {
     const tu = DEM.luc ? Math.floor(Date.parse(DEM.luc) / 1000) - 600 : Math.floor(Date.now() / 1000) - 86400;
     const moi = new Set(await hoiThoaiVuaCapNhat(tu, 3000));
     ds = [...MA_CUA.keys()].filter((c) => moi.has(c));
+  } else if (co("--co-bai")) { // 14/12: sửa tên một bài trong danh mục ⇒ chỉ đọc lại hội thoại từng khớp bài đó, ca gần đây trước; đứt thì chạy tiếp được
+    const b = arg[arg.indexOf("--co-bai") + 1], gan = (c) => DEM.hoi[c].tin.reduce((x, t) => (t.d > x ? t.d : x), "");
+    ds = [...MA_CUA.keys()].filter((c) => DEM.hoi[c] && DEM.hoi[c].dm !== VDM && DEM.hoi[c].tin.some((t) => t.k.some((k) => k.slice(2).split(",").includes(b)))).sort((x, y) => gan(y).localeCompare(gan(x)));
   } else ds = [...MA_CUA.keys()].filter((c) => co("--lai") || !DEM.hoi[c]);
   const gioi = so("--gioi"); if (gioi) ds = ds.slice(0, gioi);
   const batDau = new Date().toISOString(), t0 = Date.now();
   console.log(`Quét ${ds.length} hội thoại${co("--moi") ? " có tin mới" : ""}…`);
   let i = 0, loi = 0;
+  const den = co("--den") ? arg[arg.indexOf("--den") + 1] : null; // "06:45": tới giờ thì dừng, lưu lại
   for (const c of ds) {
+    if (den && new Date().toTimeString().slice(0, 5) >= den) { console.log(`  dừng ${den}, còn ${ds.length - i}`); break; }
     try { await quet(c); } catch (e) { loi++; }
     if (++i % 25 === 0 || i === ds.length) { luuDem(); console.log(`  ${i}/${ds.length} · lỗi ${loi} · ${((Date.now() - t0) / 60000).toFixed(1)} phút`); }
   }
-  if (!gioi || co("--moi")) DEM.luc = batDau;
+  if ((!gioi || co("--moi")) && !co("--co-bai")) DEM.luc = batDau;
   luuDem();
 }
 gom();

@@ -13,8 +13,9 @@ const QUA_LAU = "Pancake trả lời quá lâu";
 async function get(url, het = Infinity) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const wait = last + GAP_MS - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
+    // 11/12: máy ngủ giữa chừng thì kết nối chết mà fetch chờ mãi ⇒ quá 30 giây thì bỏ, thử lại.
     const con = het - Date.now(); if (con <= 0) throw new Error(QUA_LAU);
-    const res = await fetch(url, { headers: { accept: "application/json" }, ...(het === Infinity ? {} : { signal: AbortSignal.timeout(con) }) }).catch((e) => ({ ok: false, status: 0, err: e }));
+    const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(Math.min(30e3, con)) }).catch((e) => ({ ok: false, status: 0, err: e }));
     if (res.status === 429 || res.status >= 500 || res.status === 0) { if (Date.now() + 1500 * attempt >= het) throw new Error(QUA_LAU); await sleep(1500 * attempt); continue; }
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error(`Pancake HTTP ${res.status}`);

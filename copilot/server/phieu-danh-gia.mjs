@@ -30,7 +30,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const docJ = (u, mac) => { try { return JSON.parse(fs.readFileSync(fileURLToPath(u))); } catch { return mac; } };
 const ghi = (u, s) => { const p = fileURLToPath(u); fs.mkdirSync(p.replace(/[^/]+$/, ""), { recursive: true }); fs.writeFileSync(p + ".tam", s); fs.renameSync(p + ".tam", p); };
 import { xungTheoMa } from "./xung-ho-the.mjs";
-const TUAN_GOI = { "20W": 24, "12W": 14, "8W": 8 };
+import { TUAN_GOI } from "../lib/luat-goi.mjs"; // 12/12: số tuần mỗi gói đọc từ file chung data/luat-goi.json
 // tin mẫu / vận hành của page: không phải lời sửa bài
 const MAU = /nhận file tài liệu|Chính sách BẢO LƯU|THÔNG BÁO|bắt đầu từ video BÀI HỌC|gia hạn|chuyển khoản|số tài khoản|STK|hết hạn|bảo lưu|kích hoạt|đăng ký|học phí/i;
 const TIEU_CHI = ["Kỹ thuật", "Nhịp", "Sắc thái", "Đọc nốt", "Siêng năng"];

@@ -1,0 +1,223 @@
+// Kiểm các LUẬT NHẮC TRẢ BÀI thầy đã chốt (29/11 → 02/12/2026). Chạy: npm test
+// Mã thật server/nhac-tra-bai.mjs chạy trong hộp cát với học viên GIẢ: không đọc / ghi data-private thật, không gọi Pancake.
+// Mỗi lần thầy đổi hay chốt thêm một luật thì thêm / sửa một bài ở đây.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { hopCat, homNay, luc, fNg } from "./ho-tro/hop-cat.mjs";
+
+const H = hopCat(["server/nhac-tra-bai.mjs", "lib/dau-hieu-nhac.mjs"], { "server/pancake.mjs": "export const layTinNhan = async () => [];\n" });
+const M = await H.nap("server/nhac-tra-bai.mjs");
+after(() => H.don());
+const T = homNay();
+
+/** Một học viên giả. `im` = số ngày im lặng (tin cuối của bất kỳ bên nào). */
+const hv = (k, { im = 5, the = {}, noi = {}, hoi = {}, tag = true } = {}) => ({
+  k, conv: "111_" + k, ma: "A9000" + k, tag,
+  the: { sd: T - 30, ed: T + 100, rd: T - 30, bl: [], ...the },
+  noi: { conv: "111_" + k, page: "LON", gender: "female", ...noi },
+  hoi: { ten: "Người " + k, doc: luc(im), hv: luc(im + 4), ev: [{ ms: luc(im), ai: "gv", k: "tin" }, { ms: luc(im + 4), ai: "hv", k: "clip" }], xh: "chi", ...hoi },
+});
+/** Dựng dữ liệu giả rồi tính danh sách. `tt` = trạng thái do người đặt (luật, đợt nghỉ…); bỏ trống là chưa ai đặt gì. */
+function dung(nguoi, tt, { giuNgay = false } = {}) {
+  H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T, the: Object.fromEntries(nguoi.map((x) => [x.ma, x.the])) });
+  H.ghi("ho-so-hoc-vien/noi-pancake.json", Object.fromEntries(nguoi.map((x) => [x.ma, x.noi])));
+  H.ghi("nhac-tra-bai/bo-dem.json", { lanCuoi: Math.floor(Date.now() / 1000), hoi: Object.fromEntries(nguoi.map((x) => [x.conv, x.hoi])), tagHV: { ds: nguoi.filter((x) => x.tag).map((x) => x.conv) } });
+  if (tt !== undefined) H.ghi("nhac-tra-bai/trang-thai.json", tt);
+  if (!giuNgay) H.xoa("nhac-tra-bai/theo-ngay.json");
+  return M.danhSach();
+}
+const cua = (r, k) => r.ds.find((x) => x.conv === "111_" + k);
+
+test("Đúng 5 ngày im lặng ⇒ Hôm nay · 6 ngày ⇒ Tồn · 4 ngày ⇒ chưa tới hạn", () => {
+  const r = dung([hv(1, { im: 5 }), hv(2, { im: 6 }), hv(3, { im: 4 })], {});
+  assert.equal(cua(r, 1).nhom, "nay");
+  assert.equal(cua(r, 2).nhom, "ton"); assert.equal(cua(r, 2).tre, 1);
+  assert.equal(cua(r, 3).nhom, "chua");
+  assert.deepEqual([r.dem.nay, r.dem.ton, r.dem.chua], [1, 1, 1]);
+});
+
+test("Đồng hồ tính theo tin cuối của BẤT KỲ bên nào, không riêng học viên", () => {
+  // học viên im 9 ngày nhưng GV vừa nhắn 2 ngày trước ⇒ mới im 2 ngày
+  const r = dung([hv(1, { hoi: { doc: luc(2), hv: luc(9) } }), hv(2, { hoi: { doc: luc(9), hv: luc(9), nh: { ms: luc(5), i: 3, ds: ["ng"] } } })], {});
+  assert.equal(cua(r, 1).im, 2); assert.equal(cua(r, 1).nhom, "chua");
+  // lần nhắc gần nhất cũng là một mốc: nhắc 5 ngày trước ⇒ hôm nay tới hạn lại
+  assert.equal(cua(r, 2).im, 5); assert.equal(cua(r, 2).nhom, "nay");
+});
+
+test("Tới hạn trong đợt nghỉ nhắc ⇒ Dồn, không tính là Tồn", () => {
+  const nghi = [{ tu: T - 3, den: T - 1, ten: "Đợt nghỉ thử", ai: "QL", luc: Date.now() }];
+  const r = dung([hv(1, { im: 7 }), hv(2, { im: 9 })], { nghi }); // hạn của người 1 là T-2 (trong đợt nghỉ), của người 2 là T-4 (ngoài)
+  assert.equal(cua(r, 1).nhom, "ton"); assert.equal(cua(r, 1).don?.ten, "Đợt nghỉ thử"); assert.equal(cua(r, 1).don.han, fNg(T - 2));
+  assert.equal(cua(r, 2).nhom, "ton"); assert.equal(cua(r, 2).don, null);
+  assert.deepEqual([r.dem.don, r.dem.ton], [1, 1]);
+});
+
+test("Nhắc 5 lần liền chưa đáp ⇒ dùng câu riêng, vẫn 5 ngày một lần · 4 lần ⇒ vẫn câu mẫu", () => {
+  const r = dung([hv(1, { hoi: { kd: { n: 5 } } }), hv(2, { hoi: { kd: { n: 4 } } })], {});
+  assert.equal(cua(r, 1).cr, true); assert.ok(cua(r, 1).dh.some((d) => d.ma === "nhac_lien"));
+  assert.equal(cua(r, 1).han, 5); assert.equal(cua(r, 1).nhom, "nay"); // không ngưng, không giãn
+  assert.equal(cua(r, 2).cr, false); assert.ok(!cua(r, 2).dh.some((d) => d.ma === "nhac_lien"));
+  assert.equal(r.dem.cr, 1);
+});
+
+test("Học viên nhắn lại đúng ngày tới hạn ⇒ rời danh sách ngay, bảng ghi 'tự nhắn lại', không tính rớt", () => {
+  dung([hv(1), hv(2)], {}); M.ghiChoWeb(); // sáng: 2 người tới hạn hôm nay
+  const r = dung([hv(1, { hoi: { doc: luc(0), hv: luc(0) } }), hv(2)], {}, { giuNgay: true }); M.ghiChoWeb(); // trong ngày người 1 gửi bài
+  assert.equal(cua(r, 1).nhom, "chua"); assert.equal(cua(r, 2).nhom, "nay");
+  assert.equal(H.doc("nhac-tra-bai/theo-ngay.json")[T].xl["111_1"], "hv");
+  const d = M.danhSach().theoNgay[0];
+  assert.deepEqual([d.toiHan, d.xuLy, d.tuNhan, d.rot], [2, 1, 1, null]);
+});
+
+test("Chỉ nhắc người đang học: có tag HỌC VIÊN, khoá đang chạy, không bảo lưu, hội thoại page lớn", () => {
+  const r = dung([hv(1), hv(2, { tag: false }), hv(3, { the: { bl: [[T - 2, T + 5]] } }), hv(4, { the: { sd: null } }), hv(5, { the: { ed: T - 1 } }), hv(6, { noi: { page: "NHO" } }), hv(7, { the: { bl: [[T - 9, T]] } })], {});
+  assert.deepEqual(r.ds.map((x) => x.conv).sort(), ["111_1", "111_7"]); // người 7: bảo lưu hết đúng hôm nay ⇒ đã học lại
+});
+
+test("Ngưng nhắc và Tạm ngưng ⇒ ra khỏi danh sách cần nhắc; hết hạn tạm ngưng ⇒ tự quay lại", () => {
+  dung([hv(1), hv(2)], {});
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "khong", ai: "CSKH thử", lydo: "học viên xin dừng" }), { ok: true });
+  assert.deepEqual(M.datLuat({ conv: "111_2", loai: "tam", den: T + 7, ai: "CSKH thử" }), { ok: true });
+  let r = M.danhSach();
+  assert.equal(cua(r, 1).nhom, "khong"); assert.equal(cua(r, 1).khoa.nguon, "tool");
+  assert.equal(cua(r, 2).nhom, "khong"); assert.equal(cua(r, 2).khoa.den, fNg(T + 7));
+  assert.equal(cua(r, 1).ls.at(-1).viec, "Ngưng nhắc"); // mọi việc đặt tay đều để lại lịch sử
+  // tạm ngưng tới đúng hôm nay ⇒ hết hiệu lực
+  r = dung([hv(2)], { luat: { "111_2": { loai: "tam", den: T, ai: "CSKH thử", luc: luc(7) } } });
+  assert.equal(cua(r, 2).nhom, "nay");
+});
+
+test("Tạm ngưng phải sau hôm nay và không quá 6 tháng", () => {
+  dung([hv(1)], {});
+  assert.ok(M.datLuat({ conv: "111_1", loai: "tam", den: T }).loi);
+  assert.ok(M.datLuat({ conv: "111_1", loai: "tam", den: T + 181 }).loi);
+  assert.equal(cua(M.danhSach(), 1).nhom, "nay");
+});
+
+test("Giãn chỉ do NGƯỜI bấm (hoặc tag NTB cũ); máy không tự giãn: ghi chú dặn giãn hay nhắc nhiều lần chưa đáp vẫn 5 ngày", () => {
+  dung([hv(1, { im: 5 }), hv(2, { im: 5, hoi: { gian: ["GV: ntb vào cuối tuần"] } }), hv(3, { im: 5, hoi: { kd: { n: 9 } } })], {});
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "gian", ai: "CSKH thử" }), { ok: true });
+  const r = M.danhSach();
+  assert.ok(cua(r, 1).gian); assert.equal(cua(r, 1).gian.ai, "CSKH thử");
+  assert.equal(cua(r, 2).gian, null); assert.equal(cua(r, 2).nhom, "nay"); assert.deepEqual(cua(r, 2).gianGC, ["GV: ntb vào cuối tuần"]); // Trợ lý gợi ý bấm Giãn
+  assert.equal(cua(r, 3).han, 5); assert.equal(cua(r, 3).nhom, "nay"); // nhắc 9 lần chưa đáp vẫn đúng 5 ngày
+});
+
+test("Đánh dấu đã nhắc ⇒ Đã nhắc hôm nay · Bỏ qua phải có lý do và người đó vẫn tới hạn", () => {
+  dung([hv(1), hv(2)], {});
+  assert.deepEqual(M.danhDau({ conv: "111_1", kq: "da", s: "ng", i: 16, ai: "CSKH thử" }), { ok: true });
+  assert.ok(M.danhDau({ conv: "111_2", kq: "bo", ai: "CSKH thử" }).loi);
+  assert.deepEqual(M.danhDau({ conv: "111_2", kq: "bo", lydo: "học viên hẹn tuần sau", ai: "CSKH thử" }), { ok: true });
+  const r = M.danhSach();
+  assert.equal(cua(r, 1).nhom, "da"); assert.equal(cua(r, 1).kq.ai, "CSKH thử");
+  assert.equal(cua(r, 2).nhom, "nay"); assert.equal(cua(r, 2).ls.at(-1).lydo, "học viên hẹn tuần sau");
+});
+
+test("Gửi không tới ⇒ chuyển Liên hệ qua Gmail, rời danh sách; học viên nhắn lại trên Pancake ⇒ tự quay về", () => {
+  dung([hv(1)], {});
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "gmail", ai: "CSKH thử", lydo: "Facebook báo: học viên đã chặn tin nhắn của trang" }), { ok: true });
+  let r = M.danhSach();
+  assert.equal(cua(r, 1).nhom, "khong"); assert.equal(cua(r, 1).khoa.nguon, "gmail"); assert.deepEqual(cua(r, 1).gmail.thu, []);
+  r = dung([hv(1, { hoi: { doc: Date.now() + 5000, hv: Date.now() + 5000 } })]); // giữ nguyên luật Gmail, học viên vừa nhắn
+  assert.equal(cua(r, 1).khoa, null); assert.notEqual(cua(r, 1).nhom, "khong");
+});
+
+test("Ghi chú Pancake dặn không nhắc ⇒ nghỉ nhắc; người mở khoá 'vẫn nhắc' ⇒ quay lại danh sách", () => {
+  dung([hv(1, { hoi: { khong: ["không nhắc trả bài"] } })], {});
+  let r = M.danhSach();
+  assert.equal(cua(r, 1).nhom, "khong"); assert.equal(cua(r, 1).khoa.nguon, "gc");
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "van", ai: "CSKH thử" }), { ok: true });
+  r = M.danhSach();
+  assert.equal(cua(r, 1).nhom, "nay"); assert.deepEqual(cua(r, 1).khongGC, []);
+});
+
+test("Dấu hiệu cần xem: còn mới thì cảnh báo; học viên gửi clip sau đó, hoặc quá hạn, thì thôi", () => {
+  const om = (n) => [{ ma: "om_benh", ms: luc(n), ai: "hv" }];
+  const r = dung([
+    hv(1, { hoi: { dh: om(10), ev: [{ ms: luc(5), ai: "gv", k: "tin" }, { ms: luc(12), ai: "hv", k: "clip" }] } }), // ốm 10 ngày trước, từ đó chưa gửi bài
+    hv(2, { hoi: { dh: om(10), ev: [{ ms: luc(5), ai: "gv", k: "tin" }, { ms: luc(7), ai: "hv", k: "clip" }] } }), // đã gửi clip sau khi báo ốm
+    hv(3, { hoi: { dh: om(31), ev: [{ ms: luc(5), ai: "gv", k: "tin" }, { ms: luc(40), ai: "hv", k: "clip" }] } }), // báo ốm đã quá 30 ngày
+    hv(4, { hoi: { gian: ["nhắc thưa thôi"] } }),                                              // ghi chú Pancake dặn nhắc giãn
+  ], {});
+  assert.deepEqual(cua(r, 1).dh.map((d) => d.ma), ["om_benh"]); assert.match(cua(r, 1).canh[0], /10 ngày trước/);
+  assert.deepEqual(cua(r, 2).dh, []);
+  assert.deepEqual(cua(r, 3).dh, []);
+  assert.deepEqual(cua(r, 4).gianGC, ["nhắc thưa thôi"]);
+});
+
+test("Câu kế tiếp: lần trước câu 15 ⇒ lần này 16, giữ dãy cũ · hết câu 35 ⇒ quay về 1", () => {
+  const r = dung([hv(1, { hoi: { nh: { ms: luc(5), i: 15, ds: ["nag"] } } }), hv(2, { hoi: { nh: { ms: luc(5), i: 35, ds: ["nt"] } } }), hv(3)], {});
+  assert.deepEqual(cua(r, 1).cau, { s: "nag", i: 16, ma: "nag16" }); assert.equal(cua(r, 1).truoc.i, 15);
+  assert.equal(cua(r, 2).cau.i, 1);
+  assert.deepEqual(cua(r, 3).cau, { s: "ng", i: 1, ma: "ng1" }); // chưa nhắc lần nào: câu 1, dãy theo xưng hô "chị"
+});
+
+// ===== 12/12 thầy: GIÃN = một nút (như Ngưng / Tạm ngưng). Chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày; checklist riêng; tag NTB cũ ⇒ Giãn.
+const ngay = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
+const msNgay = (n) => n * 864e5 + 3 * 3600e3; // 10:00 giờ Việt Nam ngày n
+const T7 = ngay(2026, 12, 12), CN = T7 + 1, T2 = T7 + 2, T4 = T7 + 4; // 12/12/2026 là thứ 7
+
+test("Giãn: thứ 7 chưa gửi bài từ 5 ngày ⇒ cần nhắc; vừa gửi bài ⇒ không cần; đã nhắc thứ 7 ⇒ chủ nhật là đã nhắc", () => {
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 6) }, 0, T7).gn, "nay");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 2) }, 0, T7).gn, "bo");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 2) }, 0, T7).nBai, T7 - 2);
+  assert.equal(M.trangThaiGian({ ev: [{ ms: msNgay(T7 - 1), ai: "hv", k: "clip" }] }, 0, T7).gn, "bo"); // bài thấy trong sự kiện gần nhất
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, msNgay(T7), CN).gn, "da");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, 0, CN).gn, "nay"); // thứ 7 chưa nhắc ⇒ chủ nhật vẫn cần nhắc
+  assert.equal(M.trangThaiGian({}, 0, T7).gn, "nay"); // chưa thấy bài nào
+});
+
+test("Giãn: thứ 2–6 không vào danh sách; cuối tuần trước bỏ sót ⇒ tồn; đã nhắc / có bài sau đó ⇒ chờ cuối tuần", () => {
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, 0, T2).gn, "ton");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, 0, T4).tre, 3);
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, msNgay(CN), T2).gn, "cho");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T2) }, 0, T4).gn, "cho");
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 2) }, 0, T2).gn, "cho"); // cuối tuần vừa rồi không cần nhắc ⇒ không thành tồn
+  assert.equal(M.trangThaiGian({ bai: msNgay(T7 - 9) }, 0, T2, msNgay(T2)).gn, "cho"); // vừa bấm Giãn hôm nay ⇒ không tính tuần trước
+});
+
+test("Giãn: tách khỏi Hôm nay / Tồn thường; tag NTB cũ ⇒ Giãn; Bỏ giãn trên tool thắng tag; Ngưng vẫn đứng trước", () => {
+  const ds = [hv(1, { im: 6 }), hv(2, { im: 6 }), hv(3, { im: 6 }), hv(4, { im: 6 }), hv(5, { im: 6 })];
+  H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T, the: Object.fromEntries(ds.map((x) => [x.ma, x.the])) });
+  H.ghi("ho-so-hoc-vien/noi-pancake.json", Object.fromEntries(ds.map((x) => [x.ma, x.noi])));
+  H.ghi("nhac-tra-bai/bo-dem.json", { lanCuoi: Math.floor(Date.now() / 1000), hoi: Object.fromEntries(ds.map((x) => [x.conv, x.hoi])), tagHV: { ds: ds.map((x) => x.conv) }, tagNTB: { ds: ["111_2", "111_3", "111_4"] } });
+  const tt = { luat: { "111_1": { loai: "gian", ai: "GV A", luc: Date.now() }, "111_3": { loai: "thuong", ai: "CSKH", luc: Date.now() }, "111_4": { loai: "khong", ai: "CSKH", luc: Date.now() } } };
+  H.ghi("nhac-tra-bai/trang-thai.json", tt); H.xoa("nhac-tra-bai/theo-ngay.json");
+  const r = M.danhSach();
+  assert.equal(cua(r, 1).gian.nguon, "nut"); assert.equal(cua(r, 2).gian.nguon, "tag");
+  assert.equal(cua(r, 3).gian, null); assert.equal(cua(r, 3).nhom, "ton");   // Bỏ giãn ⇒ về nhắc thường
+  assert.equal(cua(r, 4).gian, null); assert.equal(cua(r, 4).nhom, "khong"); // Ngưng nhắc đứng trước Giãn
+  const gCan = r.dem.gian.can, gTong = Object.entries(r.dem.gian).filter(([k]) => k !== "can").reduce((a, [, v]) => a + v, 0);
+  assert.equal(gTong, 2);
+  assert.equal(r.dem.ton + r.dem.nay, 2); // người 3 và 5: Giãn không tính vào Hôm nay / Tồn thường
+  assert.ok(gCan <= 2);
+});
+
+test("Nút Giãn: một bấm, không số ngày; Bỏ giãn với người còn tag NTB ⇒ ghi 'thuong'; mọi lần đều có lịch sử", () => {
+  dung([hv(1), hv(2)], {});
+  const dem = H.doc("nhac-tra-bai/bo-dem.json"); dem.tagNTB = { ds: ["111_2"] }; H.ghi("nhac-tra-bai/bo-dem.json", dem);
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "gian", ai: "GV A" }), { ok: true });
+  let tt = H.doc("nhac-tra-bai/trang-thai.json");
+  assert.equal(tt.luat["111_1"].loai, "gian"); assert.equal(tt.luat["111_1"].ngay, undefined);
+  assert.equal(tt.ls["111_1"].at(-1).viec, "Giãn: chỉ nhắc cuối tuần");
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "bogian", ai: "CSKH" }), { ok: true });
+  assert.deepEqual(M.datLuat({ conv: "111_2", loai: "bogian", ai: "CSKH" }), { ok: true });
+  tt = H.doc("nhac-tra-bai/trang-thai.json");
+  assert.equal(tt.luat["111_1"], undefined); assert.equal(tt.luat["111_2"].loai, "thuong");
+  assert.equal(tt.ls["111_2"].at(-1).viec, "Bỏ giãn");
+  assert.ok(M.datLuat({ conv: "111_1", loai: "bogian" }).loi); // đang không giãn
+});
+
+test("13/12: tin máy gửi qua API Pancake (\"Public API\", luồng Tạo hồ sơ Sales) không phải người nhắc, không phải CSKH", async () => {
+  const { laTinMay, laCSKH, TK_CSKH } = await import("../lib/dau-hieu-nhac.mjs");
+  assert.equal(laTinMay("Public API"), true);
+  assert.equal(laCSKH("Public API"), false);
+  for (const ten of TK_CSKH) assert.equal(laTinMay(ten), false);
+  assert.equal(laTinMay(undefined), false);
+  // máy quét dùng đúng hàm này khi xét "câu riêng" (nguoi)
+  const src = (await import("node:fs")).readFileSync(new URL("../scripts/ho-so/nhac-tra-bai.mjs", import.meta.url), "utf8");
+  assert.match(src, /nguoi: !!f\.uid && !laTinMay\(f\.admin_name\)/);
+  // máy xác nhận việc CSKH (Nhắc học, Nhắc 1/2, Hết bảo lưu…) không lấy tin máy gửi làm bằng chứng CSKH đã làm
+  const xn = (await import("node:fs")).readFileSync(new URL("../server/xac-nhan-nhac.mjs", import.meta.url), "utf8");
+  assert.match(xn, /m\.vai === "gv" && !laTinMay\(m\.nguoi\)/);
+});

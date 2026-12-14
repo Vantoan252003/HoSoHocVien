@@ -7,6 +7,9 @@
 // Chạy 1 lần:      node scripts/ho-so/quet-de-xuat-bao-luu.mjs
 // Chạy liên tục:   node scripts/ho-so/quet-de-xuat-bao-luu.mjs --lap      (mỗi 3 phút chỉ đọc hội thoại có tin mới)
 // Chỉ in số đếm, không in tên, không in nội dung tin.
+// 13/12 (thầy giao chat GIÁO VIÊN, luật 12/12 "học viên đang bảo lưu mà gửi bài"): cùng lượt đọc này ghi thêm NGÀY GỬI BÀI CUỐI
+// của học viên theo hội thoại (trường "bai": "page|conv" → ms). Web Hồ sơ so với đợt bảo lưu đang chạy để GV hỏi huỷ kỳ / kết thúc hôm nay.
+// Không dựng lượt quét mới (chủ trương "một lượt đọc, nhiều việc" 11/12).
 import { env } from "../../lib/ai.mjs";
 import fs from "node:fs";
 
@@ -36,6 +39,7 @@ const utcMs = (s) => Date.parse(String(s).replace(/(\.\d+)?$/, "Z"));
 const ngayVN = (ms) => Math.floor((ms + 7 * 3600e3) / 864e5);
 const gioVN = (ms) => { const d = new Date(ms + 7 * 3600e3), p = (n) => String(n).padStart(2, "0"); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
 const bo = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+const LINK_CLIP = /drive\.google|youtu\.?be|tiktok|facebook\.com\/.*video|fb\.watch|instagram\.com\/(reel|p)\//i; // như máy quét nhắc trả bài
 const sach = (s) => String(s ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 /* ===== Luật từ khoá =====
@@ -111,8 +115,9 @@ async function tinHocVien(page, conv, tuMs) {
     for (const m of arr) {
       const f = m.from ?? {}, ms = utcMs(m.inserted_at);
       if (!(ms >= tuMs)) continue;                              // trong cửa sổ 3 ngày
-      const txt = sach(m.original_message ?? m.message).trim();
-      if (txt) ra.push({ id: m.id, ms, txt, gv: !!(f.uid || f.id === pid) });
+      const txt = sach(m.original_message ?? m.message).trim(), gv = !!(f.uid || f.id === pid);
+      const clip = !gv && ((m.attachments ?? []).some((a) => a?.type === "video") || LINK_CLIP.test(txt));
+      if (txt || clip) ra.push({ id: m.id, ms, txt, gv, ...(clip ? { clip: 1 } : {}) });
     }
     count += arr.length;
     if (arr.length < 25 || Math.min(...arr.map((m) => utcMs(m.inserted_at))) < tuMs) break;
@@ -143,7 +148,9 @@ function tuTroLy(tuNgay) {
 
 /* ===== Gom và ghi ===== */
 let KQ = new Map(); // "page|conv" → [tin khớp]
-if (fs.existsSync(F_RA)) { try { for (const x of JSON.parse(fs.readFileSync(F_RA)).ds ?? []) KQ.set(x.page + "|" + x.conv, x.tin.filter((t) => t.nguon !== "ai")); } catch {} }
+const BAI = new Map(); // "page|conv" → ms lần học viên gửi bài (clip) gần nhất máy thấy
+if (fs.existsSync(F_RA)) { try { const o = JSON.parse(fs.readFileSync(F_RA)); for (const x of o.ds ?? []) KQ.set(x.page + "|" + x.conv, x.tin.filter((t) => t.nguon !== "ai")); for (const [k, v] of Object.entries(o.bai ?? {})) BAI.set(k, v); } catch {} }
+const GIU_BAI = 120; // ngày giữ dấu gửi bài (đợt bảo lưu dài nhất ~90 ngày)
 
 function ghi(soHoiThoai, lan) {
   const tuNgay = ngayVN(Date.now()) - (SO_NGAY - 1);
@@ -156,11 +163,12 @@ function ghi(soHoiThoai, lan) {
     const [page, conv] = k.split("|");
     ds.push({ ma: MA_CUA.get(k), page, conv, tin: tin.slice(0, 6) });
   }
-  const ra = { luc: new Date().toISOString(), soNgay: SO_NGAY, tuNgay, docHoiThoai: soHoiThoai, lan, ds };
+  for (const [k, v] of BAI) if (ngayVN(v) < tuNgay - GIU_BAI) BAI.delete(k);
+  const ra = { luc: new Date().toISOString(), soNgay: SO_NGAY, tuNgay, docHoiThoai: soHoiThoai, lan, ds, bai: Object.fromEntries(BAI) };
   fs.writeFileSync(new URL("de-xuat-bl.json.tmp", D), JSON.stringify(ra));
   fs.renameSync(new URL("de-xuat-bl.json.tmp", D), F_RA);
   const dem = { xin: 0, lon: 0, ban: 0 }; for (const x of ds) dem[x.tin[0].nhom]++;
-  console.log(`${new Date().toLocaleTimeString("vi-VN")} · đọc ${soHoiThoai} hội thoại · đề xuất ${ds.length} học viên (xin BL ${dem.xin}, chuyện lớn ${dem.lon}, bận ${dem.ban})`);
+  console.log(`${new Date().toLocaleTimeString("vi-VN")} · đọc ${soHoiThoai} hội thoại · đề xuất ${ds.length} học viên (xin BL ${dem.xin}, chuyện lớn ${dem.lon}, bận ${dem.ban}) · dấu gửi bài ${BAI.size}`);
 }
 
 async function quet(tuGiay, lan) {
@@ -174,6 +182,7 @@ async function quet(tuGiay, lan) {
       const khop = [];
       // GV đã báo ngày bảo lưu sau tin học viên (câu GV hay dùng: "thầy bảo lưu cho mình từ ngày …")
       const gvBaoBL = tin.filter((m) => m.gv && GV_DA_BL.test(bo(m.txt.toLowerCase()))).map((m) => m.ms);
+      for (const m of tin) if (m.clip) { const k = page + "|" + conv; if (!(BAI.get(k) >= m.ms)) BAI.set(k, m.ms); }
       for (const m of tin) if (!m.gv) for (const h of soLuat(m.txt)) khop.push({ d: ngayVN(m.ms), t: gioVN(m.ms), ...h, nguon: "tin", id: m.id, ...(gvBaoBL.some((x) => x > m.ms) ? { xong: 1 } : {}) });
       // mỗi loại giữ tin mới nhất
       const theoLoai = new Map(); for (const x of khop.sort((a, b) => b.d - a.d || b.t.localeCompare(a.t))) if (!theoLoai.has(x.loai)) theoLoai.set(x.loai, x);

@@ -6,6 +6,10 @@
 // Trước đây máy chỉ nhận tên đầu ⇒ lượt nhắc của tài khoản sau bị ghi là "GV". Thêm tài khoản CSKH mới thì thêm vào đây.
 export const TK_CSKH = new Set(["Củ Cải Trắng", "Nguyễn T. Kim Hồng"]);
 export const laCSKH = (ten) => TK_CSKH.has(String(ten ?? ""));
+// 13/12: tin MÁY gửi qua API Pancake (luồng Tạo hồ sơ của Sales: gtl1–4, txn) mang tên "Public API" và vẫn có uid như người.
+// Vẫn tính là tương tác (mốc 5 ngày), nhưng KHÔNG phải người nhắc trả bài ⇒ không tính "câu riêng", không cộng số lần nhắc.
+export const TK_MAY = new Set(["Public API"]);
+export const laTinMay = (ten) => TK_MAY.has(String(ten ?? ""));
 
 export const boDau = (s) => String(s ?? "").normalize("NFC").replace(/<[^>]+>/g, " ")
   .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
@@ -55,6 +59,6 @@ export function timDauHieu(txt) {
 
 export function cauGoi(ma, xh) {
   const d = THEO_MA[ma]; if (!d?.goi) return null;
-  const b = { chi: "chị", anh: "anh", con: "con", em: "em" }[xh] || "em";
+  const b = { chi: "chị" }[xh] || xh || "em"; // xh: chữ đã lưu trong hồ sơ ("Bom", "sr"…) hoặc mã máy đoán
   return d.goi.replaceAll("{b}", b).replaceAll("{B}", b[0].toUpperCase() + b.slice(1));
 }

@@ -29,7 +29,8 @@ const MA_CUA = new Map();
 for (const [ma, v] of Object.entries(NOI)) if (v.page === "LON") { if (!MA_CUA.has(v.conv)) MA_CUA.set(v.conv, []); MA_CUA.get(v.conv).push(ma); }
 
 // Ứng viên: ngày hết hạn như hàm ed() của web (gói + tặng + cộng ngày + bảo lưu nếu gói cho bảo lưu)
-const GOI = { "20W": { ngay: 140, fp: 28, bl: true }, "12W": { ngay: 84, fp: 14, bl: false }, "8W": { ngay: 56, fp: 0, bl: false } };
+// 12/12 thầy: luật gói ở một file chung, không viết cứng ở đây nữa
+import { GOI } from "../../lib/luat-goi.mjs";
 function ungVien() {
   const s = fs.readFileSync(new URL("Ho-so-hoc-vien-DU-LIEU-THAT.html", D), "utf8"), k = "window.DU_LIEU_THAT=";
   const i = s.indexOf(k); if (i < 0) throw new Error("Bản Hồ sơ dữ liệu thật chưa có dữ liệu");

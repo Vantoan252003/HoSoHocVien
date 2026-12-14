@@ -10,6 +10,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { layTinNhan } from "./pancake.mjs";
 import { goiAI } from "../lib/ai.mjs";
+import { laTinMay } from "../lib/dau-hieu-nhac.mjs";
 
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
 const P = fileURLToPath(new URL("xac-nhan-nhac.json", D_HS));
@@ -37,7 +38,7 @@ const TU = {
   kh: /kich hoat|bat dau hoc|6 thang/,
 };
 const TEN = { kh: "Nhắc kích hoạt khoá học (sắp hết hạn 6 tháng để bắt đầu)", hoc: "Nhắc học viên bắt đầu học đúng ngày hẹn", l1: "Nhắc lần 1: còn 1 tuần nữa khoá học kết thúc", l2: "Nhắc lần 2: hôm nay khoá học hết hạn, mời gia hạn", bl: "Báo học viên đã hết bảo lưu, mời học lại" };
-const CACH = { mau: "câu mẫu", tu: "từ khoá", ai: "AI đọc" };
+const CACH = { mau: "câu mẫu", tu: "từ khoá", ai: "AI đọc", hv: "học viên tự gửi bài" };
 
 // Việc của từng khoá trong ngày D — đúng quy tắc web Hồ sơ (viecNgay).
 const D_ = (n) => new Date(n * 864e5), dn = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
@@ -48,16 +49,42 @@ function viecNgay(x, D) {
   if (x.sd == null && x.rd != null) { const hk = hanKH(x.rd); if (dauThang(hk) === D) out.push({ key: "kh@" + hk, loai: "kh" }); }
   if (x.sd === D && x.rd != null && x.sd - x.rd >= 3) out.push({ key: "hoc", loai: "hoc" });
   if (x.ed != null && x.sd != null) { if (x.ed - 7 === D) out.push({ key: "l1@" + x.ed, loai: "l1" }); if (x.ed === D) out.push({ key: "l2@" + x.ed, loai: "l2" }); }
-  (x.bl || []).forEach(([, e], i) => { if (e === D) out.push({ key: "bl" + i, loai: "bl" }); });
+  dotBL(x).forEach(([, e], i) => { if (e === D) out.push({ key: "bl" + i, loai: "bl" }); });
   return out;
 }
 
+// 04/12 thầy: đánh số đợt bảo lưu (bl0, bl1…) theo THỨ TỰ SHEET như web Hồ sơ và Trợ lý (blg), không theo thứ tự đã xếp (bl).
+export const dotBL = (x) => x.blg || x.bl || [];
+/** Dấu cũ đánh số theo thứ tự đã xếp: chuyển về đúng số đợt (theo ngày kết thúc D), không chuyển được thì bỏ để máy đọc lại. */
+export function chuanSoDot(ds, the) {
+  let doi = 0;
+  for (const [id, v] of Object.entries(ds)) {
+    const [ma, k] = id.split("|"), x = the[ma]; if (!x?.blg || !/^bl\d+$/.test(k) || v.D == null) continue;
+    const dot = dotBL(x); if (dot[+k.slice(2)]?.[1] === v.D) continue;
+    const j = dot.findIndex(([, e]) => e === v.D), moi = j >= 0 ? ma + "|bl" + j : null;
+    delete ds[id]; doi++;
+    if (moi && !(ds[moi]?.tt === "xanh")) ds[moi] = v;
+  }
+  return doi;
+}
 const NGAY_LUI = 8; // xét việc từ 8 ngày trước tới hôm nay (đủ cho mục Còn tồn)
 async function xet(viec, list, T, log, ai) {
-  const tu = viec.D - 1, nv = list.filter((m) => m.vai === "gv" && ngayVN(ms(m.utc)) >= tu && ngayVN(ms(m.utc)) <= T);
+  const tu = viec.D - 1, nv = list.filter((m) => m.vai === "gv" && !laTinMay(m.nguoi) && ngayVN(ms(m.utc)) >= tu && ngayVN(ms(m.utc)) <= T);
   for (const [cach, bo] of [["mau", MAU], ["tu", TU]]) {
     const m = nv.find((z) => bo[viec.loai].test(phang(z.text)));
     if (m) return { tt: "xanh", ngay: ngayVN(ms(m.utc)), cach, nguoi: m.nguoi, ly: `Máy thấy tin ${CACH[cach]} ngày ${fNg(ngayVN(ms(m.utc)))}` };
+    // 13/12 thầy: học viên đã gửi CLIP từ ngày bắt đầu học trở đi ⇒ việc Nhắc bắt đầu học tự tính xong, ghi rõ lý do là clip (không ghi CSKH đã nhắc).
+    // Xét ngay sau câu mẫu, trước từ khoá / AI: tin sửa bài hay có chữ "bắt đầu", dễ nhận nhầm là tin nhắc. Chỉ nhắn tin, chưa có clip ⇒ vẫn tồn.
+    if (cach === "mau" && viec.loai === "hoc") {
+      const c = list.filter((z) => z.vai === "hv" && z.clip).map((z) => ngayVN(ms(z.utc))).filter((n) => n >= viec.D).sort((x, y) => x - y)[0];
+      if (c != null) return { tt: "xanh", ngay: c, cach: "hv", ly: `Học viên đã gửi clip ngày ${fNg(c)}, không cần nhắc` };
+    }
+  }
+  // 12/12 thầy: học viên TỰ GỬI BÀI (clip) ĐÚNG NGÀY hết bảo lưu ⇒ việc Hết bảo lưu coi là ĐÃ HOÀN THÀNH (vẫn hiện trong danh sách, không bay mất), CSKH không cần nhắc.
+  // Chỉ đúng ngày đó: gửi sớm hơn thì GV hỏi huỷ / cắt ngắn kỳ bảo lưu (hồ sơ đổi, tag tự gỡ); học viên không đồng ý thì kỳ vẫn giữ, tới ngày CSKH nhắc như thường.
+  if (viec.loai === "bl") {
+    const c = list.find((z) => z.vai === "hv" && z.clip && ngayVN(ms(z.utc)) === viec.D);
+    if (c) return { tt: "xanh", ngay: viec.D, cach: "hv", ly: `Học viên tự gửi bài đúng ngày hết bảo lưu ${fNg(viec.D)}, không cần nhắc` };
   }
   const coChu = nv.filter((m) => phang(m.text).length >= 20);
   if (coChu.length && ai.con > 0) {
@@ -85,6 +112,7 @@ export async function chayMot(log = () => {}, { aiToiDa = 40, chiMa = null } = {
   try {
     const T = hom(), the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
     const cu = docJ(P, { ds: {} }), ds = cu.ds || {}, ai = { con: aiToiDa, usd: 0 };
+    const doiSo = chuanSoDot(ds, the); if (doiSo) log(`xác nhận nhắc: chỉnh số đợt bảo lưu cho ${doiSo} dấu cũ (theo thứ tự sheet)`);
     const viec = [];
     for (const [ma, x] of Object.entries(the)) if (!chiMa || ma === chiMa) for (let D = T - NGAY_LUI; D <= T; D++) for (const v of viecNgay(x, D)) viec.push({ ma, ...v, D, n: noi[ma] || noi[ma.split(" ")[0]] });
     const theoConv = new Map(); let doc = 0, moi = 0;

@@ -1,5 +1,5 @@
 // 01/12 thầy: GỬI THƯ bằng thayminhpiano@gmail.com cho học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản).
-// Thầy chốt: máy soạn sẵn, CSKH DUYỆT 2 LẦN rồi mới gửi. Gửi xong: trạng thái liên thông Trợ lý trên Pancake, người này không vào danh sách
+// Thầy chốt: máy soạn sẵn, CSKH bấm 2 lần (Xác nhận → Gửi) rồi mới gửi. Bắt đầu từ Trợ lý trên Pancake khi Facebook báo gửi không tới. Gửi xong: trạng thái liên thông Trợ lý trên Pancake, người này không vào danh sách
 // nhắc trả bài nữa tới khi có dấu hiệu đã khắc phục (học viên nhắn lại trên Pancake, hoặc CSKH bấm "Đã liên lạc lại").
 //   Duyệt 1 (soan): kiểm người đang ở mục Liên hệ qua Gmail + hồ sơ có Gmail ⇒ giữ bản thư, trả mã duyệt. Chưa gửi gì.
 //   Duyệt 2 (gui) : đúng mã duyệt, nội dung không đổi, cách lần 1 ít nhất 2 giây ⇒ gọi Apps Script (chạy bằng thayminhpiano) gửi.
@@ -43,10 +43,19 @@ async function goiThat(lenh) {
 }
 
 const timNguoi = (conv) => danhSach().ds.find((x) => x.conv === conv);
+// Thư mẫu CSKH vẫn gửi tay (ảnh thầy đưa 01/12), đổi tên + cách xưng theo hồ sơ / Pancake.
+export const TIEU_DE = "THẦY MINH PIANO THÔNG BÁO ĐẾN HỌC VIÊN";
+export function mauThu(ten, xh) {
+  const b = { chi: "chị" }[xh] || xh || "em", B = b[0].toUpperCase() + b.slice(1), t = String(ten || "").trim();
+  return `Thầy Minh thân chào ${t ? "học viên " + t : b},\n\nHiện tại, thầy không thể nhắn tin và liên lạc với tài khoản Messenger của ${b} như bình thường.\nĐiều này có thể khiến tin nhắn của ${b} không được phản hồi kịp thời. ${B} vui lòng kiểm tra lại hội thoại giữa thầy và ${b}, xem liệu mình có vô tình chặn tin nhắn từ thầy hay khóa Facebook không nha.\n\nThầy mong sớm nhận được phản hồi từ ${b} qua luồng email này để giải quyết vấn đề nhé.\n\nThân mến!\nThầy Minh Piano`;
+}
 
 export function soanThu(b, log) {
   const conv = String(b?.conv || ""); if (!/^\d+_\d+$/.test(conv)) return { loi: "Thiếu hội thoại." };
-  const ai = String(b.ai || "").slice(0, 40) || "CSKH", su = String(b.su || "").trim(), than = String(b.body || "").replace(/\r\n/g, "\n");
+  const ai = String(b.ai || "").slice(0, 40) || "CSKH";
+  // b.xem: Trợ lý xin bản thư soạn sẵn để hiện cho CSKH đọc (chưa giữ gì, chưa gửi gì)
+  if (b.xem) { const y = timNguoi(conv); if (!y?.gmail) return { loi: "Người này chưa ở mục Liên hệ qua Gmail." }; if (!y.gm) return { loi: "Hồ sơ chưa có Gmail của học viên." }; return { ok: true, to: y.gm, tu: GUI_TU, su: TIEU_DE, body: mauThu(y.ten, y.xung), noi: daNoi() }; }
+  const su = String(b.su || "").trim(), than = String(b.body || "").replace(/\r\n/g, "\n");
   if (!su || su.length > 200) return { loi: "Tiêu đề trống hoặc quá dài." };
   if (!than.trim() || than.length > 6000) return { loi: "Nội dung thư trống hoặc quá dài." };
   const x = timNguoi(conv);
@@ -57,25 +66,25 @@ export function soanThu(b, log) {
   for (const [k, v] of CHO) if (v.conv === conv || Date.now() - v.luc1 > HET_CHO) CHO.delete(k); // mỗi người một bản chờ
   const id = crypto.randomBytes(10).toString("hex");
   CHO.set(id, { conv, to: x.gm, su, than, ai1: ai, luc1: Date.now(), h: bam(su + "\n" + than) });
-  log?.(`gửi thư: ${ai} duyệt lần 1 (1 thư)`);
+  log?.(`gửi thư: ${ai} xác nhận (1 thư, chưa gửi)`);
   return { ok: true, id, to: x.gm, tu: GUI_TU, h: bam(su + "\n" + than), noi: daNoi() };
 }
 
 export async function guiThu(b, log) {
   const id = String(b?.id || ""), v = CHO.get(id), ai = String(b?.ai || "").slice(0, 40) || "CSKH";
-  if (!v) return { loi: "Bản duyệt lần 1 đã hết hạn hoặc máy chủ vừa khởi động lại. Bấm Duyệt lần 1 lại." };
+  if (!v) return { loi: "Bản xác nhận đã hết hạn hoặc máy chủ vừa khởi động lại. Bấm Xác nhận lại." };
   if (v.conv !== String(b.conv || "")) return { loi: "Mã duyệt không khớp người này." };
-  if (String(b.h || "") !== v.h) return { loi: "Nội dung đã đổi sau lần duyệt 1. Duyệt lần 1 lại." };
-  if (Date.now() - v.luc1 < CACH_TOI_THIEU) return { loi: "Đọc lại thư một chút rồi mới bấm Duyệt lần 2." };
-  if (Date.now() - v.luc1 > HET_CHO) { CHO.delete(id); return { loi: "Bản duyệt lần 1 quá 30 phút. Duyệt lần 1 lại." }; }
+  if (String(b.h || "") !== v.h) return { loi: "Nội dung đã đổi sau khi xác nhận. Bấm Xác nhận lại." };
+  if (Date.now() - v.luc1 < CACH_TOI_THIEU) return { loi: "Đọc lại thư một chút rồi mới bấm Gửi." };
+  if (Date.now() - v.luc1 > HET_CHO) { CHO.delete(id); return { loi: "Bản xác nhận quá 30 phút. Bấm Xác nhận lại." }; }
   const x = timNguoi(v.conv);
   if (!x?.gmail || x.gm !== v.to) { CHO.delete(id); return { loi: "Trạng thái người này vừa đổi (đã liên lạc lại hoặc đổi Gmail). Tải lại trang." }; }
   CHO.delete(id); // dùng một lần: bấm lặp không gửi hai thư
   const kq = await goi({ hanh: "gui", id, to: v.to, su: v.su, body: v.than });
   nk({ viec: "gui", conv: v.conv, to: v.to, su: v.su, ai1: v.ai1, ai2: ai, kq: kq.loi ? { loi: kq.loi } : { thread: kq.thread, con: kq.con } });
   if (kq.loi) { log?.(`gửi thư: lỗi · ${String(kq.loi).slice(0, 80)}`); return { loi: kq.loi }; }
-  const r = datLuat({ conv: v.conv, loai: "gmail_gui", ai, d1: v.ai1, thread: kq.thread, may: true, lydo: `Duyệt 1: ${v.ai1} · Duyệt 2: ${ai}` });
-  log?.(`gửi thư: ${ai} duyệt lần 2 · đã gửi 1 thư từ ${GUI_TU}${kq.con != null ? ` · hôm nay còn ${kq.con}` : ""}`);
+  const r = datLuat({ conv: v.conv, loai: "gmail_gui", ai, d1: v.ai1, thread: kq.thread, may: true, lydo: `Xác nhận: ${v.ai1} · Gửi: ${ai}` });
+  log?.(`gửi thư: ${ai} bấm Gửi · đã gửi 1 thư từ ${GUI_TU}${kq.con != null ? ` · hôm nay còn ${kq.con}` : ""}`);
   return r.loi ? { ok: true, canh: "Đã gửi thư nhưng chưa ghi được trạng thái: " + r.loi } : { ok: true, con: kq.con ?? null };
 }
 
