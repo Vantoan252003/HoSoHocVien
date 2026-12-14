@@ -14,7 +14,7 @@ import { env } from "../../lib/ai.mjs";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { timDauHieu, laCSKH, laTinMay } from "../../lib/dau-hieu-nhac.mjs";
-import { nhanMau, phang, gomThang, canDocLai, canDocThang } from "../../lib/thang-nhac.mjs"; // 14/12: /new và /group cũng là câu mẫu
+import { nhanMau, demXung, gomThang, canDocLai, canDocThang } from "../../lib/thang-nhac.mjs"; // 14/12: /new và /group cũng là câu mẫu
 import { layTinNhan } from "../../server/pancake.mjs";
 // 30/11 thầy: màn duyệt cần CHỨNG CỨ ⇒ bộ đệm giữ thêm (vẫn KHÔNG lưu chữ tin nhắn):
 //   ev = 8 sự kiện gần nhất {ms, ai: hv|cs|gv, k: mau|clip|anh|tim|hoi|tin}; dh = mã dấu hiệu nhạy cảm {ms, ma, ai} trong 60 ngày.
@@ -114,8 +114,7 @@ async function doc(conv, cu, sauLop) {
       if (!gv) { if (!o.hv || ms > o.hv) o.hv = ms; if (kieu === "clip" && (!o.bai || ms > o.bai)) o.bai = ms; continue; } // 12/12: ngày bài cuối (luật Giãn)
       if (nm?.k === "new") o.nw = Math.max(o.nw || 0, ms); else if (nm?.k === "group") o.gr = Math.max(o.gr || 0, ms);
       else if (nm && (!o.nh || ms > o.nh.ms)) o.nh = { ms, i: nm.i, ds: nm.ds };
-      const p = " " + phang(txt) + " ";
-      for (const w of Object.keys(xh)) xh[w] += (p.match(new RegExp(` ${w} `, "g")) || []).length;
+      demXung(txt, xh); // 14/12: đếm trên chữ còn dấu
     }
     count += arr.length;
     // 30/11: đọc về ít nhất 30 ngày (tối đa 2 trang) để không sót dấu hiệu (tin báo tang, ốm…) cho màn duyệt
@@ -138,7 +137,7 @@ async function doc(conv, cu, sauLop) {
   }
   o.kd = kd;
   const tong = Object.values(xh).reduce((a, c) => a + c, 0);
-  if (tong >= 3) o.xh = Object.entries(xh).sort((a, c) => c[1] - a[1])[0][0];
+  if (tong >= 3) { o.xh = Object.entries(xh).sort((a, c) => c[1] - a[1])[0][0]; o.xhDau = 1; } // xhDau: đếm trên chữ còn dấu; thiếu ⇒ số cũ (trước 14/12), "chi" / "anh" / "con" không chắc
   const gop = (moi, cu2, n) => { const m = new Map(); for (const x of [...moi, ...(cu2 || [])]) m.set(x.ms + "|" + (x.ma || x.ai), x); return [...m.values()].sort((a, b) => b.ms - a.ms).slice(0, n); };
   o.ev = gop(ev, cu?.ev, 8); o.dh = gop(dh, cu?.dh, 12).filter((x) => Date.now() - x.ms < 60 * 864e5);
   o.doc = Math.max(moiNhat, cu?.doc || 0); o.luc = Date.now(); if (!cu?.doc) o.baiQ = 1; if (tron) o.tron = 1; // đã đọc trọn lịch sử gần ⇒ o.bai đáng tin

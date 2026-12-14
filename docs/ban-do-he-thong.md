@@ -124,7 +124,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 | Nhắc trả bài: 5 ngày, hôm nay / tồn / dồn / câu riêng, khoá, ngưng, Giãn cuối tuần (12/12) | `copilot/server/nhac-tra-bai.mjs` (`danhSach`) | Luật "ca cần xem tay" có 3 bản và đang lệch: tiện ích (`nbCanXem`), web cũ (`ntbCanXem`), web mới (`canXem`). Hướng đã đồng ý: máy chủ trả sẵn quyết định |
 | Câu riêng do máy soạn | `copilot/server/cau-rieng.mjs` | Soạn trước lúc 00:05 |
 | Việc hôm nay (hết hạn, hết bảo lưu, nhắc học, kích hoạt) | Web Hồ sơ cũ (`viecNgay`), web mới (`backend/app/ho_so/views.py`), `copilot/server/xac-nhan-nhac.mjs` | 2–3 bản |
-| Tag Bảo lưu | `copilot/server/tag-bao-luu.mjs` | Hai công tắc `GAN_THAT`, `GO_THAT`; nộp ở `false`, **chỉ BÍ THƯ bật** (mục 8.6) |
+| Tag Bảo lưu | `copilot/server/tag-bao-luu.mjs` | Hai công tắc `GAN_THAT`, `GO_THAT` đang `false`. **Thầy dừng 14/12, không bật khi thầy chưa nói** (mục 8.6) |
 | Gmail khi Facebook báo gửi không tới | Trợ lý (nút trong khung Pancake) + `copilot/server/gui-thu.mjs` | Web chỉ còn bảng trạng thái |
 | Lương ca, cấp bậc, vi phạm | `frontend/src/dang-ky-ca/goc/may.js` (chép nguyên bản gốc) | 88/97 hàm giống từng ký tự |
 | Hỏi nhanh (không AI) | `backend/app/ho_so/bot.py` | |
@@ -133,7 +133,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 ## 4. Luật an toàn không đổi
 
 - Máy **không tự gửi tin, không tự ghi ghi chú, không tự đổi tag, không đổi trạng thái đã đọc** trên Pancake. Người bấm gửi.
-  - Riêng tag Bảo lưu: thầy đã cho máy gắn và gỡ thật (14/12); mã nộp ở trạng thái tắt, BÍ THƯ bật (mục 8.6).
+  - Riêng tag Bảo lưu: 14/12 tối thầy dừng, tag do người gắn và gỡ (mục 8.6).
   - Ngoại lệ duy nhất của "không gửi": thư Gmail, sau hai lần người bấm (mục 8.5).
 - Dữ liệu học viên ở lại trên máy. Báo cáo chỉ ghi nhóm và số đếm. Không bao giờ đưa lên git:
   - `data-private/`;
@@ -151,7 +151,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 - **Tiện ích 0.5.16–0.5.19:** chưa thử đủ trên Pancake thật. Bản 0.5.19 có nút **Làm** cho từng nhóm Nhắc trả bài (mục 8.3), chờ thầy thử.
 - **Quét đêm ưu tiên học viên CSKH tới hạn:** thầy đã duyệt, có hiệu lực từ 01:00 đêm 02/12 (mục 8.8). Cần xem kết quả sáng 03/12.
 - **Sửa sự cố sheet không tải** (mục 2).
-- **Tag Bảo lưu:** 14/12 thầy cho gắn và gỡ thật; BÍ THƯ soát bảng ca lệch cũ rồi bật.
+- **Tag Bảo lưu:** 14/12 tối thầy dừng: chưa cho máy đổi tag khi vận hành chưa chuyển sang máy.
 - **Web mới chờ chốt:**
   - chép Trợ lý và bản gốc mới vào kho;
   - làm theo trên web mới: tab Quy trình (Hồ sơ và Ca), tab Hướng dẫn, bỏ khung soạn thư Gmail, Nhắc trả bài.
@@ -306,7 +306,7 @@ Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.t
 - **Không gỡ, đưa vào danh sách cho người xem (`xem`):** hồ sơ không có đợt nào mà hội thoại có tag (sau 30 giờ chờ hồ sơ ghi kịp), hoặc người gắn lại tag tay sau khi đợt đã hết. Tag gắn sớm trước đợt sắp tới thì để yên.
 - Máy gắn rồi người gỡ tay thì máy không gắn lại. Hội thoại ở page nhỏ hoặc chưa nối hồ sơ: máy không đụng. Máy chỉ ghi đúng một tag 136.
 
-**Hai công tắc ở đầu file: `GAN_THAT` và `GO_THAT`, lúc nộp (14/12) đều `false`.** Thầy đã cho chạy thật cả hai; chỉ BÍ THƯ bật. Công tắc nào tắt thì chiều đó máy chỉ ghi ý định, lệnh đổi tag tự từ chối. Bật thì sửa luôn bài kiểm đầu tiên.
+**Hai công tắc ở đầu file: `GAN_THAT` và `GO_THAT`, đều `false`.** 14/12 tối thầy dừng: "giai đoạn này máy ko nên đụng vô sửa, vì chưa thay đổi hệ thống vận hành bằng máy". Tag do người gắn, gỡ như cũ; không bật khi thầy chưa nói. Công tắc nào tắt thì chiều đó máy chỉ ghi ý định, lệnh đổi tag tự từ chối. Bật thì sửa luôn bài kiểm đầu tiên.
 - **Nhịp:** hồ sơ đổi trên web thì làm ngay đúng hội thoại đó (`POST /api/bao-luu-doi`); lượt quét lo ngày bắt đầu và ngày hết. 07:00–22:30, 5 phút một lần khi bật (10 phút khi tắt).
 - **Ngay trước khi đổi tag** máy đọc lại hồ sơ mới nhất (web và sheet) và danh sách tag mới từ Pancake.
 - **Ca lệch có từ trước khi bật** được ghi vào `ton.json` và để yên. Muốn máy làm thì ghi mã vào `duyet.json` (`{"<mã>": "gan" | "go"}`) sau khi người đã đọc Pancake từng ca; hoặc hồ sơ người đó đổi về sau.
@@ -344,6 +344,7 @@ Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.t
   - Nhắc trả bài: có dãy viết đúng chữ đó (chị, anh, em) thì dùng dãy đó, hơn cả dãy chọn tay; không có thì dùng dãy "em", Trợ lý đổi chữ "em" ngay trong ô soạn. Máy quét nhận lại được câu đã đổi chữ.
   - Không suy tệp học viên từ xưng hô: "con" trong hồ sơ không tự chuyển sang dãy trẻ em `te`, và nhắc lần 1 không dùng `/nhac1AK` (mẫu đó viết cho trẻ em, có chữ "mẹ").
   - Web: trang Việc và trang Bảo lưu dùng chung `frontend/src/ho-so/features/ChonXungHo.tsx`, trình đơn 11 mục (cô, chú, anh, chị, em, bạn, bác, con, sr, cha, khác), luôn hiện đúng chữ đang lưu.
+- **Đếm xưng hô trên chữ còn dấu (14/12):** máy quét đếm "chị / anh / em / con" trong tin nhân viên bằng `demXung` (`lib/thang-nhac.mjs`). Trước đó đếm trên chữ bỏ dấu nên "chỉ", "ảnh", "còn" bị tính nhầm. Trong `bo-dem.json`, người có `xhDau: 1` là số mới; thiếu thì "chi", "anh", "con" không chắc. Không đọc lại Pancake để chữa số cũ: số tự thay khi có tin mới.
 - **Khi ô xưng hô trống (13/12):** máy chủ lấy cách xưng của nhân viên trong hội thoại page lớn (máy quét nhắc trả bài đã nhận ra: chị / anh / con / em). Có mẫu riêng thì dùng mẫu riêng (…AG, …AK); không có thì đổi chữ "em" trong mẫu. Chưa nhận ra thì "bạn" như cũ. Trước 13/12 máy chủ luôn dùng "bạn", nên mọi tin Nhắc 1, Nhắc 2, Hết bảo lưu điền sẵn đều xưng "bạn". Các mẫu dùng chung /nhac1C, /nhac2A, /nhac2B viết "anh/chị/em", nên máy chủ luôn gửi kèm xưng hô, kể cả "em"; thiếu thì học viên nhận nguyên chữ "anh/chị/em". Mã: `xungCua` trong `viec-cskh.mjs`.
 - **Nối hồ sơ với hội thoại (13/12):** `noi-pancake.json` đứng ở bản 30/11, vì `demo/noi-pancake-ho-so.py` không nằm trong lượt đồng bộ. Hậu quả: 273/285 hồ sơ đăng ký từ 30/11 không có hội thoại cho Trợ lý. Từ 13/12, `dong-bo-ho-so.mjs` chạy bước nối ngay trước mỗi lần `nap-ho-so-that.py`. Bước này chỉ đọc file sẵn có, mất ~1 giây; lỗi thì ghi một dòng vào log máy chủ và giữ bản nối cũ.
 - **Hạn kích hoạt (thầy chốt 12/12, theo cách CSKH Củ Cải Trắng làm):** khoá chưa kích hoạt có hạn 6 tháng. Đăng ký **trước** ngày hết hạn khoá cũ của cùng người (cùng Gmail hoặc cùng hội thoại) thì tính từ ngày hết hạn khoá cũ; còn không thì từ ngày đăng ký. Một luật cho danh sách "Nhắc kích hoạt", ngày nhắc (đầu tháng chứa hạn), ô "Đang chờ kích hoạt" và câu nhắc lần 1 nhánh B. Web: `hanKH` + `tinhGiaHan` (`h._tuKH`); máy chủ: `viec-cskh.mjs` (`h.tuKH` trong `lamGiaHan`). Đếm 12/12: 61 khoá chưa kích hoạt, 18 đổi hạn, chỉ 1 khoá còn hạn bị dời (12/06 thành 09/09/2027).

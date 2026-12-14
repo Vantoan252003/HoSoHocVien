@@ -8,6 +8,16 @@ import fs from "node:fs";
 
 export const SO_CAU = 35;
 const bo = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+/**
+ * Đếm chữ nhân viên gọi học viên trong một tin, trên chữ CÒN DẤU (14/12). Trước đó đếm trên chữ đã bỏ dấu nên "chỉ" thành "chị", "ảnh" thành "anh", "còn" thành "con".
+ * Tin gõ không dấu: "chi" không tính (chi phí, chi nhánh…). Cộng vào `dem` {chi, anh, em, con}.
+ */
+const CHU_GOI = { "chị": "chi", anh: "anh", em: "em", con: "con" };
+export function demXung(txt, dem = { chi: 0, anh: 0, em: 0, con: 0 }) {
+  for (const w of String(txt ?? "").replace(/<[^>]+>/g, " ").normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []) if (Object.hasOwn(CHU_GOI, w)) dem[CHU_GOI[w]]++;
+  return dem;
+}
+
 export const phang = (s) => bo(s).replace(/<[^>]+>/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 
 // Hai câu ngoài dãy số. Nhận theo phần giữa câu: CSKH có lúc đổi "Mình" thành "Con", gõ sót "/grou[" ở đầu, còn link nhóm thì đổi theo tháng.

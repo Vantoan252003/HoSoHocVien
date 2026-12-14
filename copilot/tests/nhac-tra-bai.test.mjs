@@ -216,6 +216,19 @@ test("Máy quét đọc lại người có tin mới hơn lần đọc cuối (l
   assert.deepEqual(canDocLai({ a: { luc: 10 }, b: { luc: 10 }, c: {} }, { a: 11, b: 9, c: 99, d: 99 }), ["a"]); // c, d chưa đọc lần nào: lượt quét tự đọc từ đầu
 });
 
+test("Đếm xưng hô trên chữ CÒN DẤU: chỉ / ảnh / còn không thành chị / anh / con", async () => {
+  const { demXung } = await H.nap("lib/thang-nhac.mjs");
+  assert.deepEqual(demXung("Mình chỉ còn 2 ô nhịp, xem ảnh này nhé. Chí ít thì em cũng đã tập, chi phí không đổi"), { chi: 0, anh: 0, em: 1, con: 0 });
+  assert.deepEqual(demXung("Chào CHỊ, chị ơi! Anh/chị nhé. Con-con"), { chi: 3, anh: 1, em: 0, con: 2 });
+  assert.deepEqual(demXung("chi\u0323 gửi bài nha <b>em</b>".normalize("NFD")), { chi: 1, anh: 0, em: 1, con: 0 }); // dấu gõ rời
+  assert.deepEqual(demXung("xem thêm kem, cong, anhh"), { chi: 0, anh: 0, em: 0, con: 0 }); // chỉ đếm chữ đứng riêng
+  const d = demXung("em ơi"); demXung("em gửi chị", d); assert.deepEqual(d, { chi: 1, anh: 0, em: 2, con: 0 }); // cộng dồn nhiều tin
+  assert.deepEqual(demXung(null), { chi: 0, anh: 0, em: 0, con: 0 });
+  // máy quét thật dùng đúng hàm này, không còn đếm trên chữ đã bỏ dấu
+  const ma = (await import("node:fs")).readFileSync(new URL("../scripts/ho-so/nhac-tra-bai.mjs", import.meta.url), "utf8");
+  assert.match(ma, /demXung\(txt, xh\)/); assert.doesNotMatch(ma, /phang\(/);
+});
+
 test("Máy quét nhận ra /new, /group (kể cả đổi 'Mình' thành 'Con', gõ sót phím tắt, đổi link) và gom mốc từ lịch sử", async () => {
   const { nhanMau, gomThang, canDocThang } = await H.nap("lib/thang-nhac.mjs");
   H.ghi("nhac-tra-bai/mau.json", { ds: [["nt", 2, "hom nay em dang tap den dau roi ha"]] });

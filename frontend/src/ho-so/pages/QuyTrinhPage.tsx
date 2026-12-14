@@ -52,7 +52,7 @@ export function QuyTrinhPage() {
         ['Còn tồn', 'Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ.', 'sot'],
         ['Hết hạn hôm nay', <>Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm <K>Chép ảnh</K>, vào ô soạn nhấn Ctrl+V.</>, 'l2'],
         ['Sắp hết hạn', 'Còn 7 ngày nữa hết khoá. Gửi câu nhắc lần 1 để học viên kịp gia hạn.', 'l1'],
-        ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Tag Bảo lưu máy tự gỡ.', 'bl'],
+        ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Gỡ tag Bảo lưu trên Pancake.', 'bl'],
         ['Nhắc học', 'Học viên hẹn bắt đầu học hôm nay. Nhắn mời vào bài đầu tiên.', 'hoc'],
         ['Nhắc kích hoạt', 'Đã mua khoá nhưng chưa hẹn ngày học, sắp hết hạn 6 tháng. Nhắc học viên chọn ngày bắt đầu.', 'kh'],
         ['Nhắc trả bài', 'Học viên đang học mà im lặng đủ 5 ngày. Làm nhóm Hôm nay trước, tới Tồn, rồi mỗi ngày gỡ thêm một ngày trong nhóm Dồn từ đợt nghỉ.', 'ntb'],
@@ -85,7 +85,6 @@ export function QuyTrinhPage() {
         ['Ghi Đã gia hạn / Không gia hạn', 'Máy tự xác nhận từ hồ sơ mới và tin trên Pancake.'],
         ['Viết phiếu đánh giá cuối khoá', 'Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2.'],
         ['Lọc người cần nhắc trả bài', 'Máy lọc trong số học viên đang học, đúng người im lặng đủ 5 ngày.'],
-        ['Gắn và gỡ tag Bảo lưu', 'Máy tự gắn khi đợt bảo lưu bắt đầu, tự gỡ khi đợt hết, bị huỷ hoặc kết thúc sớm.'],
         ['Gỡ và cấp quyền xem video', 'Máy gỡ khi học viên bắt đầu bảo lưu hoặc hết hạn khoá, và cấp lại khi hết bảo lưu hoặc vào khoá mới. Ngăn Video ở Việc hôm nay cho biết hôm nay máy gỡ và cấp cho ai.'],
       ], true)}</section>
 
