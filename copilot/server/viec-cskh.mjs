@@ -215,7 +215,7 @@ export function viecCSKH(luc = Date.now()) {
   if (!d) return { loi: "Chưa có dữ liệu hồ sơ (the-hoc-vien.json)." };
   const { HV, th } = d;
   const XN = docJ("xac-nhan-nhac.json", { ds: {} }).ds || {}, nt = docJ("nhac-tay.json", { ds: {} }), NTAY = nt.ds || {}, NTAY_BO = nt.bo || {};
-  const PDG = docJ("phieu/ds.json", {});
+  const PDG = docJ("phieu/ds.json", {}), PMOI = docJ("phieu/moi.json", {}); // 14/12 thầy: chỉ đưa phiếu khung mới đã duyệt, phiếu khung cũ không dùng nữa
   const theoMa = new Map(HV.map((h) => [h.ma, h]));
   for (const [id, x] of Object.entries(NTAY)) { const [m, k] = id.split("|"), h = theoMa.get(m); if (!h) continue; h.nhac[k] = x.ngay; h.tay[k] = 2; }
   const tay = (v) => !!v.h.tay[v.key];
@@ -234,10 +234,10 @@ export function viecCSKH(luc = Date.now()) {
   }
   const ds = [];
   for (const [v, ton] of [...sot.map((v) => [v, 1]), ...hom.map((v) => [v, 0])]) {
-    const h = v.h, L = loaiTin(v), p = PDG[h.ma], id = h.ma + "|" + v.key, kieu = kieuTL(v, T, gh);
+    const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, kieu = kieuTL(v, T, gh);
     ds.push({ id, ma: h.ma, ten: h.tpk || h.fb, conv: h.n && h.n.page === "LON" ? h.n.conv : null, loai: L, D: v.D, ton, xong: xongV(v) ? 1 : 0, txt: v.txt, xung: xungCua(h) === "bạn" ? "" : xungCua(h), goi: h.goi,
       kieu, kmd: kieu.kmd || (KIEU[L] ? kieuMacDinh(v) : ""), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
-      phieu: L === "l2" && p && p.xong && p.trang ? Array.from({ length: p.trang }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-" + (i + 1) + ".png?" + (p.anh || p.luc || "")) : null });
+      phieu: L === "l2" && pm && !pm.thu ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
   }
   return { ngay: T, luc, ai: "Máy chủ", nguon: th.ngay, ds };
 }

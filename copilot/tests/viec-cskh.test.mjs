@@ -46,7 +46,8 @@ H.ghi("ho-so-hoc-vien/tien-do.json", { ma: { A99012: [["2026-11-01", "2026-12-12
 H.ghi("ho-so-hoc-vien/noi-pancake.json", { A99003: { conv: "111_3", page: "LON" }, A99005: { conv: "111_5", page: "NHO" }, A99018: { conv: "111_18", page: "LON" } });
 H.ghi("ho-so-hoc-vien/xac-nhan-nhac.json", { ds: { [`A99006|l1@${T + 4}`]: { tt: "xanh" }, [`A99005|l1@${T + 4}`]: { tt: "do", ly: "Chưa thấy tin nhắc nào" } } });
 H.ghi("ho-so-hoc-vien/nhac-tay.json", { ds: { "A99007|bl0": { ngay: T - 1 }, "A99008|bl0": { ngay: T } }, bo: { "A99009|bl0": { ngay: T, lydo: "học viên xin thêm" } } });
-H.ghi("ho-so-hoc-vien/phieu/ds.json", { A99003: { xong: 1, trang: 2, anh: "v1" } });
+H.ghi("ho-so-hoc-vien/phieu/ds.json", { A99003: { xong: 1, trang: 2, anh: "v1" } }); // phiếu khung cũ: không đưa ra
+H.ghi("ho-so-hoc-vien/phieu/moi.json", { A99003: { trang: 1, luc: "v2" } });
 
 const r = M.viecCSKH(LUC), theo = (ma) => r.ds.filter((x) => x.ma === ma);
 
@@ -80,7 +81,7 @@ test("Nhắc lần 2: kèm ảnh phiếu, ghi rõ học viên đã gia hạn (c�
   const [x] = theo("A99003");
   assert.equal(x.ten, "Tên Pancake"); assert.equal(x.conv, "111_3");
   assert.equal(x.txt, "Nhắc lần 2: hết hạn hôm nay · đã gia hạn: có hồ sơ mới A99004");
-  assert.deepEqual(x.phieu, ["http://127.0.0.1:8765/phieu/A99003-1.png?v1", "http://127.0.0.1:8765/phieu/A99003-2.png?v1"]);
+  assert.deepEqual(x.phieu, ["http://127.0.0.1:8765/phieu/A99003-moi-1.png?v2"]);
   assert.equal(x.kmd, "A");
 });
 

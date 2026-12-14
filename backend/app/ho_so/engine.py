@@ -500,9 +500,12 @@ class World:
     @staticmethod
     def phieu(h: Enr, T: int) -> dict | None:
         """Phiếu đánh giá cuối khoá: có rồi ⇒ số trang ảnh; chưa có và sắp hết hạn ⇒ ngày máy sẽ tạo (nutPhieu bản gốc)."""
-        x = (tro_ly.live().get("pd") or {}).get(h.code)
-        if x and x.get("xong"):
-            return {"done": True, "code": h.code, "pages": int(x.get("trang") or 0), "test": bool(x.get("thu")), "v": str(x.get("anh") or x.get("luc") or "")}
+        # 14/12 thầy: web chỉ hiện phiếu khung mới (phieu/moi.json); phiếu máy viết theo khung cũ không hiện nữa, file vẫn giữ.
+        m = (tro_ly.live().get("pm") or {}).get(h.code)
+        if m:
+            return {"done": True, "code": f"{h.code}-moi", "pages": int(m.get("trang") or 1), "test": bool(m.get("thu")), "v": str(m.get("luc") or "")}
+        if ((tro_ly.live().get("pd") or {}).get(h.code) or {}).get("xong"):
+            return None
         e = h.end()
         if h.sd is None or e is None or e < T or e - T > 7 or h.on_res(T):
             return None

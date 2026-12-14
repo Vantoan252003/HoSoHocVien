@@ -35,13 +35,13 @@ from ..core.config import get_settings
 
 log = logging.getLogger("tro_ly")
 
-LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json", "tg": "tag-bao-luu.json"}
-PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-\d{1,2}\.png|\.pdf|\.html)$")
+LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json", "pm": "phieu/moi.json", "tg": "tag-bao-luu.json"}
+PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-moi)?(?:-\d{1,2}\.png|\.pdf|\.html)$")
 TABLE_FILES = {"dx": "de-xuat-bl.json", "gh": "gia-han.json", "td": "tien-do.json"}
 CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc", "hv": "học viên tự gửi bài"}
 
 _lock = threading.Lock()
-_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "tg": None, "meta": {}}, "ver": 0}
+_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "pm": {}, "tg": None, "meta": {}}, "ver": 0}
 CHECK_EVERY = 15  # giây
 
 
@@ -123,6 +123,8 @@ def refresh(db: Session, force: bool = False) -> bool:
                 elif k == "pd":  # phiếu đánh giá cuối khoá (máy chủ Trợ lý viết, phieu/ds.json)
                     L["pd"] = o if isinstance(o, dict) else {}
                     L["meta"]["pd"] = {"n": len(L["pd"])}
+                elif k == "pm":  # 14/12: phiếu theo khung mới, web chỉ hiện các phiếu này
+                    L["pm"] = o if isinstance(o, dict) else {}
                 else:
                     L["tm"] = o.get("ds") or {}
                     L["meta"]["tm"] = {"luc": o.get("luc"), "dem": o.get("dem")}
