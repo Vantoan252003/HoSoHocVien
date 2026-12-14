@@ -2,14 +2,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../core/api/client'
 import { useSession } from '../core/session'
-import type { HopTag, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products } from './types'
+import type { HopTag, HopTagThat, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products } from './types'
 
 export const useTabs = (o: { enabled?: boolean } = {}) =>
   useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
 export const useTasks = () => useQuery({ queryKey: ['tasks'], queryFn: () => api<TaskBoard>('/tasks'), refetchInterval: 60_000 })
 export const useNtb = (enabled: boolean) => useQuery({ queryKey: ['ntb'], queryFn: () => api<Ntb | null>('/nhac-tra-bai'), refetchInterval: 60_000, enabled })
-/** 02/12: ô "Máy tập gắn, tháo tag Bảo lưu" (tag-bao-luu.json, đọc lại mỗi phút như tagTai bản gốc) */
-export const useHopTag = (enabled = true) => useQuery({ queryKey: ['tag-bao-luu'], queryFn: () => api<HopTag | null>('/tag-bao-luu'), refetchInterval: 60_000, enabled })
+/** Ô tag Bảo lưu: máy chỉ báo (02/12) hoặc làm thật (14/12). Đọc lại mỗi phút như tagTai bản gốc */
+export const useHopTag = (enabled = true) => useQuery({ queryKey: ['tag-bao-luu'], queryFn: () => api<HopTag | HopTagThat | null>('/tag-bao-luu'), refetchInterval: 60_000, enabled })
 /** 06/12: cảnh báo đồng bộ sheet cho quản lý (dong-bo.json, 2 phút một lần như taiCanh bản gốc) */
 export const useCanhDongBo = (enabled: boolean) =>
   useQuery({ queryKey: ['dong-bo'], queryFn: () => api<{ canh: { txt: string; muc: 'gap' }[] }>('/dong-bo', { noDay: true }), refetchInterval: 120_000, enabled })

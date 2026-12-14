@@ -46,7 +46,7 @@ export function DangGuiBai() {
   return (
     <section className="card dx" id="gbBox" style={{ marginTop: 14 }}>
       <div className="dx-h">
-        <div><h3 style={{ margin: 0 }}>Đang bảo lưu mà đã gửi bài<GoiY t={`Kỳ bảo lưu tối thiểu ${n} ngày. Gửi bài khi chưa đủ ${n} ngày: hỏi huỷ kỳ. Đủ ${n} ngày trở lên: đề nghị kết thúc hôm nay. Học viên đồng ý thì sửa hồ sơ, máy gỡ tag Bảo lưu sau lượt đồng bộ sáng hôm sau. Không đồng ý thì bấm Giữ kỳ, tới ngày CSKH nhắc như thường.`} /></h3></div>
+        <div><h3 style={{ margin: 0 }}>Đang bảo lưu mà đã gửi bài<GoiY t={`Kỳ bảo lưu tối thiểu ${n} ngày. Gửi bài khi chưa đủ ${n} ngày: hỏi huỷ kỳ. Đủ ${n} ngày trở lên: đề nghị kết thúc hôm nay. Học viên đồng ý thì sửa hồ sơ, máy gỡ tag Bảo lưu. Không đồng ý thì bấm Giữ kỳ, tới ngày CSKH nhắc như thường.`} /></h3></div>
         {mo.length > 0 && <span className="pill p-warn">{mo.length} cần hỏi</span>}
       </div>
       {mo.length > 0 && <div className="list" style={{ marginTop: 10 }}>{mo.map((r) => <Hang key={r.resId} r={r} />)}</div>}

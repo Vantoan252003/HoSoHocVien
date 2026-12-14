@@ -58,6 +58,14 @@ function Soan({ v }: { v: Task }) {
   const [xungGoc, datXungGoc] = useState(v.msg.salutation)
   if (xungGoc !== v.msg.salutation) { datXungGoc(v.msg.salutation); if (xung !== v.msg.salutation) { datXung(v.msg.salutation); boSua() } }
   if (!meta) return null
+  if (v.msg.noTemplate) {
+    return (
+      <div className="soan">
+        <div className="canh" style={{ margin: 0 }}>{v.msg.noTemplate}</div>
+        {v.enrollment.pancake && <div className="soan-n"><button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button></div>}
+      </div>
+    )
+  }
   const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
   const tin = sua ?? c.text
   const pk = !!v.enrollment.pancake

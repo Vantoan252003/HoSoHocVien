@@ -1,29 +1,32 @@
-// TAG BẢO LƯU trên Pancake page lớn — ĐANG Ở CHẾ ĐỘ "CHỈ BÁO, KHÔNG LÀM".
-// Diễn biến 02/12: thầy muốn tool CÓ KHẢ NĂNG tháo tag, nhưng "tạm thời đừng gắn tag bậy bạ, sẽ ảnh hưởng rất lớn đến vận hành hiện tại".
-// Thầy duyệt bước đệm: máy chỉ GHI RA việc nó ĐỊNH làm ("định tháo tag của mã này, vì…"), CSKH vẫn tháo tay như cũ; thầy/quản lý so vài ngày, khớp thì mới bật thật.
+// TAG BẢO LƯU trên Pancake page lớn: máy tự GẮN khi đợt bảo lưu đang chạy, tự GỠ khi đợt đã hết. Hai công tắc riêng, xem GAN_THAT và GO_THAT.
+// Diễn biến: 02/12 thầy cho chạy "chỉ báo" để so · 12/12 thầy chốt luật (có đợt ĐANG chạy ⇔ có tag) · 14/12 thầy cho bật thật cả gắn lẫn gỡ (BÍ THƯ chuyển lời,
+// "tới ngày hết bảo lưu là tag tự bị gỡ"). Chat CSKH nộp mã ở TẮT; BÍ THƯ soát, bật cả hai tối 14/12.
 //
-// CHE_DO:
-//   "tat"  : không chạy gì.
-//   "bao"  : CHỈ ĐỌC Pancake (đọc danh sách hội thoại đang mang tag). KHÔNG có đường nào gọi lệnh đổi tag: doiTagThat() tự từ chối khi chưa ở "that".
-//   "that" : gắn / tháo tag thật. CHỈ đổi sang khi thầy nói rõ.
-// Luật máy dùng để quyết định (giống nhau ở "bao" và "that"): xem khối LUẬT 12/12 phía dưới (có đợt bảo lưu ĐANG chạy ⇔ có tag).
-//   - Page nhỏ / chưa nối hội thoại ⇒ không đụng.
-//   - ("that") tối đa TOI_DA người một lượt, quá thì không đổi tag của ai.
-//   - Hồ sơ hiện tới máy chủ qua lượt đồng bộ sheet mỗi sáng / nút "Cập nhật từ sheet"; khi Hồ sơ có kho chung thì gọi xetTag ngay lúc lưu bảo lưu để gắn tức thì.
-// Để so với thực tế, ở "bao" máy còn ghi: tag của người đó CÒN hay ĐÃ được tháo / gắn tay, những lần người tháo tag khi hồ sơ còn đợt đang chạy (tay),
-// và những lần người gắn tag mà hồ sơ CHƯA có đợt đang chạy (ganTay: GV gắn trước, sheet ghi sau; hoặc quên nhập hồ sơ).
+// Công tắc TẮT = chỉ báo: máy ghi việc nó ĐỊNH làm, không gọi lệnh đổi tag; doiTagThat() tự từ chối.
+// Máy KHÔNG đụng:
+//   - tag khác, page nhỏ, hội thoại chưa nối hồ sơ;
+//   - ca lệch có từ trước lúc bật (ton.json, ghi ở lượt chạy thật đầu tiên), tới khi người duyệt từng ca (duyet.json) hoặc hồ sơ của người đó đổi;
+//   - hội thoại mang tag mà hồ sơ không có đợt nào, hoặc người gắn lại tag sau khi đợt cũ đã hết: có thể quên nhập bảo lưu ⇒ đưa vào o.xem cho người xem;
+//   - ai cũng không, khi: web Hồ sơ không trả lời · Pancake trả danh sách tag thiếu · một lượt quá TOI_DA người. Riêng GỠ: hồ sơ từ sheet cũ quá 1 ngày.
+// Việc nhắc "Hết bảo lưu" tính từ hồ sơ, không dựa vào tag, nên gỡ tag không làm mất việc nhắc.
+// Đợt bảo lưu lấy từ CẢ sheet LẪN web (bao-luu-web.mjs). Web lưu xong thì gọi baoLuuDoi ⇒ xét ngay đúng hội thoại đó; lượt quét 5 phút lo ngày bắt đầu, ngày hết.
 // Ghi data-private/ho-so-hoc-vien/tag-bao-luu.json (web Hồ sơ đọc): chỉ mã khoá, lúc, lý do. Không tên, không chữ tin.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { env } from "../lib/ai.mjs";
+import { docWeb, ghiWeb } from "../lib/bao-luu-the.mjs";
+import { danhDauDoi, donDoi, ghepDot, kiemDoi, layTuWeb } from "./bao-luu-web.mjs";
 
-export const CHE_DO = "bao";
+export const GAN_THAT = true; // 14/12 BÍ THƯ bật theo lời thầy
+export const GO_THAT = true; // 14/12 BÍ THƯ bật theo lời thầy
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
 const P = fileURLToPath(new URL("tag-bao-luu.json", D_HS));
 const P_MANG = fileURLToPath(new URL("../data-private/tag-bao-luu/mang.json", import.meta.url)); // ảnh chụp các hội thoại đang mang tag (để biết ai vừa được tháo tay)
+const P_TON = fileURLToPath(new URL("../data-private/tag-bao-luu/ton.json", import.meta.url)); // các ca lệch có từ TRƯỚC lúc bật: máy không tự đụng
+const P_DUYET = fileURLToPath(new URL("../data-private/tag-bao-luu/duyet.json", import.meta.url)); // {"<mã>": "gan" | "go"}: ca tồn đã được người duyệt
 export const TAG_BL = 136; // tag BẢO LƯU của page lớn
 export const BAT_TU = Math.round(Date.UTC(2026, 11, 2) / 864e5); // 02/12/2026
-const TOI_DA = 15, THU_LAI = 5, THEO_DOI = 14; // theo dõi "tag còn hay đã tháo" trong 14 ngày
+const TOI_DA = 15, THU_LAI = 5, THEO_DOI = 14, CU_TOI_DA = 1; // theo dõi "tag còn hay đã tháo" trong 14 ngày
 const ngayVN = (ms) => Math.floor((ms + 7 * 3600e3) / 864e5);
 const d2 = (n) => String(n).padStart(2, "0");
 const fNg = (n) => { const d = new Date(n * 864e5); return `${d2(d.getUTCDate())}/${d2(d.getUTCMonth() + 1)}`; };
@@ -33,8 +36,8 @@ const page = () => env.PANCAKE_PAGE_LON_ID, tk = () => encodeURIComponent(env.PA
 
 // cho phép thay đường gọi Pancake khi chạy thử (tests)
 const GOC = () => ({ ds: dsMangTagThat, thao: (c) => doiTagThat(c, "remove"), gan: (c) => doiTagThat(c, "add") });
-let goi = GOC(), cheDo = CHE_DO;
-export const _datGoi = (g, che) => { goi = g ? { ...GOC(), ...g } : GOC(); cheDo = che || CHE_DO; };
+let goi = GOC(), bat = { gan: GAN_THAT, go: GO_THAT };
+export const _datGoi = (g, che) => { goi = g ? { ...GOC(), ...g } : GOC(); bat = che === "that" ? { gan: true, go: true } : che === "gan" ? { gan: true, go: false } : che === "go" ? { gan: false, go: true } : che === "tat" ? { gan: false, go: false } : { gan: GAN_THAT, go: GO_THAT }; };
 
 async function lay(u, opt) {
   for (let i = 1; i <= 4; i++) {
@@ -62,10 +65,10 @@ async function dsMangTagThat() {
   }
   return m;
 }
-// Lệnh DUY NHẤT ghi lên Pancake trong file này (gắn = "add", tháo = "remove"). Tự từ chối khi chưa ở chế độ "that".
+// Lệnh DUY NHẤT ghi lên Pancake trong file này (gắn = "add", gỡ = "remove"), chỉ với tag BẢO LƯU của page lớn. Mỗi chiều tự từ chối khi công tắc của nó chưa bật.
 async function doiTagThat(conv, action) {
-  if (CHE_DO !== "that") throw new Error("máy đang ở chế độ chỉ báo, không đổi tag");
   if (action !== "add" && action !== "remove") throw new Error("lệnh tag lạ");
+  if (!(action === "add" ? GAN_THAT : GO_THAT)) throw new Error(`công tắc ${action === "add" ? "gắn" : "gỡ"} tag đang tắt`);
   const b = await lay(`https://pages.fm/api/public_api/v1/pages/${page()}/conversations/${encodeURIComponent(conv)}/tags?page_access_token=${tk()}`,
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, tag_id: TAG_BL }) });
   const sau = (b?.data ?? b?.tags ?? []).map((t) => +(t?.id ?? t)).filter((x) => !isNaN(x));
@@ -74,138 +77,230 @@ async function doiTagThat(conv, action) {
   return sau;
 }
 
-// LUẬT 12/12 (thầy chốt, thay luật 02/12 "chờ việc Hết bảo lưu xong mới tháo"):
-//   "Tag TỰ ĐỘNG được gắn khi hồ sơ bảo lưu xuất hiện trong hồ sơ học (và đang diễn ra); ngược lại, tự động gỡ khi hồ sơ bảo lưu đã hết hạn."
-//   ⇒ Hội thoại page lớn có ĐỢT BẢO LƯU ĐANG DIỄN RA (ngày nghỉ ≤ hôm nay < ngày học lại) ⇔ phải mang tag. Đợt chưa tới ngày nghỉ chưa tính.
-//   - Có đợt đang chạy mà chưa có tag ⇒ định gắn.
-//   - Có tag mà không còn đợt nào đang chạy (đợt đã hết, hoặc chỉ có đợt sắp tới) ⇒ định tháo.
-//   - Có tag mà hồ sơ KHÔNG có đợt bảo lưu nào, hoặc người vừa gắn tag tay: có thể sheet chưa ghi kịp (hồ sơ tới máy chủ qua lượt đồng bộ sáng) ⇒ chờ CHO_HS giờ rồi mới định tháo.
-const CHO_HS = 30 * 3600e3;
+// LUẬT 12/12 (thầy chốt): "Tag TỰ ĐỘNG được gắn khi hồ sơ bảo lưu xuất hiện trong hồ sơ học (và đang diễn ra); ngược lại, tự động gỡ khi hồ sơ bảo lưu đã hết hạn."
+//   ⇒ ĐANG DIỄN RA = ngày nghỉ ≤ hôm nay < ngày học lại. Đợt chưa tới ngày nghỉ chưa tính.
+const CHO_HS = 30 * 3600e3; // người vừa gắn tag tay: chờ hồ sơ ghi kịp
 const dangChayDot = (ds, T) => ds.filter((b) => b.s <= T && T < b.e).sort((a, b) => b.e - a.e)[0];
+const doiCuoi = (hs, conv) => Math.max(0, ...(hs.cacMa.get(conv) || []).map((m) => hs.web.doi[m]?.luc || 0));
+
+/** Đọc hồ sơ: đợt bảo lưu theo hội thoại page lớn (một người có thể có nhiều mã khoá); k = số đợt theo thứ tự sheet, như việc Hết bảo lưu. */
+function docHS(T) {
+  const tep = docJ(new URL("the-hoc-vien.json", D_HS), {}), the = tep.the || {}, noi = docJ(new URL("noi-pancake.json", D_HS), {}), web = docWeb();
+  const sheetCua = (ma) => the[ma]?.blg || the[ma]?.bl || [];
+  if (donDoi(web, sheetCua)) ghiWeb(web);
+  const convCua = (ma) => { const n = noi[ma] || noi[ma.split(" ")[0]]; return n && n.page === "LON" ? n.conv : null; };
+  const theoConv = new Map(), maCua = new Map(), cacMa = new Map();
+  for (const ma of new Set([...Object.keys(the), ...Object.keys(web.ds || {}), ...Object.keys(web.doi)])) {
+    const c = convCua(ma); if (!c) continue;
+    const dot = ghepDot(ma, sheetCua(ma), web);
+    if (!cacMa.has(c)) cacMa.set(c, []); cacMa.get(c).push(ma);
+    if (!maCua.has(c) || dot.length) maCua.set(c, ma);
+    if (dot.length) { if (!theoConv.has(c)) theoConv.set(c, []); for (const { k, s, e } of dot) theoConv.get(c).push({ ma, k, s, e }); }
+  }
+  const dong = Date.parse(docJ(new URL("dong-bo.json", D_HS), {}).lanCuoi || ""); // lượt tải sheet gần nhất
+  const ngay = Math.min(tep.ngay ?? 0, isNaN(dong) ? Infinity : ngayVN(dong));
+  return { convCua, sheetCua, theoConv, maCua, cacMa, web, ngay, cu: T - ngay > CU_TOI_DA };
+}
+
+/**
+ * Luật cho MỘT hội thoại. Trả { viec: "gan" | "go", id, ton, ma, D, e, ly } · { xem: ly, tay, e } · { cho: 1 } · { dung: 1 } · {}.
+ * ep = web vừa báo sửa / xoá đúng người này: khỏi xét dấu "người gắn tay".
+ */
+function yKien(conv, co, { T, luc, hs, o, ep }) {
+  const ma = hs.maCua.get(conv), ds = hs.theoConv.get(conv) || [], dot = dangChayDot(ds, T); if (!ma) return {};
+  if (dot) return co ? { dung: 1 } : { viec: "gan", id: `${dot.ma}|gan@${dot.s}`, ton: `gan|${dot.ma}|${dot.s}`, ma: dot.ma, D: dot.s, e: dot.e, ly: `hồ sơ có đợt bảo lưu đang chạy ${fNg(dot.s)}–${fNg(dot.e)}` };
+  if (!co) return {};
+  const cac = hs.cacMa.get(conv), het = ds.filter((b) => b.e <= T).sort((a, b) => b.e - a.e)[0], toi = ds.filter((b) => b.s > T).sort((a, b) => a.s - b.s)[0];
+  const huy = Math.max(0, ...cac.map((m) => hs.web.doi[m]?.huy || 0).filter((h) => luc - h < 14 * 864e5)), x = o.xem[conv];
+  const tay = ep ? 0 : Math.max(0, ...o.ganTay.filter((t) => !t.khop && cac.includes(t.ma)).map((t) => t.luc));
+  if (tay && luc - tay < CHO_HS) return { cho: 1 };
+  const sauDo = toi ? `; đợt sau bắt đầu ${fNg(toi.s)}, máy gắn lại hôm đó` : "";
+  if (het && !ep && !(huy > tay) && ((tay && ngayVN(tay) >= het.e) || (x?.tay && x.e === het.e)))
+    return { xem: `đợt cũ đã hết ${fNg(het.e)}, sau đó có người gắn lại tag mà hồ sơ chưa có đợt mới`, tay: 1, e: het.e, ma: het.ma };
+  if (huy && huy > tay && !toi && (!het || ngayVN(huy) >= het.e)) return { viec: "go", id: `${ma}|huy@${ngayVN(huy)}`, ton: het ? `go|${conv}|${het.e}` : null, ma, D: ngayVN(huy), ly: "đợt bảo lưu đã huỷ trong hồ sơ" };
+  if (het) return { viec: "go", id: `${het.ma}|bl${het.k}`, ton: `go|${conv}|${het.e}`, ma: het.ma, D: het.e, ly: `đợt bảo lưu đã hết, học lại từ ${fNg(het.e)}${sauDo}` };
+  if (toi) return {}; // gắn sớm, vài ngày nữa là đúng ⇒ để yên
+  if (!o.thay[conv]) o.thay[conv] = luc;
+  return luc - o.thay[conv] < CHO_HS ? { cho: 1 } : { xem: `hội thoại mang tag mà hồ sơ không có đợt bảo lưu nào (thấy từ ${fNg(ngayVN(o.thay[conv]))})`, ma };
+}
+
+const docO = () => { const o = docJ(P, {}); o.ds ||= {}; o.ls ||= []; o.tay ||= []; o.ganTay ||= []; o.thay ||= {}; o.xem ||= {}; o.cho ||= {}; return o; };
+const TEN = { gan: { lam: "gắn", kq: "gan", dinh: "dinhgan" }, go: { lam: "gỡ", kq: "thao", dinh: "dinh" } };
+
+/** Pancake trả danh sách tag có vẻ thiếu (ít hơn 80% lần trước, chưa lặp lại) ⇒ không quyết gì theo nó. */
+function thieuTag(mang, anhCu, o) {
+  const n = anhCu?.ds?.length || 0, thieu = n >= 20 && mang.size < n * 0.8 && !(o.nghi && Math.abs(o.nghi - mang.size) <= 3);
+  if (thieu) o.nghi = mang.size; else delete o.nghi;
+  return thieu;
+}
+
+/** Làm MỘT việc thật. Đọc lại hồ sơ ngay trước khi gọi lệnh; hồ sơ vừa đổi thì thôi. Trả "xong" | "doi" | "loi". */
+async function lamMot(conv, v, o, { T, ep, ngay }) {
+  const r = await layTuWeb(), hs = docHS(T);
+  const lai = r.loi || (v.viec === "go" && hs.cu) ? {} : yKien(conv, v.viec === "go", { T, luc: Date.now(), hs, o, ep });
+  if (lai.viec !== v.viec || lai.id !== v.id || lai.D !== v.D) return "doi";
+  const t = TEN[v.viec];
+  try {
+    await (v.viec === "gan" ? goi.gan(conv) : goi.thao(conv));
+    o.ds[v.id] = { kq: t.kq, luc: Date.now(), D: v.D, ...(v.e ? { e: v.e } : {}), ly: `Máy đã ${t.lam} tag Bảo lưu (${v.ly})` };
+    o.ls.push({ luc: Date.now(), ma: v.ma, k: v.id.split("|")[1], viec: `Máy ${t.lam} tag Bảo lưu: ${v.ly}`, ...(ngay ? { ngay: 1 } : {}) });
+    delete o.cho[conv]; delete o.xem[conv]; delete o.thay[conv];
+    if (v.viec === "go") for (const m of hs.cacMa.get(conv)) for (const id of Object.keys(o.ds)) if (id.startsWith(m + "|gan@")) delete o.ds[id]; // chốt lại đợt cũ thì gắn lại được
+    return "xong";
+  } catch {
+    const lan = (o.ds[v.id]?.kq === "loi" ? o.ds[v.id].lan || 0 : 0) + 1;
+    o.ds[v.id] = { kq: "loi", luc: Date.now(), D: v.D, viec: v.viec, lan, ly: lan >= THU_LAI ? `Máy chưa ${t.lam} được tag, cần ${t.lam} tay trên Pancake` : `Máy chưa ${t.lam} được tag, sẽ thử lại` };
+    return "loi";
+  }
+}
+
+// 14/12 thầy: hồ sơ đổi thì xét NGAY đúng hội thoại của mã đó (web báo sau khi lưu; Trợ lý cũng gọi thẳng hàm này).
+//   them / duyet ⇒ chỉ gắn. sua / xoa ⇒ gắn hoặc gỡ. Đợt tương lai ⇒ lượt quét gắn đúng ngày bắt đầu.
+//   Trả: gan | go (đã làm) · dinhGan | dinhGo (công tắc tắt, chỉ ghi ý định) · san (đã đúng) · hen (ngày sẽ gắn) · khong · bo · qua · cho · loi.
+export async function baoLuuDoi(b, log = () => {}) {
+  const d = kiemDoi(b); if (d.loi) return d;
+  for (let i = 0; dangChay && i < 600; i++) await sleep(300);
+  if (dangChay) return { cho: "lượt quét đang chạy" };
+  dangChay = true;
+  try {
+    const luc = Date.now(), T = ngayVN(luc), ep = d.viec === "sua" || d.viec === "xoa", r = await layTuWeb();
+    if (ep && !r.loi) danhDauDoi(d.ma, docHS(T).sheetCua(d.ma));
+    const hs = docHS(T), conv = hs.convCua(d.ma); if (!conv) return { bo: "chưa nối hội thoại page lớn" };
+    const o = docO(), de = (ly, tra) => { o.cho[conv] = { luc, ep: ep ? 1 : 0 }; ghi(o); log(`tag bảo lưu: hồ sơ vừa đổi nhưng ${ly}, để lượt quét kế`); return tra; };
+    if (r.loi) return de(`chưa đọc được web (${r.loi})`, { cho: r.loi });
+    const ds = hs.theoConv.get(conv) || [], toi = ds.filter((x) => x.s > T).sort((x, y) => x.s - y.s)[0], khac = toi ? { hen: toi.s } : { khong: "không có đợt đang chạy" };
+    if (!dangChayDot(ds, T) && !ep) return khac;
+    let mang; try { mang = await goi.ds(); } catch { return de("Pancake chưa trả lời", { cho: "Pancake chưa trả lời" }); }
+    if (thieuTag(mang, docJ(P_MANG, null), o)) return de("Pancake trả danh sách tag thiếu", { cho: "Pancake trả danh sách tag thiếu" });
+    const v = yKien(conv, mang.has(conv), { T, luc, hs, o, ep });
+    if (v.dung) return { san: true };
+    if (!v.viec) return khac;
+    if (v.viec === "go" && hs.cu) return de("hồ sơ từ sheet đã cũ quá 1 ngày", { cho: "hồ sơ từ sheet đã cũ" });
+    const t = TEN[v.viec];
+    if (!bat[v.viec]) {
+      if (o.ds[v.id]?.kq !== t.dinh) { o.ds[v.id] = { kq: t.dinh, luc, D: v.D, ...(v.e ? { e: v.e } : {}), ly: `Máy định ${t.lam} tag Bảo lưu (${v.ly})`, con: v.viec === "go" }; ghi(o); log(`tag bảo lưu (chỉ báo, không đổi tag): hồ sơ vừa đổi, máy định ${t.lam} 1`); }
+      return v.viec === "gan" ? { dinhGan: 1 } : { dinhGo: 1 };
+    }
+    if (o.ls.filter((x) => x.ngay && luc - x.luc < 3600e3).length >= TOI_DA) return de(`đã đổi tag ngay ${TOI_DA} người trong 60 phút`, { qua: TOI_DA });
+    const kq = await lamMot(conv, v, o, { T, ep, ngay: 1 });
+    if (kq === "doi") return de("hồ sơ lại vừa đổi", { cho: "hồ sơ vừa đổi" });
+    if (kq === "loi") return de(`chưa ${t.lam} được tag`, { loi: 1 });
+    ghi(o); log(`tag bảo lưu: hồ sơ vừa đổi, máy ${t.lam} 1 tag`);
+    return v.viec === "gan" ? { gan: 1 } : { go: 1 };
+  } finally { dangChay = false; }
+}
 
 let dangChay = false;
+/** Lượt quét. thu = chạy thử chỉ đọc: trả các mã sẽ gắn / gỡ, không gọi lệnh, không ghi file tag-bao-luu.json. */
 export async function xetTag(log = () => {}, { thu = false } = {}) {
-  if (cheDo === "tat") return { tat: true };
   if (dangChay) return null; dangChay = true;
   try {
-    const that = cheDo === "that", luc = Date.now(), T = ngayVN(luc);
-    const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the || {}, noi = docJ(new URL("noi-pancake.json", D_HS), {});
-    const o = docJ(P, {}); o.ds ||= {}; o.ls ||= []; o.tay ||= []; o.ganTay ||= []; o.thay ||= {};
-    const noiCua = (ma) => noi[ma] || noi[ma.split(" ")[0]], convCua = (ma) => { const n = noiCua(ma); return n && n.page === "LON" ? n.conv : null; };
-    // đợt bảo lưu theo hội thoại (một người có thể có nhiều mã khoá); k = số đợt theo thứ tự sheet (04/12), như việc Hết bảo lưu
-    const theoConv = new Map(), maCua = new Map();
-    for (const [ma, x] of Object.entries(the)) {
-      const c = convCua(ma); if (!c) continue; if (!maCua.has(c) || x.bl?.length) maCua.set(c, ma);
-      const dot = x.blg || x.bl || [];
-      if (dot.length) { if (!theoConv.has(c)) theoConv.set(c, []); dot.forEach(([s, e], k) => theoConv.get(c).push({ ma, k, s, e })); }
+    const that = bat.gan || bat.go, luc = Date.now(), T = ngayVN(luc), web = await layTuWeb(), hs = docHS(T), o = docO(), canh = [];
+    const anhCu = docJ(P_MANG, null), mang = await goi.ds(); // CHỈ ĐỌC
+    if (thieuTag(mang, anhCu, o)) { // thấy ít hẳn đi ⇒ chờ lượt sau xác nhận, không quyết gì
+      if (thu) return { thieu: mang.size };
+      if (that) o.canh = [{ txt: "Pancake vừa trả danh sách tag Bảo lưu thiếu. Máy chưa gắn hay gỡ của ai, sẽ đọc lại." }];
+      ghi(o); log(`tag bảo lưu: Pancake trả thiếu (${mang.size}/${anhCu.ds.length} hội thoại), để lượt sau`); return { thieu: mang.size, thao: 0, gan: 0 };
     }
-    const anhCu = docJ(P_MANG, null);
-    const mang = await goi.ds(); // CHỈ ĐỌC
-    // so ảnh chụp lần trước với lần này TRƯỚC khi quyết định (bỏ qua khi lượt đọc có vẻ thiếu): người tháo / gắn tay có khớp luật không
+    const dangChayMa = (c) => dangChayDot(hs.theoConv.get(c) || [], T);
+    // so ảnh chụp lần trước với lần này TRƯỚC khi quyết định: người tháo / gắn tay có khớp luật không
     let tayMoi = 0;
-    if (Array.isArray(anhCu?.ds) && mang.size >= anhCu.ds.length * 0.8) {
-      const cu = new Set(anhCu.ds);
+    if (Array.isArray(anhCu?.ds)) {
+      const cu = new Set(anhCu.ds), mayLam = (ma) => o.ls.some((x) => x.ma === ma && x.luc >= anhCu.luc - 60e3);
       for (const c of anhCu.ds) if (!mang.has(c)) {
-        const ma = maCua.get(c); if (!ma || o.tay.some((t) => t.ma === ma && luc - t.luc < 864e5)) continue;
-        const khop = !dangChayDot(theoConv.get(c) || [], T); o.tay.push({ luc, ma, ...(khop ? { khop: 1 } : {}) }); if (!khop) tayMoi++;
+        const ma = hs.maCua.get(c); if (!ma || mayLam(ma) || o.tay.some((t) => t.ma === ma && luc - t.luc < 864e5)) continue;
+        const khop = !dangChayMa(c); o.tay.push({ luc, ma, ...(khop ? { khop: 1 } : {}) }); if (!khop) tayMoi++;
       }
       for (const c of mang) if (!cu.has(c)) {
-        const ma = maCua.get(c); if (!ma || o.ganTay.some((t) => t.ma === ma && luc - t.luc < 864e5)) continue;
-        o.ganTay.push({ luc, ma, ...(dangChayDot(theoConv.get(c) || [], T) ? { khop: 1 } : {}) });
+        const ma = hs.maCua.get(c); if (!ma || mayLam(ma) || o.ganTay.some((t) => t.ma === ma && luc - t.luc < 864e5)) continue;
+        o.ganTay.push({ luc, ma, ...(dangChayMa(c) ? { khop: 1 } : {}) });
       }
     }
-    const lam = [], lamGan = []; let dinh = 0, dinhGan = 0, choHS = 0;
-    const thuLai = (c) => c.kq === "loi" && (c.lan || 0) < THU_LAI;
-    // GẮN: có đợt đang chạy mà chưa mang tag
-    for (const [conv, ds] of theoConv) {
-      const dot = dangChayDot(ds, T); if (!dot || mang.has(conv)) continue;
-      const id = dot.ma + "|gan@" + dot.s, c = o.ds[id], ly = `hồ sơ có đợt bảo lưu đang chạy ${fNg(dot.s)}–${fNg(dot.e)}`;
-      if (!that) { if (c?.kq !== "dinhgan") { dinhGan++; o.ds[id] = { kq: "dinhgan", luc, D: dot.s, e: dot.e, ly: `Máy định gắn tag Bảo lưu (${ly})`, con: false }; } continue; }
-      if (c && c.kq !== "dinhgan" && !thuLai(c)) continue;
-      lamGan.push({ id, ma: dot.ma, conv, D: dot.s, e: dot.e, ly });
+    // người gắn trước, hồ sơ có đợt đang chạy sau ⇒ khớp; người tháo khi đợt đã hết (ngày học lại tới sau) ⇒ khớp
+    for (const t of o.ganTay) if (!t.khop) { const c = hs.convCua(t.ma); if (c && dangChayMa(c)) t.khop = 1; }
+    for (const t of o.tay) if (!t.khop) { const c = hs.convCua(t.ma); if (c && !dangChayMa(c) && !mang.has(c)) t.khop = 1; }
+
+    // ý kiến cho từng hội thoại có đợt bảo lưu hoặc đang mang tag
+    const viec = [], xemCu = o.xem; let choHS = 0;
+    const yk = new Map(); for (const conv of new Set([...hs.theoConv.keys(), ...mang])) yk.set(conv, yKien(conv, mang.has(conv), { T, luc, hs, o, ep: !!o.cho[conv]?.ep }));
+    o.xem = {};
+    for (const [conv, v] of yk) {
+      if (v.cho) choHS++;
+      if (v.xem) o.xem[conv] = { ma: v.ma, luc: xemCu[conv]?.luc || luc, ly: v.xem, ...(v.tay ? { tay: 1, e: v.e } : {}) };
+      if (v.viec) viec.push({ conv, ...v }); else delete o.cho[conv];
     }
-    // THÁO: mang tag mà không còn đợt nào đang chạy
-    for (const conv of mang) {
-      const ma = maCua.get(conv); if (!ma) continue; // chưa nối hồ sơ / page nhỏ ⇒ không đụng
-      const ds = theoConv.get(conv) || [];
-      if (dangChayDot(ds, T)) { delete o.thay[conv]; continue; }
-      // người vừa gắn tag (trong CHO_HS giờ) mà hồ sơ chưa có đợt đang chạy: chờ sheet ghi kịp, chưa định tháo
-      if (o.ganTay.some((t) => t.ma === ma && !t.khop && luc - t.luc < CHO_HS)) { choHS++; continue; }
-      const het = ds.filter((b) => b.e <= T).sort((a, b) => b.e - a.e)[0], toi = ds.filter((b) => b.s > T).sort((a, b) => a.s - b.s)[0];
-      let id, ly, D = null;
-      if (het) { id = `${het.ma}|bl${het.k}`; D = het.e; ly = `đợt bảo lưu đã hết, học lại từ ${fNg(het.e)}`; delete o.thay[conv]; }
-      else if (toi) { id = `${toi.ma}|cho@${toi.s}`; D = toi.s; ly = `đợt bảo lưu chưa bắt đầu`; delete o.thay[conv]; }
-      else {
-        // hồ sơ chưa có đợt nào: chờ sheet ghi kịp
-        if (!o.thay[conv]) o.thay[conv] = luc;
-        if (luc - o.thay[conv] < CHO_HS) { choHS++; continue; }
-        id = `${ma}|treo`; ly = `hội thoại mang tag mà hồ sơ không có đợt bảo lưu nào (thấy từ ${fNg(ngayVN(o.thay[conv]))})`;
+    for (const c of Object.keys(o.thay)) if (!mang.has(c) || hs.theoConv.has(c)) delete o.thay[c];
+
+    // lượt chạy thật ĐẦU TIÊN của mỗi chiều: mọi ca lệch đang có là "cũ", chỉ ghi lại, không đụng
+    const vuaDoi = (v) => !!o.cho[v.conv] && (v.viec === "gan" || !!o.cho[v.conv].ep); // web vừa báo đổi mà lúc đó chưa làm được
+    const ton = docJ(P_TON, { da: {}, ds: {} }), duyet = docJ(P_DUYET, {}); let tonMoi = 0;
+    for (const ch of ["gan", "go"]) if ((bat[ch] || thu) && !ton.da[ch]) {
+      ton.da[ch] = luc; for (const v of viec) if (v.viec === ch && v.ton && !vuaDoi(v)) { ton.ds[v.ton] = { ma: v.ma, luc }; tonMoi++; }
+    }
+    if (tonMoi && !thu) log(`tag bảo lưu: ${tonMoi} ca lệch có từ trước lúc bật, máy không tự đụng`);
+    if (that && !thu) { fs.mkdirSync(fileURLToPath(new URL("../data-private/tag-bao-luu/", import.meta.url)), { recursive: true }); fs.writeFileSync(P_TON + ".tam", JSON.stringify(ton)); fs.renameSync(P_TON + ".tam", P_TON); }
+    const laTon = (v) => { const t = ton.ds[v.ton]; return !!t && !vuaDoi(v) && duyet[v.ma] !== v.viec && doiCuoi(hs, v.conv) <= t.luc; };
+
+    let dinh = 0, dinhGan = 0, soTon = 0; const lam = [];
+    for (const v of viec) {
+      const c = o.ds[v.id], t = TEN[v.viec];
+      if (!bat[v.viec] && !thu) {
+        if (c?.kq !== t.dinh) { v.viec === "go" ? dinh++ : dinhGan++; o.ds[v.id] = { kq: t.dinh, luc, D: v.D, ...(v.e ? { e: v.e } : {}), ly: `Máy định ${t.lam} tag Bảo lưu (${v.ly})`, con: v.viec === "go" }; }
+        continue;
       }
-      if (toi && het) ly += `; đợt sau bắt đầu ${fNg(toi.s)}, máy gắn lại hôm đó`; else if (toi) ly += `, bắt đầu ${fNg(toi.s)}; máy gắn hôm đó`;
-      const c = o.ds[id];
-      if (!that) { if (c?.kq !== "dinh") { dinh++; o.ds[id] = { kq: "dinh", luc, D, ly: `Máy định tháo tag Bảo lưu (${ly})`, con: true }; } continue; }
-      if (c && c.kq !== "dinh" && c.kq !== "san" && !thuLai(c)) continue;
-      lam.push({ id, ma: id.split("|")[0], k: id.split("|")[1], conv, D, ly });
+      if (laTon(v)) { soTon++; continue; }
+      if (c?.kq === "loi" && c.D === v.D && c.lan >= THU_LAI) continue; // đã báo người làm tay
+      if (v.viec === "gan" && c?.kq === "gan" && !o.cho[v.conv]) continue; // máy gắn rồi mà người tháo ⇒ theo người
+      if (v.viec === "go" && c?.kq === "thao" && c.D === v.D) { o.xem[v.conv] = { ma: v.ma, luc: xemCu[v.conv]?.luc || luc, ly: `máy đã gỡ tag (đợt hết ${fNg(v.D)}) rồi có người gắn lại` }; continue; }
+      lam.push(v);
     }
-    for (const c of Object.keys(o.thay)) if (!mang.has(c)) delete o.thay[c];
+    const chayDuoc = (v) => !web.loi && !(v.viec === "go" && hs.cu);
+    if (thu) return { gan: lam.filter((v) => v.viec === "gan").map((v) => v.ma), go: lam.filter((v) => v.viec === "go").map((v) => v.ma), ton: viec.filter(laTon).map((v) => ({ ma: v.ma, viec: v.viec, conv: v.conv, D: v.D, ly: v.ly })), xem: Object.entries(o.xem).map(([conv, x]) => ({ ma: x.ma, conv, ly: x.ly })), moiGan: [...yk].filter(([, v]) => v.cho).map(([conv]) => ({ ma: hs.maCua.get(conv), conv })), choHS, mang: mang.size, webLoi: web.loi || null, sheetCu: hs.cu };
+
     // theo dõi 14 ngày: tag của những người máy đã có ý kiến còn hay đã được tháo / gắn tay; ý định không còn đúng thì bỏ
     for (const [id, x] of Object.entries(o.ds)) {
       if (!["dinh", "giu", "dinhgan"].includes(x.kq) || x.het || ngayVN(x.luc) < T - THEO_DOI) continue;
-      const ma = id.split("|")[0], c = convCua(ma); if (!c) continue; const con = mang.has(c), dang = dangChayDot(theoConv.get(c) || [], T);
+      const c = hs.convCua(id.split("|")[0]); if (!c) continue; const con = mang.has(c), dang = dangChayMa(c);
       if (x.kq === "dinhgan") { if (!x.con && con) x.lucCo = luc; x.con = con; if (!con && !dang) x.het = 1; } // hết đợt mà chưa ai gắn ⇒ thôi theo dõi
       else if (x.kq === "giu") { x.con = con; if (!dang) x.het = 1; } // ý định cũ (luật 02/12)
-      else { if (x.con && !con) x.lucHet = luc; x.con = con; if (dang && con) x.kq = "bo"; } // đợt mới bắt đầu, tag lại đúng ⇒ máy bỏ ý định tháo
+      else { if (x.con && !con) x.lucHet = luc; x.con = con; if (con && yk.get(c)?.viec !== "go") x.kq = "bo"; } // tag lại đúng, hoặc chuyển sang người xem ⇒ máy bỏ ý định gỡ
     }
-    // người gắn trước, hồ sơ có đợt đang chạy sau ⇒ khớp; người tháo khi đợt đã hết (ngày học lại tới sau) ⇒ khớp
-    for (const t of o.ganTay) if (!t.khop) { const c = convCua(t.ma); if (c && dangChayDot(theoConv.get(c) || [], T)) t.khop = 1; }
-    for (const t of o.tay) if (!t.khop) { const c = convCua(t.ma); if (c && !dangChayDot(theoConv.get(c) || [], T) && !mang.has(c)) t.khop = 1; }
+    fs.mkdirSync(fileURLToPath(new URL("../data-private/tag-bao-luu/", import.meta.url)), { recursive: true }); fs.writeFileSync(P_MANG, JSON.stringify({ luc, ds: [...mang] }));
 
-    if (thu) return { dinh, dinhGan, choHS, se: lam.map((v) => v.ma), seGan: lamGan.map((v) => v.ma), mang: mang.size };
-    if (!anhCu || mang.size >= (anhCu.ds?.length || 0) * 0.8) { fs.mkdirSync(fileURLToPath(new URL("../data-private/tag-bao-luu/", import.meta.url)), { recursive: true }); fs.writeFileSync(P_MANG, JSON.stringify({ luc, ds: [...mang] })); }
-
-    let thao = 0, gan = 0, loi = 0;
+    let thao = 0, gan = 0, loi = 0, qua = 0;
     if (that) {
-      const soConv = new Set(lam.map((v) => v.conv)).size + lamGan.length;
-      if (soConv > TOI_DA) { log(`tag bảo lưu: ${soConv} người cần gắn / tháo trong một lượt, quá ${TOI_DA} ⇒ máy KHÔNG đổi tag của ai, chờ kiểm lại`); ghi(o, mang.size); return { thao: 0, gan: 0, qua: soConv }; }
-      for (const v of lam) {
-        try {
-          await goi.thao(v.conv); thao++;
-          o.ds[v.id] = { kq: "thao", luc: Date.now(), D: v.D, ly: `Máy đã tháo tag Bảo lưu (${v.ly})` };
-          o.ls.push({ luc: Date.now(), ma: v.ma, k: v.k, viec: `Máy tháo tag Bảo lưu: ${v.ly}` });
-        } catch (e) {
-          loi++; const lan = (o.ds[v.id]?.lan || 0) + 1;
-          o.ds[v.id] = { kq: "loi", luc: Date.now(), D: v.D, lan, ly: lan >= THU_LAI ? "Máy chưa tháo được tag, cần tháo tay trên Pancake" : "Máy chưa tháo được tag, sẽ thử lại" };
-        }
+      if (web.loi) canh.push({ txt: `Chưa đọc được bảo lưu trên web Hồ sơ (${web.loi}). Máy chưa gắn hay gỡ tag Bảo lưu của ai.` });
+      if (bat.go && hs.cu) canh.push({ txt: `Hồ sơ từ sheet dừng ở ngày ${fNg(hs.ngay)}. Máy chưa gỡ tag Bảo lưu của ai.` });
+      let tu = lam.filter((v) => chayDuoc(v) && duyet[v.ma] !== v.viec); const da = lam.filter((v) => chayDuoc(v) && duyet[v.ma] === v.viec);
+      if (tu.length > TOI_DA) { qua = tu.length; tu = []; canh.push({ txt: `Có ${qua} người cần gắn hoặc gỡ tag Bảo lưu trong một lượt, quá ${TOI_DA}. Máy chưa làm cho ai, cần người kiểm.` }); log(`tag bảo lưu: ${qua} người cần gắn / gỡ trong một lượt, quá ${TOI_DA} ⇒ máy KHÔNG đổi tag của ai, chờ kiểm lại`); }
+      for (const v of [...tu, ...da].slice(0, TOI_DA)) {
+        const kq = await lamMot(v.conv, v, o, { T, ep: !!o.cho[v.conv]?.ep });
+        if (kq === "xong") v.viec === "gan" ? gan++ : thao++; else if (kq === "loi") loi++;
       }
-      for (const v of lamGan) {
-        try {
-          await goi.gan(v.conv); gan++;
-          o.ds[v.id] = { kq: "gan", luc: Date.now(), D: v.D, e: v.e, ly: `Máy đã gắn tag Bảo lưu (${v.ly})` };
-          o.ls.push({ luc: Date.now(), ma: v.ma, k: "gan@" + v.D, viec: `Máy gắn tag Bảo lưu: ${v.ly}` });
-        } catch (e) {
-          loi++; const lan = (o.ds[v.id]?.lan || 0) + 1;
-          o.ds[v.id] = { kq: "loi", luc: Date.now(), D: v.D, e: v.e, lan, ly: lan >= THU_LAI ? "Máy chưa gắn được tag, cần gắn tay trên Pancake" : "Máy chưa gắn được tag, sẽ thử lại" };
-        }
-      }
+      const hong = Object.entries(o.ds).filter(([, x]) => x.kq === "loi" && x.lan >= THU_LAI && ngayVN(x.luc) >= T - 3);
+      for (const ch of ["gan", "go"]) { const m = hong.filter(([id, x]) => x.viec === ch && viec.some((v) => v.id === id)).map(([id]) => id.split("|")[0]); if (m.length) canh.push({ txt: `Máy chưa ${TEN[ch].lam} được tag Bảo lưu, cần làm tay: ${m.join(", ")}.` }); }
     }
+    o.canh = canh; o.ton = soTon;
     ghi(o, mang.size);
-    if (thao || gan || loi) log(`tag bảo lưu: máy tháo ${thao} tag, gắn ${gan} tag${loi ? `, lỗi ${loi}` : ""}`);
-    else if (dinh || dinhGan || tayMoi) log(`tag bảo lưu (chỉ báo, không đổi tag): máy định tháo ${dinh}, định gắn ${dinhGan}${tayMoi ? `, người vừa tháo tay khi còn đang bảo lưu ${tayMoi}` : ""}`);
-    return { thao, gan, loi, dinh, dinhGan, choHS, tayMoi };
+    if (thao || gan || loi) log(`tag bảo lưu: máy gỡ ${thao} tag, gắn ${gan} tag${loi ? `, lỗi ${loi}` : ""}`);
+    if (dinh || dinhGan || tayMoi) log(`tag bảo lưu (chỉ báo): máy định gỡ ${dinh}, định gắn ${dinhGan}${tayMoi ? `, người vừa tháo tay khi còn đang bảo lưu ${tayMoi}` : ""}`);
+    return { thao, gan, loi, dinh, dinhGan, choHS, tayMoi, ton: soTon, xem: Object.keys(o.xem).length, ...(qua ? { qua } : {}) };
   } finally { dangChay = false; }
 }
+/** Dòng đỏ cho quản lý (khung Trợ lý, cùng chỗ với cảnh báo đồng bộ sheet). */
+export const canhTag = () => docJ(P, {}).canh || [];
 function ghi(o, soMang) {
   const T = ngayVN(Date.now());
   for (const [id, x] of Object.entries(o.ds)) if (ngayVN(x.luc) < T - 60) delete o.ds[id]; // giữ 60 ngày
+  for (const [c, l] of Object.entries(o.cho || {})) if (ngayVN(l?.luc || 0) < T - 14) delete o.cho[c];
   o.tay = (o.tay || []).filter((t) => ngayVN(t.luc) >= T - 30); o.ganTay = (o.ganTay || []).filter((t) => ngayVN(t.luc) >= T - 30); o.ls = (o.ls || []).slice(-2000);
-  o.luc = Date.now(); o.bat = BAT_TU; o.cheDo = cheDo; if (soMang != null) o.mang = soMang;
+  o.luc = Date.now(); o.bat = BAT_TU; o.cheDo = bat.gan || bat.go ? "that" : "bao"; o.congTac = { ...bat }; if (soMang != null) o.mang = soMang;
   fs.writeFileSync(P + ".tam", JSON.stringify(o)); fs.renameSync(P + ".tam", P);
 }
 
 // 07:00–22:30. Chỉ báo: 10 phút một lần (mỗi lần vài lượt đọc danh sách tag). Thật: 5 phút một lần.
 export function batTagBaoLuu(log = () => {}) {
-  if (CHE_DO === "tat") return;
   const lan = async () => { const g = new Date(Date.now() + 7 * 3600e3), h = g.getUTCHours() + g.getUTCMinutes() / 60; if (h < 7 || h > 22.5) return; try { await xetTag(log); } catch (e) { log("tag bảo lưu: lỗi " + String(e.message || e).slice(0, 80)); } };
-  setTimeout(lan, 150e3).unref?.(); setInterval(lan, (CHE_DO === "that" ? 5 : 10) * 60e3).unref?.();
-  log(CHE_DO === "bao" ? "tag bảo lưu: chế độ CHỈ BÁO (chỉ đọc Pancake, không đổi tag)" : "tag bảo lưu: chế độ tháo thật");
+  setTimeout(lan, 150e3).unref?.(); setInterval(lan, (GAN_THAT || GO_THAT ? 5 : 10) * 60e3).unref?.();
+  log(`tag bảo lưu: gắn ${GAN_THAT ? "THẬT" : "chỉ báo"}, gỡ ${GO_THAT ? "THẬT" : "chỉ báo"}`);
 }

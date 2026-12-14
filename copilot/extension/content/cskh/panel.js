@@ -4,6 +4,7 @@
 import { bindStaffAttention, renderStaffAttention } from "../context/staff-attention.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
+import { bindReservationPanel, renderReservationPanel } from "../reservation/reservation-panel.js";
 import { appState, onPanelClick, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 import { bindDailyTasksTab, countOpenTasks, isTaskListFresh, renderDailyTasksTab } from "./daily-tasks-view.js";
@@ -45,9 +46,10 @@ export function renderCskhPanel(panelEl) {
     actionsHtml: `<button class="icon-btn" id="reloadRemindersBtn" title="Tải lại danh sách" aria-label="Tải lại">↻</button>`,
     tabsHtml: renderTabs(),
   });
-  panelEl.innerHTML = header + renderBody();
+  panelEl.innerHTML = header + renderReservationPanel({ quiet: true }) + renderBody();
 
   bindPanelHeader();
+  bindReservationPanel();
   onPanelClick("#reloadRemindersBtn", () => {
     reminderState.luc = 0;
     reminderState.mau = null;

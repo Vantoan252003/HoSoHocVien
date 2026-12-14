@@ -16,6 +16,7 @@ import {
   setSheetSyncFinishedListener,
 } from "./sheet-sync.js";
 import {
+  applyLiveCourse,
   getCourseStatus,
   getReservationPeriodStatus,
   listReservationPeriods,
@@ -32,6 +33,7 @@ const COURSE_CODE_PATTERN = /^[A-Z]\d{5}$/;
 const cards = new Map(); // conversation id -> { loading, loi, data, chosenKey, msg, showAllPeriods, noteFilled }
 const savedCards = {}; // storage the:<key> — card the Hồ sơ web just saved
 const conversationCodes = {}; // storage thc:<conv> — codes Hồ sơ attached to this conversation
+const liveCourses = new Map(); // conversation id -> courses just read from web Hồ sơ by the reservation module (14/12)
 let pendingCode = null; // storage cho-ma — "Tìm trên Pancake" clicked on web Hồ sơ (30/11)
 
 export function initStudentCardStorage() {
@@ -89,7 +91,14 @@ async function loadStudentCard(conversationId) {
 export function getStudentCourses(conversationId) {
   const card = cards.get(conversationId);
   if (!card?.data) return [];
-  return mergeCourses(card.data, savedCards, conversationCodes[conversationId]);
+  return mergeCourses(card.data, savedCards, conversationCodes[conversationId]).map((course) =>
+    applyLiveCourse(course, liveCourses.get(conversationId)),
+  );
+}
+
+// The card data is rebuilt once a day; dates and reservation periods read live win, so both blocks show the same numbers.
+export function setLiveCourses(conversationId, courses) {
+  liveCourses.set(conversationId, courses);
 }
 
 function getFreshPendingCode() {

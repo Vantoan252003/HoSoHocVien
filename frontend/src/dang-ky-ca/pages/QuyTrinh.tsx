@@ -115,7 +115,7 @@ export function QuyTrinh() {
         ['Nhập bảo lưu vào sheet', 'Một nút từ Trợ lý sang web Hồ sơ, thông tin điền sẵn.'],
         ['Tìm học viên nào vừa xin nghỉ', 'Máy đọc Pancake và đưa vào danh sách Đề xuất.'],
         ['Tìm học viên đang bảo lưu mà gửi bài', 'Máy so ngày gửi bài với kỳ bảo lưu, ghi sẵn nên hỏi gì.'],
-        ['Gắn và tháo tag Bảo lưu trên Pancake', 'Máy gắn ngay khi bạn chốt bảo lưu trong hồ sơ, và tháo khi hết bảo lưu.'],
+        ['Gắn và gỡ tag Bảo lưu trên Pancake', 'Máy tự gắn khi đợt bảo lưu bắt đầu, tự gỡ khi đợt hết, bị huỷ hoặc kết thúc sớm.'],
       ], true))}
       {khoi('Nay là việc của Sales', '', neu([
         ['Gửi tài liệu và tạo hồ sơ cho học viên mới, học viên gia hạn', 'Sales làm ngay lúc chốt. Giáo viên vẫn giữ quyền tạo hồ sơ trên web Hồ sơ, chỉ để phòng khi thật cần.'],

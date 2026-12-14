@@ -6,9 +6,10 @@ Hàm ở đây không đọc MySQL; nhận hồ sơ (Enr) đã nạp trong World
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Iterable, Protocol
 
-from .rules import activation_deadline, fmt_s
+from .rules import activation_deadline, fmt, fmt_s
 
 # 11/12 thầy: có trả bài trong 1–2 tháng gần nhất ⇒ kiểu A (mời kích hoạt khoá mới), không ⇒ kiểu B
 TRA_BAI_GAN = 60
@@ -64,3 +65,28 @@ def khoa_moi_info(h: _Hs, moi: _Hs | None, bai_cuoi: int | None, T: int) -> dict
         "lastWork": bai_cuoi,
         "kieu": kieu_khoa_moi(bai_cuoi, T),
     }
+
+
+def khoa_moi_tu_don(don_ngay: int | None) -> SimpleNamespace | None:
+    """14/12 thầy: Sales đã chốt mà chưa có hồ sơ mới cũng là "đã có khoá mới chưa kích hoạt"; ngày đăng ký tính theo ngày Sales chốt."""
+    return None if don_ngay is None else SimpleNamespace(id=0, code="", rd=don_ngay, sd=None)
+
+
+def khong_dien(loai: str, da_gia_han: bool, moi: _Hs | None, don_ngay: int | None) -> str:
+    """14/12 thầy: "Khâu NHẮC HẾT HẠN phải xem khoá mới hay ko -> phím tắt đẩy khác". Học viên ĐÃ GIA HẠN thì không đưa câu mời gia hạn.
+
+    Trả dòng chữ hiện thay cho câu mẫu, hoặc "" khi vẫn soạn như thường. Cùng luật, cùng chữ với khongDien (server/viec-cskh.mjs):
+      Nhắc 1, khoá mới chưa kích hoạt hoặc Sales đã chốt mà chưa có hồ sơ ⇒ bộ câu khoá mới (KIEU_KM), không qua đây.
+      Nhắc 1, khoá mới đã có ngày bắt đầu hoặc chỉ có dấu hiệu trên Pancake; Nhắc 2, mọi trường hợp ⇒ chưa có câu được duyệt."""
+    if loai not in ("l1", "l2") or not da_gia_han:
+        return ""
+    if loai == "l1" and ((moi is not None and moi.sd is None) or (moi is None and don_ngay is not None)):
+        return ""
+    duoi = " Chưa có câu được duyệt cho trường hợp này, máy không điền câu mời gia hạn."
+    if moi is not None and moi.sd is not None:
+        return f"Khoá mới {moi.base} đã có ngày bắt đầu {fmt(moi.sd)}." + duoi
+    if moi is not None:
+        return f"Đã có khoá mới {moi.base}, chưa kích hoạt." + duoi
+    if don_ngay is not None:
+        return f"Sales đã chốt gia hạn ngày {fmt_s(don_ngay)}, chưa có hồ sơ mới." + duoi
+    return "Pancake có dấu hiệu học viên đã gia hạn, chưa có hồ sơ mới." + duoi

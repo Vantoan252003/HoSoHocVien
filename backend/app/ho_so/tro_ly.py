@@ -11,8 +11,8 @@ Máy chủ Trợ lý đọc Pancake rồi ghi file .json cạnh bản HTML cũ. 
   dong-hanh.json      mã khoá được lên Khoá Đồng Hành (12/12)          → dong_hanh.py
   dong-bo.json        cảnh báo đồng bộ sheet cho quản lý (06/12)       → canh_dong_bo.py
 
-Ghi duy nhất một chỗ: dấu bấm tay của CSKH gửi về máy chủ Trợ lý (/api/nhac-tay), đúng chỗ bản cũ đang lưu,
-để hai bản thấy cùng một dấu. Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
+Gửi sang máy chủ Trợ lý hai thứ: dấu bấm tay của CSKH (/api/nhac-tay), đúng chỗ bản cũ đang lưu, để hai bản thấy cùng một dấu;
+và các đợt bảo lưu của một mã khoá mỗi lần web lưu bảo lưu (/api/bao-luu-doi, 14/12). Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
 """
 from __future__ import annotations
 
@@ -250,6 +250,22 @@ def nhac_tay(ma: str, k: str, kq: str, ai: str, lydo: str = "") -> dict:
     if not r.get("loi"):
         _state["checked"] = 0.0  # đọc lại nhac-tay.json ngay lần sau
     return r
+
+
+def bao_luu_doi(ma: str, viec: str, dot: list[list[str]], ai: str = "") -> bool:
+    """14/12: web vừa lưu bảo lưu ⇒ báo Trợ lý xem lại tag của hội thoại đó. Trả True khi Trợ lý đã nhận.
+
+    viec: them / sua / xoa / duyet. dot: mọi đợt ĐÃ CHỐT hiện có của mã ([ngày nghỉ, ngày học lại]). ai: người lưu.
+    Chờ tối đa 3 giây (Trợ lý trả lời ngay, việc tag chạy nền bên đó). Không nhận được thì người lưu thấy dòng nhắc;
+    Trợ lý chạy lại sẽ tự lấy đủ ở GET /api/tro-ly/bao-luu."""
+    try:
+        r = _call("/api/bao-luu-doi", {"ma": ma, "viec": viec, "dot": dot, "ai": ai[:80]}, timeout=3)
+    except Exception as e:  # noqa: BLE001
+        r = {"loi": type(e).__name__}
+    if r.get("ok") is True:
+        return True
+    log.warning("báo bảo lưu sang Trợ lý không được: %s", str(r.get("loi") or "trả lời lạ")[:120])
+    return False
 
 
 def status() -> dict:

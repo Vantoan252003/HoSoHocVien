@@ -428,6 +428,13 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - `ban-goc/demo/ho-so-hoc-vien-thu.html` và `nap-ho-so-that.py` phải lên cùng lượt: bản trên git chưa có luật gói và dòng cảnh báo đồng bộ, có lối tắt mà thiếu 2 file này thì 3 bài kiểm hỏng.
 - Đừng chạy `copilot/scripts/tu-chay/tu-chay.sh cai …` trên máy thầy: cùng nhãn với 4 chương trình đang chạy, nó sẽ đổi chúng sang cây git. Cũng đừng chạy hai máy chủ trên cùng dữ liệu: cả hai sẽ tự soạn câu riêng, tốn tiền AI gấp đôi.
 
+### 14/12 tối · Bảo lưu ngay trong khung Trợ lý (thầy: "Để hành trình GV khỏi qua web bảo lưu")
+- **Máy chủ** (hai cây giống nhau): `server/bao-luu-tro-ly.mjs` + `POST /api/bao-luu/{xem,thu,chot,sua,huy,giu}` (GV, CSKH, Quản lý đã đăng nhập khung). Gọi cửa riêng của app `/api/tro-ly/bao-luu/*` (Sở Xây dựng làm) bằng khoá chung + mã nhân sự của đúng người; không xin phiên app. Luật, ngày, câu báo lỗi đều của app.
+- **Tiện ích**: thư mục `content/reservation/`, dùng chung GV và CSKH (CSKH thu gọn một dòng). Nút "Bảo lưu bên Hồ sơ học viên" của GV và "Bảo lưu →" của CSKH (`reservation-button.js`, `webThat`) đã bỏ. Thẻ học viên lấy ngày và đợt mới nhất từ app.
+- **Câu chữ**: câu báo học viên lấy nguyên ở web (`ReservationsPage.tsx`). Câu hỏi khi học viên gửi bài lúc đang bảo lưu là NHÁP, chờ thầy duyệt (`buildHomeworkQuestion`).
+- **Cần có trước khi dùng**: app 8000 chạy lại để có `/api/tro-ly/bao-luu/*`, máy chủ 8787 chạy lại, tải lại tiện ích. Số bản chưa tăng.
+- **Kiểm**: `bao-luu-tro-ly` 12 bài, `extension-reservation` 15 bài; `copilot` 495 bài 461 qua 0 hỏng; `van-hanh` 294/294. Bấm thử trang giả nối mã app thật trên SQLite trong bộ nhớ, dữ liệu giả. Chưa thử Pancake thật.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

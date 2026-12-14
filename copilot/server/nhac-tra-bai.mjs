@@ -17,6 +17,7 @@
 //     Ai cũng đặt được (GV, CSKH, QL). Ngưng phải bấm Mở khoá; Tạm ngưng tới ngày tự mở, sau đó hiện bình thường. Mọi lần khoá/mở đều ghi lịch sử.
 //   - ĐÃ NHẮC: máy tự nhận (máy quét): gửi đúng phím tắt ⇒ nhảy câu; câu riêng (tin đầu của nhân viên sau ≥5 ngày im) ⇒ không nhảy câu.
 //   - LƯỢT: CSKH duyệt danh sách hôm nay trên web (phím tắt / câu riêng / bỏ qua) ⇒ khung Pancake mở lần lượt từng người, điền sẵn, người bấm gửi.
+import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dauHieu, cauGoi, timDauHieu, laCSKH, laTinMay } from "../lib/dau-hieu-nhac.mjs";
@@ -70,7 +71,7 @@ const docTT = () => { try { return JSON.parse(fs.readFileSync(P_TT)); } catch { 
 const ghiTT = (tt) => { PHIEN++; fs.mkdirSync(fileURLToPath(D), { recursive: true }); fs.writeFileSync(P_TT + ".tam", JSON.stringify(tt)); fs.renameSync(P_TT + ".tam", P_TT); };
 
 function dangHoc() {
-  const the = docJson(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJson(new URL("noi-pancake.json", D_HS), {});
+  const the = theCoWeb(docJson(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJson(new URL("noi-pancake.json", D_HS), {});
   const T = hom(), ra = new Map(), dau = new Map(); // dau = ngày bắt đầu khoá ĐẦU TIÊN của hội thoại
   for (const [ma, x] of Object.entries(the)) {
     const n = noi[ma]; if (!n || n.page !== "LON" || x.sd == null) continue;

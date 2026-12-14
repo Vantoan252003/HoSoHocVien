@@ -176,10 +176,10 @@ export function ApprovalsPage() {
       </section>
       <section className="nhom">
         <h2>Xin bảo lưu quá {BL_MAX} ngày <span className="n">{d.reservations.length}</span></h2>
-        <p className="sub">GV xin cho học viên bảo lưu quá {BL_MAX} ngày. Chưa duyệt thì chưa cộng ngày cho học viên.</p>
+        <p className="sub">GV hoặc CSKH xin cho học viên bảo lưu quá {BL_MAX} ngày. Chưa duyệt thì chưa cộng ngày cho học viên.</p>
         <div className="list">{d.reservations.length
           ? d.reservations.map((x) => <HangCho key={x.id} x={x} mo={tuChoi === 'b' + x.id} datMo={moi('b' + x.id)} vua={(v) => { vua.unshift(v); doi() }} />)
-          : <div className="trong-list">Không có đợt nào chờ duyệt. GV làm bảo lưu quá 90 ngày thì đợt đó hiện ở đây.</div>}</div>
+          : <div className="trong-list">Không có đợt nào chờ duyệt. Bảo lưu quá 90 ngày thì đợt đó hiện ở đây.</div>}</div>
       </section>
       <section className="nhom">
         <h2>Đã bảo lưu quá {BL_MAX} ngày <span className="n">{d.over.length}</span></h2>

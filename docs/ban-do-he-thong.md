@@ -95,7 +95,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 - Đọc các file trên, rồi ghi ra:
   - `nhac-tra-bai.json`: danh sách nhắc, ghi lại khoảng 2 phút một lần khi bộ đệm đổi, ít nhất 10 phút một lần;
   - `theo-ngay.json`: số liệu theo ngày;
-  - `tag-bao-luu.json`: tag Bảo lưu, đang ở chế độ chỉ báo.
+  - `tag-bao-luu.json`: tag Bảo lưu: việc máy làm hoặc định làm, ca cho người xem, cảnh báo.
 - Phục vụ khung Trợ lý trên Pancake.
 
 **"Việc hôm nay" của CSKH:**
@@ -124,7 +124,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 | Nhắc trả bài: 5 ngày, hôm nay / tồn / dồn / câu riêng, khoá, ngưng, Giãn cuối tuần (12/12) | `copilot/server/nhac-tra-bai.mjs` (`danhSach`) | Luật "ca cần xem tay" có 3 bản và đang lệch: tiện ích (`nbCanXem`), web cũ (`ntbCanXem`), web mới (`canXem`). Hướng đã đồng ý: máy chủ trả sẵn quyết định |
 | Câu riêng do máy soạn | `copilot/server/cau-rieng.mjs` | Soạn trước lúc 00:05 |
 | Việc hôm nay (hết hạn, hết bảo lưu, nhắc học, kích hoạt) | Web Hồ sơ cũ (`viecNgay`), web mới (`backend/app/ho_so/views.py`), `copilot/server/xac-nhan-nhac.mjs` | 2–3 bản |
-| Tag Bảo lưu | `copilot/server/tag-bao-luu.mjs` | Chế độ `"bao"`: chỉ ghi việc máy định làm. **Không bật `"that"` khi thầy chưa nói rõ** |
+| Tag Bảo lưu | `copilot/server/tag-bao-luu.mjs` | Hai công tắc `GAN_THAT`, `GO_THAT`; nộp ở `false`, **chỉ BÍ THƯ bật** (mục 8.6) |
 | Gmail khi Facebook báo gửi không tới | Trợ lý (nút trong khung Pancake) + `copilot/server/gui-thu.mjs` | Web chỉ còn bảng trạng thái |
 | Lương ca, cấp bậc, vi phạm | `frontend/src/dang-ky-ca/goc/may.js` (chép nguyên bản gốc) | 88/97 hàm giống từng ký tự |
 | Hỏi nhanh (không AI) | `backend/app/ho_so/bot.py` | |
@@ -133,7 +133,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 ## 4. Luật an toàn không đổi
 
 - Máy **không tự gửi tin, không tự ghi ghi chú, không tự đổi tag, không đổi trạng thái đã đọc** trên Pancake. Người bấm gửi.
-  - Riêng tag Bảo lưu: thầy đã quyết máy sẽ gắn và tháo, nhưng hiện để chỉ báo và chỉ bật khi thầy nói rõ (mục 8.6).
+  - Riêng tag Bảo lưu: thầy đã cho máy gắn và gỡ thật (14/12); mã nộp ở trạng thái tắt, BÍ THƯ bật (mục 8.6).
   - Ngoại lệ duy nhất của "không gửi": thư Gmail, sau hai lần người bấm (mục 8.5).
 - Dữ liệu học viên ở lại trên máy. Báo cáo chỉ ghi nhóm và số đếm. Không bao giờ đưa lên git:
   - `data-private/`;
@@ -151,7 +151,7 @@ Máy quét chỉ đọc Pancake. Không phải file nào ở trên cũng do máy
 - **Tiện ích 0.5.16–0.5.19:** chưa thử đủ trên Pancake thật. Bản 0.5.19 có nút **Làm** cho từng nhóm Nhắc trả bài (mục 8.3), chờ thầy thử.
 - **Quét đêm ưu tiên học viên CSKH tới hạn:** thầy đã duyệt, có hiệu lực từ 01:00 đêm 02/12 (mục 8.8). Cần xem kết quả sáng 03/12.
 - **Sửa sự cố sheet không tải** (mục 2).
-- **Tag Bảo lưu:** chạy "chỉ báo" vài ngày, so với việc CSKH làm tay, rồi thầy mới quyết bật thật.
+- **Tag Bảo lưu:** 14/12 thầy cho gắn và gỡ thật; BÍ THƯ soát bảng ca lệch cũ rồi bật.
 - **Web mới chờ chốt:**
   - chép Trợ lý và bản gốc mới vào kho;
   - làm theo trên web mới: tab Quy trình (Hồ sơ và Ca), tab Hướng dẫn, bỏ khung soạn thư Gmail, Nhắc trả bài.
@@ -301,16 +301,20 @@ Mã: khung Trợ lý + `copilot/server/gui-thu.mjs`.
 Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.test.mjs`.
 
 **Thiết kế thầy đã quyết: máy gắn và tháo tag Bảo lưu.** Luật thầy chốt 12/12 (thay luật 02/12): *tag tự gắn khi hồ sơ có đợt bảo lưu đang diễn ra, tự gỡ khi đợt bảo lưu đã hết hạn.*
-- **Gắn:** hồ sơ có đợt bảo lưu **đang chạy** (ngày nghỉ ≤ hôm nay < ngày học lại) mà hội thoại page lớn chưa mang tag. Đợt chưa tới ngày nghỉ thì chưa gắn; tới ngày thì gắn.
-- **Tháo:** hội thoại mang tag mà không còn đợt nào đang chạy (đợt đã hết, hoặc chỉ có đợt sắp tới). Không chờ việc "Hết bảo lưu" xong. Hai đợt nối nhau thì khoảng giữa cũng tháo, tới đợt sau gắn lại.
-- **Chờ 30 giờ:** tag mà hồ sơ không có đợt bảo lưu nào, hoặc người vừa gắn tag tay mà sheet chưa ghi đợt mới. Lý do: hồ sơ chỉ tới máy chủ qua lượt đồng bộ sheet buổi sáng.
-- Hội thoại ở page nhỏ hoặc chưa nối hồ sơ: máy không đụng.
-- So với người: người tháo tag khi hồ sơ còn đợt đang chạy, hoặc gắn tag khi hồ sơ không có đợt đang chạy, thì ghi "lệch" để thầy xem.
+- **Gắn:** hồ sơ có đợt bảo lưu **đang chạy** (ngày nghỉ ≤ hôm nay < ngày học lại) mà hội thoại page lớn chưa mang tag. Đợt chưa tới ngày nghỉ thì tới ngày mới gắn.
+- **Gỡ:** hội thoại mang tag mà đợt gần nhất đã hết và không có đợt nối tiếp. Không chờ việc "Hết bảo lưu" xong; việc đó tính theo hồ sơ, không theo tag, nên gỡ tag không làm mất lời nhắc.
+- **Không gỡ, đưa vào danh sách cho người xem (`xem`):** hồ sơ không có đợt nào mà hội thoại có tag (sau 30 giờ chờ hồ sơ ghi kịp), hoặc người gắn lại tag tay sau khi đợt đã hết. Tag gắn sớm trước đợt sắp tới thì để yên.
+- Máy gắn rồi người gỡ tay thì máy không gắn lại. Hội thoại ở page nhỏ hoặc chưa nối hồ sơ: máy không đụng. Máy chỉ ghi đúng một tag 136.
 
-**Hiện trạng: chế độ chỉ báo (`CHE_DO = "bao"`).** Máy chỉ ghi việc nó định làm và so với việc người làm tay; chưa đổi tag nào trên Pancake. Chạy 07:00–22:30, 10 phút một lần.
-- **Chỉ đổi sang bật thật khi thầy nói rõ.** Bài kiểm đầu tiên khoá điều này. Lệnh ghi lên Pancake tự từ chối khi mã còn ở chỉ báo.
-- Khi bật thật: một lượt quá 15 người thì máy không đổi tag của ai và chờ người kiểm; lỗi thì thử lại tối đa 5 lần; mỗi lần đổi tag có một dòng lịch sử.
-- Gắn "ngay khi hồ sơ được xác nhận" chưa làm được: hồ sơ chỉ tới máy chủ qua lượt đồng bộ sheet. Cần hồ sơ có kho chung.
+**Hai công tắc ở đầu file: `GAN_THAT` và `GO_THAT`, lúc nộp (14/12) đều `false`.** Thầy đã cho chạy thật cả hai; chỉ BÍ THƯ bật. Công tắc nào tắt thì chiều đó máy chỉ ghi ý định, lệnh đổi tag tự từ chối. Bật thì sửa luôn bài kiểm đầu tiên.
+- **Nhịp:** hồ sơ đổi trên web thì làm ngay đúng hội thoại đó (`POST /api/bao-luu-doi`); lượt quét lo ngày bắt đầu và ngày hết. 07:00–22:30, 5 phút một lần khi bật (10 phút khi tắt).
+- **Ngay trước khi đổi tag** máy đọc lại hồ sơ mới nhất (web và sheet) và danh sách tag mới từ Pancake.
+- **Ca lệch có từ trước khi bật** được ghi vào `ton.json` và để yên. Muốn máy làm thì ghi mã vào `duyet.json` (`{"<mã>": "gan" | "go"}`) sau khi người đã đọc Pancake từng ca; hoặc hồ sơ người đó đổi về sau.
+- **Dừng và báo đỏ** (trong ô `canh` của `GET /api/ho-so/dong-bo`): dữ liệu sheet cũ quá 1 ngày ⇒ không gỡ ai; web Hồ sơ không trả lời ⇒ không gắn, không gỡ; một lượt quá 15 người ⇒ không làm ai; làm ngay quá 15 người trong 60 phút ⇒ để lượt quét; một người lỗi 5 lần ⇒ báo mã để làm tay. Pancake trả danh sách tag thiếu thì bỏ lượt đó.
+- **Chạy thử chỉ đọc:** trong thư mục `copilot`, `node scripts/thu-tag-bao-luu.mjs` in ra nếu bật ngay thì gắn và gỡ những mã nào. Chạy lại ngay trước khi bật.
+- **Đợt bảo lưu lấy từ cả sheet lẫn web:** máy hỏi web `GET /api/tro-ly/bao-luu` (chỉ đọc, khoá chung), chép về `web.json`. Đợt chỉ có ở một bên vẫn tính. Đợt sheet chồng ngày với đợt người nhập hoặc sửa trên web thì theo web; đợt web chỉ chép từ sheet thì giữ cả hai, để sheet vừa kéo dài không bị gỡ tag sớm. Vừa sửa hoặc xoá trên web thì theo web, tới khi sheet của người đó đổi. Mã: `server/bao-luu-web.mjs`.
+- **Các danh sách nhắc cũng thấy đợt ghi trên web:** `theCoWeb` trong `lib/bao-luu-the.mjs` ghép đợt và tính lại ngày hết hạn cho Việc hôm nay, nhắc trả bài, tự xác nhận, thẻ học viên và phiếu. Nơi mới đọc `the-hoc-vien.json` để tính nhắc thì đi qua hàm này.
+- Chưa thấy được: đợt quá 90 ngày đang chờ duyệt; khoá chỉ tạo trên web mà chưa nối hội thoại.
 - Khi đánh giá đường đi của CSKH, coi như máy đã làm việc này. Không thiết kế thêm bước tháo tag bằng tay.
 
 ### 8.7 Việc hôm nay của CSKH
@@ -327,7 +331,10 @@ Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.t
     - Đoạn dùng được 3 ngày; hội thoại có tin mới sau lúc viết thì lượt sau viết lại. Chưa có đoạn thì dùng câu hỏi cố định.
     - Xưng hô lấy từ hồ sơ, ô trống thì theo máy quét nhắc trả bài (chị ⇒ `/nhac1…G`, con ⇒ `…K`, em/anh ⇒ `…T`).
   - Giọng đoạn hỏi han học theo 6 câu mẫu của CSKH Củ Cải Trắng (quét 11/12, `data-private/ref-cu-cai-trang/mau-giong.json`).
-  - Máy chọn sẵn A hoặc B; CSKH đổi được. Không dùng mẫu C cho ca này. Khoá mới đã kích hoạt rồi thì giữ luật cũ (A/B/C).
+  - Máy chọn sẵn A hoặc B; CSKH đổi được. Không dùng mẫu C cho ca này.
+  - **Sales đã chốt mà chưa có hồ sơ mới (14/12)** cũng dùng câu khoá mới; hạn 6 tháng tính theo ngày Sales chốt, đúng luật 12/12.
+- **Đã gia hạn mà chưa có câu được duyệt (14/12): máy không điền gì.** Gồm nhắc lần 2 của mọi người đã gia hạn (không mời ưu đãi nữa), và nhắc lần 1 khi khoá mới đã có ngày bắt đầu hoặc chỉ có dấu hiệu trên Pancake. Trợ lý ghi lý do và để nút "Đánh dấu hoàn thành". Câu cho các trường hợp này chờ thầy duyệt. Mã: `khongDien` trong `viec-cskh.mjs`.
+- **Nút "Bảo lưu →" trên khung CSKH (14/12):** mở trang Bảo lưu của web thật (cổng 3000) đúng học viên đang xem. Nút không lưu, không đổi tag. Mã: `extension/content/cskh/reservation-button.js`.
   - Tiến độ bài đọc lại mỗi ngày sau lượt đọc gia hạn (chỉ đọc Pancake). Mã: `kieuCoKhoaMoi` trong `viec-cskh.mjs` và `KIEU_KM` ở web.
 - **Xưng hô lấy từ hồ sơ trước (thầy duyệt 13/12):** nguồn duy nhất là ô xưng hô của học viên trong app Hồ sơ (`students.salutation`, theo người, có lịch sử đổi). Máy chỉ đọc, không tự ghi, không tự đổi.
   - Đường đọc: app có `GET /api/tro-ly/xung-ho` (chỉ máy chủ Trợ lý trên cùng máy, có khoá chung, không mượn phiên nhân viên). `server/dong-bo-xung-ho.mjs` chép về `data-private/ho-so-hoc-vien/xung-ho.json` 20 giây một lần; app tắt thì dùng bản gần nhất. Mọi nơi đọc qua `lib/xung-ho.mjs` (`xungHoSo`).
@@ -373,7 +380,7 @@ Việc chạy theo giờ bên trong máy chủ:
 | Soạn trước câu riêng | 00:05–01:00 và 07:00–22:30 | 10 phút |
 | Tự xác nhận việc nhắc | 07:00–22:30 | 30 phút |
 | Soát thiếu mã khoá trong ghi chú | 07:00–22:30 | 30 phút |
-| Tag Bảo lưu (chỉ báo) | 07:00–22:30 | 10 phút |
+| Tag Bảo lưu | 07:00–22:30 | 5 phút khi bật, 10 phút khi tắt |
 | Viết phiếu đánh giá | 07:00–22:00 | 30 phút |
 | Xem hồi âm thư | Cả ngày | 30 phút |
 | Ghi danh sách nhắc cho web | Cả ngày | Khi bộ đệm đổi, ít nhất 10 phút |

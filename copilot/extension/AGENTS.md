@@ -29,7 +29,7 @@ copilot/extension/
 │       └── messenger-reader.js        # Read-only Facebook Messenger internal handoff group scraper
 │
 ├── profile-site/
-│   └── bridge.js                      # Classic content script on web Hồ sơ (8765) / Đăng ký ca (3000): postMessage <-> storage/API relay
+│   └── bridge.js                      # Classic content script on old web Hồ sơ (8765) / real web (3000): postMessage <-> storage/API relay
 │
 └── content/                           # UI overlay injected into https://pancake.vn/*
     ├── loader.js                      # Thin MV3 bootstrapper: `import(chrome.runtime.getURL("content/index.js"))`
@@ -52,8 +52,12 @@ copilot/extension/
     ├── profile-bridge/                # Link with web Hồ sơ học viên
     │   ├── student-status.js          # PURE: course status, main course, reservation periods/days, note lines, course merge
     │   ├── student-card.js            # "HỒ SƠ HỌC VIÊN" card (storage `the:`, `thc:`, `cho-ma`), fill code into Pancake note (person presses Enter)
-    │   ├── open-profile.js            # GV context tab: "Bảo lưu / Điền hồ sơ mới →" hand-over button
+    │   ├── open-profile.js            # GV context tab: "Điền hồ sơ mới / gia hạn →" hand-over button; `isReservationSession()`
     │   └── sheet-sync.js              # Manager "Đồng bộ sheet" button + sync-failure warning polling
+    ├── reservation/                   # "Bảo lưu" inside the panel (14/12), shared by GV and CSKH; every number and error comes from web Hồ sơ
+    │   ├── reservation-form.js        # PURE: days <-> dates, course choice, student messages (homework question is a DRAFT), tag wording
+    │   ├── reservation-store.js       # Per-conversation state, `/api/bao-luu/{xem,thu,chot,sua,huy,giu}`; refuses a press after the conversation changed
+    │   └── reservation-panel.js       # Renderer & bindings; typing refreshes only the preview, so the caret stays
     ├── sales/                         # Sales panel (hand-over after payment, no AI)
     │   ├── templates.js               # PURE: welcome / start-lesson / renewal messages, hand-over kind detection
     │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ, server writes the Pancake note (13/12)

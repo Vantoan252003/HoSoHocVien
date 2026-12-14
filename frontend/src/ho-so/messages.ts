@@ -31,7 +31,7 @@ export const KIEU: Record<string, Kieu[]> = {
 export const KIEU_CHON: Record<string, string> = {}
 
 /** dsKieu: bộ kiểu của việc (11/12: nhắc lần 1 mà đã có khoá mới chưa kích hoạt ⇒ bộ KIEU_KM) */
-export const dsKieu = (v: Task): Kieu[] | undefined => (coKhoaMoi(v) ? KIEU_KM : KIEU[v.kind])
+export const dsKieu = (v: Task): Kieu[] | undefined => (v.msg.noTemplate ? undefined : coKhoaMoi(v) ? KIEU_KM : KIEU[v.kind])
 
 export const defaultKieu = (v: Task) => {
   const km = coKhoaMoi(v)
@@ -48,6 +48,7 @@ export const doiXung = (t: string, x: string) =>
 export interface Composed { text: string; shortcut: string | null; hasImage: boolean; kieu: Kieu[] | null; chosen: string }
 
 export function compose(v: Task, templates: Record<string, Template>, kieuChoice?: string): Composed {
+  if (v.msg.noTemplate) return { text: '', shortcut: null, hasImage: false, kieu: null, chosen: '' }
   const x = v.msg.salutation || 'bạn'
   const ds = dsKieu(v)
   if (ds) {

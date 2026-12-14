@@ -85,7 +85,7 @@ export function renderContextTab(session, lessonTitle) {
     )}</div>`;
   }
 
-  // 27/11: hand the student data over to web Hồ sơ when the AI thinks this is a reservation or hand-over.
+  // 27/11: hand the student data over to web Hồ sơ when the AI thinks this is a material hand-over.
   html += renderOpenProfileButton(session);
   html += renderAttentionNotes(session);
 

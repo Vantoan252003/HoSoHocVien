@@ -8,6 +8,7 @@
 //      (30/11 thầy: không cần chờ xác nhận Nhắc 1, vì CSKH có thể tự gõ câu khác hoặc nhắn ở page nhỏ.)
 //   2. Viết xong là khoá: phiếu gắn vào hồ sơ, không ai viết lại.
 //   3. Riêng việc nhận ra Nhắc 1 trên Pancake (tin có câu mẫu /nhac1) vẫn chạy, chỉ để đèn Nhắc 1 bên CSKH tự xanh.
+import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
 import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
@@ -111,7 +112,7 @@ export async function taoPhieu(b, log = () => {}) {
 function danhDau(ma, v) { const ds = docJ(new URL("ds.json", D_WEB), {}); const o = { ...(ds[ma] || {}) }; for (const [k, x] of Object.entries(v)) { if (x == null) delete o[k]; else o[k] = x; } ds[ma] = o; ghi(new URL("ds.json", D_WEB), JSON.stringify(ds)); }
 
 async function viet(ma, b, log) {
-  const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
+  const the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
   const x = the[ma]; if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
   const n = noi[ma.split(" ")[0]] || noi[ma]; if (!n || n.page !== "LON") return { loi: "Chưa nối được hội thoại Pancake của mã này." };
   const T = hom(), den = Math.min(x.ed, T);
@@ -235,7 +236,7 @@ export function batVietSan(log) {
     const gio = new Date(Date.now() + 7 * 3600e3).getUTCHours(); if (gio < 7 || gio >= 22 || dangChay) return;
     dangChay = true;
     try {
-      const T = hom(), the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
+      const T = hom(), the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
       const n1 = docN1(); let moi = 0, viet = 0;
       const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7
         && !(x.bl || []).some(([s, e]) => s <= T && T < e) && noi[ma.split(" ")[0]]?.page === "LON");

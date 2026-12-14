@@ -32,7 +32,7 @@ export const TABS: Record<TabKey, TabDef> = {
 export const tabLabel = (t: TabDef, role: Role) => t.labelRole?.[role] || t.label
 
 export const ROLE_TABS: Record<Role, TabKey[]> = {
-  cskh: ['viec', 'tq', 'moi', 'hv', 'qt'],
+  cskh: ['viec', 'tq', 'bl', 'moi', 'hv', 'qt'], // 14/12 thầy: CSKH có Bảo lưu để dùng khi cần, không làm thường trực nên không hiện số
   gv: ['moi', 'bl', 'hv', 'hd'],
   sales: ['moi', 'hv'],
   ql: ['duyet', 'cong', 'moi', 'hv', 'tq', 'sp', 'ns', 'qt'],

@@ -20,6 +20,7 @@ import { viecCSKH } from "./viec-cskh.mjs";
 import { dongBoHoSo, trangThaiDongBo, ghiTaiSheet, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
 import { quyenVideo } from "./quyen-video.mjs";
 import { ghiChuPancake } from "./ghi-chu-pancake.mjs"; // 13/12 thầy duyệt: Sales Chốt ⇒ máy tự ghi dòng mã khoá vào ghi chú Pancake
+import { xuLyBaoLuu } from "./bao-luu-tro-ly.mjs"; // 14/12: bảo lưu trong khung
 import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
@@ -29,7 +30,8 @@ import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
 import { batThieuMa } from "./thieu-ma.mjs";
-import { batTagBaoLuu } from "./tag-bao-luu.mjs"; // 02/12 thầy: tag Bảo lưu ở chế độ CHỈ BÁO (chỉ đọc Pancake, không đổi tag)
+import { kiemDoi } from "./bao-luu-web.mjs";
+import { batTagBaoLuu, baoLuuDoi, canhTag } from "./tag-bao-luu.mjs"; // tag Bảo lưu tự gắn / tự gỡ: hai công tắc GAN_THAT, GO_THAT trong file đó
 import { batSoanTruoc } from "./cau-rieng.mjs"; // 02/12 thầy: máy soạn trước câu riêng (00:05 + bù trong giờ làm), chỉ đọc Pancake
 import { SO_TAY, GIONG, GIONG_MOI, VIET_TAT_MOI, chonCaMau, caMauText, giongChoTacVu } from "./ref-sua-bai.mjs";
 import { noiDungS, noiDungT, chonTuMa, timLoi, soThuocChoTienIch } from "./so-thuoc.mjs";
@@ -466,10 +468,14 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/gui-thu/han" && req.method === "POST") { const r = await hanGui(); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/nhac-tra-bai/xem" && req.method === "POST") { const b = await readBody(req); const r = await xemTinTB(b); return send(res, r.loi ? 400 : 200, r); } // 30/11: 5 tin cuối, chỉ đọc, không lưu
     if (url.pathname === "/api/viec-cskh" && req.method === "GET") { const r = viecCSKH(); return send(res, r.loi ? 500 : 200, r); }
+    // 14/12 thầy: web Hồ sơ vừa lưu bảo lưu ⇒ xét tag đúng hội thoại đó ngay. Trả lời liền, việc xét chạy nền để web không phải chờ.
+    if (url.pathname === "/api/bao-luu-doi" && req.method === "POST") { const b = await readBody(req), k = kiemDoi(b); if (!k.loi) baoLuuDoi(b, log).catch((e) => log("tag bảo lưu: lỗi " + String(e.message || e).slice(0, 80))); return send(res, k.loi ? 400 : 200, k.loi ? k : { ok: true }); }
     if (url.pathname === "/api/nhac-tay" && req.method === "POST") { const b = await readBody(req); const r = nhacTay(b); if (!r.loi) { log(`hồ sơ: ${b.ai || "CSKH"} ${b.kq === "da" ? "xác nhận tay đã nhắc" : b.kq === "gui" ? "Trợ lý thấy đã gửi" : b.kq === "bo" ? `để lại: ${String(b.lydo || "").trim().slice(0, 200)}` : "bỏ xác nhận tay"} ${b.k}`); if (b.kq === "da") kiemXacNhan(b.ma, log); } return send(res, r.loi ? 400 : 200, r); } // 30/11: dấu bấm tay CSKH lưu máy chủ
     // 30/11: phiếu đánh giá cuối khoá (AI viết theo giọng thầy từ lời sửa GV trên Pancake). Chỉ ghi file trong data-private.
     if (url.pathname === "/api/quyen-video" && req.method === "POST") { const r = await quyenVideo(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/pancake/ghi-chu" && req.method === "POST") { const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được ghi" }); const r = await ghiChuPancake(b, ai, log); return send(res, r.loi ? 400 : 200, r); }
+    // 14/12 thầy: bảo lưu ngay trong khung Trợ lý (GV, CSKH, Quản lý đã đăng nhập). Luật và ngày do app Hồ sơ tính.
+    if (url.pathname.startsWith("/api/bao-luu/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyBaoLuu(url.pathname.slice("/api/bao-luu/".length), b, ai, { log, maCua: async (conv) => ((await theHocVien(conv, thuocPageLon(conv) ? async () => (await hoSoTuPancake(conv)).ma : null)).the || []).filter((x) => x.laCuaHoiThoai && !x.nguon).map((x) => x.ma) }); return send(res, ma, r); }
     if (url.pathname.startsWith("/api/tao-ho-so/") && req.method === "POST") { // 13/12: chỉ Sales / Quản lý đã đăng nhập Trợ lý
       const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được tạo hồ sơ" });
       const viec = url.pathname.slice("/api/tao-ho-so/".length);
@@ -493,7 +499,7 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/ca/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileCa(buf); if (loi) { log(`đồng bộ đăng ký ca (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } const r = await dongBoCa(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi && !("dang" in r) ? 400 : 200, r); }
     if (url.pathname === "/api/sales/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileSales(buf); if (loi) { log(`đồng bộ Sales LEGATO (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } const r = await dongBoSales(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi ? 400 : 200, r); }
-    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") return send(res, 200, trangThaiDongBo());
+    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") { const tt = trangThaiDongBo(); return send(res, 200, { ...tt, canh: [...tt.canh, ...canhTag()] }); }
     if (url.pathname === "/api/ho-so/tai-sheet" && req.method === "POST") { const b = await readBody(req); return send(res, 200, ghiTaiSheet(b, b.ai, log)); }
     if (url.pathname === "/api/ho-so/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFile(buf); if (loi) { log(`đồng bộ hồ sơ (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } dongBoHoSo(buf, ai, log); return send(res, 202, { ...trangThaiDongBo(), dang: true }); }
     // 02/12: sổ thuốc cho phương án "S" (chỉ máy bật vietBanC).
@@ -533,7 +539,7 @@ batXungHo(log); // 13/12 thầy: xưng hô lấy từ hồ sơ; chỉ đọc app
 batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
 batXemHoiAm(log); // 01/12: học viên trả lời thư thayminhpiano chưa (chỉ ngày + số thư), 30 phút/lần, chỉ khi đã nối Apps Script
 batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
-batTagBaoLuu(log); // 02/12 thầy duyệt "chỉ báo, không làm": máy ghi ra việc nó ĐỊNH làm với tag Bảo lưu để so với CSKH tháo tay; CHỈ ĐỌC Pancake, 07:00–22:30, 10 phút/lần
+batTagBaoLuu(log); // 12/12 + 14/12 thầy: có đợt bảo lưu đang chạy thì có tag, hết thì gỡ; công tắc ở đầu tag-bao-luu.mjs; 07:00–22:30
 batSoanTruoc(log); // 02/12 thầy: "prefer máy luôn tự gen trước" ⇒ mở Trợ lý là có câu, không phải đợi; nháp ở data-private/nhac-tra-bai/nhap-rieng.json
 
 // 21/11: chuẩn bị sẵn thẻ cho ca vừa gửi clip (bật bằng CHUAN_BI_SAN=1). Dùng đúng đường làm thẻ của khung Trợ lý.

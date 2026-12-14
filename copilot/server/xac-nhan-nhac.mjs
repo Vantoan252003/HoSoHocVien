@@ -6,6 +6,7 @@
 //   3) Nhân viên có nhắn trong khoảng ngày đó nhưng không khớp ⇒ AI đọc các tin đó và trả lời có phải tin nhắc không ("AI đọc").
 // Mỗi kết quả giữ BẰNG CHỨNG: ngày tin, người gửi, cách nhận ra, lý do — để quản lý kiểm lại. Không lưu chữ tin nhắn.
 // Ghi data-private/ho-so-hoc-vien/xac-nhan-nhac.json (web Hồ sơ tự đọc). Chạy 07:00–22:30, 30 phút một lần.
+import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { layTinNhan } from "./pancake.mjs";
@@ -110,7 +111,7 @@ let dangChay = false;
 export async function chayMot(log = () => {}, { aiToiDa = 40, chiMa = null } = {}) {
   if (dangChay) return null; dangChay = true;
   try {
-    const T = hom(), the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
+    const T = hom(), the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
     const cu = docJ(P, { ds: {} }), ds = cu.ds || {}, ai = { con: aiToiDa, usd: 0 };
     const doiSo = chuanSoDot(ds, the); if (doiSo) log(`xác nhận nhắc: chỉnh số đợt bảo lưu cho ${doiSo} dấu cũ (theo thứ tự sheet)`);
     const viec = [];

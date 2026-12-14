@@ -347,6 +347,13 @@ class World:
             c[h.id] = None if e is None else next((x for x in self._after(h, self.same_person(h)) if x.renewal or x.rd <= e + RENEW_RETURN_WINDOW), None)
         return c[h.id]
 
+    def sales_order(self, h: Enr) -> dict | None:
+        """Đơn Sales chốt sau khoá này (sớm nhất), dùng khi chưa có hồ sơ mới."""
+        if not self.has_sales:
+            return None
+        orders = [o for sid in {x.sid for x in self.same_person(h).values()} for o in self.sales_by_student.get(sid, []) if o["d"] > h.rd + SALES_BEFORE]
+        return min(orders, key=lambda o: o["d"]) if orders else None
+
     def activate_from(self, h: Enr) -> int | None:
         """_tuKH bản gốc 12/12: khoá chưa kích hoạt đăng ký khi khoá cũ chưa hết ⇒ hạn kích hoạt tính từ ngày hết hạn khoá cũ."""
         c = self.__dict__.setdefault("_tuKH", {})
@@ -372,11 +379,9 @@ class World:
         moi = self.new_course(h)
         if moi:
             return ("Đã gia hạn", "có hồ sơ mới " + moi.code)
-        if self.has_sales:
-            orders = [o for sid in {x.sid for x in cung.values()} for o in self.sales_by_student.get(sid, []) if o["d"] > h.rd + SALES_BEFORE]
-            if orders:
-                o = min(orders, key=lambda o: o["d"])
-                return ("Đã gia hạn", f"Sales đã chốt {fmt_s(o['d'])}{' (' + o['seller'] + ')' if o['seller'] else ''}, chưa có hồ sơ mới")
+        o = self.sales_order(h)
+        if o:
+            return ("Đã gia hạn", f"Sales đã chốt {fmt_s(o['d'])}{' (' + o['seller'] + ')' if o['seller'] else ''}, chưa có hồ sơ mới")
         quay = sau[0] if sau else None
         dh = self.renew_sig.get(h.base) if self.renew_sig is not None else None
         if dh:
@@ -542,8 +547,14 @@ class World:
         v["msg"] = {"salutation": self.salutation.get(h.sid), "regType": h.reg_type, "rd": iso(h.rd), "sd": iso(h.sd), "end": iso(h.end()),
                     "resStart": iso(rs), "pancakeName": h.pk[0] if h.pk else ""}
         # 11/12 thầy: nhắc lần 1 mà học viên đã có khoá mới chưa kích hoạt ⇒ bộ kiểu riêng (KIEU_KM bản gốc)
-        if self.kind_of(key) == "l1":
-            km = kich_hoat.khoa_moi_info(h, self.new_course(h), self.last_work(h), T)
+        loai = self.kind_of(key)
+        if loai in ("l1", "l2"):
+            # 14/12 thầy: đã gia hạn thì không đưa câu mời gia hạn (cùng luật với Trợ lý, kich_hoat.khong_dien)
+            moi = self.new_course(h)
+            don = None if moi else self.sales_order(h)
+            v["msg"]["noTemplate"] = kich_hoat.khong_dien(loai, self.renewals(T)[h.id][0] == "Đã gia hạn", moi, don["d"] if don else None) or None
+        if loai == "l1":
+            km = kich_hoat.khoa_moi_info(h, moi or kich_hoat.khoa_moi_tu_don(don["d"] if don else None), self.last_work(h), T)
             if km:
                 v["msg"]["newCourse"] = {**km, "activateFrom": iso(km["activateFrom"]), "activateBy": iso(km["activateBy"]), "lastWork": iso(km["lastWork"])}
         # 02/12: dòng "máy định tháo tag Bảo lưu" (tag-bao-luu.json, chỉ báo)

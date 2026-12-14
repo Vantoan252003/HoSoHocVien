@@ -21,8 +21,10 @@ import {
   syncFormFromDom,
 } from "./drafting/tab.js";
 import { bindPanelHeader, renderPanelHeader } from "./panel-header.js";
+import { isReservationSession } from "./profile-bridge/open-profile.js";
 import { renderSyncWarning, startSyncWarningPolling } from "./profile-bridge/sheet-sync.js";
 import { bindStudentCard, initStudentCardStorage, renderStudentCard } from "./profile-bridge/student-card.js";
+import { bindReservationPanel, renderReservationPanel } from "./reservation/reservation-panel.js";
 import { startSalesWatchers } from "./sales/handover-flow.js";
 import { renderSalesPanel } from "./sales/panel.js";
 import { callCopilotApi } from "./shared/api.js";
@@ -197,12 +199,16 @@ function bootstrap() {
       showOrdersToggle: true,
     });
     // 28/11: the drafting tab does not need the student card.
-    return header + (activeTab === "ctx" ? renderStudentCard() : "");
+    if (activeTab !== "ctx") return header;
+    return header + renderStudentCard() + renderReservationPanel({ suggested: isReservationSession(session) });
   }
 
   function bindTeacherHeader(activeTab) {
     bindPanelHeader();
-    if (activeTab === "ctx") bindStudentCard();
+    if (activeTab === "ctx") {
+      bindStudentCard();
+      bindReservationPanel();
+    }
     const rereadBtn = root.querySelector("#rereadBtn");
     if (rereadBtn) rereadBtn.onclick = () => loadConversation(appState.activeConvId, true);
   }

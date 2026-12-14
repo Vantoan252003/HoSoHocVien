@@ -67,6 +67,8 @@ export interface Task {
     resStart: string | null
     pancakeName: string
     /** 11/12: nhắc lần 1 mà học viên đã có khoá mới chưa kích hoạt (KIEU_KM bản gốc); kieu = kiểu máy chọn sẵn */
+    /** 14/12: học viên đã gia hạn mà chưa có câu được duyệt ⇒ vì sao để trống, không soạn câu mời gia hạn */
+    noTemplate?: string | null
     newCourse?: { code: string; activateFrom: string; activateBy: string; lastWork: string | null; kieu: 'A' | 'B' }
   }
   /** 02/12: việc Hết bảo lưu: dòng "máy định tháo tag Bảo lưu" (chỉ báo) */
@@ -321,8 +323,17 @@ export interface MissingCodes {
   rows: (EnrollmentSummary & { tt: string | null; conv: string | null; page: string | null; rd: string | null; note: string; how: string })[]
 }
 
+/** 14/12: máy đang gắn, gỡ tag Bảo lưu thật. Chỉ có việc cần người. off = chiều máy chưa làm */
+export interface HopTagThat {
+  mode: 'that'
+  off: ('gan' | 'go')[]
+  warnings: string[]
+  review: { ma: string; ly: string; luc: string; enrollment: EnrollmentSummary | null }[]
+}
+
 /** 02/12: ô "Máy tập gắn, tháo tag Bảo lưu" (chỉ báo, không làm), máy chủ dựng từ tag-bao-luu.json */
 export interface HopTag {
+  mode: 'bao'
   read: string
   mang: number | null
   gan: number

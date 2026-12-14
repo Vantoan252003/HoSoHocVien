@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 import unicodedata
 from typing import Literal
@@ -16,7 +17,7 @@ from ..core.db import get_db
 from .deps import Me, current_user, real_today, require, require_ql, today, world
 from . import checks, tro_ly
 from .engine import World, bump_rev
-from .rules import CODE_RE, DEFAULT_PACKAGE, EXTRA_KINDS, PACKAGES, REG_LABEL, RES_MAX, fmt, fmt_s, n2d, norm_phone
+from .rules import CODE_RE, DEFAULT_PACKAGE, EXTRA_KINDS, PACKAGES, REG_LABEL, RES_MAX, d2n, fmt, fmt_s, n2d, norm_phone
 
 router = APIRouter(prefix="/api", tags=["Ghi"])
 Kind = Literal["Nghỉ lễ", "Bảo trì", "Đền bù", "Tặng thêm"]
@@ -256,6 +257,27 @@ class ResIn(BaseModel):
     reason: str = ""
 
 
+def _bao_tro_ly(db: Session, h, viec: str, me: Me, T: int, dau: int | None = None) -> str | None:
+    """14/12: bảo lưu đã lưu xong (sau done) thì báo Trợ lý lo tag. Hỏng gì ở đây cũng không được làm hỏng việc lưu.
+    Trả dòng nhắc làm tay cho người vừa lưu, hoặc None khi Trợ lý đã nhận. dau: ngày bắt đầu đợt vừa chốt."""
+    try:
+        dot = db.execute(select(M.Reservation.start_on, M.Reservation.end_on)
+                         .where(M.Reservation.enrollment_id == h.id, M.Reservation.status == "approved").order_by(M.Reservation.start_on)).all()
+        if tro_ly.bao_luu_doi(h.code, viec, [[s.isoformat(), e.isoformat()] for s, e in dot], me.label):
+            return None
+    except Exception:  # noqa: BLE001
+        logging.getLogger("tro_ly").exception("báo bảo lưu sang Trợ lý")
+    if viec in ("sua", "xoa"):
+        return "Đã lưu, nhưng chưa báo được Trợ lý. Kiểm lại tag Bảo lưu trên Pancake."
+    return "Đã lưu, nhưng chưa báo được Trợ lý. Gắn tay tag Bảo lưu trên Pancake" + (f" vào ngày {fmt_s(dau)}." if dau is not None and dau > T else ".")
+
+
+def _dot_dang_co(db: Session, eid: int) -> list[M.Reservation]:
+    """Khoá hồ sơ rồi đọc lại các đợt đang có: hai lần bấm Chốt sát nhau phải chờ nhau, lần sau thấy đợt lần trước vừa lưu."""
+    db.execute(select(M.Enrollment.id).where(M.Enrollment.id == eid).with_for_update())
+    return list(db.scalars(select(M.Reservation).where(M.Reservation.enrollment_id == eid).with_for_update().execution_options(populate_existing=True)))
+
+
 def _res_out(k):
     return {kk: v for kk, v in k.items() if kk not in ("s", "e", "res")}
 
@@ -266,8 +288,21 @@ def check_res(eid: int, body: ResIn, me: Me = Depends(current_user), w: World = 
 
 
 @router.post("/enrollments/{eid}/reservations")
-def add_res(eid: int, body: ResIn, db: Session = Depends(get_db), me: Me = Depends(require("gv")), w: World = Depends(world), T: int = Depends(today)):
+def add_res(eid: int, body: ResIn, db: Session = Depends(get_db), me: Me = Depends(require("gv", "cskh")), w: World = Depends(world), T: int = Depends(today)):
     h = enr_or_404(w, eid)
+    co = _dot_dang_co(db, eid)
+    s, e = checks._day(body.s), checks._day(body.e)
+    if s is not None and e is not None:
+        cu = next((x for x in co if x.start_on == n2d(s) and x.end_on == n2d(e)), None)
+        if cu:  # đúng đợt này đã lưu rồi (bấm hai lần, gửi lại vì mất mạng): không tạo thêm, trả kết quả như lần đầu
+            cho = cu.status == "pending"
+            nhac = None if cho else _bao_tro_ly(db, h, "them", me, T, s)
+            het = (h.end() or 0) + (0 if cho or any(x.id == cu.id for x in h.res) else e - s)
+            return {"ok": True, "id": cu.id, "pending": cho, "endNew": fmt(het + (e - s) if cho else het), "days": e - s, "daCo": True, "nhacTag": nhac}
+        biet = {x.id for x in h.res}
+        chong = next((x for x in co if x.id not in biet and n2d(s) < x.end_on and x.start_on < n2d(e)), None)
+        if chong:
+            raise HTTPException(422, f"Trùng với đợt {chong.start_on:%d/%m}–{chong.end_on:%d/%m} vừa được lưu.")
     k = checks.check_reservation(h, body.s, body.e, T)
     if k["error"] or k["days"] is None:
         raise HTTPException(422, k["error"] or "Chọn đủ hai ngày.")
@@ -279,7 +314,9 @@ def add_res(eid: int, body: ResIn, db: Session = Depends(get_db), me: Me = Depen
     log(db, T, me, h.code, "reservation", f"{'gửi duyệt' if k['over'] else 'chốt'} bảo lưu {fmt_s(k['s'])}–{fmt_s(k['e'])} ({k['days']} ngày)"
         + (f": {body.reason.strip()}" if body.reason.strip() else ""))
     done(db)
-    return {"ok": True, "pending": k["over"], "endNew": k["endNewText"], "days": k["days"]}
+    # đợt chờ duyệt chưa có hiệu lực: duyệt xong mới báo
+    nhac = None if k["over"] else _bao_tro_ly(db, h, "them", me, T, k["s"])
+    return {"ok": True, "id": r.id, "pending": k["over"], "endNew": k["endNewText"], "days": k["days"], "nhacTag": nhac}
 
 
 @router.post("/reservations/{rid}/check-edit")
@@ -305,7 +342,8 @@ def edit_res(rid: int, body: ResIn, db: Session = Depends(get_db), me: Me = Depe
     r.start_on, r.end_on, r.edited = n2d(k["s"]), n2d(k["e"]), True
     log(db, T, me, h.code, "reservation-edit", f"sửa bảo lưu đợt {k['index']}: {old[0]}–{old[1]} → {fmt_s(k['s'])}–{fmt_s(k['e'])} ({body.reason.strip()})")
     done(db)
-    return {"ok": True, "endNew": k["endNewText"]}
+    nhac = _bao_tro_ly(db, h, "sua", me, T) if r.status == "approved" else None
+    return {"ok": True, "endNew": k["endNewText"], "nhacTag": nhac}
 
 
 class ReasonIn(BaseModel):
@@ -318,16 +356,17 @@ def delete_res(rid: int, body: ReasonIn, db: Session = Depends(get_db), me: Me =
     if not r:
         raise HTTPException(404, "Không thấy đợt bảo lưu")
     h = enr_or_404(w, r.enrollment_id)
-    days = (r.end_on - r.start_on).days
+    days, cho = (r.end_on - r.start_on).days, r.status == "pending"
     db.execute(delete(M.Reminder).where(M.Reminder.enrollment_id == h.id, M.Reminder.task_key == f"bl:{rid}"))
     db.delete(r)
     log(db, T, me, h.code, "reservation-delete", f"xoá bảo lưu {r.start_on:%d/%m}–{r.end_on:%d/%m} ({days} ngày"
-        + (", đang chờ duyệt" if r.status == "pending" else "") + f"): {body.reason.strip()}")
+        + (", đang chờ duyệt" if cho else "") + f"): {body.reason.strip()}")
     done(db)
+    nhac = None if cho else _bao_tro_ly(db, h, "xoa", me, T)
     # chỉ báo ngày kết thúc khi nó đổi (bản gốc: ed(h)!==e0)
     e = h.end()
-    new_end = None if r.status == "pending" or not h.pkg["res"] or e is None or not days else e - days
-    return {"ok": True, "endNew": None if new_end is None else fmt(new_end)}
+    new_end = None if cho or not h.pkg["res"] or e is None or not days else e - days
+    return {"ok": True, "endNew": None if new_end is None else fmt(new_end), "nhacTag": nhac}
 
 
 @router.post("/reservations/{rid}/approve")
@@ -341,7 +380,8 @@ def approve_res(rid: int, db: Session = Depends(get_db), me: Me = Depends(requir
     idx = next((i + 1 for i, b in enumerate(h.res_sorted()) if b.id == rid), "?")
     log(db, T, me, h.code, "reservation-approve", f"duyệt bảo lưu vượt quyền đợt {idx}: {r.start_on:%d/%m}–{r.end_on:%d/%m}, tổng {h.tla() + days}/{RES_MAX} ngày")
     done(db)
-    return {"ok": True, "endNew": fmt((h.end() or 0) + days), "s": r.start_on.isoformat(), "e": r.end_on.isoformat(),
+    nhac = _bao_tro_ly(db, h, "duyet", me, T, d2n(r.start_on))
+    return {"ok": True, "nhacTag": nhac, "endNew": fmt((h.end() or 0) + days), "s": r.start_on.isoformat(), "e": r.end_on.isoformat(),
             "newEndIso": n2d((h.end() or 0) + days).isoformat(), "enrollmentId": h.id,
             "salutation": (db.get(M.Student, h.sid).salutation if h.sid else None)}  # để soạn tin báo học viên (hangVua bản gốc)
 
@@ -588,14 +628,14 @@ def unhold(body: HoldIn, db: Session = Depends(get_db), me: Me = Depends(require
 
 # ================================================================ đề xuất bảo lưu từ Pancake
 @router.post("/suggestions/{conv}/dismiss")
-def dismiss(conv: str, db: Session = Depends(get_db), me: Me = Depends(require("gv"))):
+def dismiss(conv: str, db: Session = Depends(get_db), me: Me = Depends(require("gv", "cskh"))):
     db.merge(M.SuggestionDismissal(conversation_id=conv, dismissed_by=me.label))
     db.commit()
     return {"ok": True}
 
 
 @router.post("/suggestions/{conv}/restore")
-def restore(conv: str, db: Session = Depends(get_db), me: Me = Depends(require("gv"))):
+def restore(conv: str, db: Session = Depends(get_db), me: Me = Depends(require("gv", "cskh"))):
     db.execute(delete(M.SuggestionDismissal).where(M.SuggestionDismissal.conversation_id == conv))
     db.commit()
     return {"ok": True}

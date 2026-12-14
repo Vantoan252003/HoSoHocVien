@@ -87,3 +87,16 @@ export function mergeCourses(serverData, savedCards, conversationCodes) {
   }
   return courses;
 }
+
+// Overlay what web Hồ sơ says right now (ISO dates from `/api/bao-luu/xem`) on one card course. Pending periods do not count.
+export function applyLiveCourse(course, liveCourses) {
+  const live = liveCourses?.find((item) => item.ma === course.ma);
+  if (!live?.bd || !live.het) return course;
+  const toDayNumber = (iso) => Math.round(Date.parse(iso) / 864e5);
+  return {
+    ...course,
+    sd: toDayNumber(live.bd),
+    ed: toDayNumber(live.het),
+    bl: live.dot.filter((period) => !period.cho).map((period) => [toDayNumber(period.s), toDayNumber(period.e)]),
+  };
+}

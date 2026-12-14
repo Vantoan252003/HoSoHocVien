@@ -59,7 +59,7 @@ def nhac_tra_bai(me: Me = Depends(current_user), w: World = Depends(world), T: i
 
 @router.get("/tag-bao-luu")
 def tag_bao_luu(me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    """Ô "Máy tập gắn, tháo tag Bảo lưu" (chỉ báo, không làm). null = máy chủ Trợ lý chưa ghi file hoặc không ở chế độ chỉ báo."""
+    """Ô tag Bảo lưu: chế độ chỉ báo ("bao") hoặc máy đang làm thật ("that"). null = máy chủ Trợ lý chưa ghi file."""
     from . import tag_bao_luu as tg
 
     return tg.hop(w.by_code, lambda h: w.summary(h, T))
@@ -247,3 +247,17 @@ def tro_ly_xung_ho(req: Request, db: Session = Depends(get_db)):
     rows = db.execute(select(M.Enrollment.code, M.Student.salutation).join(M.Student, M.Enrollment.student_id == M.Student.id)
                       .where(M.Student.salutation.is_not(None), M.Student.salutation != ""))
     return {"ok": True, "ds": {code: x for code, x in rows}}
+
+
+@router.get("/tro-ly/bao-luu")
+def tro_ly_bao_luu(req: Request, db: Session = Depends(get_db)):
+    """14/12: các đợt bảo lưu ĐÃ CHỐT trong hồ sơ, cho Trợ lý xét tag (gồm cả đợt chỉ nhập trên web, sheet không có).
+    Chỉ đọc: {mã khoá: [[ngày nghỉ, ngày học lại, nguồn], …]}. nguồn 1 = nhập hoặc sửa trên web, sheet ghi chồng ngày thì theo web
+    (cùng điều kiện với nap_lai.py); 0 = chép từ sheet. Mã không có trong danh sách = không có đợt nào. Cửa giữa hai máy chủ như trên."""
+    auth.kiem_khoa_tro_ly(req)
+    ds: dict[str, list] = {}
+    for code, s, e, nguon, sua in db.execute(select(M.Enrollment.code, M.Reservation.start_on, M.Reservation.end_on, M.Reservation.source, M.Reservation.edited)
+                                 .join(M.Reservation, M.Reservation.enrollment_id == M.Enrollment.id)
+                                 .where(M.Reservation.status == "approved").order_by(M.Reservation.start_on, M.Reservation.id)):
+        ds.setdefault(code, []).append([s.isoformat(), e.isoformat(), 1 if nguon == "web" or sua else 0])
+    return {"ok": True, "ds": ds}

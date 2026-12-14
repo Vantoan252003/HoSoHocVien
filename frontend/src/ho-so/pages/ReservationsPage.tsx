@@ -168,7 +168,7 @@ function BLHv({ h }: { h: EnrollmentDetail }) {
               <tbody>{h.reservations.map((b) => (
                 <tr key={b.id}><td>{b.index}</td><td>{fmtS(b.s)}</td><td>{fmtS(b.e)}</td><td>{b.days}</td>
                   <td><Pill tone={b.tone}>{b.state}</Pill>{!b.pending && <> <span title="Đã chốt">🔒</span></>}
-                    {b.tagOff && <div className="meta">Máy tháo tag Bảo lưu {b.tagOff}</div>}</td></tr>
+                    {b.tagOff && <div className="meta">Máy gỡ tag Bảo lưu {b.tagOff}</div>}</td></tr>
               ))}</tbody>
             </table>
           ) : <p className="meta">Chưa bảo lưu lần nào.</p>}

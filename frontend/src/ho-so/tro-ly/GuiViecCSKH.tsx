@@ -23,7 +23,7 @@ function kieuTL(v: Task, meta: Meta, T: string) {
     return [{ k: '', ten: '', buoc: [{ t: `Hi ${X}, như thầy đã gửi thông báo từ trước về việc mình có thời gian 6 tháng để kích hoạt khóa ${v.msg.regType === 'renewal' ? 'gia hạn' : 'học'} ${tuanGoi(meta, v.enrollment.goi) || ''} tuần. Hôm nay là đầu tháng ${+T.slice(5, 7)} rồi nè, ${x} nhớ tranh thủ sắp xếp thời gian nhắn thầy để kích hoạt trước ngày ${fmt(hk)} kẻo hệ thống hủy khóa học của mình nha` }] }]
   }
   if (L === 'hoc') return [{ k: '', ten: '', buoc: [{ mau: 'gtl1', bd: fmt(v.msg.sd), kt: fmt(v.msg.end) }, { sc: 'gtl2' }, { mau: 'gtl3', bai: 1 }, { sc: 'gtl4' }] }]
-  const ds = dsKieu(v)
+  const ds = dsKieu(v) // 14/12: đã gia hạn mà chưa có câu được duyệt ⇒ không có kiểu nào, kèm trong = vì sao
   if (!ds) return []
   const km = coKhoaMoi(v)
   return ds.map((k) => {
@@ -52,8 +52,8 @@ export function GuiViecCSKH() {
       return {
         id: v.oldId, ma: v.enrollment.code, ten: pk?.name || v.enrollment.fb, conv: pk && pk.page === 'LON' ? pk.conv : null,
         loai: v.kind, D: tuIso(v.day), ton, xong: v.done ? 1 : 0, txt: v.text, xung: v.msg.salutation || '', goi: v.enrollment.goi,
-        kieu: kieuTL(v, meta, d.today), kmd: KIEU_CHON[v.id] ?? (dsKieu(v) ? defaultKieu(v) : ''),
-        bo: v.leftToday ? v.leftToday.reason : '', phieu: null,
+        kieu: kieuTL(v, meta, d.today), kmd: v.msg.noTemplate ? '' : KIEU_CHON[v.id] ?? (dsKieu(v) ? defaultKieu(v) : ''),
+        ...(v.msg.noTemplate ? { trong: v.msg.noTemplate } : {}), bo: v.leftToday ? v.leftToday.reason : '', phieu: null,
       }
     })
     const j = JSON.stringify(ds)

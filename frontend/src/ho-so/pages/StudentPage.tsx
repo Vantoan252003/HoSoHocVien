@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStudent, useWrite, useMeta } from '../api'
 import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } from '../types'
+import { ROLE_TABS } from '../tabs'
 import { Loading } from '../../core/components/bits'
 import { Pill } from '../../core/components/Pill'
 import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot } from '../features/FormSua'
@@ -351,6 +352,7 @@ export function StudentPage() {
   const k = d.cards
   const homNay = meta?.today || ''
   const gv = role === 'gv'
+  const coBL = ROLE_TABS[role].includes('bl') // GV và CSKH
   const dong = () => mo(null)
   const nguon = [s.phoneFromSales && 'có số từ sheet Sales', s.phoneFromPancake && 'có số Pancake tự nhận ra trong tin nhắn'].filter(Boolean).join('; ')
   const chepSo = () => copyText(s.phones[0]).then((ok) => bao(ok ? 'Đã chép số điện thoại.' : 'Không chép được.'))
@@ -380,7 +382,7 @@ export function StudentPage() {
         </div>
         <div className="nut-hv">
           {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ kind: 'gm', id: c.id })}>Đổi Gmail</button>}
-          {gv && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
+          {coBL && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
           {role === 'ql' && c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })}>+ Cộng ngày</button>}
           <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>

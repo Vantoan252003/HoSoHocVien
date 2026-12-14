@@ -1,5 +1,5 @@
 // Đã đăng nhập: có dữ liệu Pancake chuyển sang thì mở đúng tab (apTuPK / xemTuPK bản gốc).
-// Gửi tài liệu → Hồ sơ mới / Gia hạn. Bảo lưu → tab Bảo lưu (Quản lý đổi sang vai GV; vai khác mở trang học viên).
+// Gửi tài liệu → Hồ sơ mới / Gia hạn. Bảo lưu → tab Bảo lưu (GV, CSKH; Quản lý đổi sang vai GV; Sales mở trang học viên).
 import { notifications } from '@mantine/notifications'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -32,7 +32,7 @@ export function NhanTuPancake() {
             api<Tim>('/pancake/find', { body: { conv: d.conv || '', ma: d.ma || [], gmail: d.gmail || [] } }).then((r) => {
               const h = r.rows.find((x) => !x.resBlock) || r.rows[0]
               if (h) nav(`/hoc-vien/${h.studentId}`)
-              notifications.show({ message: 'Bảo lưu do GV nhập. Đã mở trang học viên.' })
+              notifications.show({ message: 'Bảo lưu do GV hoặc CSKH nhập. Đã mở trang học viên.' })
             })
             return
           }

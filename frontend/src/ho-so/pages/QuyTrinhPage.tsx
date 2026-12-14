@@ -52,7 +52,7 @@ export function QuyTrinhPage() {
         ['Còn tồn', 'Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ.', 'sot'],
         ['Hết hạn hôm nay', <>Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm <K>Chép ảnh</K>, vào ô soạn nhấn Ctrl+V.</>, 'l2'],
         ['Sắp hết hạn', 'Còn 7 ngày nữa hết khoá. Gửi câu nhắc lần 1 để học viên kịp gia hạn.', 'l1'],
-        ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Gửi xong vài phút, máy tự tháo tag Bảo lưu.', 'bl'],
+        ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Tag Bảo lưu máy tự gỡ.', 'bl'],
         ['Nhắc học', 'Học viên hẹn bắt đầu học hôm nay. Nhắn mời vào bài đầu tiên.', 'hoc'],
         ['Nhắc kích hoạt', 'Đã mua khoá nhưng chưa hẹn ngày học, sắp hết hạn 6 tháng. Nhắc học viên chọn ngày bắt đầu.', 'kh'],
         ['Nhắc trả bài', 'Học viên đang học mà im lặng đủ 5 ngày. Làm nhóm Hôm nay trước, tới Tồn, rồi mỗi ngày gỡ thêm một ngày trong nhóm Dồn từ đợt nghỉ.', 'ntb'],
@@ -69,6 +69,7 @@ export function QuyTrinhPage() {
       <section className="qt-k"><h2>Gặp trường hợp này thì làm vậy</h2>{neu([
         ['Hôm nay chưa nên nhắc người này', <>Bấm <K>Để lại người này</K> (ở Nhắc trả bài là <K>Bỏ qua người này</K>) và ghi lý do một dòng. Mai người đó nằm ở Còn tồn, không bị quên.</>],
         ['Học viên xin nghỉ một thời gian', <>Ở Nhắc trả bài, bấm <K>Tạm ngưng tới ngày…</K>. Tới ngày đó máy tự đưa học viên trở lại danh sách.</>],
+        ['Học viên xin bảo lưu mà giáo viên chưa làm', <>Mở tab Bảo lưu, tìm học viên, nhập ngày rồi bấm <K>Chốt &amp; chép tin gửi học viên</K>. Mỗi đợt tối thiểu 7 ngày; tổng quá 90 ngày thì chờ quản lý duyệt.</>],
         ['Không nên nhắc trả bài người này nữa', <>Bấm <K>Ngưng nhắc</K> và ghi lý do. Quản lý đọc được lý do này, nên ghi cho người khác hiểu.</>],
         ['Nhắc trả bài dùng câu nào', <>Theo thứ tự <K>/new</K> → câu 1 → <K>/group</K> → câu 2 → câu 3… Học viên đã gửi bài mà chưa nhận /group thì câu kế là /group. Máy điền sẵn đúng câu và ghi lý do ngay cạnh.</>],
         ['Người có nhãn Câu riêng', <>Đã nhắc 5 lần mà chưa đáp, câu mẫu không còn tác dụng. Bấm <K>Máy soạn</K>, chờ khoảng 10 giây, đọc kỹ và sửa cho đúng người rồi mới gửi.</>],
@@ -84,7 +85,7 @@ export function QuyTrinhPage() {
         ['Ghi Đã gia hạn / Không gia hạn', 'Máy tự xác nhận từ hồ sơ mới và tin trên Pancake.'],
         ['Viết phiếu đánh giá cuối khoá', 'Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2.'],
         ['Lọc người cần nhắc trả bài', 'Máy lọc trong số học viên đang học, đúng người im lặng đủ 5 ngày.'],
-        ['Gắn và tháo tag Bảo lưu', 'Máy gắn khi giáo viên chốt bảo lưu trong hồ sơ, và tháo sau khi việc Hết bảo lưu hoàn thành.'],
+        ['Gắn và gỡ tag Bảo lưu', 'Máy tự gắn khi đợt bảo lưu bắt đầu, tự gỡ khi đợt hết, bị huỷ hoặc kết thúc sớm.'],
         ['Gỡ và cấp quyền xem video', 'Máy gỡ khi học viên bắt đầu bảo lưu hoặc hết hạn khoá, và cấp lại khi hết bảo lưu hoặc vào khoá mới. Ngăn Video ở Việc hôm nay cho biết hôm nay máy gỡ và cấp cho ai.'],
       ], true)}</section>
 

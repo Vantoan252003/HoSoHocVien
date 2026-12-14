@@ -4,6 +4,7 @@
 // và chạy lại bài kiểm tests/viec-cskh.test.mjs. Chỉ đọc file trong data-private; không gọi Pancake, không AI, không gửi gì.
 // Nguồn: the-hoc-vien.json (sheet Hồ sơ, xuất bởi demo/xuat-the-hv.py) · noi-pancake.json · xac-nhan-nhac.json (máy đọc Pancake) ·
 //        nhac-tay.json (người bấm / Trợ lý thấy đã gửi) · phieu/ds.json · gia-han.json · don-sales.json.
+import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -90,8 +91,9 @@ const kieuMacDinh = (v) => (loaiTin(v) === "l1" && v.h.loai === "Gia hạn" ? "C
 
 /** Dựng danh sách hồ sơ như web (napThat + phần "sheet cũ không ghi ngày nhắc"). */
 function dungHV(T) {
-  const th = docJ("the-hoc-vien.json", null);
-  if (!th?.the) return null;
+  const goc = docJ("the-hoc-vien.json", null);
+  if (!goc?.the) return null;
+  const th = { ...goc, the: theCoWeb(goc.the) };
   const TS = th.ngay, noi = docJ("noi-pancake.json", {}), HV = [];
   for (const [ma, x] of Object.entries(th.the)) {
     const bl = (x.blg || x.bl || []).map(([s, e]) => ({ s, e }));
@@ -149,7 +151,7 @@ function lamGiaHan(HV, th, T) {
       if (k) { if (!theoK.has(k)) theoK.set(k, []); theoK.get(k).push({ d, nguoi }); }
     }
   }
-  const GHP = docJ("gia-han.json", null), nho = new Map(), moiCua = new Map();
+  const GHP = docJ("gia-han.json", null), nho = new Map(), moiCua = new Map(), donCua = new Map();
   const f = (h) => {
     if (nho.has(h)) return nho.get(h);
     const e = h.e; let ly = null;
@@ -160,7 +162,7 @@ function lamGiaHan(HV, th, T) {
       if (moi) { ly = "có hồ sơ mới " + moi.ma; moiCua.set(h, moi); }
       else {
         const don = sales?.ds && [...new Set(cung.map(kNg))].flatMap((k) => theoK.get(k) || []).filter((o) => o.d > h.rd + DON_TRUOC).sort((x, y) => x.d - y.d)[0];
-        if (don) ly = `Sales đã chốt ${fmtS(don.d)}${don.nguoi ? " (" + don.nguoi + ")" : ""}, chưa có hồ sơ mới`;
+        if (don) { donCua.set(h, don); ly = `Sales đã chốt ${fmtS(don.d)}${don.nguoi ? " (" + don.nguoi + ")" : ""}, chưa có hồ sơ mới`; }
         else {
           const dh = GHP?.ma?.[maGoc(h)] || null;
           if (dh) {
@@ -176,7 +178,22 @@ function lamGiaHan(HV, th, T) {
     const r = ly ? " · đã gia hạn: " + ly : ""; nho.set(h, r); return r;
   };
   f.moi = (h) => (f(h), moiCua.get(h) || null); // hồ sơ mới của học viên (nếu có)
+  f.don = (h) => (f(h), donCua.get(h) || null); // đơn Sales đã chốt mà chưa có hồ sơ mới {d, nguoi}
   return f;
+}
+
+// 14/12 thầy: "Khâu NHẮC HẾT HẠN phải xem khoá mới hay ko -> phím tắt đẩy khác". Học viên ĐÃ GIA HẠN thì máy không điền câu mời gia hạn:
+//   Nhắc 1 · khoá mới chưa kích hoạt, hoặc Sales đã chốt mà chưa có hồ sơ ⇒ bộ câu khoá mới (kieuCoKhoaMoi, duyệt 11/12). Không qua hàm này.
+//   Nhắc 1 · khoá mới đã có ngày bắt đầu, hoặc mới chỉ có dấu hiệu trên Pancake; Nhắc 2 · mọi trường hợp ⇒ CHƯA có câu được duyệt, máy để trống và nói rõ vì sao.
+// Trả dòng chữ hiện trên khung thay cho câu mẫu, hoặc "" khi vẫn điền như thường. Web: cùng luật (backend/app/ho_so/kich_hoat.py).
+function khongDien(v, gh) {
+  const h = v.h, L = loaiTin(v); if ((L !== "l1" && L !== "l2") || !gh(h)) return "";
+  const moi = gh.moi(h), don = gh.don(h), duoi = " Chưa có câu được duyệt cho trường hợp này, máy không điền câu mời gia hạn.";
+  if (L === "l1" && ((moi && moi.sd == null) || (!moi && don))) return "";
+  if (moi && moi.sd != null) return `Khoá mới ${maGoc(moi)} đã có ngày bắt đầu ${fmt(moi.sd)}.` + duoi;
+  if (moi) return `Đã có khoá mới ${maGoc(moi)}, chưa kích hoạt.` + duoi;
+  if (don) return `Sales đã chốt gia hạn ngày ${fmtS(don.d)}, chưa có hồ sơ mới.` + duoi;
+  return "Pancake có dấu hiệu học viên đã gia hạn, chưa có hồ sơ mới." + duoi;
 }
 
 function kieuTL(v, T, gh) {
@@ -184,7 +201,8 @@ function kieuTL(v, T, gh) {
   // chưa nhận ra thì "bạn" như cũ. Trước đây máy chủ luôn dùng "bạn" ⇒ mọi tin Nhắc 1/2, Hết bảo lưu điền sẵn đều xưng "bạn".
   const h = v.h, L = loaiTin(v), x = xungCua(h), X = hoa(x);
   if (L === "l1") {
-    const moi = gh.moi(h);
+    // 14/12 thầy: Sales đã chốt mà chưa có hồ sơ mới cũng là "đã có khoá mới chưa kích hoạt"; ngày đăng ký tính theo ngày Sales chốt.
+    const don = gh.don(h), moi = gh.moi(h) || (don ? { rd: don.d, sd: null } : null);
     if (moi && moi.sd == null) {
       const conv = h.n?.page === "LON" ? h.n.conv : null, hh = hoiHanCua(h.ma + "|" + v.key, conv, T, xungHoSo(h.ma));
       return kieuCoKhoaMoi(h, moi, hh?.xh || x, T, baiCuoi(h), hh?.doan);
@@ -234,9 +252,9 @@ export function viecCSKH(luc = Date.now()) {
   }
   const ds = [];
   for (const [v, ton] of [...sot.map((v) => [v, 1]), ...hom.map((v) => [v, 0])]) {
-    const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, kieu = kieuTL(v, T, gh);
+    const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, trong = khongDien(v, gh), kieu = trong ? [] : kieuTL(v, T, gh);
     ds.push({ id, ma: h.ma, ten: h.tpk || h.fb, conv: h.n && h.n.page === "LON" ? h.n.conv : null, loai: L, D: v.D, ton, xong: xongV(v) ? 1 : 0, txt: v.txt, xung: xungCua(h) === "bạn" ? "" : xungCua(h), goi: h.goi,
-      kieu, kmd: kieu.kmd || (KIEU[L] ? kieuMacDinh(v) : ""), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
+      kieu, kmd: kieu.kmd || (KIEU[L] && !trong ? kieuMacDinh(v) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
       phieu: L === "l2" && pm && !pm.thu ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
   }
   return { ngay: T, luc, ai: "Máy chủ", nguon: th.ngay, ds };

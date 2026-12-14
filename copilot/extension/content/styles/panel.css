@@ -1411,6 +1411,44 @@ hr {
 .person-tasks { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #f1efe8; }
 .person-tasks > b { font-size: 12.5px; }
 
+/* Bảo lưu inside the panel (14/12), shared by GV and CSKH */
+.resv { margin: 6px 12px; padding: 6px 10px; border: 1px solid #e3e6ea; border-radius: 10px; font-size: 12.5px; }
+.resv.is-open { border-color: #c3a0e6; }
+.resv [hidden] { display: none; }
+.resv-head { display: flex; align-items: center; gap: 8px; }
+.resv-head > .muted { flex: 1; min-width: 0; }
+.resv-head b { color: #1f2328; }
+.resv-toggle { border: 0; background: none; padding: 0; font-weight: 600; white-space: nowrap; }
+.resv-toggle:hover { background: none; color: #7b4aa8; }
+.resv-body { display: grid; gap: 8px; margin-top: 8px; }
+.resv-form { display: grid; gap: 8px; }
+.resv-fields { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.resv-field { display: grid; gap: 2px; }
+.resv-field span { font-size: 11px; color: #7a828c; }
+.resv input { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #d0d5db; border-radius: 7px; background: #fff; }
+.resv input:focus-visible { outline: 2px solid #c3a0e6; outline-offset: 0; }
+.resv-preview { min-height: 38px; padding: 6px 8px; border-radius: 8px; background: #f7f4fb; line-height: 1.5; }
+.resv-preview .error-text { margin: 0; }
+.resv-line { margin: 4px 0 0; }
+.resv-warn { color: #854f0b; }
+.resv .primary-btn:disabled { opacity: 0.5; cursor: default; }
+.resv-quote { padding-left: 8px; border-left: 2px solid #c3a0e6; overflow-wrap: anywhere; }
+.resv-periods { display: grid; gap: 4px; }
+.resv-periods > div { display: flex; justify-content: space-between; gap: 8px; }
+.resv-links { display: flex; gap: 10px; }
+.resv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.resv-actions button { min-height: 28px; font-size: 12px; }
+.resv-actions .resv-strong { background: #7b4aa8; border-color: #7b4aa8; color: #fff; }
+.resv-actions .resv-strong:disabled { opacity: 0.5; }
+.resv-notice { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #faeeda; color: #412402; }
+.resv-notice .resv-actions button:not(.resv-strong) { color: #1f2328; }
+.resv-kept { margin-top: 6px; }
+.resv-confirm { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid #c3a0e6; border-radius: 8px; }
+.resv-done { padding: 8px 10px; border-radius: 8px; background: #e1f5ee; color: #085041; }
+.resv-done .error-text, .resv-done .muted { color: inherit; }
+.resv-done.is-pending { background: #faeeda; color: #412402; }
+.resv-message { margin: 6px 0 0; padding: 8px; border-radius: 6px; background: #fff; color: #1f2328; font: inherit; white-space: pre-wrap; }
+
 /* Small spacing utilities used by the merged panels (instead of inline styles) */
 .mt-3 { margin-top: 3px; }
 .mt-4 { margin-top: 4px; }

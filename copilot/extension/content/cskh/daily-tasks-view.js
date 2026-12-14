@@ -22,6 +22,7 @@ import {
   isTaskListFresh,
   leaveTask,
   loadDailyTasks,
+  markTaskDone,
   persistTaskRun,
   startTaskRun,
   TASK_GROUPS,
@@ -61,6 +62,12 @@ function renderVariantSwitch(task) {
     .join("")}</div>`;
 }
 
+// 14/12 thầy: student already renewed ⇒ no renewal offer is filled; say why and let the person mark the task.
+const renderNoSentence = (task) =>
+  task.trong && !isTaskDone(task)
+    ? `<div class="student-warning is-block">${escapeHtml(task.trong)}<div class="reminder-actions"><button data-task-mark="${escapeHtml(task.id)}">Đánh dấu hoàn thành</button></div></div>`
+    : "";
+
 function renderSheetImages(task) {
   if (task.loai !== "l2" || isTaskDone(task)) return "";
   if (!task.phieu?.length) return `<div class="muted">Chưa có ảnh phiếu đánh giá.</div>`;
@@ -75,6 +82,7 @@ function renderRunBanner() {
   const total = taskRun.ids.length;
   const work = getTaskWork(task);
   const check = dailyTasks.kiem?.id === task.id ? dailyTasks.kiem : null;
+  const fillAnyway = task.trong ? "" : `<button data-task-run="fill-anyway">Đã đọc, vẫn điền</button>`; // no approved sentence ⇒ nothing to fill
   let state = "";
   if (task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) {
     state = `<div class="muted">Đang đợi Pancake mở đúng hội thoại…</div>${
@@ -83,9 +91,9 @@ function renderRunBanner() {
   } else if (!check || check.tt === "dang") {
     state = `<div class="muted">Đang kiểm tin mới hôm nay…</div>`;
   } else if (check.tt === "loi" && !work.dien && !isTaskDone(task)) {
-    state = `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(check.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-task-run="recheck">Kiểm lại</button><button data-task-run="fill-anyway">Đã đọc, vẫn điền</button></div></div>`;
+    state = `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(check.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-task-run="recheck">Kiểm lại</button>${fillAnyway}</div></div>`;
   } else if (check.tt === "xet" && !work.dien && !isTaskDone(task)) {
-    state = `<div class="student-warning is-block">Cần xét lại: hôm nay học viên đã nhắn ${check.hv} tin${check.bai ? ` (có ${check.bai} bài/ảnh)` : ""}. Đọc lại hội thoại trước khi nhắc.<div class="reminder-actions"><button data-task-run="fill-anyway">Đã đọc, vẫn điền</button></div></div>`;
+    state = `<div class="student-warning is-block">Cần xét lại: hôm nay học viên đã nhắn ${check.hv} tin${check.bai ? ` (có ${check.bai} bài/ảnh)` : ""}. Đọc lại hội thoại trước khi nhắc.${fillAnyway && `<div class="reminder-actions">${fillAnyway}</div>`}</div>`;
   }
   if (check && check.nv && check.tt !== "dang") state += `<div class="muted">Hôm nay nhân viên đã nhắn ${check.nv} tin trong hội thoại này.</div>`;
 
@@ -101,7 +109,7 @@ function renderRunBanner() {
 
   return `<div class="run-banner"><b>ĐANG LÀM · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))} · người ${Math.min(taskRun.i + 1, total)}/${total}</b>
     <div class="mt-4"><b>${escapeHtml(task.ten || task.ma)}</b> <span class="muted">${escapeHtml(task.ma)}${task.xung ? ` · xưng "${escapeHtml(task.xung)}"` : ""}</span></div>
-    <div class="muted">${escapeHtml(task.txt)}</div>${state}${renderVariantSwitch(task)}${renderSteps(task)}${renderNotRewritten(task, work)}${renderSheetImages(task)}
+    <div class="muted">${escapeHtml(task.txt)}</div>${state}${renderNoSentence(task)}${renderVariantSwitch(task)}${renderSteps(task)}${renderNotRewritten(task, work)}${renderSheetImages(task)}
     ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
     ${dailyTasks.tuBo ? `<div class="muted">Máy bỏ qua ${dailyTasks.tuBo} người đã xong.</div>` : ""}
     ${leaveForm || buttons}</div>`;
@@ -120,14 +128,16 @@ function renderOpenPersonTasks() {
       const multiStep = (getTaskVariant(task)?.buoc?.length || 0) > 1 || work.dien || work.b;
       return `<div class="mt-6"><div>${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)}${task.ton ? ` · từ ${formatDayNumberShort(task.D)}` : ""}</div>
         ${task.txt && task.txt !== TASK_KIND_LABELS[task.loai] ? `<div class="muted">${escapeHtml(task.txt)}</div>` : ""}
-        ${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderNotRewritten(task, work)}${renderSheetImages(task)}
+        ${renderNoSentence(task)}${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderNotRewritten(task, work)}${renderSheetImages(task)}
         ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
         <div class="reminder-actions">${
           work.dien
             ? work.chuaDoi
               ? `<span class="muted">Sửa câu trong ô soạn rồi bấm Gửi trên Pancake, hoặc xoá chữ rồi điền lại.</span>`
               : `<span class="muted">Câu nhắc đang nằm trong ô soạn. Bấm Gửi trên Pancake, hoặc xoá chữ nếu không gửi.</span>`
-            : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">${runTask ? "Làm luôn" : "Điền sẵn"}</button>`
+            : task.trong
+              ? ""
+              : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">${runTask ? "Làm luôn" : "Điền sẵn"}</button>`
         }</div></div>`;
     })
     .join("")}</div>`;
@@ -220,6 +230,10 @@ export function bindDailyTasksTab() {
   onPanelClick("[data-task-fill]", (button) => {
     const task = findTask(button.dataset.taskFill);
     if (task) fillTaskStep(task);
+  });
+  onPanelClick("[data-task-mark]", (button) => {
+    const task = findTask(button.dataset.taskMark);
+    if (task) markTaskDone(task);
   });
   onPanelClick("[data-sheet-image]", async (button) => {
     const task = getRunTask() || (dailyTasks.ds || []).find((item) => item.conv === appState.activeConvId && item.loai === "l2");

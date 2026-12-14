@@ -8,6 +8,7 @@ Cách so (mỗi mã khoá, ba phía: sheet lần trước · sheet mới · đan
   - Ô sửa được trên web: sheet đổi VÀ ô đang có vẫn bằng sheet lần trước → lấy sheet mới; web đã sửa → giữ web.
   - Ô chỉ sheet ghi (gói, loại đăng ký, ghi chú sheet…): lấy sheet mới.
   - Bảo lưu / cộng ngày / đã nhắc từ sheet: chỉ áp phần sheet THÊM hoặc BỚT so với lần trước; dòng web đã sửa không đụng.
+    Đợt sheet chồng ngày với đợt nhập / sửa trên web: giữ theo web, không thêm, ghi vào dòng thời gian của hồ sơ.
   - Mã mới trên sheet: thêm (trừ mã đã duyệt xoá trên web). Mã sheet bỏ: xoá nếu chưa ai đụng trên web, không thì giữ.
   - Dữ liệu máy quét (Pancake, Sales, tiến độ bài…): thay hết bằng bản mới.
 Mọi thứ trong MỘT giao dịch: hỏng giữa chừng thì không ghi gì.
@@ -175,7 +176,15 @@ def cap_nhat(db: Session, D: dict, S: dict | None, nguon: str, now: dt.datetime)
                 if len(same) >= new_res[(s, en)]:
                     kq["bao_luu_da_co"] += 1  # web đã nhập đúng đợt này: không nhân đôi
                     continue
-                r = M.Reservation(enrollment_id=e.id, start_on=sd, end_on=dt.date.fromisoformat(en), status="approved", locked_on=sd, source="sheet")
+                ed = dt.date.fromisoformat(en)
+                # 14/12: web đã nhập (hoặc đã sửa) một đợt chồng ngày với dòng này ⇒ giữ theo web, không thêm, để không cộng ngày hai lần
+                chong = next((r for r in res_of[e.id] if (r.source == "web" or r.edited) and sd < r.end_on and r.start_on < ed), None)
+                if chong:
+                    db.add(AuditLog(day=now.date(), actor="Sheet", enrollment_code=code, action="reservation-sheet",
+                                    detail=f"ghi bảo lưu {sd:%d/%m}–{ed:%d/%m}, khác đợt {chong.start_on:%d/%m}–{chong.end_on:%d/%m} trên web: giữ theo web"))
+                    kq["bao_luu_giu_web"] += 1
+                    continue
+                r = M.Reservation(enrollment_id=e.id, start_on=sd, end_on=ed, status="approved", locked_on=sd, source="sheet")
                 db.add(r)
                 res_of[e.id].append(r)
                 kq["bao_luu_them"] += 1

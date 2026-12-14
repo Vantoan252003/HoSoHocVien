@@ -35,7 +35,8 @@ export const TASK_KIND_LABELS = {
   kh: "Nhắc kích hoạt",
 };
 
-// ds: tasks { id "<code>|<kind>", ma, ten, conv, loai, D, ton, xong, txt, xung, kmd, kieu[{k, ten, buoc[]}], phieu[], bo }
+// ds: tasks { id "<code>|<kind>", ma, ten, conv, loai, D, ton, xong, txt, xung, kmd, kieu[{k, ten, buoc[]}], phieu[], bo,
+//   trong? = why the machine has no approved sentence (student already renewed, 14/12): kieu is empty, nothing is filled }
 export const dailyTasks = { ds: null, ngay: 0, luc: 0, nguon: null, loi: "", xong: {}, de: {}, mo: {}, w: {}, boLy: null, kiem: null, cho: false };
 // Persisted run (storage `vh-luot`) so a page reload resumes.
 export const taskRun = { chay: false, nhom: "", ids: [], i: 0, ngay: 0 };
@@ -136,6 +137,23 @@ async function completeTask(task) {
   if (current && current.id === task.id) {
     taskRun.i++;
     setTimeout(advanceTaskRun, 700);
+  } else {
+    requestRender();
+  }
+}
+
+// Tasks with no approved sentence: the person writes (or decides not to) and marks the task. Same mark as web Hồ sơ.
+export async function markTaskDone(task) {
+  const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "da", ai: appState.user?.ten });
+  if (response.loi) {
+    getTaskWork(task).msg = response.loi;
+    requestRender();
+    return;
+  }
+  dailyTasks.xong[task.id] = 1;
+  if (getRunTask()?.id === task.id) {
+    taskRun.i++;
+    advanceTaskRun();
   } else {
     requestRender();
   }

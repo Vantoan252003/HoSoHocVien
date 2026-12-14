@@ -16,7 +16,7 @@ from .engine import ACTIVE, Enr, World
 from .rules import CODE_RE, PACKAGES, PHONE_RE, RES_MAX, RES_MIN, fmt, fmt_s, fold, make_day, month_start, n2d, norm_phone
 
 # Tab của từng vai (giống frontend/src/ho-so/tabs.ts ROLE_TABS)
-ROLE_TABS = {"cskh": ["viec", "tq", "moi", "hv"], "gv": ["moi", "bl", "hv"], "sales": ["moi", "hv"], "ql": ["duyet", "cong", "moi", "hv", "tq", "ns"]}
+ROLE_TABS = {"cskh": ["viec", "tq", "bl", "moi", "hv"], "gv": ["moi", "bl", "hv"], "sales": ["moi", "hv"], "ql": ["duyet", "cong", "moi", "hv", "tq", "ns"]}
 
 BOT_DUNG = set((
     "hoc vien hv ban ho so tra tim xem cho em minh oi a nhe nha giup voi cua la gi nao may con bao nhieu ngay luu het han khi nao "
@@ -233,13 +233,13 @@ class Bot:
     def cach(self, k: str) -> str | None:
         r = self.role
         if re.search(r"bao luu", k):
-            if r == "gv":
+            if self.co_tab("bl"):
                 return (f"Bảo lưu:<ol><li>Vào tab <b>Bảo lưu</b>.</li><li>Gõ mã khoá, tên Facebook hoặc Gmail rồi chọn học viên. Học viên vừa nhắn xin bảo lưu trên Pancake có sẵn ở mục <b>Đề xuất từ Pancake</b>.</li>"
                         f"<li>Chọn ngày bắt đầu, rồi số ngày hoặc ngày kết thúc. Mỗi đợt tối thiểu {RES_MIN} ngày. Máy tự tính ngày hết khoá mới.</li><li>Bấm <b>Chốt bảo lưu</b>, chép tin gửi học viên.</li></ol>Tổng quá {RES_MAX} ngày thì đợt đó chờ Quản lý duyệt."
                         f'<div class="bot-nut-ls">{self.nut_tab("bl", "Mở tab Bảo lưu")}</div>')
             if r == "ql":
-                return f'GV làm bảo lưu ở tab Bảo lưu. Đợt nào làm tổng quá {RES_MAX} ngày thì về tab <b>Chờ duyệt</b> để Quản lý duyệt hoặc từ chối.<div class="bot-nut-ls">{self.nut_tab("duyet", "Mở Chờ duyệt")}</div>'
-            return 'Bảo lưu do GV làm. CSKH xem được tình trạng bảo lưu ở trang học viên, và nhận việc "Hết bảo lưu" ở tab Việc hôm nay.'
+                return f'GV hoặc CSKH làm bảo lưu ở tab Bảo lưu. Đợt nào làm tổng quá {RES_MAX} ngày thì về tab <b>Chờ duyệt</b> để Quản lý duyệt hoặc từ chối.<div class="bot-nut-ls">{self.nut_tab("duyet", "Mở Chờ duyệt")}</div>'
+            return "Bảo lưu do GV hoặc CSKH làm. Tình trạng bảo lưu xem ở trang học viên."
         if re.search(r"gia han|dang ky moi|ho so moi|tao ho so", k):
             if self.co_tab("moi"):
                 return ("Hồ sơ mới / Gia hạn:<ol><li>Vào tab <b>Hồ sơ mới / Gia hạn</b>, chọn <b>Đăng ký lần đầu</b> hoặc <b>Gia hạn</b>.</li><li>Điền Facebook, Gmail, gói, khoá học, ngày đăng ký. Mã khoá máy tự cấp.</li><li>Bấm lưu.</li></ol>"
@@ -261,7 +261,7 @@ class Bot:
             if r == "gv":
                 return ("Học viên nhắn xin bảo lưu trên Pancake sẽ tự hiện ở tab Bảo lưu, mục <b>Đề xuất từ Pancake</b>. Đang mở hội thoại thì bấm nút Hồ sơ trên khung Trợ lý để điền sẵn."
                         f'<div class="bot-nut-ls">{self.nut_tab("bl", "Mở tab Bảo lưu")}</div>')
-            return "Nhắc học viên do CSKH làm ở tab Việc hôm nay. Đề xuất bảo lưu từ Pancake hiện ở tab Bảo lưu của GV."
+            return "Nhắc học viên do CSKH làm ở tab Việc hôm nay. Đề xuất bảo lưu từ Pancake hiện ở tab Bảo lưu của GV và CSKH."
         if re.search(r"ma dang nhap|quen ma|doi ma|cap ma|mat khau|dang nhap", k):
             if r == "ql":
                 return f'Cấp lại mã 6 số ở tab <b>Nhân sự &amp; mã</b>. Mã cũ hết dùng ngay.<div class="bot-nut-ls">{self.nut_tab("ns", "Mở Nhân sự & mã")}</div>'

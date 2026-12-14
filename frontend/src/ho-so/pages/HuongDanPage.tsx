@@ -35,7 +35,7 @@ export function HuongDanPage() {
         ['Chọn học viên.', <>Nhanh nhất là bấm <K>Bảo lưu bên Hồ sơ học viên →</K> trên Trợ lý: trang mở đúng người. Hoặc tìm ở tab Bảo lưu bằng mã khoá, tên Facebook, Gmail.</>],
         ['Nhập Từ ngày và Số ngày, mỗi đợt tối thiểu 7 ngày.', 'Máy tự tính Đến ngày và ngày kết thúc khoá mới. Xem dòng “đã dùng …/90” trước khi chốt.'],
         [<>Bấm <K>Chốt &amp; chép tin gửi học viên</K>.</>, 'Câu báo ngày nghỉ và ngày học lại đã được chép sẵn. Sang Pancake dán vào, đọc lại rồi gửi.'],
-        ['Xong. Máy tự gắn tag Bảo lưu cho hội thoại trên Pancake.', 'Không cần gắn tay. CSKH và người ca sau nhìn tag là biết học viên đang nghỉ. Hết bảo lưu, máy tự tháo.'],
+        ['Xong. Tới ngày nghỉ, máy tự gắn tag Bảo lưu cho hội thoại trên Pancake.', 'Không cần gắn tay. CSKH và người ca sau nhìn tag là biết học viên đang nghỉ. Đợt hết, bị huỷ hoặc kết thúc sớm thì máy tự gỡ.'],
       ]))}
 
       {khoi('Khi máy không cho chốt', '', neu([
