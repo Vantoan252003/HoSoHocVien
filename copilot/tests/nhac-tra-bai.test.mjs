@@ -147,9 +147,89 @@ test("Dấu hiệu cần xem: còn mới thì cảnh báo; học viên gửi cli
 
 test("Câu kế tiếp: lần trước câu 15 ⇒ lần này 16, giữ dãy cũ · hết câu 35 ⇒ quay về 1", () => {
   const r = dung([hv(1, { hoi: { nh: { ms: luc(5), i: 15, ds: ["nag"] } } }), hv(2, { hoi: { nh: { ms: luc(5), i: 35, ds: ["nt"] } } }), hv(3)], {});
-  assert.deepEqual(cua(r, 1).cau, { s: "nag", i: 16, ma: "nag16" }); assert.equal(cua(r, 1).truoc.i, 15);
+  assert.deepEqual(cua(r, 1).cau, { s: "nag", i: 16, k: "", ma: "nag16", vi: "Lần trước /nag15" }); assert.equal(cua(r, 1).truoc.i, 15);
   assert.equal(cua(r, 2).cau.i, 1);
-  assert.deepEqual(cua(r, 3).cau, { s: "ng", i: 1, ma: "ng1" }); // chưa nhắc lần nào: câu 1, dãy theo xưng hô "chị"
+  assert.equal(cua(r, 3).cau.s, "ng"); // chưa nhắc lần nào: dãy theo xưng hô "chị"
+});
+
+// ===== 14/12: THANG CÂU NHẮC theo 3 hình note tay của CSKH: /new → nt1 → /group → nt2 → nt3…
+/** Đi từng lần nhắc: `gui` = học viên đã gửi bài trước lần đó chưa. Mỗi lần ghi câu vừa gửi vào bộ đệm giả rồi hỏi câu kế tiếp. */
+function diThang(gui, soLan) {
+  const hoi = { xh: "em", ev: [], hv: luc(60) }, ra = [], vi = [];
+  for (let n = 0; n < soLan; n++) {
+    const khi = 5 * (soLan - n);
+    if (gui[n]) hoi.bai = luc(khi + 1);
+    const c = cua(dung([hv(1, { the: { sd: T - 60 }, hoi: { ...hoi } })], {}), 1).cau; ra.push(c.ma); vi.push(c.vi);
+    if (c.k) hoi[c.k === "new" ? "nw" : "gr"] = luc(khi); else hoi.nh = { ms: luc(khi), i: c.i, ds: [c.s] };
+  }
+  return { ra, vi };
+}
+for (const [ten, gui, mong] of [
+  ["có trả bài", [1, 1, 1, 1, 1], ["group", "nt2", "nt3", "nt4", "nt5"]],
+  ["không gửi video", [0, 0, 0, 0, 0, 0, 0], ["new", "nt1", "group", "nt2", "nt3", "nt4", "nt5"]],
+  ["lần 1 chưa gửi, lần 2 đã gửi", [0, 1, 0, 0, 0, 0], ["new", "group", "nt2", "nt3", "nt4", "nt5"]],
+  ["lần 1 đã gửi, lần 2 chưa gửi", [1, 0, 0, 0, 0, 0], ["group", "nt2", "nt3", "nt4", "nt5", "nt6"]],
+  ["lần 1, 2 đã gửi, lần 3 chưa gửi", [1, 1, 0, 0, 0, 0, 0], ["group", "nt2", "nt3", "nt4", "nt5", "nt6", "nt7"]],
+  ["lần 1, 2 chưa gửi, lần 3 đã gửi", [0, 0, 1, 0, 0, 0, 0], ["new", "nt1", "group", "nt2", "nt3", "nt4", "nt5"]],
+]) test(`Thang câu nhắc: ${ten}`, () => assert.deepEqual(diThang(gui, mong.length).ra, mong));
+
+test("Thang câu nhắc: dòng vì sao · gửi bài giữa /new và /group thì bỏ qua câu 1", () => {
+  assert.deepEqual(diThang([0, 0, 0, 0, 0], 5).vi, ["Chưa gửi bài · lần 1", "Chưa gửi bài · lần 2", "Chưa gửi bài · lần 3", "Đã nhận /group", "Lần trước /nt2"]);
+  assert.equal(diThang([0, 1], 2).vi[1], "Đã gửi bài · chưa nhận /group");
+});
+
+test("Thang câu nhắc: /new, /group dùng chung mọi dãy · dãy số vẫn theo xưng hô", () => {
+  const r = dung([hv(1, { hoi: { xh: "chi", ev: [] } }), hv(2, { hoi: { xh: "anh", ev: [], nw: luc(5) } }), hv(3, { hoi: { xh: "con", ev: [], gr: luc(5) } })], {});
+  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).cau.ma), ["new", "nag1", "te2"]);
+  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).truoc?.ma ?? null), [null, "new", "group"]);
+});
+
+test("Thang câu nhắc: bài cũ, câu cũ nằm ngoài phần máy quét đọc thì lấy ở thang.json", () => {
+  const ng = [hv(1, { the: { sd: T - 100 }, hoi: { xh: "em", ev: [] } }), hv(2, { hoi: { xh: "em", ev: [] } }), hv(3, { hoi: { xh: "em", ev: [], nh: { ms: luc(5), i: 1, ds: ["nt"] } } })];
+  H.ghi("nhac-tra-bai/thang.json", { "111_1": { luc: luc(0), clip: luc(90) }, "111_2": { luc: luc(0), nh: { ms: luc(80), i: 7, ds: ["nt"] } }, "111_3": { luc: luc(0), gr: luc(200) } });
+  const r = dung(ng, {}); H.ghi("nhac-tra-bai/thang.json", {});
+  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).cau.ma), ["group", "nt8", "nt2"]);
+});
+
+test("Thang câu nhắc: clip gửi trước ngày bắt đầu học chưa tính là trả bài", () => {
+  const r = dung([hv(1, { the: { sd: T - 10 }, hoi: { xh: "em", ev: [], bai: luc(11) } }), hv(2, { the: { sd: T - 10 }, hoi: { xh: "em", ev: [], bai: luc(10) } })], {});
+  assert.deepEqual([1, 2].map((k) => cua(r, k).cau.ma), ["new", "group"]);
+});
+
+test("Thang câu nhắc: /group gửi xen giữa chừng không kéo lùi số câu · nghỉ nửa năm rồi CSKH bắt đầu lại thì đi theo lần đó", () => {
+  const nh = (n, i) => ({ ms: luc(n), i, ds: ["nt"] });
+  const r = dung([hv(1, { hoi: { xh: "em", ev: [], nh: nh(12, 9), gr: luc(6) } }), hv(2, { hoi: { xh: "em", ev: [], nh: nh(400, 20), gr: luc(6) } }), hv(3, { hoi: { xh: "em", ev: [], nh: nh(400, 20), bai: luc(500), nw: luc(6) } })], {});
+  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).cau.ma), ["nt10", "nt2", "nt1"]);
+});
+
+test("Gửi /new hay /group hôm nay ⇒ đã nhắc, hiện đúng câu vừa gửi · bấm Đã nhắc và chốt lượt giữ đúng câu", () => {
+  const r = dung([hv(1, { hoi: { xh: "em", ev: [], doc: luc(0), gr: luc(0) } }), hv(2, { hoi: { xh: "em", ev: [] } })], {});
+  assert.equal(cua(r, 1).nhom, "da"); assert.equal(cua(r, 1).cau.ma, "group");
+  assert.deepEqual(M.danhDau({ conv: "111_2", kq: "da", s: "nt", i: 1, k: "new", ai: "CSKH thử" }), { ok: true });
+  const x = cua(M.danhSach(), 2); assert.equal(x.nhom, "da"); assert.equal(x.cau.ma, "new");
+  M.datLuot({ ai: "CSKH thử", ds: [{ conv: "111_2", kieu: "mau", s: "nt", i: 1, k: "group" }, { conv: "111_1", kieu: "mau", s: "nt", i: 4, k: "bay" }] });
+  assert.deepEqual(M.danhSach().luot.ds, [{ conv: "111_2", kieu: "mau", s: "nt", i: 1, k: "group" }, { conv: "111_1", kieu: "mau", s: "nt", i: 4 }]);
+});
+
+test("Máy quét đọc lại người có tin mới hơn lần đọc cuối (lượt trước đọc hỏng)", async () => {
+  const { canDocLai } = await H.nap("lib/thang-nhac.mjs");
+  assert.deepEqual(canDocLai({ a: { luc: 10 }, b: { luc: 10 }, c: {} }, { a: 11, b: 9, c: 99, d: 99 }), ["a"]); // c, d chưa đọc lần nào: lượt quét tự đọc từ đầu
+});
+
+test("Máy quét nhận ra /new, /group (kể cả đổi 'Mình' thành 'Con', gõ sót phím tắt, đổi link) và gom mốc từ lịch sử", async () => {
+  const { nhanMau, gomThang, canDocThang } = await H.nap("lib/thang-nhac.mjs");
+  H.ghi("nhac-tra-bai/mau.json", { ds: [["nt", 2, "hom nay em dang tap den dau roi ha"]] });
+  const NEW = "Mình đã xem được bài chưa, có gì khó khăn nói thầy hỗ trợ cho mình nhé...", GR = "Hiện thầy có một group học tập, chỉ dành riêng cho một số học viên. 📌https://vi-du.test/a";
+  assert.deepEqual([NEW, NEW.replace("Mình", "Con"), "NEW " + NEW].map((t) => nhanMau(t)?.k), ["new", "new", "new"]);
+  assert.deepEqual([GR, "/grou[ " + GR].map((t) => nhanMau(t)?.k), ["group", "group"]);
+  assert.equal(nhanMau("Em đã xem được bài thầy gửi hôm qua chưa, tập tới đâu rồi"), null);
+  assert.deepEqual(nhanMau("Hôm nay em đang tập đến đâu rồi ha?"), { i: 2, ds: ["nt"] });
+  const t = (n) => new Date(luc(n)).toISOString().replace("Z", "");
+  assert.deepEqual(gomThang([{ utc: t(30), vai: "gv", text: NEW }, { utc: t(28), vai: "hv", clip: true, text: "" }, { utc: t(20), vai: "gv", text: GR }, { utc: t(19), vai: "hv", text: GR }], 1), { luc: 1, nw: luc(30), clip: luc(28), gr: luc(20) });
+  // đọc trọn lịch sử một lần cho người chưa rõ bậc; đọc rồi, đã tới tin đầu tiên, hay đã ở câu 2 trở đi thì thôi
+  assert.equal(canDocThang({ doc: 5 }, null), true); assert.equal(canDocThang({ doc: 5, nh: { i: 1 } }, null), true);
+  assert.equal(canDocThang({ doc: 5, nh: { i: 2 } }, null), false); assert.equal(canDocThang({ doc: 5, tron: 1 }, null), false);
+  assert.equal(canDocThang({ doc: 9, t: 5 }, { luc: 6 }), false); assert.equal(canDocThang({ doc: 9, t: 7 }, { luc: 6 }), true); // có tin máy quét cũ đọc mà chưa nhận ra /new, /group
 });
 
 // ===== 12/12 thầy: GIÃN = một nút (như Ngưng / Tạm ngưng). Chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày; checklist riêng; tag NTB cũ ⇒ Giãn.

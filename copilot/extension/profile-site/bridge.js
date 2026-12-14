@@ -110,6 +110,7 @@
           kieu: item?.kieu,
           s: item?.s,
           i: item?.i,
+          k: item?.k,
           txt: text(item?.txt, 2000),
         })),
       };

@@ -6,10 +6,12 @@ import {
   findNextDue,
   getReminderLabel,
   getRunGroup,
+  getShortcut,
   highlightRanges,
   needsReview,
   pronounToApply,
   seriesForRow,
+  stepOnLadder,
 } from "../extension/content/cskh/reminder-rules.js";
 import { fillAndRewriteShortcut } from "../extension/content/cskh/quick-reply-fill.js";
 import { fillReminderTemplate } from "../extension/content/cskh/reminder-fill.js";
@@ -169,3 +171,31 @@ test("14/12 Việc hôm nay: text that could not be rewritten is reported, with 
   assert.equal(describeManualEdits({ xung: "em" }), "Trước khi gửi nhớ đổi “anh/chị/em” thành “em”.");
 });
 
+test("14/12: reminder ladder /new → nt1 → /group → nt2 … nt35, both directions", () => {
+  const walk = (sentence, direction, steps) => {
+    const seen = [];
+    for (let step = 0; step < steps; step++) {
+      sentence = { ...sentence, ...stepOnLadder(sentence, direction) };
+      seen.push(getShortcut(sentence));
+    }
+    return seen;
+  };
+  assert.deepEqual(walk({ s: "ng", i: 1, k: "new" }, 1, 4), ["ng1", "group", "ng2", "ng3"]);
+  assert.deepEqual(walk({ s: "nt", i: 2, k: "" }, -1, 4), ["group", "nt1", "new", "nt35"]);
+  assert.equal(getShortcut({ s: "nt", i: 5 }), "nt5"); // a run chosen on an older web page has no k
+});
+
+test("14/12: /new and /group fill the shared shortcut and still follow the saved pronoun, whatever the series", async () => {
+  const filled = [];
+  const fill = async (shortcut) => (filled.push(shortcut), { mau: true });
+  const fake = fakePage({ texts: { 1: "Mình xem được bài chưa, em cần gì cứ nhắn nha" } });
+  fake.fill = fill;
+  assert.deepEqual(await fillReminderTemplate({ conv: "c1", xungHS: "chị" }, { s: "ng", i: 1, k: "new" }, fake), { mau: true });
+  assert.equal(fake.value, "Mình xem được bài chưa, chị cần gì cứ nhắn nha");
+  // a text without "em" stays exactly as saved on Pancake
+  const plain = fakePage({ texts: { 1: "Hiện thầy có một group học tập" } });
+  plain.fill = fill;
+  assert.deepEqual(await fillReminderTemplate({ conv: "c1", xungHS: "Bom" }, { s: "nt", i: 1, k: "group" }, plain), { mau: true });
+  assert.equal(plain.value, "Hiện thầy có một group học tập");
+  assert.deepEqual(filled, ["new", "group"]);
+});

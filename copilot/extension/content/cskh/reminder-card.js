@@ -22,9 +22,12 @@ import {
   findNextDue,
   getReminderLabel,
   getReviewSignals,
+  getShortcut,
   highlightRanges,
   isDue,
   pronounToApply,
+  SERIES_LENGTH,
+  stepOnLadder,
 } from "./reminder-rules.js";
 import { checkSinceLastScan, moveOnIfDone } from "./reminder-runs.js";
 import {
@@ -37,8 +40,6 @@ import {
   reminderState,
   webRun,
 } from "./reminder-store.js";
-
-const SERIES_LENGTH = 35;
 
 const messageLine = (work) =>
   work.msg ? `<div class="${/^Đã/.test(work.msg) ? "muted" : "error-text"}">${escapeHtml(work.msg)}</div>` : "";
@@ -79,7 +80,7 @@ function renderReviewCase(row, work) {
   } else if (work.dat) {
     actions = renderLockControls(row);
   } else {
-    actions = `${work.txt ? `<button class="primary-btn" data-reminder="review-fill"${drafting ? " disabled" : ""}>Điền vào ô soạn</button>` : ""}<button${work.txt ? "" : ` class="primary-btn"`} data-reminder="review-draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn"}</button><button data-reminder="review-pause">Tạm ngưng</button><button class="link-btn" data-reminder="review-template">Dùng /${escapeHtml(work.s + work.i)}</button>`;
+    actions = `${work.txt ? `<button class="primary-btn" data-reminder="review-fill"${drafting ? " disabled" : ""}>Điền vào ô soạn</button>` : ""}<button${work.txt ? "" : ` class="primary-btn"`} data-reminder="review-draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn"}</button><button data-reminder="review-pause">Tạm ngưng</button><button class="link-btn" data-reminder="review-template">Dùng /${escapeHtml(getShortcut(work))}</button>`;
   }
 
   let html = `<div class="review-box"><b>CẦN XEM TRƯỚC KHI NHẮC</b>${sourceHtml}${row.an ? `<div class="mt-5 muted">${escapeHtml(row.an)}</div>` : ""}
@@ -92,8 +93,8 @@ function renderReviewCase(row, work) {
 }
 
 function renderTemplateChooser(row, work) {
-  const pronoun = pronounToApply(row, work.s);
-  const savedText = reminderState.mau?.[work.s + work.i];
+  const pronoun = pronounToApply(row, work.s, work.k);
+  const savedText = reminderState.mau?.[getShortcut(work)];
   const templateText = savedText && pronoun ? adjustHonorific(savedText, pronoun) : savedText;
   const series = reminderState.ds.day;
   const preview = templateText
@@ -101,7 +102,9 @@ function renderTemplateChooser(row, work) {
     : reminderState.mau
       ? "Không thấy phím tắt này trên Pancake."
       : "Đang đọc phím tắt…";
-  const shortcut = escapeHtml(work.s + work.i);
+  const shortcut = escapeHtml(getShortcut(work));
+  // 14/12: why the machine chose this sentence; a sentence picked by hand shows its position instead.
+  const reason = getShortcut(work) === row.cau.ma ? row.cau.vi : work.k ? "" : `câu ${work.i}/${SERIES_LENGTH}`;
   const buttons = work.dien
     ? `<div class="filled-note">${work.mau ? `Câu /${shortcut} kèm ảnh đã nằm trong ô soạn.` : `Đã gõ /${shortcut}: chọn phím tắt trong Pancake (kèm ảnh).`} <b>Đọc lại rồi bấm Gửi.</b></div>
       <div class="reminder-actions"><button class="link-btn" data-reminder="fill-template">Điền lại</button><button class="link-btn" data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`
@@ -109,7 +112,7 @@ function renderTemplateChooser(row, work) {
   return `<div class="series-chips">${Object.keys(series)
     .map((code) => `<button data-series="${escapeHtml(code)}" aria-pressed="${work.s === code}">${escapeHtml(series[code].split(" · ")[0])}</button>`)
     .join("")}</div>
-    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b>/${shortcut}</b> · câu ${work.i}/${SERIES_LENGTH} <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
+    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b>/${shortcut}</b>${reason ? ` · ${escapeHtml(reason)}` : ""} <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
     ${buttons}`;
 }
 
@@ -133,7 +136,7 @@ export function renderReminderCard(row) {
   const meta = [
     `im lặng ${row.im} ngày`,
     row.hvCuoi ? `học viên nhắn lần cuối ${row.hvCuoi}` : "chưa thấy học viên nhắn",
-    row.truoc ? `lần nhắc trước: câu ${row.truoc.i} (${row.truoc.ngay})` : "chưa thấy lần nhắc nào",
+    row.truoc ? `lần nhắc trước: /${row.truoc.ma || row.cau.s + row.truoc.i} (${row.truoc.ngay})` : "chưa thấy lần nhắc nào",
   ].join(" · ");
   const rows = reminderState.ds?.ds;
   let html = `<div class="reminder-card"><div class="reminder-card-title"><b>${escapeHtml(row.ten || row.ma.join(", "))}</b><span class="muted">${escapeHtml(row.ma.join(" · "))}</span><span class="status-pill ${tone}">${label}</span></div><div class="mt-3 muted">${escapeHtml(meta)}</div>`;
@@ -353,10 +356,10 @@ export function bindReminderCard() {
           return setReminderRule(row, "tam", { den: until, lydo: queryPanel("#lockReasonInput")?.value || "" });
         }
         case "prev":
-          work.i = work.i <= 1 ? SERIES_LENGTH : work.i - 1;
+          Object.assign(work, stepOnLadder(work, -1));
           break;
         case "next":
-          work.i = work.i >= SERIES_LENGTH ? 1 : work.i + 1;
+          Object.assign(work, stepOnLadder(work, 1));
           break;
         case "fill-template":
           await fillTemplate(row, work);
@@ -429,7 +432,7 @@ export function bindReminderCard() {
           break;
         }
         case "mark-done":
-          return markReminder(row, "da", { s: work.s, i: work.i }).then(() => moveOnIfDone(row.conv));
+          return markReminder(row, "da", { s: work.s, i: work.i, k: work.k }).then(() => moveOnIfDone(row.conv));
         case "mark-done-custom":
           return markReminder(row, "da", { rieng: true }).then(() => moveOnIfDone(row.conv));
         case "mark-undone":

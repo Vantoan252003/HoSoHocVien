@@ -70,6 +70,7 @@ export function QuyTrinhPage() {
         ['Hôm nay chưa nên nhắc người này', <>Bấm <K>Để lại người này</K> (ở Nhắc trả bài là <K>Bỏ qua người này</K>) và ghi lý do một dòng. Mai người đó nằm ở Còn tồn, không bị quên.</>],
         ['Học viên xin nghỉ một thời gian', <>Ở Nhắc trả bài, bấm <K>Tạm ngưng tới ngày…</K>. Tới ngày đó máy tự đưa học viên trở lại danh sách.</>],
         ['Không nên nhắc trả bài người này nữa', <>Bấm <K>Ngưng nhắc</K> và ghi lý do. Quản lý đọc được lý do này, nên ghi cho người khác hiểu.</>],
+        ['Nhắc trả bài dùng câu nào', <>Theo thứ tự <K>/new</K> → câu 1 → <K>/group</K> → câu 2 → câu 3… Học viên đã gửi bài mà chưa nhận /group thì câu kế là /group. Máy điền sẵn đúng câu và ghi lý do ngay cạnh.</>],
         ['Người có nhãn Câu riêng', <>Đã nhắc 5 lần mà chưa đáp, câu mẫu không còn tác dụng. Bấm <K>Máy soạn</K>, chờ khoảng 10 giây, đọc kỹ và sửa cho đúng người rồi mới gửi.</>],
         ['Facebook báo không gửi được', <>Trợ lý hiện <K>Liên hệ qua Gmail</K>. Bấm <K>Xác nhận</K>, đọc lại thư, rồi <K>Gửi</K>. Người đó rời danh sách nhắc cho tới khi liên lạc lại được.</>],
         ['Trợ lý báo ghi chú chưa có mã khoá', <>Bấm <K>Điền mã vào ghi chú</K> rồi nhấn Enter. Thiếu mã thì lần sau không ai tìm ra người này trên Pancake.</>],

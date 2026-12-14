@@ -1,6 +1,7 @@
 // 29/11 thầy: DANH SÁCH CẦN NHẮC TRẢ BÀI HÔM NAY (CSKH). Tính từ bộ đệm máy quét (scripts/ho-so/nhac-tra-bai.mjs, chỉ đọc Pancake)
 // + trạng thái CSKH đánh dấu (data-private/nhac-tra-bai/trang-thai.json). Không gửi tin, không ghi gì vào Pancake.
-// Luật (CSKH kể 29/11): học viên đang học, 5 ngày không tương tác ⇒ nhắc câu tiếp theo trong dãy của người đó; hết 35 câu quay lại câu 1.
+// Luật (CSKH kể 29/11): học viên đang học, 5 ngày không tương tác ⇒ nhắc câu tiếp theo trong dãy của người đó.
+//   - 14/12 (3 hình note tay của CSKH): thứ tự câu là một thang /new → nt1 → /group → nt2 → nt3…; luật ở lib/thang-nhac.mjs. Hết 35 câu quay lại câu 1.
 //   - Chỉ hội thoại mang tag HỌC VIÊN + có hồ sơ đang chạy + có tin từ lúc đăng ký trở đi (thầy chốt 29/11).
 //   - Mốc tính 5 ngày = lần tương tác cuối cùng trong hội thoại (tin của bất kỳ bên nào), như CSKH vẫn lọc trên Pancake (thầy chốt 29/11).
 //   - Đến hạn mà chưa nhắc thì vẫn nằm trong danh sách (mục Tồn) tới khi được nhắc.
@@ -20,13 +21,14 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dauHieu, cauGoi, timDauHieu, laCSKH, laTinMay } from "../lib/dau-hieu-nhac.mjs";
 import { layTinNhan } from "./pancake.mjs";
+import { bacThang, cauKe, SO_CAU } from "../lib/thang-nhac.mjs"; // 14/12: /new → nt1 → /group → nt2 → …
 import { xungHoSo, phienXungHo, dayTheoXung } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
 
 const D = new URL("../data-private/nhac-tra-bai/", import.meta.url);
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
 const P_TT = fileURLToPath(new URL("trang-thai.json", D));
 const P_WEB = fileURLToPath(new URL("nhac-tra-bai.json", D_HS));
-const HAN = 5, SO_CAU = 35;
+const HAN = 5;
 // 01/12 đêm, thầy chốt lại khung lọc (sau khi thử thật + gọi CSKH):
 //   - Đã nhắc 5 lần liền mà học viên không đáp ⇒ KHÔNG ngưng, KHÔNG giãn: vẫn 5 ngày một lần, nhưng thôi câu mẫu, dùng CÂU RIÊNG (máy soạn nháp, CSKH sửa/gửi).
 //   - Hôm nay = đúng 5 ngày. Ai nằm trên danh sách hôm nay mà chưa có xác nhận (nhắc / bỏ qua có lý do / ngưng…) thì mai rơi vào Tồn, cuốn chiếu.
@@ -37,6 +39,7 @@ const RIENG_SAU = 5;
 const P_NGAY = fileURLToPath(new URL("theo-ngay.json", D));
 // Tên dãy theo cách CSKH gọi trong ghi chú Pancake (29/11): nt nữ trẻ, nat nam trẻ, ng nữ già, nag nam già, te trẻ em.
 const DAY = { nt: "Nữ trẻ · em", nat: "Nam trẻ · em", ng: "Nữ già · chị", nag: "Nam già · anh", te: "Trẻ em · con" };
+const NGOAI = new Set(["new", "group"]); // hai câu dùng chung mọi dãy
 const XH_DAY = { chi: "ng", anh: "nag", con: "te", em: "nt" };
 const XH_CHU = { chi: "chị", anh: "anh", con: "con", em: "em" };
 const ngayVN = (ms) => Math.floor((ms + 7 * 3600e3) / 864e5);
@@ -44,12 +47,14 @@ const hom = () => ngayVN(Date.now());
 const d2 = (n) => String(n).padStart(2, "0");
 const fNg = (n) => { const d = new Date(n * 864e5); return `${d2(d.getUTCDate())}/${d2(d.getUTCMonth() + 1)}`; };
 
+// Bài cuối máy quét thấy (ms, 0 = chưa thấy). Chỉ chắc trong phần tin vừa đọc; bài cũ hơn lấy ở thang.json.
+const baiCuoi = (o) => Math.max(o?.bai || 0, ...(o?.ev || []).filter((e) => e.ai === "hv" && e.k === "clip").map((e) => e.ms || 0));
+
 // GIÃN (12/12): trạng thái theo tuần. T = hôm nay (số ngày), thứ trong tuần (T + 4) % 7: 0 = chủ nhật … 6 = thứ 7.
 //   gn: "nay" cần nhắc (cuối tuần) · "da" đã nhắc cuối tuần này · "bo" không cần (vừa gửi bài / vừa nhắc) · "ton" cuối tuần trước bỏ sót · "cho" chờ cuối tuần.
 export function trangThaiGian(o, lanNhac, T, datLuc) {
   const dow = (T + 4) % 7, cuoiTuan = dow === 6 || dow === 0, S = dow === 6 ? T : dow === 0 ? T - 1 : T - dow - 1; // S = thứ 7 của cuối tuần này / tuần trước
-  const clipEv = Math.max(0, ...(o?.ev || []).filter((e) => e.ai === "hv" && e.k === "clip").map((e) => e.ms || 0));
-  const bai = Math.max(o?.bai || 0, clipEv), nBai = bai ? ngayVN(bai) : null, nNhac = lanNhac ? ngayVN(lanNhac) : null;
+  const bai = baiCuoi(o), nBai = bai ? ngayVN(bai) : null, nNhac = lanNhac ? ngayVN(lanNhac) : null;
   const moc = Math.max(nBai ?? -1e6, nNhac ?? -1e6), im = T - moc, ra = { nBai, nNhac, im: moc > -1e6 ? im : null };
   if (cuoiTuan) return { ...ra, gn: nNhac != null && nNhac >= S ? "da" : im >= HAN ? "nay" : "bo" };
   if ((nNhac != null && nNhac >= S) || (nBai != null && nBai >= S) || (datLuc && ngayVN(datLuc) > S)) return { ...ra, gn: "cho" };
@@ -66,12 +71,14 @@ const ghiTT = (tt) => { PHIEN++; fs.mkdirSync(fileURLToPath(D), { recursive: tru
 
 function dangHoc() {
   const the = docJson(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJson(new URL("noi-pancake.json", D_HS), {});
-  const T = hom(), ra = new Map();
+  const T = hom(), ra = new Map(), dau = new Map(); // dau = ngày bắt đầu khoá ĐẦU TIÊN của hội thoại
   for (const [ma, x] of Object.entries(the)) {
     const n = noi[ma]; if (!n || n.page !== "LON" || x.sd == null) continue;
+    dau.set(n.conv, Math.min(dau.get(n.conv) ?? Infinity, x.sd));
     if (!(x.sd <= T && T <= x.ed) || (x.bl || []).some(([s, e]) => s <= T && T < e)) continue;
     const o = ra.get(n.conv) || { ma: [], sd: x.sd, ed: x.ed, rd: x.rd ?? x.sd, gt: n.gender || null, gm: null }; o.ma.push(ma); o.gm ||= x.gm || null; o.sd = Math.min(o.sd, x.sd); o.ed = Math.max(o.ed, x.ed); o.rd = Math.min(o.rd, x.rd ?? x.sd); ra.set(n.conv, o);
   }
+  for (const [c, o] of ra) o.dau = dau.get(c);
   return ra;
 }
 
@@ -113,7 +120,7 @@ function chungCu(o, T, xung = null) {
 }
 
 export function danhSach() {
-  const T = hom(), dem = docJson(new URL("bo-dem.json", D), { hoi: {} }), tt = docTT(), act = dangHoc();
+  const T = hom(), dem = docJson(new URL("bo-dem.json", D), { hoi: {} }), thang = docJson(new URL("thang.json", D), {}), tt = docTT(), act = dangHoc();
   // 29/11 thầy: chỉ học viên thật sự đang học — hội thoại phải mang tag HỌC VIÊN trên Pancake (máy quét đọc mỗi 30 phút).
   const tag = dem.tagHV ? new Set(dem.tagHV.ds) : null;
   if (tag) for (const c of [...act.keys()]) if (!tag.has(c)) act.delete(c);
@@ -128,8 +135,10 @@ export function danhSach() {
     // lần nhắc theo mẫu gần nhất (máy thấy trên Pancake, hoặc CSKH đánh dấu) — để biết câu tiếp theo
     const mauTay = tay && !tay.rieng && tay.i ? { ms: tay.ms, i: tay.i, s: tay.s } : null;
     // + số câu CSKH tự ghi trong ghi chú Pancake ("nữ trẻ' 21") — chỉ dùng để biết dãy/số câu, không coi là ngày nhắc.
-    const mau = [o.nh && { ms: o.nh.ms, i: o.nh.i, ds: o.nh.ds }, mauTay, o.gc && { ms: o.gc.ms, i: o.gc.i, s: o.gc.s }].filter(Boolean).sort((a, b) => b.ms - a.ms)[0] || null;
-    const lanNhac = Math.max(o.nh?.ms || 0, tay?.ms || 0, o.rieng?.ms || 0);
+    const th = thang[conv] || {}; // 14/12: mốc lấy từ lịch sử đầy đủ (máy quét đọc trọn một lần)
+    const mau = [o.nh && { ms: o.nh.ms, i: o.nh.i, ds: o.nh.ds }, th.nh, mauTay, o.gc && { ms: o.gc.ms, i: o.gc.i, s: o.gc.s }].filter(Boolean).sort((a, b) => b.ms - a.ms)[0] || null;
+    const ngoai = { new: Math.max(o.nw || 0, th.nw || 0, tay?.k === "new" ? tay.ms : 0), group: Math.max(o.gr || 0, th.gr || 0, tay?.k === "group" ? tay.ms : 0) };
+    const lanNhac = Math.max(o.nh?.ms || 0, tay?.ms || 0, o.rieng?.ms || 0, ngoai.new, ngoai.group);
     const moc = Math.max(o.doc ? ngayVN(o.doc) : 0, o.hv ? ngayVN(o.hv) : 0, lanNhac ? ngayVN(lanNhac) : 0);
     const han = HAN, im = T - moc; // 12/12: bỏ "giãn N ngày"; người Giãn đi theo luật cuối tuần (trangThaiGian)
     const ghiKhong = (o.khong || []).length > 0 && luat?.loai !== "van";
@@ -150,7 +159,7 @@ export function danhSach() {
     const khoa = khoa0;
     const khong = !!khoa;
     const homNay = lanNhac && ngayVN(lanNhac) === T;
-    const cuoiLa = lanNhac === (o.rieng?.ms || -1) ? "rieng" : lanNhac === (tay?.ms || -1) ? "tay" : "mau";
+    const cuoiLa = lanNhac === (o.rieng?.ms || -1) && lanNhac > Math.max(o.nh?.ms || 0, ngoai.new, ngoai.group) ? "rieng" : lanNhac === (tay?.ms || -1) ? "tay" : "mau";
     const xhDay = o.xh === "em" ? (h.gt === "male" ? "nat" : "nt") : XH_DAY[o.xh];
     let nhom = null;
     if (khong) nhom = "khong";
@@ -170,12 +179,17 @@ export function danhSach() {
 
     // 13/12: hồ sơ có xưng hô ⇒ chọn dãy viết đúng chữ đó; không có dãy nào thì dãy "em", Trợ lý đổi chữ "em" (xungHS).
     const goiY = dayTheoXung(tt.day?.[conv] || (mau?.s) || o.gc?.s || (mau?.ds?.length === 1 ? mau.ds[0] : null) || (mau?.ds?.includes(xhDay) ? xhDay : null) || xhDay || mau?.ds?.[0] || (h.gt === "male" ? "nat" : "nt"), xungHS, h.gt === "male");
-    const i = homNay ? (mau?.i || 1) : mau ? (mau.i % SO_CAU) + 1 : 1;
+    // 14/12: câu gần nhất theo thang (kể cả /new, /group). Đã nhắc hôm nay ⇒ hiện câu vừa gửi; chưa ⇒ câu kế tiếp.
+    const cuoiK = Math.max(ngoai.new, ngoai.group) > (mau?.ms || 0) ? (ngoai.group >= ngoai.new ? "group" : "new") : "";
+    const truoc = cuoiK ? { ms: ngoai[cuoiK], k: cuoiK, i: 1 } : mau ? { ms: mau.ms, k: "", i: mau.i } : null, tenCau = (c) => c.k || goiY + c.i;
+    const bai = Math.max(baiCuoi(o), th.clip || 0); // clip gửi trước ngày bắt đầu học là clip lúc tư vấn, không phải trả bài (CSKH vẫn gửi /new)
+    const ke = homNay && truoc && cuoiLa !== "rieng" && !(cuoiLa === "tay" && tay.rieng) && ngayVN(truoc.ms) === T ? { k: truoc.k, i: truoc.i, vi: "" }
+      : cauKe({ ...bacThang({ mau, nw: ngoai.new, gr: ngoai.group, clip: bai && ngayVN(bai) >= h.dau ? bai : 0 }), truoc: mau ? "/" + goiY + mau.i : "" });
     ds.push({
       ...cc, canh: cc.dh.map((d) => `${d.nhan}${d.n ? ` · ${d.n} ngày trước` : ""}`), xh: o.xh || null, xungHS, xung: xungHS || XH_CHU[o.xh] || "",
       conv, ma: h.ma, ten: o.ten || "", nhom, im: imG ?? im, han, tre: gian ? gian.tre : Math.max(0, im - han), gian,
       don: ng && !gian ? { ten: ng.ten, han: fNg(ngayHan), hanN: ngayHan } : null, cr: cc.lien >= RIENG_SAU, // cr = tới lượt thì dùng câu riêng
-      cau: { s: goiY, i, ma: goiY + i }, truoc: mau ? { i: mau.i, ngay: fNg(ngayVN(mau.ms)) } : null,
+      cau: { s: goiY, i: ke.i, k: ke.k, ma: tenCau(ke), vi: ke.vi }, truoc: truoc ? { i: truoc.i, ma: tenCau(truoc), ngay: fNg(ngayVN(truoc.ms)) } : null,
       hvCuoi: o.hv ? fNg(ngayVN(o.hv)) : null, hen: hen ? fNg(hen) : null, khongGC: luat?.loai === "van" ? [] : o.khong || [], gianGC: o.gian || [], luat: luat || null,
       kq: homNay ? { ai: cuoiLa === "tay" ? tay.ai : "máy thấy trên Pancake", rieng: cuoiLa === "rieng" || !!(cuoiLa === "tay" && tay.rieng), tuMay: cuoiLa !== "tay" } : null,
       khoa, ls: (tt.ls?.[conv] || []).slice(-4),
@@ -231,7 +245,8 @@ export function danhDau(b) {
   const ai = String(b.ai || "").slice(0, 40) || "CSKH", tt = docTT(); tt.nhac ??= {};
   if (b.kq === "da") {
     const s = DAY[b.s] ? b.s : null, i = Number(b.i) >= 1 && Number(b.i) <= SO_CAU ? Number(b.i) : null;
-    tt.nhac[conv] = { ms: Date.now(), ai, ...(b.rieng ? { rieng: true } : { s, i }) };
+    const k = NGOAI.has(b.k) ? b.k : ""; // 14/12: /new, /group không có số câu
+    tt.nhac[conv] = { ms: Date.now(), ai, ...(b.rieng ? { rieng: true } : k ? { k } : { s, i }) };
   } else if (b.kq === "chua") {
     const x = tt.nhac[conv]; if (x && ngayVN(x.ms) === hom()) delete tt.nhac[conv];
     else return { loi: "Lần nhắc hôm nay máy thấy trên Pancake (đã gửi thật), không bỏ đánh dấu được." };
@@ -300,7 +315,7 @@ export function datLuot(b) {
   const ai = String(b?.ai || "").slice(0, 40) || "CSKH";
   const ds = (Array.isArray(b?.ds) ? b.ds : []).filter((x) => /^\d+_\d+$/.test(String(x?.conv || "")) && (x.kieu === "mau" || x.kieu === "rieng"))
     // 01/12: câu riêng để trống + may ⇒ Trợ lý nhờ máy soạn nháp NGAY LÚC tới người đó (đọc tin mới nhất), CSKH sửa trong ô soạn rồi gửi
-    .map((x) => x.kieu === "mau" ? { conv: x.conv, kieu: "mau", s: DAY[x.s] ? x.s : "nt", i: Math.min(SO_CAU, Math.max(1, Math.round(Number(x.i)) || 1)) } : { conv: x.conv, kieu: "rieng", txt: String(x.txt || "").slice(0, 2000), ...(x.may || x.s === "may" ? { may: true } : {}) })
+    .map((x) => x.kieu === "mau" ? { conv: x.conv, kieu: "mau", s: DAY[x.s] ? x.s : "nt", i: Math.min(SO_CAU, Math.max(1, Math.round(Number(x.i)) || 1)), ...(NGOAI.has(x.k) ? { k: x.k } : {}) } : { conv: x.conv, kieu: "rieng", txt: String(x.txt || "").slice(0, 2000), ...(x.may || x.s === "may" ? { may: true } : {}) })
     .filter((x) => x.kieu === "mau" || x.txt.trim() || x.may);
   if (!ds.length) return { loi: "Chưa có ai trong lượt." };
   const tt = docTT(); tt.luot = { ngay: hom(), ai, luc: Date.now(), ds }; ghiTT(tt); ghiChoWeb();

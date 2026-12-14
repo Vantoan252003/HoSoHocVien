@@ -4,12 +4,12 @@
 import { fillQuickReplyShortcut } from "../shared/pancake-dom.js";
 import { fillAndRewriteShortcut } from "./quick-reply-fill.js";
 import { adjustHonorific } from "./quick-reply-text.js";
-import { pronounToApply } from "./reminder-rules.js";
+import { getShortcut, pronounToApply } from "./reminder-rules.js";
 
 // `page` is replaced by a fake one in tests.
 export async function fillReminderTemplate(row, work, page) {
-  const pronoun = pronounToApply(row, work.s);
-  const shortcut = work.s + work.i;
+  const pronoun = pronounToApply(row, work.s, work.k);
+  const shortcut = getShortcut(work);
   if (!pronoun) return (page?.fill || fillQuickReplyShortcut)(shortcut, row.conv);
   const result = await fillAndRewriteShortcut(shortcut, row.conv, (text) => adjustHonorific(text, pronoun), page);
   if (!result.chuaDoi) return result;

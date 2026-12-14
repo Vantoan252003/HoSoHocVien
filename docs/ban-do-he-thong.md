@@ -240,7 +240,14 @@ Mã: `copilot/server/nhac-tra-bai.mjs` (hàm `danhSach`). Bài kiểm: `copilot/
 - Mã: `trangThaiGian` trong `copilot/server/nhac-tra-bai.mjs`. Máy quét `scripts/ho-so/nhac-tra-bai.mjs` ghi `tagNTB` và ngày bài cuối (`bai`).
 
 **Câu nhắc**
-- Câu mẫu là phím tắt Pancake kèm ảnh: 35 câu, 5 dãy theo xưng hô. Câu kế tiếp bằng câu lần trước cộng 1; hết câu 35 quay về câu 1.
+- Câu mẫu là phím tắt Pancake kèm ảnh: 35 câu, 5 dãy theo xưng hô, cộng hai câu dùng chung mọi dãy là `/new` và `/group` (viết "mình", không có bản riêng theo xưng hô).
+- **Thang câu nhắc (14/12, theo 3 hình note tay của CSKH):** `/new` → câu 1 → `/group` → câu 2 → câu 3 → … Hết câu 35 quay về câu 1.
+  - Chưa từng gửi bài: bắt đầu từ `/new`, mỗi lần nhắc lên một bậc.
+  - Đã gửi bài mà chưa nhận `/group`: câu kế là `/group`, bỏ qua `/new` và câu 1. Chỉ tính clip gửi từ ngày bắt đầu học; clip gửi lúc tư vấn không phải trả bài.
+  - Đã nhận `/group`, hoặc đã ở câu 2 trở đi: mỗi lần lên một bậc, có gửi bài hay không cũng vậy. `/group` gửi xen giữa chừng không kéo lùi số câu.
+  - Học viên gia hạn đi tiếp thang cũ. Người nghỉ từ nửa năm mà CSKH đã bắt đầu lại bằng `/new` hay `/group` thì đếm từ lần đó.
+  - Khung Trợ lý và web ghi một dòng vì sao cạnh câu, ví dụ "Chưa gửi bài · lần 2".
+  - Mã: `copilot/lib/thang-nhac.mjs` (nhận câu, chọn câu). Bộ đệm máy quét chỉ giữ phần tin gần đây, không đủ để biết ai từng gửi bài, nên máy quét đọc trọn lịch sử **một lần** cho người chưa rõ bậc (25 người mỗi lượt) và giữ mốc ở `nhac-tra-bai/thang.json` (chỉ ngày và số câu).
 - Đã nhắc **5 lần liền mà học viên chưa đáp**: thôi câu mẫu, dùng **câu riêng** do máy soạn theo giọng thầy. Vẫn 5 ngày một lần, không ngưng.
 - **Tin máy gửi (13/12):** tin luồng Tạo hồ sơ của Sales gửi qua API Pancake mang tên người gửi "Public API". Tin này vẫn tính là tương tác, nên mốc 5 ngày tính lại từ đó. Nhưng nó không được tính là lần nhắc (không thành "câu riêng", không cộng số lần nhắc). Mã: `laTinMay` trong `copilot/lib/dau-hieu-nhac.mjs`. Máy tự xác nhận việc CSKH (`server/xac-nhan-nhac.mjs`) cũng bỏ tin máy gửi, nên tin Sales gửi tự động không làm xanh Nhắc học, Nhắc 1/2 hay Hết bảo lưu. Khi máy soạn câu riêng, đoạn hỏi han hoặc màn "xem tin", tin này hiện nhãn "MÁY".
 
@@ -353,7 +360,7 @@ Bốn chương trình chạy bằng launchd của macOS, tự dậy khi sập. X
 | Tên | Làm gì | Nhịp |
 |---|---|---|
 | `may-chu` | Máy chủ Trợ lý, cổng 8787 | Chạy suốt |
-| `quet-nhac` | Máy quét nhắc trả bài, ghi `bo-dem.json` | 2 phút một lượt |
+| `quet-nhac` | Máy quét nhắc trả bài, ghi `bo-dem.json` và `thang.json` | 2 phút một lượt. Mỗi 30 phút so giờ cập nhật của cả nhóm HỌC VIÊN để đọc lại người bị sót (14/12) |
 | `quet-bao-luu` | Máy quét tin xin bảo lưu, ghi `de-xuat-bl.json` | 3 phút một lượt |
 | `web` | Web bản gốc có dữ liệu thật, cổng 8765 | Chạy suốt |
 
@@ -391,6 +398,7 @@ Tất cả ở lại trên máy, không bao giờ lên git.
 | `ho-so-hoc-vien/tien-do.json` | `scripts/ho-so/tien-do-bai.mjs`, **chạy tay** | Lần cuối 28/11 |
 | `nhac-tra-bai/bo-dem.json` | Máy quét `quet-nhac` | Tin cuối, dấu hiệu, tag, ghi chú. Không chứa chữ của tin |
 | `ho-so-hoc-vien/de-xuat-bl.json` | Máy quét `quet-bao-luu` | |
+| `nhac-tra-bai/thang.json` | Máy quét `quet-nhac` (14/12) | Mốc `/new`, `/group`, câu số và bài cuối của người đã đọc trọn lịch sử một lần |
 | `nhac-tra-bai/trang-thai.json` | Máy chủ, khi người bấm trong Trợ lý hoặc web | Đã nhắc, ngưng, tạm ngưng, Giãn (và "thuong" = bỏ giãn người có tag NTB), Gmail, đợt nghỉ, lịch sử |
 | `nhac-tra-bai/theo-ngay.json` | Máy chủ | Bảng theo ngày, chỉ mã hội thoại |
 | `nhac-tra-bai/nhap-rieng.json` | Máy chủ (`cau-rieng.mjs`) | Câu máy soạn trước |

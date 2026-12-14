@@ -1,6 +1,6 @@
 // Pure rules for the "Nhắc trả bài" (homework reminder) list (no DOM, no chrome.*), unit-tested in Node.
 // A row `x` comes from GET /api/nhac-tra-bai: conv, ten, ma[], nhom ("nay" today | "ton" overdue | "da" done |
-// "chua" not due | "khong" paused), im (silent days), tre, han, cau {s,i,ma}, cr (custom sentence), dh (signals),
+// "chua" not due | "khong" paused), im (silent days), tre, han, cau {s,i,k,ma,vi}, cr (custom sentence), dh (signals),
 // gianGC/khongGC (Pancake note hints), gian (weekend-only "Giãn" state), don (piled up during a pause), khoa, luat, kq, ls.
 
 import { escapeHtml } from "../shared/dom.js";
@@ -111,8 +111,23 @@ export const RUN_SKIP_REASONS = {
 const SERIES_PRONOUN = { nt: "em", nat: "em", ng: "chị", nag: "anh", te: "con" };
 
 // Word that must replace "em" after Pancake expands a shortcut of this series ("" = leave the text alone).
-export const pronounToApply = (row, series) =>
-  SERIES_PRONOUN[series] === "em" && row.xungHS && row.xungHS !== "em" ? row.xungHS : "";
+// /new and /group are shared by every series ⇒ always adjusted to the saved pronoun.
+export const pronounToApply = (row, series, shared = "") =>
+  (shared || SERIES_PRONOUN[series] === "em") && row.xungHS && row.xungHS !== "em" ? row.xungHS : "";
+
+// 14/12 thầy: reminder ladder /new → nt1 → /group → nt2 → … nt35 (server: lib/thang-nhac.mjs).
+// A sentence is { s: series, i: number, k: "new" | "group" | "" }.
+export const SERIES_LENGTH = 35;
+const LADDER = ["new", 1, "group", ...Array.from({ length: SERIES_LENGTH - 1 }, (_, index) => index + 2)];
+export const SHARED_SHORTCUTS = ["new", "group"];
+
+export const getShortcut = (sentence) => sentence.k || sentence.s + sentence.i;
+
+// Next (+1) or previous (-1) rung, wrapping at both ends.
+export function stepOnLadder(sentence, direction) {
+  const rung = LADDER[(LADDER.indexOf(sentence.k || sentence.i) + direction + LADDER.length) % LADDER.length];
+  return typeof rung === "string" ? { k: rung, i: 1 } : { k: "", i: rung };
+}
 
 // Series chosen earlier (a web run, or before the profile changed) that says another pronoun ⇒ the server's series.
 export function seriesForRow(row, series) {

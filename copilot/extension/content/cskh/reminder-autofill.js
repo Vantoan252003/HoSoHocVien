@@ -89,6 +89,7 @@ function autoFillOnArrival() {
       } else {
         work.s = seriesForRow(row, runItem.s);
         work.i = runItem.i;
+        work.k = runItem.k || "";
       }
     }
     requestRender();
@@ -126,6 +127,7 @@ function autoFillOnArrival() {
       work.rieng = false;
       work.s = seriesForRow(row, runItem.s);
       work.i = runItem.i;
+      work.k = runItem.k || "";
     }
   }
   if (work.dien || textarea.value.trim() || (work.rieng && !runItem && !row.cr)) return;
@@ -200,7 +202,7 @@ function detectReminderSent() {
     work.trong = 0;
     const isRunPerson = getWebRunItem()?.conv === row.conv;
     reminderState.vuaDa = { conv: row.conv, luc: Date.now() };
-    markReminder(row, "da", work.rieng ? { rieng: true } : { s: work.s, i: work.i }).then(() => {
+    markReminder(row, "da", work.rieng ? { rieng: true } : { s: work.s, i: work.i, k: work.k }).then(() => {
       if (isRunPerson && webRun.chay) {
         webRun.i++;
         setTimeout(advanceWebRun, 700);

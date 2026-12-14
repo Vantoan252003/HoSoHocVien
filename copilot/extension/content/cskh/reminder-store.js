@@ -5,6 +5,7 @@
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { openConversation, sleep } from "../shared/pancake-dom.js";
+import { SHARED_SHORTCUTS } from "./reminder-rules.js";
 
 // List + UI state. w[conv] = per-person working state (see getWorkState).
 export const reminderState = {
@@ -42,7 +43,11 @@ export function findReminderRow(conversationId) {
 // Per-person state: chosen series/sentence, custom text, filled flag, messages…
 export function getWorkState(row) {
   const saved = row.xungHS || "";
-  const work = (reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, rieng: Boolean(row.cr), txt: "", xungHS: saved });
+  const work = (reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, k: row.cau.k || "", deXuat: row.cau.ma, rieng: Boolean(row.cr), txt: "", xungHS: saved });
+  // 14/12: the server moved to another sentence (homework arrived, reminded again…) ⇒ follow it, unless text is filled.
+  if (work.deXuat !== row.cau.ma && !work.dien) {
+    Object.assign(work, { deXuat: row.cau.ma, s: row.cau.s, i: row.cau.i, k: row.cau.k || "" });
+  }
   // 13/12: pronoun changed in the profile ⇒ drop the series and the machine draft made for the old one (typed text stays).
   if (work.xungHS !== saved && !work.dien) {
     work.xungHS = saved;
@@ -131,7 +136,7 @@ export async function loadQuickReplyTexts() {
     ).then((response) => response.json());
     const texts = {};
     for (const reply of settings?.quick_replies?.data?.quick_replies || []) {
-      if (QUICK_REPLY_PATTERN.test(reply.shortcut)) {
+      if (QUICK_REPLY_PATTERN.test(reply.shortcut) || SHARED_SHORTCUTS.includes(reply.shortcut)) {
         texts[reply.shortcut] = (reply.messages || []).map((message) => message.message || "").join("\n");
       }
     }

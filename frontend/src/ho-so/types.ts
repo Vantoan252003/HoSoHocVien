@@ -98,7 +98,8 @@ export interface NtbNguoi {
   nhom: 'ton' | 'nay' | 'da' | 'khong'
   tre?: number
   im: number
-  cau: { ma: string; s?: unknown; i?: unknown }
+  /** 14/12: k = "new" | "group" (câu dùng chung mọi dãy) hoặc rỗng; vi = vì sao dùng câu này */
+  cau: { ma: string; s?: unknown; i?: unknown; k?: string; vi?: string }
   dh?: NtbDauHieu[]
   canh?: string[]
   gianGC: string[]

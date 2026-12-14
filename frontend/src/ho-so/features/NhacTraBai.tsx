@@ -135,7 +135,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     const can = vaoLuot(ntb)
     const ds = can.filter(canXem).concat(can.filter((x) => !canXem(x))).map((x) => {
       const c = chonCua(x)
-      return c.kieu === 'mau' ? { conv: x.conv, kieu: 'mau', s: x.cau.s, i: x.cau.i }
+      return c.kieu === 'mau' ? { conv: x.conv, kieu: 'mau', s: x.cau.s, i: x.cau.i, k: x.cau.k }
         : c.kieu === 'rieng' && c.txt.trim() ? { conv: x.conv, kieu: 'rieng', txt: c.txt.trim() }
         : c.kieu === 'may' ? { conv: x.conv, kieu: 'rieng', txt: '', s: 'may' } : null
     }).filter(Boolean)
@@ -256,6 +256,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         ))}
         {them}
       </span>
+      {ch.kieu === 'mau' && x.cau.vi ? <span className="meta"> {x.cau.vi}</span> : null}
       {ch.kieu === 'cho' && <span className="meta" style={{ color: 'var(--danger-fg)' }}> chưa chọn</span>}
       {xem && viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
       <div>{canh}</div>{bang(x, xem)}
