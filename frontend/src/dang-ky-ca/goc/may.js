@@ -937,7 +937,11 @@ function theChiPhi(R,cp){
 // ---- Cột phải Kết quả (thầy 28/11, bản thử A+B) ----
 // A. Sổ cái của bạn: sổ cái WU THẬT của Dũng (window.SO_CAI, chỉ có ở bản thật, nap-so-cai.py nhúng). Đạt / Đạt kèm nhắc / Không đạt + lý do.
 // B. Nhận xét theo ngày: điểm và "Nên phát huy" là MẪU (chưa có tool chấm điểm); "Cần xem lại" và "soi lại hôm trước" lấy từ sổ cái thật.
+// 14/12: phần MẪU (mức, đường lên xuống, "Nên phát huy", câu "Lần sau" soạn sẵn) chỉ Quản lý thấy, có nhãn "mẫu". GV chỉ thấy phần lấy từ sổ cái thật,
+//   tới khi có nhận xét thật của Dũng. Mở lại cho GV thì phải có dữ liệu thật trước.
 // Chỉ GV đó và quản lý thấy. Không so giữa các GV.
+const xemMau=()=>role==="ql";
+const scToi=()=>`<span class="muted sc-toi">Dữ liệu đến ${dmI(SC.den)}</span>`;
 let SC=null; // sổ cái WU (máy chủ nạp; GV chỉ nhận sổ cái của mình)
 let scNgay=null,scAi=null,scLoc="loai",scKhung="tuan",scMoc=null; // sổ cái xem theo 1 ngày / 1 tuần lịch (T2–CN) / tháng (thầy 28/11)
 const SC_MA={K3:"Chưa chỉ chỗ sai",THIEU_FRAMEWORK:"Thiếu cách tập",THIEU_HEN:"Thiếu hẹn bài tiếp",SAI_QUY_TRINH:"Sai quy trình"};
@@ -977,7 +981,7 @@ function theNhanXet(n){
   const ngays=[...new Set(scCua(n).map(x=>x[0]))].sort((a,b)=>a-b);
   if(!ngays.length)return `<section class="card board nx"><div class="board-head"><h2>Nhận xét theo ngày</h2></div><p class="muted" style="margin:0">Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của ${BAN_GV?"bạn":n}.</p></section>`;
   const d=ngays.includes(scNgay)?scNgay:ngays[ngays.length-1];
-  const r=scTrong(n,d,d),diem=scDiem(n,d);
+  const r=scTrong(n,d,d),diem=scDiem(n,d),mau=xemMau();
   const caCo=[...new Set(r.map(x=>x[1]))].sort();
   const diemCa=caCo.map(c=>`<span class="nx-ca">${SC.ca[c]} ${mucHtml(Math.max(5,Math.min(9.8,Math.round((diem+(scHash(n+d+"c"+c)-.5)*.8)*10)/10)),true)}</span>`).join("");
   // đường điểm: tối đa 14 ngày gần nhất có việc
@@ -992,17 +996,19 @@ function theNhanXet(n){
   const maTruoc=[...new Set(truoc.flatMap(x=>x[8].length?x[8]:["_"]))];
   const lap=maTruoc.filter(m=>r.some(x=>x[4]!==1&&(m==="_"?!x[8].length:x[8].includes(m))));
   const soi=truoc.length?`<div class="nx-soi"><span class="muted">Soi lại ${scNgayTxt(ngays[iTruoc])}:</span> ${maTruoc.map(m=>`<span class="${lap.includes(m)?"lap":"het"}">${m==="_"?"bị nhắc":SC_MA[m]||m} ${lap.includes(m)?"· còn lặp":"· hôm nay không lặp ✓"}</span>`).join("")}</div>`:"";
+  const nhanMau='<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg)">Mẫu, chưa có dữ liệu thật</span>';
   return `<section class="card board nx" aria-label="Nhận xét theo ngày">
-    <div class="board-head"><h2>Nhận xét theo ngày</h2><span class="pill nhap" title="Mức và mục Nên phát huy là mẫu, chờ tool chấm">Mức mẫu</span></div>
+    <div class="board-head"><h2>Nhận xét theo ngày</h2>${scToi()}</div>
     ${chon}
+    ${mau?`<h3 class="nx-h">Mức ${nhanMau}</h3>
     <div class="nx-diem"><div>${mucHtml(diem)}<span>${scNgayTxt(d)}</span></div><span class="nx-cas">${diemCa}</span></div>
     ${duong}
-    <h3 class="nx-h hay">Nên phát huy</h3>
-    ${hay.map(([t,ten,q,v])=>`<div class="nx-m"><span class="nx-tt">${t} · ${ten}</span><q>${q}</q><span class="muted">${v}</span></div>`).join("")}
-    <h3 class="nx-h can">Cần xem lại</h3>
-    ${can.length?can.map(x=>`<div class="nx-m">${x[9]?`<q>${esc(x[9].length>150?x[9].slice(0,150)+"…":x[9])}</q>`:""}<span class="muted">${esc(x[7])}</span><span class="nx-sau"><b>Lần sau:</b> ${sau(x)}</span></div>`).join(""):`<p class="muted" style="margin:0">Ngày này không có việc bị loại hay bị nhắc. ${r.length} việc đều đạt.</p>`}
+    <h3 class="nx-h hay">Nên phát huy ${nhanMau}</h3>
+    ${hay.map(([t,ten,q,v])=>`<div class="nx-m"><span class="nx-tt">${t} · ${ten}</span><q>${q}</q><span class="muted">${v}</span></div>`).join("")}`:""}
+    <h3 class="nx-h can">Cần xem lại · ${scNgayTxt(d)}</h3>
+    ${can.length?can.map(x=>`<div class="nx-m">${x[9]?`<q>${esc(x[9].length>150?x[9].slice(0,150)+"…":x[9])}</q>`:""}<span class="muted">${esc(x[7])}</span>${mau?`<span class="nx-sau"><b>Lần sau:</b> ${sau(x)} <span class="muted">(câu mẫu)</span></span>`:""}</div>`).join(""):`<p class="muted" style="margin:0">Ngày này không có việc bị loại hay bị nhắc. ${r.length} việc đều đạt.</p>`}
     ${soi}
-    <p class="note">Mức và "Nên phát huy" đang là mẫu để xem cách trình bày. "Cần xem lại" lấy từ sổ cái thật.</p>
+    ${mau?`<p class="note">Giáo viên không thấy các phần có nhãn mẫu. "Cần xem lại" lấy từ sổ cái thật.</p>`:""}
   </section>`;
 }
 function theSoCai(n){
@@ -1028,7 +1034,7 @@ function theSoCai(n){
       ${[...new Set(a.map(x=>x[1]))].sort().map(c=>{const b=a.filter(x=>x[1]===c);return `<div class="sc-ca"><b>${SC.ca[c]}</b><span class="muted">${b.length} việc · ${so2(b.reduce((s,x)=>s+x[3],0))} WU</span></div>
         ${b.map(x=>`<div class="sc-d"><span class="muted num">${(x[6]||"").split(/[–-]/)[0]}</span><span>${SC.loai[x[2]]}${x[5]?` · <span class="sc-hv">${esc(x[5])}</span>`:""}</span><span class="num${x[4]===0?" sc-st s0":x[4]===2?" sc-st s2":""}">${x[4]===0?"0":so2(x[3])}</span></div>`).join("")}`;}).join("")}</details>`;}).join("");
   return `<section class="card board sc" aria-label="Sổ cái">
-    <div class="board-head"><h2>${BAN_GV||role==="gv"?"Sổ cái của bạn":"Sổ cái · "+esc(n)}</h2></div>
+    <div class="board-head"><h2>${BAN_GV||role==="gv"?"Sổ cái của bạn":"Sổ cái · "+esc(n)}</h2>${scToi()}</div>
     ${khung}
     ${r.length?`<div class="sc-so"><div><b>${so(r.length)}</b><span>việc</span></div><div><b>${soCa}</b><span>ca</span></div><div><b class="ok">${so(dat.length)}</b><span>đạt WU</span></div><div><b class="${loai.length?"loai":""}">${loai.length}</b><span>bị loại</span></div></div>
     <div class="sc-wu"><span>WU sổ cái <b class="num">${so2(wu)}</b></span><span>WU tính lương <b class="num">${so2(wuSheet)}</b></span><span class="${Math.abs(lech)<.01?"ok":"lech"}">${Math.abs(lech)<.01?"Khớp ✓":(lech>0?"Sheet nhiều hơn ":"Sheet ít hơn ")+so2(Math.abs(lech))}</span></div>
@@ -1540,8 +1546,7 @@ function gvSoCai(k){
   const r=scCua(ME),l=r.filter(x=>x[4]===0),nh=r.filter(x=>x[4]===2);
   if(!r.length)return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của bạn.`;
   const gan=[...l,...(/nhac/.test(k)?nh:[])].sort((a,b)=>b[0]-a[0]).slice(0,3);
-  const sau=x=>{const m=x[8].find(y=>SC_SAU[y]);return m?SC_SAU[m]:"Nêu chỗ cụ thể (ô, tay, phách) thay vì nhận xét chung.";};
-  return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)}: bạn có <b>${so(r.length)}</b> việc, <b>${l.length}</b> bị loại (không tính WU), ${nh.length} đạt kèm nhắc (vẫn tính WU).${gan.length?`<ul>${gan.map(x=>`<li>${scNgayTxt(x[0])} · ${SC.ca[x[1]]} · ${SC.loai[x[2]]}: ${esc(x[7])} <b>Lần sau:</b> ${sau(x)}</li>`).join("")}</ul>`:""}${l.length>3?"Xem đủ danh sách ở Kết quả → Sổ cái.":""}${diBot("kq","Mở Sổ cái")}`;
+  return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)}: bạn có <b>${so(r.length)}</b> việc, <b>${l.length}</b> bị loại (không tính WU), ${nh.length} đạt kèm nhắc (vẫn tính WU).${gan.length?`<ul>${gan.map(x=>`<li>${scNgayTxt(x[0])} · ${SC.ca[x[1]]} · ${SC.loai[x[2]]}: ${esc(x[7])}</li>`).join("")}</ul>`:""}${l.length>3?"Xem đủ danh sách ở Kết quả → Sổ cái.":""}${diBot("kq","Mở Sổ cái")}`;
 }
 function traLoiGV(q){
   const k=boDau(q).replace(/[?!,;]/g," ").replace(/\s+/g," ").trim();
