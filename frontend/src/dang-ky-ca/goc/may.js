@@ -1641,8 +1641,8 @@ export const nhacCB=()=>NAP&&role==="ql"?cbNhac():"";
 /** Dòng dưới thanh trên: nói rõ số của tab Kết quả là số thật của sheet hay số giả */
 export function tinMock(){
   if(!NAP)return "";
-  if(CA_T)return `Bản mới đang làm thử: tab Kết quả dùng SỐ THẬT của sheet Đăng ký ca ${THANG.map(t=>t.ten.toLowerCase()).join(", ")} (file tải ngày ${dmI(Math.min(HOM_NAY_I,SO_NGAY-1))}, tính tới hết ${dmI(HOM_NAY_I-1)}). Đăng ký hay sửa trên web chưa ghi vào sheet.`;
-  return "Bản mới đang làm thử: chưa nạp số của sheet Đăng ký ca nên tab Kết quả đang dùng SỐ GIẢ. Lịch đăng ký lưu ở máy chủ trên máy này, không ghi vào sheet thật.";
+  if(CA_T)return `Tab Kết quả dùng SỐ THẬT của sheet Đăng ký ca ${THANG.map(t=>t.ten.toLowerCase()).join(", ")} (file tải ngày ${dmI(Math.min(HOM_NAY_I,SO_NGAY-1))}, tính tới hết ${dmI(HOM_NAY_I-1)}). Đăng ký hay sửa trên web chưa ghi vào sheet.`;
+  return "Chưa nạp số của sheet Đăng ký ca nên tab Kết quả đang dùng SỐ GIẢ. Lịch đăng ký lưu ở máy chủ trên máy này, không ghi vào sheet thật.";
 }
 export const laKhoangKq=t=>t==="kq"||t==="td";
 /** Nút "Mở" ở tab Quy trình của GV (data-qtmo bản gốc 02/12): Lịch làm mở ở "Của tôi", Kết quả như vừa mở tab */

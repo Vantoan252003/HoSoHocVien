@@ -180,7 +180,7 @@ def snapshots(D: dict, S: dict | None, nguon: str, now: dt.datetime) -> dict[str
         "den": {"tu": D.get("denTu"), "den": D.get("denDen"), "doc": D.get("denDoc")},
         "td": {k: td.get(k) for k in ("ban", "tenBan", "chuaDuyet", "luc", "daQuet", "tong")},
         "gh": {k: gh.get(k) for k in ("luc", "daQuet", "truoc", "sau")},
-        "dx": {k: dx.get(k) for k in ("luc", "soNgay", "tuNgay")},
+        "dx": {k: dx.get(k) for k in ("luc", "soNgay", "tuNgay", "bai")},
         "sales": {k: (S or {}).get(k) for k in ("luc", "docLuc", "tu", "tab")},
     }
 

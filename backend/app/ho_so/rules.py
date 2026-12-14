@@ -24,6 +24,7 @@ EXTRA_KINDS = {
 }
 
 RES_MAX = 90  # tổng ngày bảo lưu tối đa; số đợt KHÔNG giới hạn
+RES_MIN = 7  # 12/12 thầy chốt: mỗi đợt tối thiểu 7 ngày (đúng 7 ngày thì được). Chỉ chặn lúc tạo / sửa; đợt ngắn đã có giữ nguyên
 REMIND_START_MIN_GAP = 3  # bắt đầu học từ 3 ngày sau đăng ký thì CSKH nhắc học
 ACTIVATE_MONTHS = 6  # khoá chưa kích hoạt phải bắt đầu trong 6 tháng kể từ ngày đăng ký
 RENEW_NO_AFTER = 14  # hết hạn quá 14 ngày không thấy gì ⇒ Không gia hạn

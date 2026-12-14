@@ -258,8 +258,12 @@ export function FormDoiGmail({ d, c, dong, daDoi }: { d: PersonDetail; c: Enroll
 // ------------------------------------------------------------------ Sửa đợt bảo lưu (formSua)
 interface ResEditOut { error: string | null; days?: number; oldDays?: number; total?: number; endOldText?: string; endNewText?: string }
 
-export function FormSuaDot({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong: () => void }) {
-  const [f, datF] = useState({ s: r.s, e: r.e, n: String(r.days), lydo: '', go: '' as '' | 'n' | 'e' })
+/** san: điền sẵn khi mở từ khung "Đang bảo lưu mà đã gửi bài" (gbcat bản gốc) */
+export function FormSuaDot({ h, r, dong, san }: { h: EnrollmentDetail; r: ReservationView; dong: () => void; san?: { e: string; lydo: string } }) {
+  const [f, datF] = useState(() => {
+    const e = san?.e || r.e
+    return { s: r.s, e, n: String((tuIso(e) ?? 0) - (tuIso(r.s) ?? 0)), lydo: san?.lydo || '', go: '' as '' | 'n' | 'e' }
+  })
   // Ô "Số ngày" ăn khớp với "Từ ngày" / "Đến ngày" như dongBo bản gốc (GV hay gõ kiểu ngày bắt đầu + 30)
   const doi = (k: 's' | 'e' | 'n', v: string) => datF((o) => {
     const x = { ...o, [k]: v }

@@ -33,7 +33,7 @@ export function HuongDanPage() {
 
       {khoi('1. Ghi bảo lưu', mo('bl'), buoc([
         ['Chọn học viên.', <>Nhanh nhất là bấm <K>Bảo lưu bên Hồ sơ học viên →</K> trên Trợ lý: trang mở đúng người. Hoặc tìm ở tab Bảo lưu bằng mã khoá, tên Facebook, Gmail.</>],
-        ['Nhập Từ ngày và Số ngày.', 'Máy tự tính Đến ngày và ngày kết thúc khoá mới. Xem dòng “đã dùng …/90” trước khi chốt.'],
+        ['Nhập Từ ngày và Số ngày, mỗi đợt tối thiểu 7 ngày.', 'Máy tự tính Đến ngày và ngày kết thúc khoá mới. Xem dòng “đã dùng …/90” trước khi chốt.'],
         [<>Bấm <K>Chốt &amp; chép tin gửi học viên</K>.</>, 'Câu báo ngày nghỉ và ngày học lại đã được chép sẵn. Sang Pancake dán vào, đọc lại rồi gửi.'],
         ['Xong. Máy tự gắn tag Bảo lưu cho hội thoại trên Pancake.', 'Không cần gắn tay. CSKH và người ca sau nhìn tag là biết học viên đang nghỉ. Hết bảo lưu, máy tự tháo.'],
       ]))}
@@ -47,6 +47,7 @@ export function HuongDanPage() {
       ]))}
 
       {khoi('2. Xem đề xuất bảo lưu', mo('bl', so), neu([
+        ['Đang bảo lưu mà đã gửi bài', <>Chưa đủ 7 ngày bảo lưu: hỏi học viên có huỷ kỳ không, đồng ý thì bấm <K>Huỷ kỳ</K>. Đủ 7 ngày: đề nghị kết thúc hôm nay, đồng ý thì bấm <K>Kết thúc hôm nay</K>. Học viên muốn giữ thì bấm <K>Giữ kỳ</K>.</>],
         ['Xin bảo lưu', <>Học viên đã nhắn xin nghỉ hoặc tạm dừng. Hỏi rõ ngày, rồi bấm <K>Bảo lưu</K>.</>],
         ['Chuyện lớn', 'Tai nạn, nhập viện, tang, thiên tai. Hỏi thăm trước. Học viên cần nghỉ thì mới bảo lưu.'],
         ['Có thể cần', 'Bận, đi xa, đàn hỏng. Chỉ để biết. Học viên chưa xin thì không tự bảo lưu.'],

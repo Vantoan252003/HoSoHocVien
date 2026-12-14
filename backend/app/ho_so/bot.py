@@ -13,7 +13,7 @@ from html import escape
 
 from .checks import res_block
 from .engine import ACTIVE, Enr, World
-from .rules import CODE_RE, PACKAGES, PHONE_RE, RES_MAX, fmt, fmt_s, fold, make_day, month_start, n2d, norm_phone
+from .rules import CODE_RE, PACKAGES, PHONE_RE, RES_MAX, RES_MIN, fmt, fmt_s, fold, make_day, month_start, n2d, norm_phone
 
 # Tab của từng vai (giống frontend/src/ho-so/tabs.ts ROLE_TABS)
 ROLE_TABS = {"cskh": ["viec", "tq", "moi", "hv"], "gv": ["moi", "bl", "hv"], "sales": ["moi", "hv"], "ql": ["duyet", "cong", "moi", "hv", "tq", "ns"]}
@@ -235,7 +235,7 @@ class Bot:
         if re.search(r"bao luu", k):
             if r == "gv":
                 return (f"Bảo lưu:<ol><li>Vào tab <b>Bảo lưu</b>.</li><li>Gõ mã khoá, tên Facebook hoặc Gmail rồi chọn học viên. Học viên vừa nhắn xin bảo lưu trên Pancake có sẵn ở mục <b>Đề xuất từ Pancake</b>.</li>"
-                        f"<li>Chọn ngày bắt đầu, rồi số ngày hoặc ngày kết thúc. Máy tự tính ngày hết khoá mới.</li><li>Bấm <b>Chốt bảo lưu</b>, chép tin gửi học viên.</li></ol>Tổng quá {RES_MAX} ngày thì đợt đó chờ Quản lý duyệt."
+                        f"<li>Chọn ngày bắt đầu, rồi số ngày hoặc ngày kết thúc. Mỗi đợt tối thiểu {RES_MIN} ngày. Máy tự tính ngày hết khoá mới.</li><li>Bấm <b>Chốt bảo lưu</b>, chép tin gửi học viên.</li></ol>Tổng quá {RES_MAX} ngày thì đợt đó chờ Quản lý duyệt."
                         f'<div class="bot-nut-ls">{self.nut_tab("bl", "Mở tab Bảo lưu")}</div>')
             if r == "ql":
                 return f'GV làm bảo lưu ở tab Bảo lưu. Đợt nào làm tổng quá {RES_MAX} ngày thì về tab <b>Chờ duyệt</b> để Quản lý duyệt hoặc từ chối.<div class="bot-nut-ls">{self.nut_tab("duyet", "Mở Chờ duyệt")}</div>'
@@ -270,7 +270,7 @@ class Bot:
 
     @staticmethod
     def quy_dinh_bl() -> str:
-        return (f"Bảo lưu theo sheet hiện tại:<ul><li>Chỉ gói <b>20W</b> được bảo lưu.</li><li>Tổng tối đa <b>{RES_MAX} ngày</b>, chia bao nhiêu đợt cũng được. Quá {RES_MAX} ngày thì cần Quản lý duyệt.</li>"
+        return (f"Bảo lưu theo sheet hiện tại:<ul><li>Chỉ gói <b>20W</b> được bảo lưu.</li><li>Mỗi đợt tối thiểu <b>{RES_MIN} ngày</b>.</li><li>Tổng tối đa <b>{RES_MAX} ngày</b>, chia bao nhiêu đợt cũng được. Quá {RES_MAX} ngày thì cần Quản lý duyệt.</li>"
                 "<li>Học viên chưa bắt đầu học hoặc đã hết hạn thì chưa bảo lưu được.</li></ul>Gõ mã khoá để xem học viên còn bao nhiêu ngày.")
 
     @staticmethod

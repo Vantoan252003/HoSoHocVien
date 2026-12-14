@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from . import dong_hanh, tag_bao_luu, tro_ly
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
-from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start, norm_phone
+from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, RES_MIN, activation_deadline, d2n, fmt, fmt_s, iso, month_start, norm_phone
 
 
 def res_state(r, T: int) -> tuple[str, str]:
@@ -348,6 +348,35 @@ def overview(w: World, T: int) -> dict:
     }
 
 
+def gui_bai_khi_bao_luu(w: World, T: int) -> list[dict]:
+    """12/12 (gbDanhSach bản gốc): học viên đang trong kỳ bảo lưu mà đã gửi bài. Chỉ đọc.
+
+    Từ ngày bắt đầu tới ngày gửi bài chưa đủ RES_MIN ngày ⇒ hỏi huỷ kỳ; đủ rồi ⇒ đề nghị kết thúc hôm nay.
+    Gửi bài đúng ngày hết bảo lưu thì không vào đây (phía CSKH tính việc đã xong)."""
+    bai = (w.snap.get("dx") or {}).get("bai") or {}
+    dang = [(h, b) for h in w.E.values() for b in h.res if not b.pending and b.s <= T < b.e]
+    if not bai or not dang:
+        return []
+    gan: dict[int, tuple[int, str]] = {}  # đợt → (ngày gửi bài, hội thoại); nhiều hội thoại thì lấy lần gửi gần nhất
+    for k, ms in bai.items():
+        conv = k.split("|", 1)[-1]
+        mas = w.conv_codes.get(conv)
+        if not mas:
+            continue
+        d = int((ms + 7 * 3_600_000) // 86_400_000)  # ngày theo giờ Việt Nam
+        for h, b in dang:
+            if (h.code in mas or h.base in mas) and b.s <= d < b.e and (b.id not in gan or d > gan[b.id][0]):
+                gan[b.id] = (d, conv)
+    out = []
+    for h, b in dang:
+        if b.id not in gan:
+            continue
+        d, conv = gan[b.id]
+        out.append({"key": f"{conv}|{b.s}", "resId": b.id, "s": iso(b.s), "e": iso(b.e), "days": b.days, "sent": iso(d), "after": d - b.s,
+                    "cancel": d - b.s < RES_MIN, "enrollment": w.summary(h, T)})
+    return sorted(out, key=lambda x: x["sent"])
+
+
 def suggestions(db: Session, w: World, T: int) -> dict | None:
     from .checks import res_block
 
@@ -378,7 +407,7 @@ def suggestions(db: Session, w: World, T: int) -> dict | None:
         else:
             out.setdefault(top["nhom"], []).append(r)
     today_dx = (snap.get("tuNgay") or T) + (snap.get("soNgay") or 3) - 1
-    return {"read": snap.get("luc"), "days": snap.get("soNgay"), "today": iso(today_dx), **out}
+    return {"read": snap.get("luc"), "days": snap.get("soNgay"), "today": iso(today_dx), "resMin": RES_MIN, "dangGui": gui_bai_khi_bao_luu(w, T), **out}
 
 
 def recent(w: World, T: int) -> dict:
@@ -432,7 +461,7 @@ def tab_counts(w: World, T: int, role: str, db: Session) -> dict:
     if role in ("gv", "ql"):
         s = suggestions(db, w, T)
         if s:
-            out["bl"] = len(s["xin"]) + len(s["lon"])
+            out["bl"] = len(s["xin"]) + len(s["lon"]) + len(s["dangGui"])
     return out
 
 

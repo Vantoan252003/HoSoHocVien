@@ -5,7 +5,9 @@ Mỗi hàm trả về dict: lỗi (chặn lưu), cảnh báo (vẫn lưu đượ
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
+from . import kich_hoat
 from .engine import Enr, World
 from .rules import (
     GMAIL_RE,
@@ -14,7 +16,7 @@ from .rules import (
     PHONE_RE,
     REMIND_START_MIN_GAP,
     RES_MAX,
-    activation_deadline,
+    RES_MIN,
     fmt,
     fmt_s,
     from_iso,
@@ -79,6 +81,26 @@ def plain_end(goi: str, sd: int | None) -> int | None:
 
 
 # ---------------------------------------------------------------- hồ sơ mới / gia hạn
+@dataclass
+class _HoSoSapTao:
+    """Hồ sơ đang điền trên form, chưa có trong World: vừa đủ cho kich_hoat.tu_kich_hoat."""
+
+    rd: int
+    id: int = -1
+    sd: int | None = None
+
+    def end(self) -> int | None:
+        return None
+
+
+def han_kich_hoat_moi(w: World, rd: int, gmail: str, prev: Enr | None) -> tuple[int, int | None]:
+    """(hạn kích hoạt, ngày hết hạn khoá cũ nếu tính từ đó) của hồ sơ sắp tạo. Cùng luật với hồ sơ đã tạo (World.activation)."""
+    g = (gmail or "").strip().lower()
+    cu = prev or (next((h for h in w.E.values() if h.gmail.strip().lower() == g), None) if g else None)
+    tu = kich_hoat.tu_kich_hoat(_HoSoSapTao(rd), w.same_person(cu).values()) if cu else None
+    return kich_hoat.han_kich_hoat(rd, tu), tu
+
+
 def check_new(w: World, f: dict, T: int) -> dict:
     err: dict[str, str] = {}
     warn: list[dict] = []
@@ -123,8 +145,8 @@ def check_new(w: World, f: dict, T: int) -> dict:
         e = plain_end(goi, sd)
         hints = []
         if sd is None and rd is not None:
-            hk = activation_deadline(rd)
-            hints.append(f"Chưa kích hoạt: khoá phải bắt đầu học trước {fmt(hk)} (6 tháng). CSKH được nhắc ngày {fmt(month_start(hk))}.")
+            hk, tu = han_kich_hoat_moi(w, rd, gmail, prev if reg == "renewal" else None)
+            hints.append(f"Chưa kích hoạt: khoá phải bắt đầu học trước {fmt(hk)} (6 tháng từ {kich_hoat.tu_chu(rd, tu)}). CSKH được nhắc ngày {fmt(month_start(hk))}.")
         elif rd is not None and sd is not None and sd - rd >= REMIND_START_MIN_GAP:
             hints.append(f"CSKH sẽ nhắc học ngày {fmt_s(sd)}.")
         else:
@@ -253,6 +275,9 @@ def check_reservation(h: Enr, s_iso: str | None, e_iso: str | None, T: int) -> d
     if tr:
         r["error"] = f"Trùng với đợt {rs.index(tr) + 1} ({fmt_s(tr.s)}–{fmt_s(tr.e)})."
         return r
+    if e - s < RES_MIN:
+        r["error"] = f"Bảo lưu tối thiểu {RES_MIN} ngày, đợt này mới {e - s} ngày. Chọn đến ngày {fmt(s + RES_MIN)} trở đi."
+        return r
     used = h.tla()
     r.update(days=e - s, late=s < T, over=used + e - s > RES_MAX, used=used, after=used + e - s,
              endOld=h.end(), endNew=h.end() + (e - s), endOldText=fmt(h.end()), endNewText=fmt(h.end() + e - s), s=s, e=e)
@@ -284,6 +309,9 @@ def check_res_edit(h: Enr, rid: int, s_iso: str | None, e_iso: str | None) -> di
         return k
     if s == b.s and e == b.e:
         k["error"] = "Ngày chưa thay đổi."
+        return k
+    if e - s < RES_MIN:
+        k["error"] = f"Sau khi sửa chỉ còn {e - s} ngày, bảo lưu tối thiểu {RES_MIN} ngày. Hỏi học viên có huỷ kỳ này không, đồng ý thì xoá đợt."
         return k
     k.update(days=e - s, oldDays=b.days, endOld=h.end(), endNew=h.end() - b.days + (e - s), total=moi, s=s, e=e, index=rs.index(b) + 1, res=b)
     k["endOldText"], k["endNewText"] = fmt(k["endOld"]), fmt(k["endNew"])

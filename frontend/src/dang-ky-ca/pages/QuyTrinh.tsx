@@ -107,12 +107,14 @@ export function QuyTrinh() {
       {khoi('Khi nào sang web Hồ sơ', '', neu([
         ['Học viên xin bảo lưu', <>Trên Trợ lý bấm <K>Bảo lưu bên Hồ sơ học viên →</K>. Ghi xong thì nhắn học viên ngày nghỉ, ngày học lại. Chưa nhắn xác nhận thì chưa xong việc bảo lưu.</>],
         ['Đầu mỗi ca', 'Mở tab Bảo lưu, xem “Đề xuất từ Pancake” để không sót học viên vừa xin nghỉ.'],
+        ['Học viên đang bảo lưu mà gửi bài', 'Xem mục “Đang bảo lưu mà đã gửi bài” ở tab Bảo lưu. Chưa đủ 7 ngày bảo lưu thì hỏi huỷ kỳ, đủ 7 ngày thì đề nghị kết thúc hôm nay.'],
         ['Cần biết hạn khoá, số ngày bảo lưu đã dùng, tiến độ bài', 'Mở tab Học viên, tìm bằng mã khoá, tên Facebook, Gmail hoặc số điện thoại.'],
         ['Học viên đang học mà chưa có hồ sơ', 'Báo Sales. Sales tạo hồ sơ ngay lúc chốt.'],
       ]))}
       {khoi('Máy đã làm thay', '', neu([
         ['Nhập bảo lưu vào sheet', 'Một nút từ Trợ lý sang web Hồ sơ, thông tin điền sẵn.'],
         ['Tìm học viên nào vừa xin nghỉ', 'Máy đọc Pancake và đưa vào danh sách Đề xuất.'],
+        ['Tìm học viên đang bảo lưu mà gửi bài', 'Máy so ngày gửi bài với kỳ bảo lưu, ghi sẵn nên hỏi gì.'],
         ['Gắn và tháo tag Bảo lưu trên Pancake', 'Máy gắn ngay khi bạn chốt bảo lưu trong hồ sơ, và tháo khi hết bảo lưu.'],
       ], true))}
       {khoi('Nay là việc của Sales', '', neu([

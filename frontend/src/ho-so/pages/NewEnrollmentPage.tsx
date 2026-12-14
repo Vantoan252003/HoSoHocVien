@@ -4,6 +4,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../core/api/client'
+import { OXungHo } from '../features/ChonXungHo'
 import { useMissingCodes, usePreview, useRecent, useSearch, useWrite, useMeta } from '../api'
 import type { CheckNew, EnrollmentSummary, PersonDetail } from '../types'
 import { bao, GoiY } from '../../core/components/GocUi'
@@ -28,6 +29,9 @@ interface Form {
   studyPath: string
   rd: string | null
   sd: string | null
+  /** Xưng hô người dùng vừa chọn; null = chưa đụng tới, máy chủ giữ chữ đang lưu. xungCu = chữ đang lưu lúc chọn */
+  salutation: string | null
+  xungCu: string | null
 }
 type Cu = { id: number; fb: string; code: string; goi: string; status: string }
 type TuPKHien = DuLieuPK & { ma0: string | null; cach: string; hs: string[] }
@@ -150,7 +154,7 @@ export function NewEnrollmentPage() {
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
   const T = meta?.today || ''
-  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null })
+  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null, salutation: null, xungCu: null })
   const [f, datF0] = useState<Form>(() => nho.f || trang())
   const [cu, datCu0] = useState<Cu | null>(nho.cu)
   const [cham, datCham0] = useState(nho.cham)
@@ -243,9 +247,12 @@ export function NewEnrollmentPage() {
       bao(`Đã thêm ${r.code} vào tab ${x.goi}.` + (veKhung ? ' Dòng ghi chú đã gửi về khung Trợ lý trên Pancake.' : ''))
     },
   })
+  // Chọn xưng hô xong mới đổi sang người khác đã có xưng hô riêng thì bỏ chữ vừa chọn, không ghi đè nhầm người
+  const xungLuu = k?.salutation ?? null
+  const xungChon = f.salutation && f.xungCu === xungLuu ? f.salutation : null
   const bamLuu = () => {
     if (!k || f !== df || Object.keys(k.errors).length) { datThuLuu(true); if (!k || Object.keys(k.errors).length) { bao('Còn ô chưa đúng, xem chữ đỏ.'); return } }
-    luuThat(f, tuPKHien)
+    luuThat({ ...f, salutation: xungChon }, tuPKHien)
   }
 
   if (!meta) return null
@@ -288,6 +295,7 @@ export function NewEnrollmentPage() {
             <div className="fld"><label htmlFor="f-sdt">Số điện thoại <span className="meta">(không bắt buộc)</span></label>
               <input id="f-sdt" value={f.phone} inputMode="tel" autoComplete="off" onChange={(e) => set({ phone: e.currentTarget.value }, 'sdt')} /><div className="err">{loi('sdt')}</div></div>
           </div>
+          <div className="xh" style={{ margin: '-2px 0 14px' }}>Xưng hô: <OXungHo key={`${cu?.id ?? ''}|${xungLuu ?? ''}`} value={xungChon ?? xungLuu} trong={!xungLuu} ghi={(x, xong) => { set({ salutation: x || null, xungCu: xungLuu }); xong() }} /></div>
           <div className="fld two">
             <div><span className="lbl">Gói</span>
               <div className="seg sm">{meta.packages.map((x) => <button key={x.code} className={f.goi === x.code ? 'on' : ''} onClick={() => set({ goi: x.code })}>{x.code}</button>)}</div>

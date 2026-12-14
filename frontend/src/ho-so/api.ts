@@ -23,7 +23,7 @@ export const useSearch = (q: string) =>
   useQuery({ queryKey: ['search', q], queryFn: () => api<(EnrollmentSummary & { gmail: string })[]>('/search?q=' + encodeURIComponent(q)), enabled: q.trim().length >= 2 })
 export const useRecent = () => useQuery({ queryKey: ['recent'], queryFn: () => api<Recent>('/enrollments/recent') })
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/overview') })
-export const useSuggestions = () => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000 })
+export const useSuggestions = (enabled = true) => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000, enabled })
 /** 14/12: Sản phẩm & giá (chỉ quản lý) */
 export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: () => api<Products>('/san-pham') })
 export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api<Approvals>('/approvals') })

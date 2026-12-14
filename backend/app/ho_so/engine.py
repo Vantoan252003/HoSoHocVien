@@ -196,7 +196,10 @@ class World:
             e = self.E.get(r.enrollment_id)
             if e:
                 e.rem[r.task_key] = (d2n(r.done_on), r.source, r.marked_by)
+        self.conv_codes: dict[str, set[str]] = defaultdict(set)  # PK_CONV bản gốc: hội thoại → các mã khoá đã nối
         for r in db.execute(select(M.PancakeLink)).scalars():
+            if r.conversation_id:
+                self.conv_codes[r.conversation_id].add(r.enrollment_code)
             e = self.by_code.get(r.enrollment_code)
             if e:
                 e.pk = (r.customer_name, r.reservation_tag, r.page, r.conversation_id)

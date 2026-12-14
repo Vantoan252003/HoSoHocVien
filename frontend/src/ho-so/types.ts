@@ -274,8 +274,12 @@ export interface Overview {
 
 export interface SuggestionMsg { d: number; t: string; id?: string; cau: string; loai: string; nhom: string; nguon: string; day: string; xong?: number }
 export interface Suggestion { conv: string; page: string; enrollment: EnrollmentSummary | null; messages: SuggestionMsg[]; block: string | null; teacherDone: boolean }
+/** 12/12: đang trong kỳ bảo lưu mà đã gửi bài (gbDanhSach bản gốc). after = số ngày từ đầu kỳ tới lúc gửi bài; cancel = chưa đủ mức tối thiểu ⇒ hỏi huỷ */
+export interface GuiBaiKhiBL { key: string; resId: number; s: string; e: string; days: number; sent: string; after: number; cancel: boolean; enrollment: EnrollmentSummary }
 export interface Suggestions {
   read: string | null
+  resMin: number
+  dangGui: GuiBaiKhiBL[]
   days: number
   today: string
   xin: Suggestion[]
@@ -306,6 +310,8 @@ export interface CheckNew {
   errors: Record<string, string>
   warnings: Warning[]
   code: string | null
+  /** Xưng hô đang lưu của người này (gia hạn, hoặc Gmail đã có hồ sơ) */
+  salutation: string | null
   preview: { status: string; tone: Tone; end: number | null; endText: string; formula: string; learnDays: number | null; hints: string[]; pancakeNote: string } | null
 }
 

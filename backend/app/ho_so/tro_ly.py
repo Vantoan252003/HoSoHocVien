@@ -181,7 +181,7 @@ def _load(db: Session, k: str, o: dict) -> None:
         uniq = {r["conversation_id"]: r for r in rows}
         if uniq:
             db.execute(insert(M.ReservationSuggestion), list(uniq.values()))
-        _set_snap(db, "dx", {kk: o.get(kk) for kk in ("luc", "soNgay", "tuNgay")})
+        _set_snap(db, "dx", {kk: o.get(kk) for kk in ("luc", "soNgay", "tuNgay", "bai")})  # bai: "page|conv" → ms lần học viên gửi bài gần nhất
     elif k == "gh":
         db.execute(delete(M.RenewalSignal))
         rows = [{"base_code": ma[:6], "day": dt.date.fromisoformat(x[0]), "kind": x[1]} for ma, ds in (o.get("ma") or {}).items() for x in ds]

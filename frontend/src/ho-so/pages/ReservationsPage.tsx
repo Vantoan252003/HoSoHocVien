@@ -15,6 +15,7 @@ import { OngNgay, OSoNgay } from '../../core/components/OngNgay'
 import { Pill } from '../../core/components/Pill'
 import { copyText, fmt, fmtS } from '../../core/lib/format'
 import { ChonXungHo } from '../features/ChonXungHo'
+import { DangGuiBai } from '../features/DangGuiBai'
 import { congNgay, iso, soNgay, thuHaiToi, tuIso } from '../../core/lib/ngay'
 import { tuPK } from '../../core/tro-ly/tuPancake'
 
@@ -360,6 +361,7 @@ export function ReservationsPage() {
           </div>
         )
       ) : <>
+        <DangGuiBai />
         <DeXuat chon={(e, t) => { chonMa(e.code, t); window.scrollTo(0, 0) }} />
         {/* 02/12: ô "Máy tập gắn, tháo tag Bảo lưu" dưới đề xuất (hopTagGV bản gốc) */}
         <div id="hopTagGV" style={{ marginTop: 14 }}><HopTagBaoLuu /></div>

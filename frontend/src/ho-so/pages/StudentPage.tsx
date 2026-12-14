@@ -141,8 +141,8 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
 }
 
 /** Xoá đợt bảo lưu nhập nhầm (formXoa bản gốc): ai cũng xoá được, bắt buộc ghi lý do, có ghi lại */
-function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong: () => void }) {
-  const [lydo, datLyDo] = useState('')
+function FormXoa({ h, r, dong, san = '' }: { h: EnrollmentDetail; r: ReservationView; dong: () => void; san?: string }) {
+  const [lydo, datLyDo] = useState(san)
   const xoa = useWrite<void, { endNew?: string }>(() => ({ path: `/reservations/${r.id}/delete`, body: { reason: lydo.trim() } }), { ok: (x) => 'Đã xoá đợt bảo lưu.' + (x.endNew ? ` Kết thúc khoá: ${x.endNew}.` : '') })
   const giam = !r.pending && h.allowRes && h.end
   const eMoi = giam ? new Date(Date.parse(h.end! + 'T00:00:00Z') - r.days * 864e5).toISOString().slice(0, 10) : h.end
@@ -168,31 +168,36 @@ function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong
 
 /** Bảng các đợt bảo lưu (bangDot bản gốc) */
 function BangDot({ h }: { h: EnrollmentDetail }) {
-  const [xoaId, datXoa] = useState<number | null>(null)
-  // Từ Việc hôm nay bấm "Ngày bảo lưu sai? Sửa" thì mở sẵn form sửa đợt đó (suabltu bản gốc)
+  // Từ Việc hôm nay bấm "Ngày bảo lưu sai? Sửa" thì mở sẵn form sửa đợt đó (suabltu bản gốc).
+  // Từ khung "Đang bảo lưu mà đã gửi bài" (gui-bai=1): mở form xoá đợt (gbhuy) hoặc sửa đợt với Đến ngày = hôm nay (gbcat), lý do điền sẵn
   const [hoi, datHoi] = useSearchParams()
-  const tu = Number(hoi.get('sua-dot'))
-  const [suaId, datSua] = useState<number | null>(h.reservations.some((r) => r.id === tu) ? tu : null)
+  const co = (k: string) => { const id = Number(hoi.get(k)); return h.reservations.some((r) => r.id === id) ? id : null }
+  const [xoaId, datXoa] = useState<number | null>(() => co('xoa-dot'))
+  const [suaId, datSua] = useState<number | null>(() => co('sua-dot'))
+  const [san, datSan] = useState(() => (hoi.get('gui-bai') ? { id: xoaId ?? suaId, e: hoi.get('den') || '' } : null))
   useEffect(() => {
-    if (!h.reservations.some((r) => r.id === tu)) return
-    datHoi((p) => { p.delete('sua-dot'); return p }, { replace: true })
-    window.setTimeout(() => document.getElementById('formSua')?.scrollIntoView({ block: 'center' }), 50)
+    if (xoaId == null && suaId == null) return
+    const o = xoaId != null ? 'xb-l' : 'formSua'
+    datHoi((p) => { ['sua-dot', 'xoa-dot', 'gui-bai', 'den'].forEach((k) => p.delete(k)); return p }, { replace: true })
+    window.setTimeout(() => document.getElementById(o)?.scrollIntoView({ block: 'center' }), 50)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <table className="dot">
       <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>
       <tbody>
         {h.reservations.map((r) => r.id === suaId ? (
-          <tr key={r.id}><td colSpan={5}><FormSuaDot h={h} r={r} dong={() => datSua(null)} /></td></tr>
+          <tr key={r.id}><td colSpan={5}><FormSuaDot h={h} r={r} dong={() => { datSua(null); datSan(null) }}
+            san={san?.id === r.id ? { e: san.e, lydo: 'Học viên gửi bài, đồng ý kết thúc bảo lưu hôm nay' } : undefined} /></td></tr>
         ) : r.id === xoaId ? (
-          <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => datXoa(null)} /></td></tr>
+          <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => { datXoa(null); datSan(null) }}
+            san={san?.id === r.id ? 'Học viên gửi bài khi đang bảo lưu, đồng ý huỷ kỳ' : ''} /></td></tr>
         ) : (
           <tr key={r.id}>
             <td>{r.index}</td><td>{fmtS(r.s)}</td><td>{fmtS(r.e)}</td><td>{r.days}</td>
             <td>
               <Pill tone={r.tone}>{r.state}</Pill>{r.edited && <> <Pill tone="warn">đã sửa</Pill></>}{' '}
-              {!r.pending && <button className="lk" onClick={() => { datXoa(null); datSua(r.id) }}>Sửa</button>}{' '}
-              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => { datSua(null); datXoa(r.id) }}>Xoá</button>
+              {!r.pending && <button className="lk" onClick={() => { datXoa(null); datSan(null); datSua(r.id) }}>Sửa</button>}{' '}
+              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => { datSua(null); datSan(null); datXoa(r.id) }}>Xoá</button>
             </td>
           </tr>
         ))}
