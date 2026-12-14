@@ -236,3 +236,9 @@ test("14/12: lời dặn giao hàng — nhận đúng, không bắt nhầm", () 
   for (const t of ["giao sau 17h giúp em", "gọi trước khi giao nha thầy", "người nhận là Dung", "gửi bảo vệ giúp em nhé", "trong gio hanh chinh nhe", "giao cuối tuần giúp chị"]) assert.equal(d(t), t);
   for (const t of ["em sẽ nhắn thầy sau nhé", "thầy nhắn giúp em qua số này", "học online được không nha thầy", "em có đàn ở nhà rồi", "bao giờ giao sách vậy thầy?", "buổi tối em gửi clip ạ", "dạ em chuyển khoản sau 5h nha"]) assert.equal(d(t), "", t);
 });
+
+test("14/12: câu chào đứng riêng một dòng không dính vào Địa chỉ; tên người nhận và lời dặn cùng dòng địa chỉ thì giữ", () => {
+  assert.equal(M.gonDiaChi("E gửi thầy\nSdt 0900000001\n9 duong gia, quan gia\nmail: khach.gia@example.com"), "9 duong gia, quan gia");
+  assert.equal(M.gonDiaChi("Dạ em gửi thầy ạ\n12 Đường Giả, Quận 3"), "12 Đường Giả, Quận 3");
+  assert.equal(M.gonDiaChi("Chị Giả\n12 Đường Giả, gửi cô Lan giúp em"), "Chị Giả, 12 Đường Giả, gửi cô Lan giúp em");
+});

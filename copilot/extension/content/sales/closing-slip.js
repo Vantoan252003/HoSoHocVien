@@ -116,6 +116,7 @@ function renderClosedSlip(form, closed) {
     ${closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button>`}</div>`;
 }
 
+// 14/12 11:50 thầy: no small helper lines under the fields, here and on the main-page form.
 function renderSlipForm(form, proposal, closed) {
   const banks = [...new Set([...(createCatalog.banks || []), form.nganHang].filter(Boolean))];
   const missing = [
@@ -129,24 +130,16 @@ function renderSlipForm(form, proposal, closed) {
   // BÍ THƯ 13/12: packages on sale come from data/luat-goi.json via the server's price list.
   const packages = `<div class="segmented" id="slipPackageSeg">${Object.keys(createCatalog.prices?.goi || PACKAGE_DAYS)
     .map((pkg) => `<button data-slip-package="${pkg}" aria-pressed="${form.goi === pkg}">${pkg}</button>`)
-    .join("")}</div>${proposal.goi ? `<div class="muted">đọc từ câu Sales báo học phí: gói ${escapeHtml(proposal.goi)}</div>` : ""}`;
-  // BÍ THƯ 13/12: until thầy confirms the price list (bang-gia.json "thay_chot": true) the prices are TEMPORARY.
-  const feeNote = !parseMoney(form.hocPhi)
-    ? ""
-    : form.hpTuTin
-      ? "theo câu Sales báo trong hội thoại · sửa được"
-      : `${createCatalog.prices?.tam !== false ? "GIÁ TẠM, chờ thầy chốt bảng giá" : "theo bảng giá"} · sửa nếu khách được ưu đãi khác`;
+    .join("")}</div>`;
   const chips = (values, kind) =>
     (values || []).length > 1
       ? `<div class="suggestion-chips">${values.map((value) => `<button data-slip-${kind}="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join("")}</div>`
       : "";
   const address = form.nuocNgoai
-    ? row("Địa chỉ", `<b>Ở nước ngoài</b><div class="muted">gửi sách bản PDF · về Việt Nam thì gửi sách bản cứng</div>`)
+    ? row("Địa chỉ", `<b>Ở nước ngoài</b>`)
     : row(
         "Địa chỉ",
-        `<textarea id="slipAddressInput" class="slip-address" rows="3" placeholder="địa chỉ nhận sách + ghi chú nhận hàng">${escapeHtml(form.diaChi)}</textarea><div class="muted">${
-          proposal.diaChi ? "lấy từ tin khách gửi (đã bỏ SĐT, Gmail)" : "chưa thấy khách gửi địa chỉ"
-        }</div>`,
+        `<textarea id="slipAddressInput" class="slip-address" rows="3" placeholder="địa chỉ nhận sách + ghi chú nhận hàng">${escapeHtml(form.diaChi)}</textarea>`,
       ) +
       row(
         "Khu vực",
@@ -155,15 +148,15 @@ function renderSlipForm(form, proposal, closed) {
   return `<div class="draft-form">
     <div class="muted">Máy soạn sẵn từ hội thoại. Xem lại, sửa chỗ sai rồi bấm Chốt.</div>
     ${row("Ở đâu", `<div class="segmented" id="slipAbroadSeg"><button data-abroad="0" aria-pressed="${!form.nuocNgoai}">Trong nước</button><button data-abroad="1" aria-pressed="${Boolean(form.nuocNgoai)}">Nước ngoài</button></div>`)}
-    ${row("SĐT", input("slipPhoneInput", form.sdt, form.nuocNgoai ? "không bắt buộc" : "số điện thoại", ' inputmode="tel"') + chips(proposal.sdt, "phone") + `<div class="muted">${phoneSource(proposal)}</div>`)}
-    ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail") + (proposal.gmail?.length ? "" : `<div class="muted">chưa thấy trong hội thoại</div>`))}
+    ${row("SĐT", input("slipPhoneInput", form.sdt, phonePlaceholder(form, proposal), ' inputmode="tel"') + chips(proposal.sdt, "phone"))}
+    ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail"))}
     ${address}
     ${proposal.khacNlcb ? `<div class="error-text">Sales đang báo giá lớp videocall / trực tiếp trong hội thoại này. Phiếu chốt chỉ dùng cho khoá NLCB online.</div>` : ""}
     ${row("Gói", packages)}
-    ${row("Học phí", input("slipFeeInput", form.hocPhi, "chọn gói để máy điền", ' inputmode="numeric"') + `<div class="muted">${feeNote}</div>`)}
+    ${row("Học phí", input("slipFeeInput", form.hocPhi, "chọn gói để máy điền", ' inputmode="numeric"'))}
     ${row("Sách", renderBookChoices("slipBookMenu", form.sach))}
     ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "gõ tiền sách" : "0", ' inputmode="numeric"'))}
-    ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b><div class="muted">máy tự cộng học phí + tiền sách</div>`)}
+    ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b>`)}
     ${row("Nhận tiền", `<select id="slipBankSelect"><option value="">— chọn —</option>${banks.map((bank) => `<option${form.nganHang === bank ? " selected" : ""}>${escapeHtml(bank)}</option>`).join("")}</select>`)}
     ${row("Ghi chú", `<textarea id="slipNoteInput" rows="2" placeholder="vd người nhận là Dung, khách khó tính">${escapeHtml(form.ghiChu || "")}</textarea>`)}
     ${missing.length ? `<div class="muted">Còn thiếu: ${missing.join(", ")}. Vẫn chốt được, bổ sung sau bằng Sửa phiếu.</div>` : ""}
@@ -172,12 +165,9 @@ function renderSlipForm(form, proposal, closed) {
   </div>`;
 }
 
-const phoneSource = (proposal) =>
-  !proposal.sdt?.length
-    ? "chưa thấy trong hội thoại"
-    : proposal.sdtTuTin === false
-      ? "khách chưa gửi số trong lượt này · trên là số cũ Pancake từng ghi nhận, đúng số nào thì bấm"
-      : "lấy từ tin khách gửi";
+// The customer sent no number this round ⇒ the old numbers Pancake knows are only buttons under the box.
+const phonePlaceholder = (form, proposal) =>
+  proposal.sdtTuTin === false ? "bấm số cũ bên dưới hoặc gõ số mới" : form.nuocNgoai ? "không bắt buộc" : "số điện thoại";
 
 export function renderClosingSlip(panelEl, conversationId) {
   const state = getSalesState(conversationId);

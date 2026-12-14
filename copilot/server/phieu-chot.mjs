@@ -100,13 +100,15 @@ export function tienTu(s) {
 // SĐT khách gõ trong tin (0… hoặc +84…, 10–11 số, cho phép cách / chấm / gạch giữa các số) ⇒ dạng 0xxxxxxxxx.
 const SDT_TIN = /(?<![\d+])(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g;
 export const sdtTrong = (text) => (String(text ?? "").match(SDT_TIN) || []).map((x) => x.replace(/\D/g, "").replace(/^84/, "0")).filter((x) => x.length >= 10 && x.length <= 11);
+// 14/12: dòng chỉ có câu chào / báo gửi ("E gửi thầy", "dạ thông tin của em ạ") không phải địa chỉ. Chỉ bỏ khi CẢ DÒNG là câu đó.
+const LOI_CHAO = /^(da |vang |ok )*(((e|em|c|chi|a|anh|minh|toi|con|chau|co|chu) )?(xin )?(gui|goi) (lai )?(thay|co|ad|shop|page|thong tin|tt)( thong tin| tt)?|(chao|alo) (thay|co|ad|shop|page)|thong tin( cua)? (e|em|c|chi|a|anh|minh|toi|con|chau)( day)?)( (a|nha|nhe|nhen|ne|day|thay))*$/;
 /** Tin địa chỉ của khách ⇒ bỏ SĐT, Gmail và nhãn đi kèm ("sđt:", "email:"), giữ nguyên phần còn lại (tên người nhận, ghi chú nhận hàng). */
 export function gonDiaChi(text) {
   return String(text ?? "").replace(/\r/g, "")
     .replace(/(?:(?:e-?mail|gmail|mail)\s*(?:của\s+\S+\s*)?[:\-]?\s*)?[\w.+-]+@[\w-]+\.[\w.]*\w/gi, " ")
     .replace(/(?:(?:s[đd]t|đt|dt|số\s*điện\s*thoại|điện\s*thoại|phone|tel)\s*[:\-]?\s*)?(?<![\d+])(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/gi, " ")
     .replace(/(^|[\n,;])\s*(?:địa\s*chỉ|đ\/c|đc|dc)\s*[:\-]\s*/gi, "$1")
-    .split("\n").map((d) => d.replace(/\s+/g, " ").replace(/^[\s,.;:\-–|/]+|[\s,;:\-–|/]+$/g, "")).filter(Boolean).join(", ")
+    .split("\n").map((d) => d.replace(/\s+/g, " ").replace(/^[\s,.;:\-–|/]+|[\s,;:\-–|/]+$/g, "")).filter((d) => d && !LOI_CHAO.test(bo(d))).join(", ")
     .replace(/\s+,/g, ",").replace(/(,\s*){2,}/g, ", ").replace(/\(\s*\)/g, "").trim().slice(0, 400);
 }
 

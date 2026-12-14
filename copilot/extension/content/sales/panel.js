@@ -65,10 +65,10 @@ function renderPronounField(flow) {
 }
 
 function renderPronounHint(flow) {
-  if (!flow.xung) return "chọn để tin gửi đúng nhân xưng";
+  if (!flow.xung) return "";
   if (isPronounInvalid(flow.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
   if (isPronounUnsure(flow)) return `máy đoán từ ${escapeHtml(flow.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
-  return `${flow.xungTu ? `lấy từ ${escapeHtml(flow.xungTu)} · ` : ""}dùng trong tin gửi học viên`;
+  return "";
 }
 
 function renderNoHandover(profile, flow) {
@@ -124,36 +124,32 @@ function renderReviewForm(profile, flow) {
   const endText = check.xem?.endText || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi] || 0));
   const packageButtons = `<div class="segmented" id="packageSeg">${Object.keys(PACKAGE_DAYS)
     .map((code) => `<button data-package="${code}" aria-pressed="${flow.goi === code}">${code}</button>`)
-    .join("")}</div>${profile.goi ? `<div class="muted">đọc từ tin: gói ${escapeHtml(profile.goi)}</div>` : ""}`;
+    .join("")}</div>`;
 
   const gmailRow = row(
     "Gmail",
     input("handoverGmailInput", flow.gmail, "gmail học viên") +
-      (flow.gmail && flow.gmail === flow.phieu?.goc?.phieu?.gmail
-        ? `<div class="muted">lấy từ phiếu chốt · cũng là tài khoản vào nền tảng</div>`
-        : profile.gmail.length > 1
+      (profile.gmail.length > 1 && flow.gmail !== flow.phieu?.goc?.phieu?.gmail
         ? `<div class="suggestion-chips">${profile.gmail.map((gmail) => `<button data-gmail="${escapeHtml(gmail)}">${escapeHtml(gmail)}</button>`).join("")}</div>`
-        : `<div class="muted">${profile.gmail.length ? "lấy từ tin học viên · cũng là tài khoản vào nền tảng" : "chưa thấy trong hội thoại, gõ tay"}</div>`),
+        : ""),
     "gmail",
   );
 
   let startRows;
   if (flow.gh) {
-    startRows = row("Bắt đầu", `<b>Chưa kích hoạt</b><div class="muted">tự bắt đầu khi khoá cũ hết hạn</div>`);
+    startRows = row("Bắt đầu", `<b>Chưa kích hoạt</b>`);
   } else if (flow.chuaKH) {
     startRows = row(
       "Bắt đầu",
-      `<b>Chưa kích hoạt</b><div class="muted">khách chưa hẹn ngày · hạn kích hoạt ${isoToDmy(activationDeadlineIso(todayIsoVN()))} · <button class="link-btn" id="hasStartDateBtn">khách đã hẹn ngày</button></div>`,
+      `<b>Chưa kích hoạt</b><div class="muted">hạn kích hoạt ${isoToDmy(activationDeadlineIso(todayIsoVN()))} · <button class="link-btn" id="hasStartDateBtn">khách đã hẹn ngày</button></div>`,
     );
   } else {
     startRows =
       row(
         "Bắt đầu",
-        `<input id="handoverStartInput" value="${escapeHtml(flow.sdGo ?? isoToDmy(flow.sd))}" placeholder="dd/mm/yyyy" inputmode="numeric"><div class="muted">${
-          flow.sdCau
-            ? `đọc từ tin: “${escapeHtml(flow.sdCau)}” · <button class="link-btn" id="startTomorrowBtn">dùng ngày đăng ký +1</button>`
-            : "ngày đăng ký +1"
-        } · <button class="link-btn" id="noStartDateBtn">khách chưa hẹn ngày</button></div>`,
+        `<input id="handoverStartInput" value="${escapeHtml(flow.sdGo ?? isoToDmy(flow.sd))}" placeholder="dd/mm/yyyy" inputmode="numeric"${flow.sdCau ? ` title="đọc từ tin: ${escapeHtml(flow.sdCau)}"` : ""}><div class="muted">${
+          flow.sdCau ? `<button class="link-btn" id="startTomorrowBtn">dùng ngày đăng ký +1</button> ·` : ""
+        } <button class="link-btn" id="noStartDateBtn">khách chưa hẹn ngày</button></div>`,
         "batDau",
       ) +
       row("Hết hạn", `<b>${escapeHtml(endText)}</b>`) +
@@ -163,7 +159,7 @@ function renderReviewForm(profile, flow) {
         (createCatalog.lessons || []).length
           ? `<select id="handoverLessonSelect"><option value="">— chọn bài —</option>${createCatalog.lessons
               .map((lesson) => `<option value="${lesson.so}"${flow.bai === lesson.so ? " selected" : ""}>Bài ${lesson.so}: ${escapeHtml(lesson.ten)}</option>`)
-              .join("")}</select><div class="muted">theo giáo trình NLCB hiện hành</div>`
+              .join("")}</select>`
           : `<div class="muted">Đang tải giáo trình…</div>`,
         "bai",
       );
