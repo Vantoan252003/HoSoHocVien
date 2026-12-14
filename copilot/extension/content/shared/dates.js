@@ -157,3 +157,17 @@ export function parseTypedDate(text, { leaving = false, todayIso = todayIsoVN() 
   const thisYear = Number(todayIso.slice(0, 4));
   return [thisYear - 1, thisYear, thisYear + 1].map(toIso).filter(Boolean).sort((a, b) => distance(a) - distance(b))[0] || null;
 }
+
+// Days shown by the calendar of one month, weeks starting on Monday; null = blank cell. `month` is "YYYY-MM".
+export function listMonthCells(month) {
+  const first = Date.parse(`${month}-01`);
+  const [year, number] = month.split("-").map(Number);
+  const blanks = (new Date(first).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return [...Array(blanks).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+}
+
+export function shiftMonth(month, step) {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7);
+}

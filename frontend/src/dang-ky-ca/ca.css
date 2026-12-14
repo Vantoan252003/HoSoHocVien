@@ -357,7 +357,6 @@ ul.doi li.bo b{background:var(--danger-bg);color:var(--danger-fg)}
 .ongay{position:relative;display:inline-flex;align-items:center}
 .ongay input[type=text]{flex:none!important;min-width:0!important;width:132px;padding-right:32px!important}
 .ongay button{position:absolute;right:2px;top:2px;bottom:2px;width:28px;border:0;background:none;padding:0;cursor:pointer;font-size:14px}
-.ongay input[type=date]{position:absolute;right:0;bottom:0;width:1px;height:1px;min-width:0;padding:0;border:0;opacity:0;pointer-events:none}
 .ongay input.sai{border-color:var(--danger-fg,#c0392b)!important}
 .vp-nhom b{color:var(--fg)}
 .vp-nhom{text-transform:none;letter-spacing:0;font-weight:500;padding-left:9px;border-left:3px solid var(--warn-fg)}

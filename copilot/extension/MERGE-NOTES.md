@@ -447,6 +447,9 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - **Điền sẵn ngày học lại** khi học viên nói "tới ngày 23/12" (`readReturnDate`, 1 ngày duy nhất, trong 90 ngày). Người kiểm rồi mới Chốt.
 - **Người nhà bệnh** tách khỏi học viên bệnh: "yên tâm lo việc gia đình" thay cho "yên tâm nghỉ ngơi".
 
+### 15/12 rạng sáng · 0.6.8: nút 📅 dùng lịch tự vẽ
+- Thầy bấm 📅 trên Pancake mà lịch không hiện: `showPicker()` chạy không báo lỗi nhưng lịch của Chrome không mở. Nay lịch vẽ trong `shared/date-field.js` (tiện ích) và `frontend/src/core/lib/lich.ts` (web: `OngNgay`, Đăng ký ca). Tuần từ thứ Hai, chữ Việt. Không dùng lại `showPicker` hay `<input type="date">`.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

@@ -9,6 +9,7 @@
 /* Mã chép nguyên từ bản gốc, không theo luật viết của phần React. */
 import { taoKyLuong, tron2, wgTron } from './ky-luong.js'
 import { docNgay, hienNgay } from '../../core/lib/ngay'
+import { moLich } from '../../core/lib/lich'
 import { AVA_DA, AVA_DB, AVA_LUU, AVA_MAT, AVA_MAT_SHAPE, AVA_MAU_TOC, AVA_NEN, AVA_TOC, avaCoBan, avaDbDs, avaDbMau, avaDbNgauNhien, avaNenMacDinh, avaSvg, avaSvgCu, napAva } from '../../core/shell/avaVe.js'
 
 // ---- nối với React ----
@@ -491,12 +492,13 @@ const dmI=i=>{const d=ngayI(i);return String(d.getUTCDate()).padStart(2,"0")+"/"
 const thuI=i=>DAYS[((i%7)+7)%7][0];
 const isoI=i=>ngayI(i).toISOString().slice(0,10);
 const iTuIso=v=>{const t=Date.parse(v+"T00:00:00Z");return isNaN(t)?null:Math.round((t-NGAY_DAU)/864e5);};
-// 15/12 thầy: mọi ô ngày hiện ngày/tháng/năm. <input type="date"> theo ngôn ngữ trình duyệt (Chrome tiếng Anh ra tháng/ngày) ⇒ gõ ở ô chữ, ô date ẩn chỉ để mở lịch.
+// 15/12 thầy: mọi ô ngày hiện ngày/tháng/năm. <input type="date"> theo ngôn ngữ trình duyệt (Chrome tiếng Anh ra tháng/ngày) ⇒ gõ ở ô chữ, nút 📅 mở lịch tự vẽ (core/lib/lich).
 const iTuChu=v=>{const i=docNgay(v,true,isoI(HOM_NAY_I));return i?iTuIso(i):null;};
-const oNhapNgay=(id,i,min,max)=>`<span class="ongay"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" id="${id}" value="${hienNgay(isoI(i))}" placeholder="ngày/tháng"><button type="button" data-mo-lich="${id}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button><input type="date" tabindex="-1" aria-hidden="true" data-lich-cua="${id}" value="${isoI(i)}"${min==null?"":` min="${isoI(min)}"`}${max==null?"":` max="${isoI(max)}"`}></span>`;
-appOn("click",e=>{const b=e.target.closest("[data-mo-lich]");if(!b)return;e.preventDefault();b.nextElementSibling.showPicker();});
-appOn("change",e=>{const d=e.target,id=d.dataset&&d.dataset.lichCua;if(id&&d.value){const o=document.getElementById(id);o.value=hienNgay(d.value);o.dispatchEvent(new Event("change",{bubbles:true}));}
-  else if(d.parentElement&&d.parentElement.classList.contains("ongay")&&iTuChu(d.value)==null)d.classList.add("sai");});
+const oNhapNgay=(id,i,min,max)=>`<span class="ongay"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" id="${id}" value="${hienNgay(isoI(i))}" placeholder="ngày/tháng"><button type="button" data-mo-lich="${id}"${min==null?"":` data-min="${isoI(min)}"`}${max==null?"":` data-max="${isoI(max)}"`} aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
+appOn("click",e=>{const b=e.target.closest("[data-mo-lich]");if(!b)return;e.preventDefault();const id=b.dataset.moLich,o=document.getElementById(id),homNay=isoI(HOM_NAY_I);
+  moLich({neo:b.parentElement,value:docNgay(o.value,true,homNay)||"",homNay,min:b.dataset.min,max:b.dataset.max,chon:v=>{const x=document.getElementById(id);if(x){x.value=hienNgay(v);x.dispatchEvent(new Event("change",{bubbles:true}));}}});});
+appOn("change",e=>{const d=e.target;
+  if(d.parentElement&&d.parentElement.classList.contains("ongay")&&iTuChu(d.value)==null)d.classList.add("sai");});
 const tenTuan=w=>`${dmI(w*7)}–${dmI(w*7+6)}`;
 const KQN={}; // tên → mỗi ngày 5 ca [{gio,wu}]
 const gioNgay=(n,i)=>KQN[n][i].reduce((s,x)=>s+x.gio,0);

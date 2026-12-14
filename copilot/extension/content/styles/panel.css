@@ -1431,7 +1431,17 @@ hr {
 .date-field { position: relative; display: block; }
 .date-field input:not([type="date"]) { width: 100%; padding-right: 24px; }
 .date-field [data-date-open] { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 24px; min-height: 0; padding: 0; border: 0; background: none; font-size: 12px; line-height: 1; cursor: pointer; }
-.date-field input[type="date"] { position: absolute; inset: auto 0 0 auto; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.date-popup { position: fixed; z-index: 100000; width: 232px; padding: 8px; border: 1px solid #d0d5db; border-radius: 10px; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); font: 13px/1.4 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; }
+.date-popup button { min-height: 0; padding: 0; border: 0; border-radius: 7px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.date-popup-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.date-popup-head button { width: 30px; height: 28px; font-size: 18px; line-height: 1; }
+.date-popup-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-variant-numeric: tabular-nums; }
+.date-popup-days i { font-style: normal; font-size: 11px; line-height: 24px; color: #7a828c; }
+.date-popup-days button { height: 30px; }
+.date-popup button:hover { background: #f1ecf7; }
+.date-popup-days .is-today { box-shadow: inset 0 0 0 1px #c3a0e6; }
+.date-popup-days [aria-pressed="true"] { background: #7b4aa8; color: #fff; }
+.date-popup-days button:disabled { color: #c3c8ce; background: none; cursor: default; }
 .date-field input[aria-invalid="true"] { border-color: #c0392b; background: #fdf0ee; }
 .reminder-inline-form .date-field { width: 124px; }
 .resv-preview { min-height: 38px; padding: 6px 8px; border-radius: 8px; background: #f7f4fb; line-height: 1.5; }

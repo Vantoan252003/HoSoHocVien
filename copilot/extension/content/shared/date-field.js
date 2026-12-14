@@ -1,18 +1,21 @@
 // Date field shown as day/month/year on every machine (thầy 15/12). A native <input type="date"> follows the
-// browser language (month first on English Chrome), so people type in a text field; the native one stays
-// invisible and only opens the calendar.
+// browser language (month first on English Chrome), so people type in a text field or pick on our own calendar.
+// The calendar is drawn here, not by Chrome: on Pancake the native one did not open from the 📅 button.
 
 import { appState, queryPanel } from "./app-state.js";
-import { isoToDmy, parseTypedDate } from "./dates.js";
+import { isoToDmy, listMonthCells, parseTypedDate, shiftMonth, todayIsoVN } from "./dates.js";
 import { escapeHtml } from "./dom.js";
 
+const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const POPUP_WIDTH = 232;
+const POPUP_HEIGHT = 262;
 const toText = (iso) => (iso ? isoToDmy(iso) : "");
 
 export function renderDateField({ id, value = "", min = "" }) {
   const focused = appState.root?.activeElement;
   // The panel can redraw while someone is halfway through typing a day: keep those characters.
   const text = toText(value) || (focused?.id === id ? focused.value : "");
-  return `<span class="date-field"><input id="${id}" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="ngày/tháng" value="${escapeHtml(text)}"><button type="button" tabindex="-1" data-date-open="${id}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button><input type="date" lang="vi" tabindex="-1" aria-hidden="true" data-date-native="${id}" value="${escapeHtml(value)}"${min ? ` min="${min}"` : ""}></span>`;
+  return `<span class="date-field"><input id="${id}" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="ngày/tháng" value="${escapeHtml(text)}"><button type="button" tabindex="-1" data-date-open="${id}" data-date-min="${min}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
 }
 
 // ISO day currently in the field, or "" while it is empty or not a date.
@@ -29,7 +32,6 @@ export function writeDateField(id, iso) {
 export function bindDateField(id, onChange = () => {}) {
   const input = queryPanel(`#${id}`);
   if (!input) return;
-  const native = queryPanel(`[data-date-native="${id}"]`);
   input.oninput = () => {
     input.removeAttribute("aria-invalid");
     onChange(parseTypedDate(input.value) || "");
@@ -40,14 +42,85 @@ export function bindDateField(id, onChange = () => {}) {
     else input.value = toText(iso);
     onChange(iso || "");
   };
-  native.onchange = () => {
-    if (!native.value) return;
-    writeDateField(id, native.value);
-    onChange(native.value);
-  };
-  queryPanel(`[data-date-open="${id}"]`).onclick = (event) => {
+  const button = queryPanel(`[data-date-open="${id}"]`);
+  button.onclick = (event) => {
     event.preventDefault(); // the field sits inside a <label>
-    native.value = readDateField(id);
-    native.showPicker();
+    event.stopPropagation();
+    if (calendar?.id === id) closeCalendar();
+    else openCalendar({ id, min: button.dataset.dateMin, anchor: input.getBoundingClientRect(), onChange });
   };
+}
+
+// ---------------------------------------------------------------- calendar (one at a time)
+// Lives next to the panel in the shadow root: a panel redraw does not close it and the panel edge does not cut it.
+let calendar = null; // { id, min, conv, month, element, onChange }
+
+export function renderCalendar({ month, selected = "", today = "", min = "" }) {
+  const [year, number] = month.split("-");
+  const days = listMonthCells(month)
+    .map((iso) => {
+      if (!iso) return "<span></span>";
+      const marks = `${iso === selected ? ' aria-pressed="true"' : ""}${iso === today ? ' class="is-today"' : ""}${min && iso < min ? " disabled" : ""}`;
+      return `<button type="button" data-day="${iso}" aria-label="${isoToDmy(iso)}"${marks}>${Number(iso.slice(8))}</button>`;
+    })
+    .join("");
+  return `<div class="date-popup-head"><button type="button" data-month-step="-1" aria-label="Tháng trước">‹</button><b>Tháng ${Number(number)}/${year}</b><button type="button" data-month-step="1" aria-label="Tháng sau">›</button></div>
+    <div class="date-popup-days">${WEEKDAYS.map((name) => `<i>${name}</i>`).join("")}${days}</div>`;
+}
+
+function openCalendar({ id, min, anchor, onChange }) {
+  closeCalendar();
+  const element = document.createElement("div");
+  element.className = "date-popup";
+  element.setAttribute("role", "dialog");
+  element.setAttribute("aria-label", "Chọn ngày");
+  // Below the field; above it when the screen ends there; never outside the window.
+  const below = anchor.bottom + 4;
+  const top = below + POPUP_HEIGHT > innerHeight ? Math.max(4, anchor.top - POPUP_HEIGHT - 4) : below;
+  element.style.top = `${top}px`;
+  element.style.left = `${Math.max(4, Math.min(anchor.left, innerWidth - POPUP_WIDTH - 8))}px`;
+  calendar = { id, min, onChange, element, conv: appState.activeConvId, month: (readDateField(id) || todayIsoVN()).slice(0, 7) };
+  element.onclick = onCalendarClick;
+  appState.root.append(element);
+  drawCalendar();
+  appState.root.addEventListener("scroll", closeCalendar, true); // the field moved away from under it
+  document.addEventListener("pointerdown", closeFromOutside, true);
+  document.addEventListener("keydown", closeOnEscape, true);
+}
+
+function drawCalendar() {
+  calendar.element.innerHTML = renderCalendar({ month: calendar.month, selected: readDateField(calendar.id), today: todayIsoVN(), min: calendar.min });
+}
+
+export function closeCalendar() {
+  calendar?.element.remove();
+  calendar = null;
+  appState.root?.removeEventListener("scroll", closeCalendar, true);
+  document.removeEventListener("pointerdown", closeFromOutside, true);
+  document.removeEventListener("keydown", closeOnEscape, true);
+}
+
+function onCalendarClick(event) {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.monthStep) {
+    calendar.month = shiftMonth(calendar.month, Number(button.dataset.monthStep));
+    drawCalendar();
+    return;
+  }
+  const { id, conv, onChange } = calendar;
+  closeCalendar();
+  if (conv !== appState.activeConvId || !queryPanel(`#${id}`)) return; // another student is open now
+  writeDateField(id, button.dataset.day);
+  onChange(button.dataset.day);
+}
+
+function closeFromOutside(event) {
+  const path = event.composedPath();
+  // The 📅 button of the same field closes it by itself.
+  if (!path.includes(calendar?.element) && !path.some((node) => node.dataset?.dateOpen === calendar?.id)) closeCalendar();
+}
+
+function closeOnEscape(event) {
+  if (event.key === "Escape") closeCalendar();
 }
