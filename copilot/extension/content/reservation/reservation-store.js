@@ -5,12 +5,17 @@
 
 import { callCopilotApi } from "../shared/api.js";
 import { appState, requestRender } from "../shared/app-state.js";
+import { daysAgoFromDmy } from "../shared/dates.js";
 import { getStudentPronoun } from "../shared/student-pronoun.js";
-import { fillEmptyReplyComposer, getActiveConversationId, isFrameShowingConversation } from "../shared/pancake-dom.js";
+import { clearReplyComposerIfUnchanged, fillEmptyReplyComposer, getActiveConversationId, isFrameShowingConversation } from "../shared/pancake-dom.js";
 import { setLiveCourses } from "../profile-bridge/student-card.js";
-import { buildReservationMessage, createForm, describeTag, pickCourse } from "./reservation-form.js";
+import { buildReservationMessage, createForm, describeTag, findSeriousEvent, pickCourse, readSeriousText } from "./reservation-form.js";
 
 const STALE_MS = 10 * 60e3;
+// 15/12 thầy: "cho khả năng hoàn tác 10 giây giống Sales, nhưng hiển thị là đã cập nhật bảo lưu, 10 giây chỉ là ân hạn".
+// Unlike Sales, the change IS saved at once; undo writes the opposite change.
+export const UNDO_SECONDS = 10;
+const UNDO_REASON = "Hoàn tác ngay sau khi lưu";
 export const CONVERSATION_CHANGED = "Vừa chuyển sang hội thoại khác. Chưa lưu gì.";
 
 const states = new Map(); // conversation id -> state
@@ -80,6 +85,20 @@ export function getPronoun(state) {
   return getCourse(state)?.xung || (card ? getStudentPronoun(card) : "");
 }
 
+// A death or illness the student told about, in the request itself or in the notes of the AI card.
+export function getSeriousEvent(state) {
+  const data = appState.sessions.get(state.conv)?.data;
+  return readSeriousText(state.data?.deXuat?.cau) || findSeriousEvent([...(data?.suCoCu || []), ...(data?.card?.su_co || [])], daysAgoFromDmy);
+}
+
+// Open the module on purpose (header button, or "Phiên này" changed to Bảo lưu), whether or not the student asked.
+export function openReservation(conversationId) {
+  const state = getReservationState(conversationId);
+  Object.assign(state, { open: true, bringIntoView: true });
+  if (state.error) loadReservation(conversationId, { force: true });
+  return state;
+}
+
 // Dry run on the app. Only the answer for the dates still in the form is kept.
 export async function previewReservation(state) {
   const course = getCourse(state);
@@ -112,14 +131,51 @@ async function save(state, action, body) {
   return response;
 }
 
-async function finish(state, done) {
+async function finish(state, done, undo = null) {
   state.done = done;
+  if (undo) done.undo = { ...undo, endsAt: Date.now() + UNDO_SECONDS * 1000 };
   state.open = true; // the result and the tag reminder must be seen, also when the module was collapsed
   state.form = null;
   state.editing = null;
   state.confirm = null;
   renderIfActive(state);
-  await loadReservation(state.conv, { force: true }); // fresh numbers; also rebuilds the form
+  state.refreshing = loadReservation(state.conv, { force: true }); // fresh numbers; also rebuilds the form
+  await state.refreshing;
+}
+
+export const canUndo = (state) => Boolean(state.done?.undo && Date.now() < state.done.undo.endsAt);
+
+// Put the profile back as it was before the change just saved.
+export async function undoLastChange(state) {
+  const { done } = state;
+  if (!canUndo(state) || !canSave(state)) return;
+  const { undo } = done;
+  done.undo = null; // one press only
+  state.undoing = true;
+  state.saving = "hoanTac";
+  renderIfActive(state);
+  await state.refreshing;
+  const findPeriod = () => state.data.khoa.find((course) => course.id === undo.courseId)?.dot.find((period) => period.s === undo.s && period.e === undo.e);
+  if (undo.kind === "chot" && !findPeriod()) await loadReservation(state.conv, { force: true });
+  const periodId = undo.dot ?? findPeriod()?.id;
+  state.saving = "";
+  let response = null;
+  if (undo.kind === "huy") response = await save(state, "chot", { khoa: undo.courseId, s: undo.before.s, e: undo.before.e, lyDo: UNDO_REASON });
+  else if (!periodId) state.saveError = "Chưa hoàn tác được. Bấm Tải lại, rồi dùng nút Huỷ của đợt này.";
+  else if (undo.kind === "chot") response = await save(state, "huy", { khoa: undo.courseId, dot: periodId, lyDo: UNDO_REASON });
+  else response = await save(state, "sua", { khoa: undo.courseId, dot: periodId, s: undo.before.s, e: undo.before.e, lyDo: UNDO_REASON });
+  state.undoing = false;
+  if (!response) {
+    renderIfActive(state);
+    return;
+  }
+  const maybeSent = Boolean(done.filled) && !clearReplyComposerIfUnchanged(state.conv, done.message);
+  await finish(state, { kind: "hoanTac", undone: true, pending: Boolean(response.cho), maybeSent, tag: describeTag(response.tag) });
+  if (undo.form && state.form) {
+    state.form = undo.form; // back to the dates just typed, ready to correct
+    state.previewAsked = null;
+    renderIfActive(state);
+  }
 }
 
 // "Chốt bảo lưu" / "Gửi quản lý duyệt", or save the changed dates of an existing period.
@@ -136,11 +192,19 @@ export async function submitReservation(state) {
   const courseEnd = response.hetMoi || preview.hetMoi;
   const done = { kind: editing ? "sua" : "chot", pending: Boolean(response.cho), days: preview.ngay, courseEnd, tag: describeTag(response.tag) };
   if (!editing && !response.cho) {
-    done.message = buildReservationMessage({ start: form.start, end: form.end, courseEnd, pronoun: getPronoun(state) });
+    done.message = buildReservationMessage({ start: form.start, end: form.end, courseEnd, pronoun: getPronoun(state), serious: getSeriousEvent(state) });
     done.fill = fillEmptyReplyComposer(done.message, state.conv).loi || "";
     done.filled = !done.fill;
   }
-  await finish(state, done);
+  await finish(state, done, {
+    kind: done.kind,
+    courseId: course.id,
+    dot: editing?.id,
+    s: form.start,
+    e: form.end,
+    before: editing && { s: editing.s, e: editing.e },
+    form: editing ? null : form,
+  });
 }
 
 // confirm = { kind: "huy" | "ketThuc", period, reason, preview } (the person confirms once before anything is written).
@@ -153,11 +217,9 @@ export async function submitConfirmed(state) {
     ? await save(state, "sua", { ...body, s: confirm.period.s, e: state.data.ngay })
     : await save(state, "huy", body);
   if (!response) return;
-  await finish(state, {
-    kind: confirm.kind,
-    courseEnd: response.hetMoi || confirm.preview?.hetMoi || "",
-    tag: describeTag(response.tag),
-  });
+  const done = { kind: confirm.kind, courseEnd: response.hetMoi || confirm.preview?.hetMoi || "", tag: describeTag(response.tag) };
+  const { id, s, e } = confirm.period;
+  await finish(state, done, { kind: confirm.kind, courseId: confirm.courseId, dot: id, before: { s, e } });
 }
 
 export async function askConfirm(state, kind, courseId, period, reason) {

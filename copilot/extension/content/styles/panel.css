@@ -1413,6 +1413,7 @@ hr {
 
 /* Bảo lưu inside the panel (14/12), shared by GV and CSKH */
 .resv { margin: 6px 12px; padding: 6px 10px; border: 1px solid #e3e6ea; border-radius: 10px; font-size: 12.5px; }
+.resv { scroll-margin-top: 84px; }
 .resv.is-open { border-color: #c3a0e6; }
 .resv [hidden] { display: none; }
 .resv-head { display: flex; align-items: center; gap: 8px; }
@@ -1424,9 +1425,15 @@ hr {
 .resv-form { display: grid; gap: 8px; }
 .resv-fields { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .resv-field { display: grid; gap: 2px; }
-.resv-field span { font-size: 11px; color: #7a828c; }
+.resv-field > span:first-child { font-size: 11px; color: #7a828c; }
 .resv input { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #d0d5db; border-radius: 7px; background: #fff; }
 .resv input:focus-visible { outline: 2px solid #c3a0e6; outline-offset: 0; }
+.date-field { position: relative; display: block; }
+.date-field input:not([type="date"]) { width: 100%; padding-right: 24px; }
+.date-field [data-date-open] { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 24px; min-height: 0; padding: 0; border: 0; background: none; font-size: 12px; line-height: 1; cursor: pointer; }
+.date-field input[type="date"] { position: absolute; inset: auto 0 0 auto; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.date-field input[aria-invalid="true"] { border-color: #c0392b; background: #fdf0ee; }
+.reminder-inline-form .date-field { width: 124px; }
 .resv-preview { min-height: 38px; padding: 6px 8px; border-radius: 8px; background: #f7f4fb; line-height: 1.5; }
 .resv-preview .error-text { margin: 0; }
 .resv-line { margin: 4px 0 0; }

@@ -133,3 +133,27 @@ export function activationDeadlineIso(iso) {
   const lastDay = new Date(Date.UTC(deadlineYear, deadlineMonth, 0)).getUTCDate();
   return `${deadlineYear}-${pad2(deadlineMonth)}-${pad2(Math.min(day, lastDay))}`;
 }
+
+// Day typed by a person, always day first: "23/12/2026", "23-12-2026", "23122026" → ISO. Without a year
+// ("23/12") the nearest year is taken. `leaving` (field committed) also accepts "2312" and "23/12/26".
+// Returns "" for an empty field and null when the text is not a date (yet).
+export function parseTypedDate(text, { leaving = false, todayIso = todayIsoVN() } = {}) {
+  const value = String(text || "").trim();
+  if (!value) return "";
+  const match =
+    /^(\d{1,2})[/.\- ](\d{2}|\d(?=[/.\- ]))(?:[/.\- ](\d{4}))?$/.exec(value) ||
+    /^(\d{2})(\d{2})(\d{4})$/.exec(value) ||
+    (leaving && (/^(\d{1,2})[/.\- ](\d{1,2})(?:[/.\- ](\d{4}|\d{2}))?$/.exec(value) || /^(\d{2})(\d{2})(\d{2})?$/.exec(value)));
+  if (!match) return null;
+  const toIso = (year) => {
+    const date = new Date(Date.UTC(year, Number(match[2]) - 1, Number(match[1])));
+    return date.getUTCDate() === Number(match[1]) && date.getUTCMonth() + 1 === Number(match[2]) ? date.toISOString().slice(0, 10) : null;
+  };
+  if (match[3]) {
+    const year = Number(match[3]) + (match[3].length === 2 ? 2000 : 0);
+    return year >= 2015 && year <= 2100 ? toIso(year) : null;
+  }
+  const distance = (iso) => Math.abs(Date.parse(iso) - Date.parse(todayIso));
+  const thisYear = Number(todayIso.slice(0, 4));
+  return [thisYear - 1, thisYear, thisYear + 1].map(toIso).filter(Boolean).sort((a, b) => distance(a) - distance(b))[0] || null;
+}

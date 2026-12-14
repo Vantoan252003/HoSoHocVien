@@ -435,6 +435,13 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - **Cần có trước khi dùng**: app 8000 chạy lại để có `/api/tro-ly/bao-luu/*`, máy chủ 8787 chạy lại, tải lại tiện ích. Số bản chưa tăng.
 - **Kiểm**: `bao-luu-tro-ly` 12 bài, `extension-reservation` 15 bài; `copilot` 495 bài 461 qua 0 hỏng; `van-hanh` 294/294. Bấm thử trang giả nối mã app thật trên SQLite trong bộ nhớ, dữ liệu giả. Chưa thử Pancake thật.
 
+### 15/12 rạng sáng · 0.6.5: Bảo lưu mở bất cứ lúc nào, hoàn tác 10 giây, ngày theo ngày/tháng/năm
+- **Mở lúc nào cũng được** (thầy: học viên có khi chỉ báo nhà có tang, GV phải chủ động đề xuất hoặc bảo lưu ngay): nút "Bảo lưu" trên đầu khung GV và CSKH; đổi "Phiên này" sang Bảo lưu là phần Bảo lưu mở và cuộn tới. Hội thoại chưa nối được hồ sơ thì nói rõ, không im lặng.
+- **Nhắc có tang, đang bệnh**: `readSeriousText`, `findSeriousEvent` (lời học viên, mục CẦN LƯU Ý mức cao, tang trong 60 ngày, bệnh trong 21 ngày). Chỉ nhắc, không tự mở, không tự lưu. Câu báo khi đó không có "^^", không hẹn vui.
+- **"Hỏi học viên trước"**: điền câu đề xuất vào ô trả lời, chưa lưu gì (`buildProposal`, lấy ý từ câu GV đã nhắn thật).
+- **Hoàn tác 10 giây**: bảo lưu lưu ngay, hiện "Đã cập nhật bảo lưu", vòng đếm chỉ là ân hạn. Hoàn tác = ghi thay đổi ngược lại.
+- **Ô ngày**: mọi ô dùng `shared/date-field.js` (gõ 23/12 hoặc 23/12/2026, hoặc bấm lịch). Không dùng `<input type="date">` trần vì Chrome tiếng Anh hiện tháng trước ngày.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

@@ -211,6 +211,14 @@ export function isCustomerNoteEmpty() {
   return Boolean(textarea) && !textarea.value.trim();
 }
 
+// Take back a sentence WE filled, only while it is still there untouched. Returns false when it is no longer in the box.
+export function clearReplyComposerIfUnchanged(conversationId, text) {
+  const textarea = getReplyComposer();
+  if (!textarea || !isFrameShowingConversation(conversationId) || textarea.value.trim() !== text.trim()) return false;
+  setNativeTextareaValue(textarea, "");
+  return true;
+}
+
 // Rewrite the composer text in place (used after Pancake expanded a quick reply), frame-guarded.
 export function replaceReplyComposerText(conversationId, transform) {
   const textarea = getReplyComposer();

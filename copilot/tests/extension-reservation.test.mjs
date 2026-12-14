@@ -50,6 +50,62 @@ beforeEach(() => {
 });
 // The fake page stays in place after the last test: the composer re-checks the open frame 400 ms after writing.
 
+// 15/12 thầy: saved at once, 10 seconds of grace to undo. The fake server keeps the periods like the web does.
+function liveServer(dot = []) {
+  let id = 70;
+  const periods = [...dot];
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ dot: structuredClone(periods) })], deXuat: null, guiBai: [] });
+  page.answers.chot = (b) => (periods.push({ id: ++id, so: 1, s: b.s, e: b.e, ngay: 14, cho: false, tt: "Đang" }), { ok: true, cho: false, ngay: 14, hetMoi: "15/02/2027", tag: null });
+  page.answers.sua = (b) => (Object.assign(periods.find((x) => x.id === b.dot), { s: b.s, e: b.e }), { ok: true, hetMoi: "05/02/2027", tag: null });
+  page.answers.huy = (b) => (periods.splice(periods.findIndex((x) => x.id === b.dot), 1), { ok: true, hetMoi: "01/02/2027", tag: null });
+  return periods;
+}
+test("undo within 10 s: the new period is removed, the filled sentence taken back, the typed dates return", async () => {
+  const periods = liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  assert.equal(periods.length, 1); // really saved, the 10 seconds are only a grace period
+  assert.equal(store.canUndo(state), true);
+  await Promise.all([store.undoLastChange(state), store.undoLastChange(state)]);
+  assert.deepEqual(writes().map((call) => call.action), ["chot", "huy"]);
+  assert.equal(writes()[1].dot, 71);
+  assert.equal(periods.length, 0);
+  assert.equal(page.box.value, "");
+  assert.deepEqual([state.done.undone, state.done.maybeSent, state.form.days, state.form.end], [true, false, "14", "2026-12-28"]);
+});
+test("undo after the sentence was sent or edited ⇒ box untouched, the person is warned", async () => {
+  liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  page.box.value = "thầy sửa lại câu";
+  await store.undoLastChange(state);
+  assert.equal(page.box.value, "thầy sửa lại câu");
+  assert.equal(state.done.maybeSent, true);
+});
+test("undo of 'end today' and of 'cancel' puts the old period back", async () => {
+  const old = { id: 7, so: 1, s: "2026-12-05", e: "2026-12-20", ngay: 15, cho: false, tt: "Đang" };
+  for (const kind of ["ketThuc", "huy"]) {
+    const periods = liveServer([{ ...old }]);
+    const state = await ready();
+    await store.askConfirm(state, kind, 1, { ...old }, "giả");
+    await store.submitConfirmed(state);
+    await store.undoLastChange(state);
+    assert.deepEqual([periods.length, periods[0].s, periods[0].e], [1, old.s, old.e], kind);
+  }
+});
+test("after 10 s, or in another conversation, nothing can be undone", async () => {
+  const periods = liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  page.open = "111_997";
+  await store.undoLastChange(state);
+  assert.equal(periods.length, 1);
+  page.open = state.conv;
+  state.done.undo.endsAt = Date.now() - 1;
+  await store.undoLastChange(state);
+  assert.equal(periods.length, 1);
+});
+
 let nextConversation = 1;
 // Each test uses its own conversation id: the store keeps state per conversation.
 async function ready(days = "14") {
@@ -204,4 +260,47 @@ test("student card shows the live dates; periods waiting for approval do not cou
   assert.equal(card.bl.length, 1);
   assert.equal(isoToDmy(new Date(card.ed * 864e5).toISOString().slice(0, 10)), "15/02/2027");
   assert.deepEqual(applyLiveCourse({ ma: "B99001", bl: [] }, live), { ma: "B99001", bl: [] });
+});
+
+// 15/12 thầy: the student may only say that someone died or is ill; the teacher proposes it, or reserves at once.
+test("a death or an illness is recognised from the student's words, everyday 'mất' is not", () => {
+  for (const text of ["bà ngoại em vừa mất hôm qua", "nhà chị có tang thầy ạ", "mẹ em mới mất rồi thầy ơi", "ba em qua đời"])
+    assert.equal(form.readSeriousText(text), "tang", text);
+  for (const text of ["mẹ em nằm viện", "bé nhà chị phải nhập viện"]) assert.equal(form.readSeriousText(text), "benh", text);
+  for (const text of ["em mất 2 tiếng mới tập xong", "con mất ngủ", "em bận quá quên mất rồi", "chị làm mất điện thoại", "bà nội khoẻ, em chỉ bận", "", null])
+    assert.equal(form.readSeriousText(text), null, String(text));
+});
+
+test("notes of the AI card: recent and serious only", () => {
+  const ages = { gan: 5, cu: 120 };
+  const note = (extra) => [{ ngay: "gan", loai: "Tang/mất mát", muc_do: "cao", ...extra }];
+  const find = (notes) => form.findSeriousEvent(notes, (day) => ages[day] ?? null);
+  assert.equal(find(note()), "tang");
+  assert.equal(find(note({ tinh_trang: "Đã qua" })), "tang"); // "đã qua" on a death only means the talk is over
+  assert.equal(find(note({ muc_do: "vừa" })), null); // e.g. a funeral in the neighbourhood
+  assert.equal(find(note({ ngay: "cu" })), null);
+  assert.equal(find(note({ ngay: "?" })), null);
+  assert.equal(find(note({ loai: "Sức khoẻ/tai nạn/nhập viện" })), "benh");
+  assert.equal(find(note({ loai: "Sức khoẻ/tai nạn/nhập viện", tinh_trang: "Đã qua" })), null);
+  assert.equal(find(undefined), null);
+});
+
+test("in mourning the sentence has no '^^' and no 'chăm chỉ'", () => {
+  const dates = { start: "2026-12-15", end: "2026-12-29", courseEnd: "15/02/2027", pronoun: "chị" };
+  for (const serious of ["tang", "benh"]) {
+    const text = form.buildReservationMessage({ ...dates, serious });
+    assert.doesNotMatch(text, /\^|chăm|vui/);
+    assert.match(text, /15\/12.*29\/12[\s\S]*15\/02\/2027/);
+  }
+  assert.match(form.buildReservationMessage({ ...dates, serious: "tang" }), /lo việc gia đình/);
+});
+
+test("opened on purpose: the form is there although the student never asked", async () => {
+  const conversation = page.open;
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course()], deXuat: null, guiBai: [] });
+  await store.loadReservation(conversation);
+  const state = store.openReservation(conversation);
+  assert.equal(state.open, true);
+  assert.equal(state.form.start, TODAY);
+  assert.equal(state.form.days, "");
 });

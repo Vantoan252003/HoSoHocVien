@@ -15,6 +15,7 @@ import {
   parseDmyToIso,
   todayIsoVN,
 } from "../shared/dates.js";
+import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
 import { renderBookChoices, renderClosingSlip, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
@@ -199,17 +200,9 @@ function renderReviewForm(profile, flow) {
   </div>`;
 }
 
-// 13/12 17:14 thầy: a ring that empties as the countdown runs ("như hạn mức Claude 5 giờ"), seconds in the middle.
-function renderCountdownRing(endsAt) {
-  const leftMs = Math.max(0, endsAt - Date.now());
-  const seconds = Math.ceil(leftMs / 1000);
-  const circumference = 2 * Math.PI * 18;
-  const offset = circumference * (1 - leftMs / (CREATE_COUNTDOWN_SECONDS * 1000));
-  return `<div class="countdown-ring-row"><svg class="countdown-ring" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-      <circle class="countdown-ring-track" cx="22" cy="22" r="18"/>
-      <circle class="countdown-ring-bar" cx="22" cy="22" r="18" stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 22 22)"/>
-      <text class="countdown-ring-number" x="22" y="27" text-anchor="middle">${seconds}</text>
-    </svg><div class="muted">Đang tạo hồ sơ… bấm Hoàn tác trong ${seconds} giây nếu muốn dừng.</div></div>`;
+function renderCreateCountdown(endsAt) {
+  const seconds = Math.ceil(Math.max(0, endsAt - Date.now()) / 1000);
+  return `<div class="countdown-ring-row">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}<div class="muted">Đang tạo hồ sơ… bấm Hoàn tác trong ${seconds} giây nếu muốn dừng.</div></div>`;
 }
 
 // Step 2 of 2 (13/12 thầy): summary to confirm, then a 10-second countdown that can still be undone.
@@ -229,7 +222,7 @@ function renderConfirmStep(profile, flow) {
     ...(flow.phieu ? [["Phiếu chốt", `${flow.phieu.nguon}${flow.phieu.nguoi ? ` · ${flow.phieu.nguoi}` : ""}`]] : []),
   ];
   const actions = flow.dem
-    ? `${renderCountdownRing(flow.dem.endsAt)}<button class="primary-btn danger-btn" id="undoCreateBtn">Hoàn tác</button>`
+    ? `${renderCreateCountdown(flow.dem.endsAt)}<button class="primary-btn danger-btn" id="undoCreateBtn">Hoàn tác</button>`
     : `<button class="primary-btn" id="confirmCreateBtn">${warnings.length ? "Vẫn xác nhận tạo" : "Xác nhận tạo"}</button><button id="backToFormBtn">Sửa lại</button>`;
   return `<div class="draft-form">
     <div class="card-label">${flow.dem ? "ĐANG TẠO HỒ SƠ" : "XÁC NHẬN TẠO HỒ SƠ (BƯỚC 2/2)"}</div>

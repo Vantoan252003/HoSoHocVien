@@ -4,6 +4,7 @@
 
 import { appState, getPanelMode } from "../shared/app-state.js";
 import { addDaysIso, formatTimestampDayMonthVN, todayIsoVN } from "../shared/dates.js";
+import { renderDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { findReminderRow, getWorkState, loadReminders, reminderState } from "./reminder-store.js";
 
@@ -93,7 +94,7 @@ export function renderLockControls(row) {
     return `<div class="reminder-inline-form"><input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="stop-confirm">Ngưng nhắc</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   if (work.dat === "tam") {
-    return `<div class="reminder-inline-form"><span class="muted">Mở lại ngày</span><input id="lockUntilInput" type="date" min="${addDaysIso(todayIsoVN(), 1)}"><input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="pause-confirm">Lưu</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
+    return `<div class="reminder-inline-form"><span class="muted">Mở lại ngày</span>${renderDateField({ id: "lockUntilInput", min: addDaysIso(todayIsoVN(), 1) })}<input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="pause-confirm">Lưu</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   if (work.dat === "gmtay") {
     return `<div class="reminder-inline-form"><span class="muted">Facebook báo tin không gửi tới người này (xoá tài khoản, chặn trang)?</span><button class="primary-btn" data-reminder="gmail-manual-confirm">Đúng, liên hệ qua Gmail</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;

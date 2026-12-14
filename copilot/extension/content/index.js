@@ -24,6 +24,7 @@ import { bindPanelHeader, renderPanelHeader } from "./panel-header.js";
 import { isReservationSession } from "./profile-bridge/open-profile.js";
 import { renderSyncWarning, startSyncWarningPolling } from "./profile-bridge/sheet-sync.js";
 import { bindStudentCard, initStudentCardStorage, renderStudentCard } from "./profile-bridge/student-card.js";
+import { openReservation } from "./reservation/reservation-store.js";
 import { bindReservationPanel, renderReservationPanel } from "./reservation/reservation-panel.js";
 import { startSalesWatchers } from "./sales/handover-flow.js";
 import { renderSalesPanel } from "./sales/panel.js";
@@ -124,7 +125,16 @@ function bootstrap() {
     version: chrome.runtime.getManifest().version,
     render: () => render(),
     loadConversation: (...args) => loadConversation(...args),
+    openReservation: () => showReservation(),
   });
+
+  function showReservation() {
+    const session = sessions.get(appState.activeConvId);
+    if (session?.form) syncFormFromDom(root, session);
+    if (session) session.tab = "ctx"; // the module lives on the context tab
+    openReservation(appState.activeConvId);
+    render();
+  }
 
   const getActiveId = () => appState.activeConvId;
 
@@ -274,7 +284,8 @@ function bootstrap() {
       taskSelect.onchange = () => {
         syncFormFromDom(root, session);
         session.form.tacVu = taskSelect.value;
-        render();
+        if (/Bảo lưu/.test(taskSelect.value)) showReservation();
+        else render();
       };
     }
 

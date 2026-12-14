@@ -61,7 +61,15 @@ export function listOpenPeriods(course, todayIso) {
 }
 
 // "Câu GV hay dùng" of web Hồ sơ (tinBL). Unknown pronoun ⇒ left out, never guessed.
-export function buildReservationMessage({ start, end, courseEnd, pronoun }) {
+// In mourning or illness: no "^^", no cheerful ending.
+export function buildReservationMessage({ start, end, courseEnd, pronoun, serious = null }) {
+  if (serious) {
+    const opening = serious === "tang" ? "mình cứ yên tâm lo việc gia đình" : "mình cứ yên tâm nghỉ ngơi";
+    return (
+      `${opening}, thầy bảo lưu cho mình từ ngày ${formatShort(start)} đến ${formatShort(end)} rồi${pronoun ? ` ${pronoun}` : ""} nhé\n` +
+      `khoá học của mình sẽ kéo dài tới ngày ${courseEnd}`
+    );
+  }
   return (
     `thầy bảo lưu cho mình từ ngày ${formatShort(start)} nha, ngày kết thúc của mình sẽ là ngày ${formatShort(end)} nè\n` +
     `khoá học của mình sẽ kéo dài tới ngày ${courseEnd} nhé\n\n` +
@@ -91,6 +99,32 @@ const TAG_TEXTS = {
   dinhGo: "Máy chưa tự gỡ tag: gỡ tag Bảo lưu tay nhé.",
   bo: "Hội thoại chưa nối với hồ sơ nên máy không đổi được tag: kiểm tra tag Bảo lưu tay.",
 };
+
+// 15/12 thầy: a student often tells of a death or an illness without saying "bảo lưu"; the teacher then proposes it,
+// or reserves at once. Newest serious event of the AI card ⇒ "tang" | "benh" | null. `daysAgo` = age of the note.
+const BEREAVEMENT = /qua đời|từ trần|tạ thế|đám tang|tang lễ|đám ma|(?:có|chịu|việc|về quê) tang(?!\p{L})|(?<!\p{L})mất (?:mẹ|bố|cha|chồng|vợ|con trai|con gái|người thân)(?!\p{L})|(?<!\p{L})(?:mẹ|má|bố|ba|cha|chồng|vợ|ông|bà|nội|ngoại|con trai|con gái|anh trai|chị gái|em trai|em gái)(?: \p{L}+){0,2}? mất(?=\s*(?:$|[.,!?\n])| (?:rồi|hôm|sáng|tối|đêm|chiều|đột ngột|vì|do|nên|tuần|tháng trước|cách đây))/iu;
+const ILLNESS = /nhập viện|nằm viện|vào viện|bệnh viện|cấp cứu|tai nạn|phẫu thuật|(?<!\p{L})(?:mổ|ốm|bệnh)(?!\p{L})/iu;
+const SERIOUS_DAYS = { tang: 60, benh: 21 };
+
+export const readSeriousText = (text) => (BEREAVEMENT.test(text || "") ? "tang" : ILLNESS.test(text || "") ? "benh" : null);
+
+export function findSeriousEvent(notes, daysAgoOf) {
+  const recent = (item, kind) => {
+    const age = daysAgoOf(item.ngay);
+    return age !== null && age >= 0 && age <= SERIOUS_DAYS[kind];
+  };
+  const isOver = (item) => /đã qua|xử lý xong/i.test(item.tinh_trang ?? item.trang_thai ?? "");
+  if ((notes || []).some((item) => item.loai === "Tang/mất mát" && item.muc_do === "cao" && recent(item, "tang"))) return "tang";
+  const ill = (item) => item.loai === "Sức khoẻ/tai nạn/nhập viện" && item.muc_do !== "nhẹ" && !isOver(item) && recent(item, "benh");
+  return (notes || []).some(ill) ? "benh" : null;
+}
+
+// Based on how teachers already offer a reservation in Pancake.
+export function buildProposal(pronoun) {
+  return pronoun
+    ? `vậy ${pronoun} có muốn thầy hỗ trợ cho mình bảo lưu một thời gian cho ổn định không ${pronoun}`
+    : "vậy mình có muốn thầy hỗ trợ bảo lưu một thời gian cho ổn định không nè";
+}
 
 export function describeTag(result) {
   if (result == null) return "";

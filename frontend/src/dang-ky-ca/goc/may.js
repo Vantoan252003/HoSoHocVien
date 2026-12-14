@@ -8,6 +8,7 @@
 //  - Tuần đang xem đổi được (bản gốc chỉ có tuần 30/11 – 06/12).
 /* Mã chép nguyên từ bản gốc, không theo luật viết của phần React. */
 import { taoKyLuong, tron2, wgTron } from './ky-luong.js'
+import { docNgay, hienNgay } from '../../core/lib/ngay'
 import { AVA_DA, AVA_DB, AVA_LUU, AVA_MAT, AVA_MAT_SHAPE, AVA_MAU_TOC, AVA_NEN, AVA_TOC, avaCoBan, avaDbDs, avaDbMau, avaDbNgauNhien, avaNenMacDinh, avaSvg, avaSvgCu, napAva } from '../../core/shell/avaVe.js'
 
 // ---- nối với React ----
@@ -149,7 +150,7 @@ function renderVP(){
     <div class="vp-buoc"><span class="vp-so">2</span><b>Điều khoản</b></div>
     ${Object.keys(MUC).map(m=>`<div class="vp-nhom vp-${m}"><b>${MUC[m].ten}</b> · ${luatMuc(m)}</div><div class="vp-dk">${NOI_QUY.filter(x=>x.muc===m).map(x=>`<button data-vpma="${x.ma}" aria-pressed="${vpF.ma===x.ma}"><span>${x.ten}</span><b>${nhanDk(x)}</b></button>`).join("")}</div>`).join("")}
     <div class="vp-buoc"><span class="vp-so">3</span><b>Ngày và bằng chứng</b></div>
-    <div class="vp-cuoi"><input type="date" id="vp-ngay" value="${isoI(vpF.ngay)}" min="${isoI(0)}" max="${isoI(Math.min(SO_NGAY-1,HOM_NAY_I))}">
+    <div class="vp-cuoi">${oNhapNgay("vp-ngay",vpF.ngay,0,Math.min(SO_NGAY-1,HOM_NAY_I))}
       <select id="vp-ph" aria-label="Người phát hiện"><option value="">Người phát hiện</option>${[...NAMES,...QUAN_LY].filter((n,i,a)=>n!==vpF.n&&a.indexOf(n)===i).map(n=>`<option ${vpF.ph===n?"selected":""}>${n}</option>`).join("")}</select>
       <input type="text" id="vp-gc" maxlength="160" placeholder="Bằng chứng: link hội thoại, ảnh, mô tả ngắn" value="${esc(vpF.ghi)}"></div>
     ${dk?`<p class="vp-kq"><b>${vpF.n}</b> · ${nq.ten}<br><span class="muted">${dk.lan[0].toUpperCase()+dk.lan.slice(1)}${dk.tien?` · ${phanBo({...dk,ph:vpF.ph})}`:""}</span>${nq.them?`<br><span class="muted">${nq.them}</span>`:""}</p>`:""}
@@ -490,6 +491,12 @@ const dmI=i=>{const d=ngayI(i);return String(d.getUTCDate()).padStart(2,"0")+"/"
 const thuI=i=>DAYS[((i%7)+7)%7][0];
 const isoI=i=>ngayI(i).toISOString().slice(0,10);
 const iTuIso=v=>{const t=Date.parse(v+"T00:00:00Z");return isNaN(t)?null:Math.round((t-NGAY_DAU)/864e5);};
+// 15/12 thầy: mọi ô ngày hiện ngày/tháng/năm. <input type="date"> theo ngôn ngữ trình duyệt (Chrome tiếng Anh ra tháng/ngày) ⇒ gõ ở ô chữ, ô date ẩn chỉ để mở lịch.
+const iTuChu=v=>{const i=docNgay(v,true,isoI(HOM_NAY_I));return i?iTuIso(i):null;};
+const oNhapNgay=(id,i,min,max)=>`<span class="ongay"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" id="${id}" value="${hienNgay(isoI(i))}" placeholder="ngày/tháng"><button type="button" data-mo-lich="${id}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button><input type="date" tabindex="-1" aria-hidden="true" data-lich-cua="${id}" value="${isoI(i)}"${min==null?"":` min="${isoI(min)}"`}${max==null?"":` max="${isoI(max)}"`}></span>`;
+appOn("click",e=>{const b=e.target.closest("[data-mo-lich]");if(!b)return;e.preventDefault();b.nextElementSibling.showPicker();});
+appOn("change",e=>{const d=e.target,id=d.dataset&&d.dataset.lichCua;if(id&&d.value){const o=document.getElementById(id);o.value=hienNgay(d.value);o.dispatchEvent(new Event("change",{bubbles:true}));}
+  else if(d.parentElement&&d.parentElement.classList.contains("ongay")&&iTuChu(d.value)==null)d.classList.add("sai");});
 const tenTuan=w=>`${dmI(w*7)}–${dmI(w*7+6)}`;
 const KQN={}; // tên → mỗi ngày 5 ca [{gio,wu}]
 const gioNgay=(n,i)=>KQN[n][i].reduce((s,x)=>s+x.gio,0);
@@ -587,7 +594,7 @@ function daiNgay(me){
 function chonKhoang(me){
   return `<div class="khoang" role="group" aria-label="Khoảng thời gian">
     <div class="seg sm">${KHOANG.map(([k,t])=>`<button data-kh="${k}" aria-pressed="${kqKieu===k}">${t}</button>`).join("")}</div>
-    ${kqKieu==="tuy"?`<label>Từ <input type="date" id="kq-tu" value="${isoI(kqTu)}" min="${isoI(0)}" max="${isoI(SO_NGAY-1)}"></label><label>đến <input type="date" id="kq-den" value="${isoI(kqDen)}" min="${isoI(0)}" max="${isoI(SO_NGAY-1)}"></label>`:`<span class="muted num">${nhanKhoang()} · ${kqDen-kqTu+1} ngày</span>`}
+    ${kqKieu==="tuy"?`<label>Từ ${oNhapNgay("kq-tu",kqTu,0,SO_NGAY-1)}</label><label>đến ${oNhapNgay("kq-den",kqDen,0,SO_NGAY-1)}</label>`:`<span class="muted num">${nhanKhoang()} · ${kqDen-kqTu+1} ngày</span>`}
   ${daiNgay(me)}</div><p class="note" style="margin:8px 0 0">${CA_T?`Số thật từ sheet Đăng ký ca, tính tới hết ngày ${dmI(HOM_NAY_I-1)} (lúc tải file sheet).`:"Cách tính mới có từ 02/11/2026. Hôm nay và những ngày chưa qua chưa tính."}</p>`;
 }
 const tien=x=>Math.round(x).toLocaleString("vi-VN")+"đ";
@@ -1083,7 +1090,7 @@ function theXuatSC(){
   return `<section class="card board xs" aria-label="Xuất sổ cái cả team">
     <div class="board-head"><h2>Xuất sổ cái cả team</h2></div>
     <div class="xs-hang"><div class="seg sm" role="group" aria-label="Chọn nhanh">${nut}</div></div>
-    <div class="xs-hang"><label>Từ <input type="date" id="xs-tu" value="${isoI(XS.tu)}"></label><label>đến <input type="date" id="xs-den" value="${isoI(XS.den)}"></label></div>
+    <div class="xs-hang"><label>Từ ${oNhapNgay("xs-tu",XS.tu)}</label><label>đến ${oNhapNgay("xs-den",XS.den)}</label></div>
     <div class="xs-hang"><select id="xs-gv" aria-label="Giáo viên"><option value="">Cả team</option>${ten.map(n=>`<option ${n===XS.gv?"selected":""}>${esc(n)}</option>`).join("")}</select>
       <div class="seg sm" role="group" aria-label="Loại file"><button data-xs-kieu="xlsx" aria-pressed="${XS.kieu==="xlsx"}">Excel</button><button data-xs-kieu="pdf" aria-pressed="${XS.kieu==="pdf"}">PDF</button></div></div>
     <div class="xs-cuoi"><span class="muted">${t.viec?`${so(t.viec)} việc · ${so2(t.wu)} WU${t.khong?` · <span class="xs-loai">${t.khong} không đạt</span>`:""}`:"Khoảng này chưa có việc nào"}</span>
@@ -1175,7 +1182,7 @@ appOn("click",e=>{
   const k=e.target.closest("[data-xs-kieu]");if(k){XS.kieu=k.dataset.xsKieu;render();return;}
   const t=e.target.closest("[data-xs-tai]");if(t&&!t.disabled)xsXuat(t);});
 appOn("change",e=>{const id=e.target.id;
-  if(id==="xs-tu"||id==="xs-den"){const v=iTuIso(e.target.value);if(v==null)return;if(id==="xs-tu"){XS.tu=v;if(XS.den<v)XS.den=v;}else{XS.den=v;if(XS.tu>v)XS.tu=v;}render();}
+  if(id==="xs-tu"||id==="xs-den"){const v=iTuChu(e.target.value);if(v==null)return;if(id==="xs-tu"){XS.tu=v;if(XS.den<v)XS.den=v;}else{XS.den=v;if(XS.tu>v)XS.tu=v;}render();}
   else if(id==="xs-gv"){XS.gv=e.target.value;render();}});
 /*HET_XUAT_SO_CAI*/
 function cotPhai(me){
@@ -1401,7 +1408,7 @@ appOn("click",e=>{
   const kh=e.target.closest("[data-kh]");if(kh){datKhoang(kh.dataset.kh);kqVuaMo=true;render();return;}
 });
 appOn("input",e=>{if(e.target.id==="vp-gc")vpF.ghi=e.target.value;});
-appOn("change",e=>{if(e.target.id==="sc-ai"){scAi=e.target.value;scNgay=null;render();return;}if(e.target.id==="vp-ngay"){const v=iTuIso(e.target.value);if(v!=null)vpF.ngay=Math.max(0,Math.min(HOM_NAY_I,v));render();return;}if(e.target.id==="vp-ph"){vpF.ph=e.target.value;render();return;}if(e.target.id==="kq-tu"||e.target.id==="kq-den"){const v=iTuIso(e.target.value);if(v==null)return;const c=x=>Math.max(0,Math.min(SO_NGAY-1,x));
+appOn("change",e=>{if(e.target.id==="sc-ai"){scAi=e.target.value;scNgay=null;render();return;}if(e.target.id==="vp-ngay"){const v=iTuChu(e.target.value);if(v!=null)vpF.ngay=Math.max(0,Math.min(HOM_NAY_I,v));render();return;}if(e.target.id==="vp-ph"){vpF.ph=e.target.value;render();return;}if(e.target.id==="kq-tu"||e.target.id==="kq-den"){const v=iTuChu(e.target.value);if(v==null)return;const c=x=>Math.max(0,Math.min(SO_NGAY-1,x));
     if(e.target.id==="kq-tu")kqTu=c(v);else kqDen=c(v);if(kqTu>kqDen)[kqTu,kqDen]=[kqDen,kqTu];kqVuaMo=true;render();return;}});
 // ---- Hỏi nhanh cho quản lý: gõ lệnh để thêm GV tăng ca, xem ai trực, giờ nào thiếu. Chạy trên máy, không gọi AI. (GV có bản riêng: traLoiGV)
 const BOT={mo:false,ls:[],ai:""};

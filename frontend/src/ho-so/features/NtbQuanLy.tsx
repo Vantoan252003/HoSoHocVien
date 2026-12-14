@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { Ntb } from '../types'
 import { bao } from '../../core/components/GocUi'
+import { OngNgay } from '../../core/components/OngNgay'
 import { iso } from '../../core/lib/ngay'
 
 export function NtbQuanLy({ ntb, sua, mo, doiMo, gui }: { ntb: Ntb; sua: boolean; mo: boolean; doiMo: () => void; gui: (body: Record<string, unknown>) => void }) {
@@ -25,9 +26,9 @@ export function NtbQuanLy({ ntb, sua, mo, doiMo, gui }: { ntb: Ntb; sua: boolean
           </div>
         )) : <p className="meta">Chưa khai đợt nghỉ nào.</p>}
         {sua && (
-          <div className="ntb-chot" style={{ margin: '4px 0' }}>
-            <input type="date" aria-label="Nghỉ từ ngày" value={tu} onChange={(e) => datTu(e.currentTarget.value)} />
-            <input type="date" aria-label="Tới ngày" value={den} onChange={(e) => datDen(e.currentTarget.value)} />
+          <div className="ntb-chot" style={{ margin: '4px 0', alignItems: 'flex-start' }}>
+            <label style={{ width: 170 }}>Nghỉ từ ngày<OngNgay id="ntb-tu" value={tu} onChange={datTu} /></label>
+            <label style={{ width: 170 }}>Tới ngày<OngNgay id="ntb-den" value={den} onChange={datDen} /></label>
             <input placeholder="Tên đợt nghỉ, vd Tết" style={{ maxWidth: 180 }} value={ten} onChange={(e) => datTen(e.currentTarget.value)} />
             <button className="btn phu" onClick={khai}>Khai đợt nghỉ</button>
           </div>

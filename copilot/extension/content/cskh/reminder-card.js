@@ -3,6 +3,7 @@
 
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
+import { bindDateField, readDateField } from "../shared/date-field.js";
 import { addDaysIso, todayIsoVN } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
 import { countPageMessages, fillEmptyReplyComposer } from "../shared/pancake-dom.js";
@@ -297,6 +298,7 @@ async function handleGmailAction(action, row, work) {
 }
 
 export function bindReminderCard() {
+  bindDateField("lockUntilInput");
   preserveGmailDraftInput();
   const textInput = queryPanel("#reminderTextInput");
   if (textInput) {
@@ -348,7 +350,7 @@ export function bindReminderCard() {
         case "stop-confirm":
           return setReminderRule(row, "khong", { lydo: queryPanel("#lockReasonInput")?.value || "" });
         case "pause-confirm": {
-          const until = queryPanel("#lockUntilInput")?.value;
+          const until = readDateField("lockUntilInput");
           if (!until) {
             work.msg = "Chọn ngày mở lại.";
             break;

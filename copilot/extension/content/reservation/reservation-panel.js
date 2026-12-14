@@ -4,20 +4,26 @@
 
 import { appState, onPanelClick, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
 import { copyText } from "../shared/clipboard.js";
+import { renderCountdownRing } from "../shared/countdown-ring.js";
+import { bindDateField, renderDateField, writeDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
-import { buildHomeworkQuestion, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
+import { buildHomeworkQuestion, buildProposal, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
 import {
+  UNDO_SECONDS,
   askConfirm,
+  canUndo,
   getCourse,
   getPronoun,
   getReservationState,
+  getSeriousEvent,
   keepPeriod,
   loadReservation,
   previewReservation,
   resetForm,
   submitConfirmed,
   submitReservation,
+  undoLastChange,
 } from "./reservation-store.js";
 
 const PREVIEW_DELAY_MS = 250;
@@ -73,16 +79,28 @@ function renderConfirm(state) {
 }
 
 const DONE_TITLES = {
-  chot: "Đã chốt bảo lưu",
-  sua: "Đã lưu ngày mới",
+  chot: "Đã cập nhật bảo lưu",
+  sua: "Đã cập nhật ngày bảo lưu",
   huy: "Đã huỷ kỳ bảo lưu",
   ketThuc: "Đã kết thúc bảo lưu",
 };
 
+// The change is already saved: the ring only shows how long the one-press undo stays available.
+function renderUndo(state) {
+  if (state.undoing) return `<div class="muted">Đang hoàn tác…</div>`;
+  if (!canUndo(state)) return "";
+  return `<div class="countdown-ring-row" id="resvUndoRow"><span id="resvUndoRing">${renderCountdownRing(state.done.undo.endsAt, UNDO_SECONDS)}</span><button id="resvUndoBtn">Hoàn tác</button></div>`;
+}
+
 function renderDone(state) {
   const { done } = state;
+  if (done.undone) {
+    return `<div class="resv-done" role="status"><b>Đã hoàn tác</b><div>Hồ sơ trở lại như trước.</div>${
+      done.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô trả lời. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""
+    }${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
+  }
   if (done.pending) {
-    return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày nên hạn khoá chưa đổi. Duyệt xong hãy báo học viên.</div></div>`;
+    return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày nên hạn khoá chưa đổi. Duyệt xong hãy báo học viên.</div>${renderUndo(state)}</div>`;
   }
   const endLine = done.courseEnd ? `<div>Hạn khoá mới: <b>${escapeHtml(done.courseEnd)}</b></div>` : "";
   const messageHtml = !done.message
@@ -91,12 +109,12 @@ function renderDone(state) {
       ? `<div>Đã điền câu báo học viên vào ô trả lời. Đọc lại rồi bấm gửi.</div>`
       : `<div class="error-text">${escapeHtml(done.fill)}</div><pre class="resv-message">${escapeHtml(done.message)}</pre>
         <div class="resv-actions"><button id="resvFillBtn">Điền vào ô trả lời</button><button id="resvCopyBtn">${done.copied ? "Đã chép" : "Chép câu"}</button></div>`;
-  return `<div class="resv-done" role="status"><b>✓ ${DONE_TITLES[done.kind]}${done.kind === "chot" ? ` ${done.days} ngày` : ""}</b>${endLine}${messageHtml}${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
+  return `<div class="resv-done" role="status"><b>✓ ${DONE_TITLES[done.kind]}${done.kind === "chot" ? ` ${done.days} ngày` : ""}</b>${endLine}${messageHtml}${renderUndo(state)}${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
 }
 
 function renderSuggestion(state, course) {
   const suggestion = state.data.deXuat;
-  if (!suggestion || suggestion.khoa !== course.id || state.done || state.editing) return "";
+  if (!suggestion || suggestion.khoa !== course.id || (state.done && !state.done.undone) || state.editing) return "";
   const quote = suggestion.ai ? escapeHtml(suggestion.cau) : `“${escapeHtml(suggestion.cau)}”`;
   const hint = suggestion.gvDaBao
     ? "Đã báo học viên ngày bảo lưu nhưng hồ sơ chưa có đợt này. Điền đúng ngày đã báo."
@@ -135,8 +153,8 @@ function renderForm(state) {
     ${editing ? `<b>Sửa đợt ${formatShort(editing.s)}–${formatShort(editing.e)}</b>` : ""}
     <div class="resv-fields">
       ${field("resvDays", "Số ngày", `<input id="resvDays" inputmode="numeric" maxlength="3" autocomplete="off" value="${escapeHtml(form.days)}">`)}
-      ${field("resvStart", "Nghỉ từ", `<input id="resvStart" type="date" value="${escapeHtml(form.start)}">`)}
-      ${field("resvEnd", "Học lại", `<input id="resvEnd" type="date" value="${escapeHtml(form.end)}">`)}
+      ${field("resvStart", "Nghỉ từ", renderDateField({ id: "resvStart", value: form.start }))}
+      ${field("resvEnd", "Học lại", renderDateField({ id: "resvEnd", value: form.end }))}
     </div>
     <div class="chip-grid">${QUICK_DAYS.map((days) => `<button data-resv-days="${days}" aria-pressed="${form.days === String(days)}">${days} ngày</button>`).join("")}</div>
     <div class="resv-preview" id="resvPreview" aria-live="polite">${renderPreview(state)}</div>
@@ -144,6 +162,7 @@ function renderForm(state) {
     ${state.confirm ? "" : errorLine(state.saveError)}
     <button class="primary-btn" id="resvSubmitBtn"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
     ${editing ? `<button class="link-btn" id="resvStopEditBtn">Thôi sửa</button>` : ""}
+    ${editing || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô trả lời, chưa lưu gì">Hỏi học viên trước</button>`}
   </div>`;
 }
 
@@ -171,13 +190,13 @@ function renderBody(state, course) {
   const parts = [state.done ? renderDone(state) : "", renderCourseChoice(state, course)];
   if (course) {
     parts.push(renderSuggestion(state, course));
-    if (state.done) {
-      parts.push(renderPeriods(state, course));
+    if (state.done && !state.done.undone) {
+      parts.push(errorLine(state.saveError), renderPeriods(state, course));
       if (!course.chan) parts.push(`<button class="link-btn" id="resvAgainBtn">Làm đợt khác</button>`);
     } else if (course.chan) {
       parts.push(errorLine(course.chan), renderPeriods(state, course));
     } else {
-      parts.push(renderPeriods(state, course), renderForm(state));
+      parts.push(renderPeriods(state, course), state.form ? renderForm(state) : ""); // no form for a moment right after an undo
     }
   }
   return `<div class="resv-body">${parts.join("")}</div>`;
@@ -196,7 +215,10 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
     if (!state.error) return `<section class="resv muted">Bảo lưu: đang đọc hồ sơ…</section>`;
     return `<section class="resv"><span class="error-text">Bảo lưu: ${escapeHtml(state.error)}</span> <button class="link-btn" id="resvReloadBtn">Tải lại</button></section>`;
   }
-  if (!state.data.khoa.length) return ""; // the student card already says the course code is missing
+  if (!state.data.khoa.length) {
+    if (!state.open) return ""; // the student card already says the course code is missing
+    return `<section class="resv is-open"><b>Bảo lưu</b> <button class="link-btn" id="resvReloadBtn">Tải lại</button><p class="error-text resv-line" role="alert">Chưa nối được hội thoại này với hồ sơ nào nên chưa bảo lưu được. Ghi mã khoá vào ghi chú khách rồi bấm Tải lại.</p></section>`;
+  }
 
   const course = getCourse(state);
   const isOpen = state.open ?? (!quiet && Boolean(suggested || state.data.deXuat));
@@ -207,11 +229,13 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
     : "chọn khoá";
   // Collapsed CSKH line still tells the person there is something to handle.
   const waiting = !quiet || isOpen ? "" : state.data.guiBai.some((item) => !item.giu) ? "đã gửi bài khi đang bảo lưu" : state.data.deXuat ? "vừa xin bảo lưu" : "";
+  const serious = !isOpen && !course?.chan && !course?.dot.some((period) => period.e > state.data.ngay) && getSeriousEvent(state);
+  const seriousHint = serious ? ` · <span class="resv-warn">${serious === "tang" ? "nhà có tang" : "đang bệnh"}, cân nhắc bảo lưu</span>` : "";
   const notices = state.confirm || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
   return `<section class="resv${isOpen || state.confirm ? " is-open" : ""}" aria-label="Bảo lưu">
     <div class="resv-head">
       <button class="resv-toggle" id="resvToggleBtn" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"} Bảo lưu</button>
-      <span class="muted">${summary}${waiting ? ` · <span class="resv-warn">${waiting}</span>` : ""}</span>
+      <span class="muted">${summary}${waiting ? ` · <span class="resv-warn">${waiting}</span>` : seriousHint}</span>
       <button class="link-btn" id="resvReloadBtn" title="Đọc lại hồ sơ trên web">Tải lại</button>
     </div>
     ${state.error ? errorLine(state.error) : ""}${notices}
@@ -252,20 +276,21 @@ function changeForm(state, field, value) {
   state.touched = true;
   state.done = null;
   state.saveError = "";
-  for (const [id, key] of [["resvDays", "days"], ["resvStart", "start"], ["resvEnd", "end"]]) {
-    const input = queryPanel(`#${id}`);
-    if (input && key !== field) input.value = state.form[key];
-  }
+  const daysInput = queryPanel("#resvDays");
+  if (daysInput && field !== "days") daysInput.value = state.form.days;
+  if (field !== "start") writeDateField("resvStart", state.form.start);
+  if (field !== "end") writeDateField("resvEnd", state.form.end);
   schedulePreview(state);
   refreshFormResult(state);
 }
 
 function bindForm(state) {
-  const inputs = { resvDays: "days", resvStart: "start", resvEnd: "end" };
-  for (const [id, field] of Object.entries(inputs)) {
-    const input = queryPanel(`#${id}`);
-    if (input) input.oninput = () => changeForm(state, field, input.value);
-  }
+  const daysInput = queryPanel("#resvDays");
+  if (daysInput) daysInput.oninput = () => changeForm(state, "days", daysInput.value);
+  // Leaving a field without a new day must not count as an edit (it would clear the "done" result).
+  const changeDate = (field) => (iso) => iso !== state.form[field] && changeForm(state, field, iso);
+  bindDateField("resvStart", changeDate("start"));
+  bindDateField("resvEnd", changeDate("end"));
   const reasonInput = queryPanel("#resvReason");
   if (reasonInput) {
     reasonInput.oninput = () => {
@@ -277,6 +302,10 @@ function bindForm(state) {
   onPanelClick("[data-resv-days]", (button) => {
     changeForm(state, "days", button.dataset.resvDays);
     requestRender();
+  });
+  onPanelClick("#resvProposeBtn", () => {
+    state.saveError = fillEmptyReplyComposer(buildProposal(getPronoun(state)), state.conv).loi || "";
+    if (state.saveError) requestRender();
   });
   onPanelClick("#resvSubmitBtn", () => submitReservation(state).then(requestRender));
   onPanelClick("#resvStopEditBtn", () => {
@@ -340,6 +369,22 @@ function bindConfirm(state) {
   });
 }
 
+// Only the ring is redrawn while it runs, so the panel never jumps under the person's hand.
+function bindUndo(state) {
+  onPanelClick("#resvUndoBtn", () => undoLastChange(state));
+  clearInterval(state.undoTimer);
+  if (!canUndo(state)) return;
+  state.undoTimer = setInterval(() => {
+    const ring = queryPanel("#resvUndoRing");
+    if (canUndo(state) && ring && state.conv === appState.activeConvId) {
+      ring.innerHTML = renderCountdownRing(state.done.undo.endsAt, UNDO_SECONDS);
+      return;
+    }
+    clearInterval(state.undoTimer);
+    if (state.conv === appState.activeConvId) queryPanel("#resvUndoRow")?.remove();
+  }, 200);
+}
+
 export function bindReservationPanel() {
   if (!appState.activeConvId) return;
   const state = activeState();
@@ -349,6 +394,10 @@ export function bindReservationPanel() {
     loadReservation(state.conv, { force: true });
     requestRender();
   });
+  if (state.bringIntoView) {
+    queryPanel(".resv")?.scrollIntoView({ block: "start" });
+    if (state.data || state.error) state.bringIntoView = false; // once more when the profile has arrived
+  }
   if (!state.data) return;
   onPanelClick("#resvToggleBtn", (button) => {
     state.open = button.getAttribute("aria-expanded") !== "true";
@@ -374,6 +423,7 @@ export function bindReservationPanel() {
     state.done.copied = await copyText(state.done.message);
     requestRender();
   });
+  bindUndo(state);
   bindHomeworkNotices(state);
   bindPeriods(state);
   bindForm(state);
@@ -381,7 +431,7 @@ export function bindReservationPanel() {
   if (focusedInputId) {
     const input = queryPanel(`#${focusedInputId}`);
     input?.focus();
-    if (input && input.type !== "date") input.setSelectionRange(input.value.length, input.value.length);
+    input?.setSelectionRange(input.value.length, input.value.length);
     focusedInputId = null;
   }
 }

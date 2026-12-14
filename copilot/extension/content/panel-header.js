@@ -12,6 +12,10 @@ const VIEW_AS_BUTTON = {
   cskh: ["Xem như GV", "Đang xem như CSKH. Bấm để về khung GV"],
 };
 
+// 15/12 thầy: a reservation may be needed at any moment, also when the student never asked ⇒ always one press away.
+const renderReservationButton = () =>
+  appState.activeConvId ? `<button class="icon-btn" id="openReservationBtn" title="Bảo lưu cho học viên đang mở">Bảo lưu</button>` : "";
+
 // options: { mode, badge, tabsHtml, actionsHtml, showOrdersToggle }
 export function renderPanelHeader(options = {}) {
   const overlay = appState.overlay;
@@ -36,6 +40,7 @@ export function renderPanelHeader(options = {}) {
 
   return `<div class="header">${title}${badge}${middle}
     ${options.actionsHtml || ""}
+    ${options.mode === "sales" ? "" : renderReservationButton()}
     ${viewAs}
     ${renderUserButton()}
     ${dockControls}
@@ -50,6 +55,7 @@ export function bindPanelHeader() {
     appState.render();
   });
   onPanelClick("#closeFloatingBtn", () => overlay.closeFloating());
+  onPanelClick("#openReservationBtn", () => appState.openReservation());
   onPanelClick("#viewAsBtn", () => cycleViewAs());
   onPanelClick("#logoutBtn", () => logout());
 }
