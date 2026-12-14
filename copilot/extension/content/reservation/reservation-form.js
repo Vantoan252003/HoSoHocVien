@@ -126,7 +126,7 @@ export function findSeriousEvent(notes, daysAgoOf) {
 }
 
 // 15/12, learnt from thầy's own reply to a student with exams: answer the REASON first, then give the dates.
-// "thi" is thầy's wording; the others come from what teachers already write. No clear reason ⇒ nothing is added.
+// "thi" is thầy's wording; the others come from what teachers already write (approved by thầy 15/12). No clear reason ⇒ nothing is added.
 const REASONS = [
   ["thi", /(?<!\p{L})thi(?!\p{L})(?! (?:thoảng|công|hành|đấu|đua))|(?:cuối|giữa|học) k[ìỳ]/iu],
   ["congTac", /(?<!chuyển )công tác/iu],

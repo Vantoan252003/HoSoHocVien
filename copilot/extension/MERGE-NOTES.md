@@ -443,7 +443,7 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 - **Ô ngày**: mọi ô dùng `shared/date-field.js` (gõ 23/12 hoặc 23/12/2026, hoặc bấm lịch). Không dùng `<input type="date">` trần vì Chrome tiếng Anh hiện tháng trước ngày.
 
 ### 15/12 rạng sáng · 0.6.6: học từ ca thầy tự làm
-- **Đáp lý do trước, báo ngày sau**: học viên xin nghỉ vì ôn thi, thầy nhắn hai câu về chuyện thi rồi mới gửi câu báo ngày. Câu máy điền nay có phần mở theo lý do (`readReason`, `buildOpening`): thi (nguyên chữ của thầy), công tác, đi chơi, bận việc. Không rõ lý do thì không thêm. Ba câu sau chờ thầy duyệt chữ.
+- **Đáp lý do trước, báo ngày sau**: học viên xin nghỉ vì ôn thi, thầy nhắn hai câu về chuyện thi rồi mới gửi câu báo ngày. Câu máy điền nay có phần mở theo lý do (`readReason`, `buildOpening`): thi (nguyên chữ của thầy), công tác, đi chơi, bận việc. Không rõ lý do thì không thêm. Thầy đã duyệt chữ cả bốn câu (15/12).
 - **Điền sẵn ngày học lại** khi học viên nói "tới ngày 23/12" (`readReturnDate`, 1 ngày duy nhất, trong 90 ngày). Người kiểm rồi mới Chốt.
 - **Người nhà bệnh** tách khỏi học viên bệnh: "yên tâm lo việc gia đình" thay cho "yên tâm nghỉ ngơi".
 
