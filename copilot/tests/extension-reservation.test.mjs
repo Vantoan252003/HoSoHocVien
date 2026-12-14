@@ -304,3 +304,20 @@ test("opened on purpose: the form is there although the student never asked", as
   assert.equal(state.form.start, TODAY);
   assert.equal(state.form.days, "");
 });
+
+// 15/12 thầy duyệt hai câu, "nhớ cho máy tự sửa theo nhân xưng": the saved pronoun is used whole, in both places.
+test("approved sentences follow the saved pronoun, whatever its form; unknown ⇒ left out", async () => {
+  const dates = { start: "2026-12-15", end: "2026-12-29", courseEnd: "02/05/2027", serious: "tang" };
+  for (const name of ["anh", "em", "con", "cô", "chú", "bác", "Bom", "chị Liên", "sư cô"]) {
+    assert.equal(form.buildProposal(name), `vậy ${name} có muốn thầy hỗ trợ cho mình bảo lưu một thời gian cho ổn định không ${name}`);
+    assert.match(form.buildReservationMessage({ ...dates, pronoun: name }), new RegExp(`đến 29/12 rồi ${name} nhé\\n`));
+  }
+  assert.match(form.buildReservationMessage({ ...dates, pronoun: "" }), /đến 29\/12 rồi nhé\n/);
+  assert.doesNotMatch(form.buildProposal("") + form.buildReservationMessage({ ...dates, pronoun: "" }), /undefined|null|  /);
+
+  const conversation = `111_${++nextConversation}`;
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ xung: "sư cô" })], deXuat: null, guiBai: [] });
+  await store.loadReservation(conversation);
+  appState.sessions.set(conversation, { data: { card: { xung_ho: { cap: "chị – thầy" } } } });
+  assert.equal(store.getPronoun(store.getReservationState(conversation)), "sư cô"); // the profile wins over the AI's guess
+});
