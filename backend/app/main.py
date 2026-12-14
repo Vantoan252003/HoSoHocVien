@@ -20,6 +20,7 @@ from . import models_all  # noqa: F401  (nạp đủ bảng)
 from .core.config import get_settings
 from .core.db import Base, SessionLocal, engine
 from .dang_ky_ca import api as dang_ky_ca_api
+from .dang_ky_ca import ca_truc as dang_ky_ca_truc
 from .dang_ky_ca import them as dang_ky_ca_them
 from .giam_doc import api as giam_doc_api
 from .ho_so import bao_luu_tro_ly
@@ -61,6 +62,7 @@ app.include_router(bao_luu_tro_ly.router)
 app.include_router(san_pham.router)
 app.include_router(dang_ky_ca_api.router)
 app.include_router(dang_ky_ca_them.router)
+app.include_router(dang_ky_ca_truc.router)
 app.include_router(giam_doc_api.router)
 app.include_router(giam_doc_api.kin)
 

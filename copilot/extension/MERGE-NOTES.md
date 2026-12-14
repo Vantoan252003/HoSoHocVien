@@ -453,6 +453,13 @@ Lệch có chủ ý (phần của Dũng, chỉ có ở `copilot/`): `so-thuoc`, 
 ### 15/12 rạng sáng · 0.6.9: đang bảo lưu thì giấu ô tạo đợt mới
 - Thầy: "giấu đi, nhưng để lại khả năng GV có thể bảo lưu nếu cần". Có đợt đang chạy, sắp tới hoặc chờ duyệt ⇒ chỉ hiện đợt đó + nút "Bảo lưu thêm đợt" (`isFormHidden`, `startAnotherPeriod`: đợt thêm bắt đầu từ ngày đợt cũ kết thúc). Học viên vừa xin thêm thì ô tự hiện.
 
+### 15/12 · 0.7.0: checklist phân công trong ca
+- Thầy: phân công GV ngay trong tiện ích, dạng checklist mỗi ca, thay tag và bot; tab "checklist - bối cảnh - soạn trả lời"; không được phân trùng. **Khung phân công giao Dũng**, đổi gì phải trình thầy; phần này chỉ là giao diện và tính năng.
+- Máy chủ: `server/checklist.mjs` (sổ giao việc, một hội thoại một người giữ; tick khi thấy GV trả lời), `server/khung-phan-cong.mjs` (toàn bộ luật, thay file này là đổi khung), đường `/api/checklist/{xem,mo,thoat,nhan,nho,dung}`. Lịch trực lấy ở app Hồ sơ `GET /api/tro-ly/ca-truc` (web Đăng ký ca, chưa đủ người gửi thì đọc sheet tải mỗi sáng).
+- Tiện ích: `content/checklist/*`; GV có tab Checklist, Sales và CSKH có nút Nhờ GV, Quản lý xem checklist từng người, trả lời ca GV hỏi, tạm dừng giao.
+- **Mặc định là chế độ thử**: chỉ Quản lý thấy, không giao ai. Bật thật ở `data-private/checklist/che-do.json` (`{"che":"that","gv":["NS.."]}`). Bot Zalo còn giao cho ai thì không đưa người đó vào danh sách.
+- Cần cả máy quét `scripts/ho-so/nhac-tra-bai.mjs --lap` đang chạy; dữ liệu cũ quá 15 phút thì máy ngừng giao thêm.
+
 ## 5. IT cần quyết
 
 1. **Chạy máy chủ nào với 0.6.0.** Máy chủ trong kho thiếu `/api/viec-cskh` và logic Giãn 12/12; máy chủ VIBECODE thiếu `/api/so-thuoc` và `/api/van-hanh/*`. Khung không vỡ với bên nào, nhưng phải gộp máy chủ thì mới đủ tính năng.

@@ -3,6 +3,14 @@
 // teacher (Context & Drafting tabs), Sales (hand-over) or CSKH (daily tasks & homework reminders).
 /* global chrome */
 
+import {
+  bindChecklist,
+  bindTeacherTabs,
+  renderChecklist,
+  renderHolderNotice,
+  renderTeacherTabs,
+} from "./checklist/checklist-view.js";
+import { checklist, closeChecklist, startChecklistPolling } from "./checklist/checklist-store.js";
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
 import { restoreSession, restoreViewAs } from "./auth/session.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./context/calibration.js";
@@ -131,6 +139,7 @@ function bootstrap() {
   function showReservation() {
     const session = sessions.get(appState.activeConvId);
     if (session?.form) syncFormFromDom(root, session);
+    closeChecklist();
     if (session) session.tab = "ctx"; // the module lives on the context tab
     openReservation(appState.activeConvId);
     render();
@@ -194,12 +203,7 @@ function bootstrap() {
   }
 
   function renderTeacherHeader(session, activeTab) {
-    const tabsHtml = session?.data
-      ? `<div class="tabs" role="tablist">
-          <button role="tab" data-tab="ctx" aria-selected="${activeTab === "ctx"}">Bối cảnh</button>
-          <button role="tab" data-tab="draft" aria-selected="${activeTab === "draft"}">Soạn trả lời</button>
-        </div>`
-      : "";
+    const tabsHtml = renderTeacherTabs(Boolean(session?.data), activeTab);
     const header = renderPanelHeader({
       mode: "gv",
       tabsHtml,
@@ -209,12 +213,22 @@ function bootstrap() {
       showOrdersToggle: true,
     });
     // 28/11: the drafting tab does not need the student card.
-    if (activeTab !== "ctx") return header;
-    return header + renderStudentCard() + renderReservationPanel({ suggested: isReservationSession(session) });
+    if (activeTab === "list") return header;
+    const notice = renderHolderNotice();
+    if (activeTab !== "ctx") return header + notice;
+    return header + notice + renderStudentCard() + renderReservationPanel({ suggested: isReservationSession(session) });
   }
 
   function bindTeacherHeader(activeTab) {
     bindPanelHeader();
+    bindTeacherTabs((tab) => {
+      const session = sessions.get(appState.activeConvId);
+      if (session) {
+        if (session.form) syncFormFromDom(root, session);
+        session.tab = tab;
+      }
+      render();
+    });
     if (activeTab === "ctx") {
       bindStudentCard();
       bindReservationPanel();
@@ -226,8 +240,16 @@ function bootstrap() {
   function renderTeacherPanel() {
     const activeConvId = appState.activeConvId;
     const session = activeConvId ? sessions.get(activeConvId) : null;
-    const activeTab = session?.tab || "ctx";
+    const activeTab = checklist.open ? "list" : session?.tab || "ctx";
     const headerHtml = renderTeacherHeader(session, activeTab);
+
+    // 15/12: the checklist is about the shift, not about the open conversation.
+    if (activeTab === "list") {
+      panelEl.innerHTML = headerHtml + renderChecklist();
+      bindTeacherHeader(activeTab);
+      bindChecklist();
+      return;
+    }
 
     if (!activeConvId) {
       panelEl.innerHTML = `${headerHtml}<p class="note-text">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`;
@@ -270,14 +292,6 @@ function bootstrap() {
 
     panelEl.innerHTML = headerHtml + renderStatusBar(session) + bodyHtml;
     bindTeacherHeader(activeTab);
-
-    root.querySelectorAll("[data-tab]").forEach((button) => {
-      button.onclick = () => {
-        syncFormFromDom(root, session);
-        session.tab = button.dataset.tab;
-        render();
-      };
-    });
 
     const taskSelect = root.querySelector("#sessionTaskSelect");
     if (taskSelect) {
@@ -374,6 +388,22 @@ function bootstrap() {
   startReminderAutofill();
   startSendFailureWatch();
   startDailyTasks();
+  // New assignments while the teacher is reading or writing: only the tab label and the notice change.
+  checklist.onQuietUpdate = () => {
+    const label = root.querySelector('[data-tab="list"]');
+    const hasTabs = renderTeacherTabs(false, "ctx").includes('data-tab="list"');
+    if (Boolean(label) !== hasTabs) {
+      const session = sessions.get(appState.activeConvId);
+      if (session?.form) syncFormFromDom(root, session);
+      render();
+      return;
+    }
+    if (label) label.textContent = `Checklist · ${checklist.data?.giu?.length || 0}`;
+    root.querySelector("#holderNotice")?.remove();
+    const notice = renderHolderNotice();
+    if (notice) panelEl.querySelector(".header")?.insertAdjacentHTML("afterend", notice);
+  };
+  startChecklistPolling();
 
   pollActiveConversation();
   setInterval(pollActiveConversation, POLL_INTERVAL_MS);

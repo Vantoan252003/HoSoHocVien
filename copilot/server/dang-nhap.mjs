@@ -54,6 +54,10 @@ async function dsNhanSu() {
   try { return JSON.parse(readFileSync(F_NS, "utf8")).ds.filter(hopLe); } catch { return null; }
 }
 
+/** 15/12 (checklist): mọi người đang làm, và ai đang trực giờ này theo web Đăng ký ca. */
+export const nhanSu = async () => ((await dsNhanSu()) || []).map(nguoi);
+export async function caTruc() { const r = await hoi("/api/tro-ly/ca-truc"); if (r?.st !== 200) throw new Error("chưa hỏi được lịch trực"); return r.b; }
+
 /** Người đang giữ phiên, hoặc null. `doDuoc` = false khi không hỏi được ai (app tắt, chưa có bản lưu). */
 export async function kiemPhien(phien) {
   const [id, chu] = String(phien || "").split(".");

@@ -1,6 +1,7 @@
 // CSKH panel: three tabs — "Việc hôm nay" (server task list + runs), "Nhắc trả bài" (homework reminders),
 // "Học viên" (student card). No AI except the "CẦN LƯU Ý" block for real students.
 
+import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
 import { bindStaffAttention, renderStaffAttention } from "../context/staff-attention.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
@@ -46,9 +47,10 @@ export function renderCskhPanel(panelEl) {
     actionsHtml: `<button class="icon-btn" id="reloadRemindersBtn" title="Tải lại danh sách" aria-label="Tải lại">↻</button>`,
     tabsHtml: renderTabs(),
   });
-  panelEl.innerHTML = header + renderReservationPanel({ quiet: true }) + renderBody();
+  panelEl.innerHTML = header + renderAskGv() + renderReservationPanel({ quiet: true }) + renderBody();
 
   bindPanelHeader();
+  bindAskGv();
   bindReservationPanel();
   onPanelClick("#reloadRemindersBtn", () => {
     reminderState.luc = 0;

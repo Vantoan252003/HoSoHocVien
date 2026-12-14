@@ -3,6 +3,7 @@
 // (checked live against the Hồ sơ app) → one click creates the profile, then 5 tasks: Hồ sơ, Pancake note (written by
 // the server), web-Sales order + platform account (both SIMULATED), messages (pre-filled only). Drive step removed.
 
+import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
 import { renderStaffAttention, bindStaffAttention } from "../context/staff-attention.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
@@ -410,6 +411,7 @@ export function renderSalesPanel(panelEl) {
         ? `<button class="icon-btn" id="rereadSalesBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>`
         : "",
     }) +
+    renderAskGv() +
     renderStudentCard() +
     renderStaffAttention();
 
@@ -417,6 +419,7 @@ export function renderSalesPanel(panelEl) {
     bindPanelHeader();
     bindStudentCard();
     bindStaffAttention();
+    bindAskGv(() => state?.profile?.data?.ten || "");
     onPanelClick("#rereadSalesBtn", () => {
       cancelCreateCountdown(state?.flow); // re-reading during the countdown = cancel, nothing is created
       resetSalesState(conversationId);
