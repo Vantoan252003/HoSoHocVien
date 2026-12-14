@@ -1,5 +1,5 @@
 // "HỒ SƠ HỌC VIÊN" card (28/11): course status, reservation periods, all registered courses,
-// copy code / Gmail / Pancake note, fill the missing code into the customer-note box (person presses Enter),
+// copy code / Gmail, fill the missing code into the customer-note box (person presses Enter),
 // and open this student on web Hồ sơ. Never writes to Pancake on its own.
 /* global chrome */
 
@@ -16,7 +16,6 @@ import {
   setSheetSyncFinishedListener,
 } from "./sheet-sync.js";
 import {
-  buildPancakeNoteLines,
   getCourseStatus,
   getReservationPeriodStatus,
   listReservationPeriods,
@@ -239,13 +238,18 @@ export function renderStudentCard() {
         ? "Sổ ghi là gia hạn nhưng chưa tìm thấy mã trước (Gmail có thể khác)."
         : "Chỉ có khoá này · đăng ký lần đầu"
       : "";
-  const fullNote = allCourses.slice().reverse().map(buildPancakeNoteLines).join("\n");
   const missingFromNote = allCourses.filter(
     (course) => (card.data.thieu || []).includes(course.k) && !card.noteFilled,
   );
   const missingHtml = missingFromNote.length
     ? `<div class="student-warning"><span>Ghi chú Pancake chưa có mã <b>${missingFromNote.map((course) => escapeHtml(course.ma)).join(", ")}</b></span><button id="fillMissingCodeBtn">Điền mã vào ghi chú</button></div>`
     : "";
+  // 14/12 thầy: no "Chép ghi chú" button; notes hold only the course code. Row shown only when it has something.
+  const syncButtonHtml = renderSheetSyncButton();
+  const actionsHtml =
+    card.msg || syncButtonHtml
+      ? `<div class="student-actions"><span class="muted">${escapeHtml(card.msg || "")}</span>${syncButtonHtml}</div>`
+      : "";
   const sourceTitle = `Theo Hồ sơ học viên${main.moi ? " · vừa lưu bên Hồ sơ" : ` · dữ liệu ngày ${formatDayNumber(card.data.ngay)}`}`;
 
   return `<div class="student-card ${statusTone.replace("tt-", "tone-")}" title="${escapeHtml(sourceTitle)}">
@@ -267,11 +271,7 @@ export function renderStudentCard() {
       ${singleCourseNote ? `<div class="pt-2 muted">${singleCourseNote}</div>` : ""}
     </div>
     ${missingHtml}
-    <div class="student-actions">
-      <button id="copyNoteBtn" data-note="${escapeHtml(fullNote)}" title="${escapeHtml(fullNote)}">Chép ghi chú</button>
-      <span class="muted">${escapeHtml(card.msg || "")}</span>
-      ${renderSheetSyncButton()}
-    </div>
+    ${actionsHtml}
     ${renderSheetSyncMessage()}
   </div>`;
 }
@@ -299,23 +299,16 @@ export function bindStudentCard() {
       .slice()
       .sort((a, b) => (a.sd ?? a.rd ?? 0) - (b.sd ?? b.rd ?? 0))
       .filter((course) => (card.data.thieu || []).includes(course.k));
-    fillNote(missing.map(buildPancakeNoteLines).join("\n"), () => {
+    // 13/12 tối thầy: notes hold only the course code (no dates, Grade, weeks)
+    fillNote(missing.map((course) => course.ma).join("\n"), () => {
       card.noteFilled = true;
     });
   });
   onPanelClick("#fillPendingCodeBtn", () => {
     const pending = getFreshPendingCode();
     if (!pending) return;
-    fillNote(pending.dong || pending.ma, () => chrome.storage.local.remove("cho-ma"));
+    fillNote(pending.ma, () => chrome.storage.local.remove("cho-ma"));
   });
-  onPanelClick("#copyNoteBtn", (button) =>
-    copyWithMessage(
-      button.dataset.note,
-      "Đã chép. Dán vào ghi chú Pancake.",
-      "Không chép được, bôi đen chữ trong ô rê chuột.",
-      4000,
-    ),
-  );
   onPanelClick("#copyGmailBtn", (button) =>
     copyWithMessage(button.textContent, "Đã chép Gmail.", "Không chép được Gmail.", 3000),
   );

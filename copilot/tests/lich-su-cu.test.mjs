@@ -1,7 +1,7 @@
 // Kiểm thử phần đọc toàn bộ lịch sử (19/11, sau vụ thử Casey Khuc). Không gọi AI, không gọi Pancake. Chạy: npm test
-import { test } from "node:test";
+import { CO_MAY_CHU, testCanMayChu as test } from "./ho-tro/can-co.mjs"; // không nạp được lib/ai.mjs (thiếu openai hoặc file khoá) ⇒ bỏ qua cả file, có ghi lý do
 import assert from "node:assert/strict";
-import { khungChiTiet, dauHieu, KHUNG_MIN, maNghiVan } from "../server/lich-su-cu.mjs";
+const { khungChiTiet, dauHieu, KHUNG_MIN, maNghiVan } = CO_MAY_CHU ? await import("../server/lich-su-cu.mjs") : {};
 
 test("Chỉ điểm hỏi lại: tin HV về tạm dừng / quay lại / sức khoẻ / tin vui mà AI chưa xếp mục nào cùng ngày", () => {
   const m = (t, text, vai = "hv") => ({ t, vai, text });

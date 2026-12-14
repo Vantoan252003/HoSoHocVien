@@ -8,16 +8,17 @@ import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import {
   countPageMessages,
   fillEmptyReplyComposer,
-  fillQuickReplyShortcut,
   getReplyComposer,
   isFrameShowingConversation,
   setFrameMismatchListener,
 } from "../shared/pancake-dom.js";
 import { draftCustomSentence, markReminder } from "./reminder-actions.js";
-import { isDue, needsReview } from "./reminder-rules.js";
+import { fillReminderTemplate } from "./reminder-fill.js";
+import { isDue, needsReview, seriesForRow } from "./reminder-rules.js";
 import {
   advanceWebRun,
   checkNewMessages,
+  checkSinceLastScan,
   isRunItemStillDue,
   moveOnIfDone,
 } from "./reminder-runs.js";
@@ -62,7 +63,7 @@ function autoFillOnArrival() {
     const check = reminderState.kiem?.conv === activeId ? reminderState.kiem : null;
     if (!check) {
       if (reminderState.ds?.quetLuc) {
-        checkNewMessages(activeId, Math.max(0, reminderState.ds.quetLuc - 60e3));
+        checkSinceLastScan(activeId);
         return;
       }
       reminderState.kiem = { conv: activeId, tt: "ok" };
@@ -72,6 +73,8 @@ function autoFillOnArrival() {
       reminderState.cho = null;
       reminderState.on = 0;
       return; // the panel shows "vừa có tin mới", the person decides
+    } else if (check.tt === "loi") {
+      return; // 14/12: could not check ⇒ never fill; the panel offers "Kiểm lại" / "Đã đọc, vẫn điền"
     }
   }
 
@@ -84,7 +87,7 @@ function autoFillOnArrival() {
       if (runItem.kieu === "rieng") {
         if (runItem.txt) work.txt = runItem.txt;
       } else {
-        work.s = runItem.s;
+        work.s = seriesForRow(row, runItem.s);
         work.i = runItem.i;
       }
     }
@@ -121,7 +124,7 @@ function autoFillOnArrival() {
       if (runItem.txt) work.txt = runItem.txt;
     } else {
       work.rieng = false;
-      work.s = runItem.s;
+      work.s = seriesForRow(row, runItem.s);
       work.i = runItem.i;
     }
   }
@@ -162,8 +165,9 @@ function autoFillOnArrival() {
     requestRender();
     return;
   }
-  fillQuickReplyShortcut(work.s + work.i, row.conv).then((result) => {
+  fillReminderTemplate(row, work).then((result) => {
     if (!result.loi) {
+      work.msg = "";
       work.dien = true;
       work.mau = result.mau;
       work.n0 = before;

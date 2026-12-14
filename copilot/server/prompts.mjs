@@ -338,7 +338,7 @@ export function promptViet(card, form, tinMoiNhat, ref = null) {
   return `Bạn viết tin nhắn trả lời học viên piano online, theo giọng Thầy Minh Piano. Giáo viên (GV) đã xem clip và quyết định nội dung; bạn chỉ diễn đạt lại thành lời nhắn tự nhiên.
 GIỌNG THẦY MINH: có nghề nhưng không phô nghề; ấm, thẳng thắn, tử tế; văn nói, câu ngắn vừa; không giọng quảng cáo, không giáo điều, không khen sáo.
 QUY TẮC CỨNG:
-- Xưng "thầy", gọi người nhận theo đúng cặp xưng hô: ${card?.xung_ho?.cap || "theo lịch sử"}.${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con; gọi phụ huynh là "mẹ"/"ba" theo lịch sử, nói về "bé".' : ""}
+- Xưng "thầy", gọi người nhận theo đúng cặp xưng hô: ${card?.xung_ho?.cap || "theo lịch sử"}.${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? card.xung_ho.goi ? goiPhuHuynh(card.xung_ho.goi) : ' Đang nói với phụ huynh về con; gọi phụ huynh là "mẹ"/"ba" theo lịch sử, nói về "bé".' : ""}
 - Viết tắt nhẹ (e, ko, đc, nha) chỉ khi học viên xưng em; với chị/anh/cô/chú/phụ huynh viết đầy đủ, lịch sự.
 ${ref ? "- 3 đến 8 bong bóng ngắn theo KHUNG trong sổ tay (mở → khen cụ thể → lỗi → vì sao → thuốc → giao bài → hẹn). Không tiêu đề, không gạch đầu dòng; được đánh số lỗi \"1. 2.\" khi có từ 2 lỗi." : "- 2 đến 5 bong bóng chat, mỗi bong bóng một nhịp: hỏi han/khen → lỗi → cách tập → hẹn. Không tiêu đề, không đánh số, không gạch đầu dòng."}
 - Chỉ khen đúng điều GV ghi. GV để trống phần khen thì chỉ ghi nhận nỗ lực, không bịa lời khen kỹ thuật.
@@ -391,7 +391,7 @@ export function promptVietC(card, form, boiCanh = {}, ref = {}) {
 RANH GIỚI (bắt buộc):
 - Chẩn đoán và thuốc CHỈ lấy từ GHI CHÚ GV: không thêm lỗi, vị trí, số lần tập, tốc độ, cách tập, hay chỗ khó của bài mới mà GV không ghi. Bạn không xem clip.
 - Không hứa bảo lưu, gia hạn, tặng ngày, video riêng, bỏ bài, sách mới.
-- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (e, ko, đc) chỉ khi học viên xưng em."}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
+- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (e, ko, đc) chỉ khi học viên xưng em."}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? card.xung_ho.goi ? goiPhuHuynh(card.xung_ho.goi) : ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
 - Hẹn đúng ngày GV chọn: ${h.thu} (${h.dm}). Viết kiểu thầy hay nhắn ("${h.thu === "Chủ nhật" ? "CN" : "T" + h.thu.slice(-1)}", "${h.thu} này"), không cần ghi ngày/tháng.
 - Nếu GHI CHÚ GV có ghi gửi kèm hình hoặc clip hướng dẫn thì giới thiệu ngắn đúng chỗ ("em xem hình này nè"); không ghi thì không nhắc.
 ${form.khongDua ? "- Lượt này KHÔNG đùa." : "- Được đùa nhẹ về chính bài tập hoặc clip theo mục ĐÙA của sổ giọng văn, nếu bối cảnh cho phép."}
@@ -494,7 +494,7 @@ RANH GIỚI (bắt buộc):
 - Mỗi bong bóng một ý, ngắn như tin nhắn thật (khoảng 30–150 ký tự). TỐI ĐA 10 bong bóng, đếm lại trước khi trả. Sắp vượt 10 thì gộp theo thứ tự: lời trấn an vào bong bóng chê của lỗi đó; liều vào bong bóng cách tập của lỗi đó; rồi mới gộp các lỗi của cùng một bước vào một bong bóng (đánh số "1. 2." hoặc "a, b").
 - Câu "đa số học viên…" chỉ nói khi có trong dòng GV chọn, và không tự thêm con số phần trăm.
 - Không hứa bảo lưu, gia hạn, tặng ngày, video riêng, bỏ bài, sách mới. Không xin lỗi thay thầy.
-- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (ko, đc) chỉ khi học viên xưng em."}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
+- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (ko, đc) chỉ khi học viên xưng em."}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? card.xung_ho.goi ? goiPhuHuynh(card.xung_ho.goi) : ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
 - Hẹn đúng ngày GV chọn: ${h.thu} (${h.dm}). Viết kiểu thầy hay nhắn ("${h.thu === "Chủ nhật" ? "CN" : "T" + h.thu.slice(-1)}", "${h.thu} này"), không cần ghi ngày/tháng.
 - Video, hình hướng dẫn: chỉ nhắc khi GV có ghi.
 - Dùng từ của đội (mục TỪ NGỮ CỦA ĐỘI trong sổ giọng): việc luyện đàn nói "tập" (tập lại, tập tiếp, tập 4 ô), không nói "làm lại / làm tiếp / làm bài"; "trả bài" chứ không "nộp bài".
@@ -572,7 +572,7 @@ export function promptVietT(card, form, noiDung, boiCanh = {}, ref = {}) {
   const xungEm = /^\s*(em|e)\b/i.test(cap);
   const coLoi = kq !== "qua_bai";
   const kem = boiCanh.kem || tinKem(boiCanh.hvKem ?? boiCanh.hvVuaNhan); // DL-047: lượt này học viên có nhắn kèm điều gì khác bình thường không
-  const goi = String(cap).split(/[ –-]/)[0].toLowerCase(); // DL-049: kéo dài chữ chỉ với học viên trẻ
+  const goi = nhomGoi(card); // DL-049: kéo dài chữ chỉ với học viên trẻ
   return `Bạn viết tin nhắn sửa bài gửi học viên piano online, thay mặt giáo viên (GV) của thương hiệu Thầy Minh Piano. GV đã xem clip và chỉ cho bạn biết BỆNH: loại lỗi và vị trí (mục NỘI DUNG GV CHO). Việc của bạn: tự KÊ ĐƠN đầy đủ từ tủ thuốc và viết thành tin nhắn của một người thầy thật — nối đúng lần trước, có cảm xúc, rõ bệnh, rõ thuốc.
 
 RANH GIỚI (bắt buộc):
@@ -582,7 +582,7 @@ RANH GIỚI (bắt buộc):
 - KHEN chỉ theo mục KHEN của NỘI DUNG GV CHO (điểm tốt GV bấm hoặc ghi) và lỗi lần trước GV xác nhận ĐÃ HẾT. GV không cho điểm tốt nào thì KHÔNG khen kỹ thuật và KHÔNG khen chung chung ("đi đúng hướng", "giữ được nhịp học", "đáng ghi nhận", "có cố gắng"…): bước Khen chỉ nêu sự việc nối lần trước, hoặc bỏ. Lỗi cũ GV chưa xác nhận: KHÔNG nói đã sửa được hay vẫn còn.
 - Chỗ khó của bài mới chỉ lấy trong BẢNG CHỖ KHÓ (nếu có). Không có bảng thì không tự tả bài mới.
 - Không hứa bảo lưu, gia hạn, tặng ngày, video riêng, bỏ bài, sách mới. Không xin lỗi thay thầy. Câu báo trước thành quả không được hứa chắc.
-- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (ko, đc) chỉ khi học viên xưng em."}${xungEm ? ' Học viên xưng em: KHÔNG mở câu bằng "dạ".' : ""}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
+- Xưng "thầy", gọi theo cặp xưng hô: ${cap}. ${ref.vietTat || "Viết tắt nhẹ (ko, đc) chỉ khi học viên xưng em."}${xungEm ? ' Học viên xưng em: KHÔNG mở câu bằng "dạ".' : ""}${/Phụ huynh/.test(card?.xung_ho?.tep || "") ? card.xung_ho.goi ? goiPhuHuynh(card.xung_ho.goi) : ' Đang nói với phụ huynh về con: gọi phụ huynh theo lịch sử, nói về "bé".' : ""}
 - Hẹn đúng ngày GV chọn: ${h.thu} (${h.dm}). Viết kiểu thầy hay nhắn ("${h.thu === "Chủ nhật" ? "CN" : "T" + h.thu.slice(-1)}", "${h.thu} này"), không cần ghi ngày/tháng.
 - Việc luyện đàn nói "tập" (tập lại, tập tiếp), không nói "làm lại / làm tiếp / làm bài"; "trả bài" chứ không "nộp bài".
 ${form.khongDua ? "- Lượt này KHÔNG đùa, dù mục GIỌNG LƯỢT NÀY cho phép." : "- Đùa hay không, dùng tiếng lóng hay không: theo mục GIỌNG LƯỢT NÀY ở dưới."}
@@ -624,7 +624,7 @@ ${KHUNG_T[kq]}
 CÁCH NÓI:
 - Mỗi dòng trong tủ là LỜI THẦY trong ngoặc kép “…” (câu thật Thầy Minh, thầy Tuấn Vinh, thầy Dũng đã nhắn cho học viên khác), theo sau là "(ý: …)". Dòng nào bạn chọn thì nói bằng CÁCH NÓI của lời thầy: giữ từ ngữ, từ đệm, nhịp câu, hình ảnh; chỉ sửa cho khớp ca này. KHÔNG dùng câu chữ của phần ý.
 - Ngoài các dòng đã chọn, bạn ĐƯỢC thêm câu của riêng mình cho cảm xúc, ví von, dẫn dắt, miễn nghe vẫn là một người thầy đang nhắn tin: ấm, đời thường, có nè/nhen/hen/á. Tươi và sáng tạo được, biên bản thì không.
-- Chi tiết riêng của ca cũ trong lời thầy (tên bài, số ô, phút giây, chị/anh/cô/con) KHÔNG mang sang.${xungEm ? "" : ` Câu trong tủ và trong kho viết sẵn với "em": học viên này KHÔNG gọi là em, nên đổi hết "em" sang đúng cách gọi (${cap.split(/[ –-]/)[0]}) trước khi dùng.`}
+- Chi tiết riêng của ca cũ trong lời thầy (tên bài, số ô, phút giây, chị/anh/cô/con) KHÔNG mang sang.${xungEm ? "" : ` Câu trong tủ và trong kho viết sẵn với "em": học viên này KHÔNG gọi là em, nên đổi hết "em" sang đúng cách gọi (${goiCua(card) || cap.split(/[ –-]/)[0]}) trước khi dùng.`}
 - Từ đệm cuối câu theo mục 10 của sổ giọng: khoảng 2/3 số bong bóng có từ đệm (nè, nha, nhé, nhen, hen, đó, á, luôn), đổi từ giữa các bong bóng. "ạ" chỉ khi gọi chị / anh / cô / chú; học viên xưng em thì không dùng "ạ".
 - Kéo dài chữ ("nhennnn", "nhaaa"): ${GOI_TRE.includes(goi) ? "chỉ hợp với học viên trẻ như học viên này, và chỉ khi giọng lượt này là THÂN, không khí đang vui; tối đa 1 lần trong cả tin. Giọng lịch sự hoặc nghiêm thì không dùng." : `KHÔNG dùng ở lượt này${GOI_LON.includes(goi) ? ` (học viên gọi là "${goi}": với anh, chị, cô, chú thì thầy không kéo dài chữ)` : " (chưa chắc tuổi học viên)"}.`}
 - Từ làm rõ bệnh, rõ thuốc theo mục 11 của sổ giọng: chỉ bệnh bằng "thầy thấy… đang bị…"; vì sao bằng "vì… / là do…" (không nói "nguyên nhân là", "lý do là"); hậu quả bằng "về sau… / mai mốt…"; vào thuốc bằng "giờ mình… / em thử… / thay vì…"; từng bước "đầu tiên… sau đó… rồi mới…"; liều bằng "… lần đúng liên tục", "khi nào… thì mới…"; nhấn bằng "nhớ / chú ý / chỉ cần / nhất là…".
@@ -751,6 +751,13 @@ export function doiTuDoi(all) {
  *  GOI_TRE / GOI_LON: chữ đầu của cặp xưng hô (do code đếm, xungHo). "mẹ", "ba" là đang nói với phụ huynh. BẢN SAO ở extension/content.js. */
 export const GOI_TRE = ["em", "bạn", "bé", "con", "cháu"];
 export const GOI_LON = ["chị", "anh", "cô", "chú", "bác", "mẹ", "ba"];
+/** 13/12 (thầy Minh: xưng hô một nguồn, lấy từ hồ sơ, xem xung-ho-the.mjs). Cách gọi học viên, NGUYÊN chữ đã lưu ("chị Liên", "sư cô", "Bom");
+ *  hồ sơ trống thì chữ đầu của cap do máy đếm, như cũ. */
+export const goiCua = (card) => card?.xung_ho?.goi || String(card?.xung_ho?.cap || "").split(/[ –-]/)[0].toLowerCase();
+/** Chữ đầu, để xét GOI_TRE / GOI_LON ("chị Liên" ⇒ "chị"). Hồ sơ ghi "con" ⇒ "": người lớn cũng có thể xưng con, không suy ra là trẻ. */
+export const nhomGoi = (card) => { const x = goiCua(card).split(/[ –-]/)[0].toLowerCase(); return card?.xung_ho?.goi && x === "con" ? "" : x; };
+/** Hội thoại có phụ huynh mà hồ sơ đã chốt cách gọi ⇒ theo hồ sơ, không bảo AI gọi "mẹ"/"ba" theo lịch sử nữa. */
+const goiPhuHuynh = (goi) => ` Hội thoại này có phụ huynh nhắn thay: vẫn gọi người nhận đúng “${goi}” như hồ sơ, nếu nhắc tới con của họ thì gọi "bé".`;
 /** Chữ bị kéo dài trong đoạn văn ("nhennnn", "nhaaa", "ơiii"): một chữ cái lặp từ 3 lần liền. "kkk" là tiếng cười, không tính; link không tính. Trả chữ đầu tiên thấy, hoặc null. */
 export const keoDaiChu = (text) => String(text || "").replace(/https?:\/\/\S+/g, " ").split(/[^\p{L}]+/u)
   .find((w) => !/^[IVX]+$/.test(w) && /([a-jl-z])\1{2,}/.test(w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) || null;
@@ -780,11 +787,11 @@ export const KHEN_CHUNG = /đi đúng hướng|giữ được nhịp (học|tậ
 export function kiemTra(bubbles, card, hen, { ban = "A", ghiChuGV = "", buoc = null, loiCu = null, coKhen = false, giong = null, chao = null, clipGhi = null, linkDuoc = null, cauThat = false } = {}) {
   // 03/12: link (clip Gallery do code chèn) không tham gia các luật dò chữ, để mã trong link không bị đọc nhầm thành từ.
   const nguyen = bubbles.join(" "), all = nguyen.toLowerCase().replace(/https?:\/\/\S+/g, " "); const res = [];
-  const pron = String(card?.xung_ho?.cap || "").split(/[ –-]/)[0].toLowerCase();
+  const goi = goiCua(card), pron = goi.toLowerCase(), nhom = nhomGoi(card); // 13/12: dò nguyên chữ trong hồ sơ; nhom = chữ đầu
   // 02/12: "e" là viết tắt hợp lệ của "em" (luật viết tắt cho học viên xưng em).
-  if (pron && pron !== "chưa") res.push([new RegExp(`(^|[^a-zà-ỹđ])(${pron === "em" ? "em|e" : pron})([^a-zà-ỹđ]|$)`).test(all), `Gọi đúng “${pron}”`]);
+  if (pron && pron !== "chưa") res.push([new RegExp(`(^|[^a-zà-ỹđ])(${pron === "em" ? "em|e" : pron.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})([^a-zà-ỹđ]|$)`).test(all), `Gọi đúng “${goi}”`]);
   // 02/12 tối (DL-047): học viên gọi là chị / anh / cô / chú / bác mà nháp còn gọi "em" (AI chép câu trong kho mà quên đổi cách gọi). "em bé" không tính. BẢN SAO ở extension.
-  if (ban === "T" && ["chị", "anh", "cô", "chú", "bác"].includes(pron)) res.push([!/(^|[^a-zà-ỹđ])em(?! bé)([^a-zà-ỹđ]|$)/.test(all), `Học viên gọi là “${pron}”: nháp không được gọi “em”`]);
+  if (ban === "T" && ["chị", "anh", "cô", "chú", "bác"].includes(nhom)) res.push([!/(^|[^a-zà-ỹđ])em(?! bé)([^a-zà-ỹđ]|$)/.test(all), `Học viên gọi là “${goi}”: nháp không được gọi “em”`]);
   const h = ngayHen(Number(hen) || 3);
   const chu = { "thứ 2": "thứ hai", "thứ 3": "thứ ba", "thứ 4": "thứ tư", "thứ 5": "thứ năm", "thứ 6": "thứ sáu", "thứ 7": "thứ bảy" }[h.thu];
   const tat = new RegExp(`(^|[^a-zà-ỹđ0-9])${h.thu === "Chủ nhật" ? "cn" : "t" + h.thu.slice(-1)}([^a-zà-ỹđ0-9]|$)`);
@@ -822,7 +829,7 @@ export function kiemTra(bubbles, card, hen, { ban = "A", ghiChuGV = "", buoc = n
   if (ban === "T" && chao && chao.loai === "tin_kem") res.push([!!chao.khop, chao.khop ? "Câu chào đáp đúng tin nhắn học viên gửi kèm" : "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại"]);
   if (ban === "T" && chao && chao.loai === "binh_thuong" && chao.kemKhac) res.push([false, "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại"]);
   // 03/12 (anh Dũng, DL-049): kéo dài chữ chỉ với học viên trẻ. Học viên gọi là anh / chị / cô / chú / bác (hoặc phụ huynh) mà nháp kéo dài chữ thì báo. BẢN SAO ở extension.
-  if (ban === "T" && GOI_LON.includes(pron)) { const kd = keoDaiChu(nguyen); res.push([!kd, `Học viên gọi là “${pron}”: không kéo dài chữ${kd ? ` (“${kd}”)` : ""}`]); }
+  if (ban === "T" && GOI_LON.includes(nhom)) { const kd = keoDaiChu(nguyen); res.push([!kd, `Học viên gọi là “${goi}”: không kéo dài chữ${kd ? ` (“${kd}”)` : ""}`]); }
   // 03/12 (DL-049): học viên gửi nhiều clip, GV ghi nhận clip nào thì nháp phải có câu ghi nhận riêng cho clip đó. BẢN SAO ở extension.
   if (ban === "T" && Array.isArray(clipGhi) && clipGhi.length >= 2) {
     const coGhi = clipGhi.map((g, i) => (String(g || "").trim() ? i + 1 : 0)).filter(Boolean), thieu = coGhi.filter((i) => !nhacClip(all, i, clipGhi.length));

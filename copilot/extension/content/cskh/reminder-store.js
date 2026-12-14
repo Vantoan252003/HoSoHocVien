@@ -41,8 +41,18 @@ export function findReminderRow(conversationId) {
 
 // Per-person state: chosen series/sentence, custom text, filled flag, messages…
 export function getWorkState(row) {
-  reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, rieng: Boolean(row.cr), txt: "" };
-  return reminderState.w[row.conv];
+  const saved = row.xungHS || "";
+  const work = (reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, rieng: Boolean(row.cr), txt: "", xungHS: saved });
+  // 13/12: pronoun changed in the profile ⇒ drop the series and the machine draft made for the old one (typed text stays).
+  if (work.xungHS !== saved && !work.dien) {
+    work.xungHS = saved;
+    work.s = row.cau.s;
+    if (work.txt === work.mayTxt) {
+      work.txt = "";
+      work.tuSoan = false;
+    }
+  }
+  return work;
 }
 
 export function getWebRunItem() {

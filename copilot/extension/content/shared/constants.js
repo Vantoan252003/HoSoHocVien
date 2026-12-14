@@ -3,6 +3,8 @@
 export const PANCAKE_SELECTORS = {
   selectedRow: ".conversation-list-item.selected",
   conversationIdPattern: /^\d+_\d+$/,
+  // 13/12: personal Zalo conversations in Pancake (pzl_u_…), read only for the Sales closing slip.
+  zaloConversationIdPattern: /^pzl_u_\d+_\d+$/,
   rightColumn: ".info-view__wrapper",
   ordersSection: ".order-list",
   replyComposer: "#replyBoxComposer",

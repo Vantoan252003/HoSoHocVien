@@ -1,0 +1,169 @@
+// Kiểm TẠO HỒ SƠ một bấm (13/12/2026, thầy chốt). Chạy: npm test
+// Mã thật server/tao-ho-so.mjs + ghi-chu-pancake.mjs trong hộp cát: app Hồ sơ GIẢ (__APP_FETCH), Pancake GIẢ (__PANCAKE_FETCH). Không đụng dữ liệu thật.
+import { test, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { hopCat } from "./ho-tro/hop-cat.mjs";
+
+const PAGE = "999";
+const H = hopCat(["server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs"], {
+  "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "${PAGE}", PANCAKE_PAGE_LON_TOKEN: "tk-gia", HO_SO_APP_URL: "http://app-gia" };\n`,
+});
+fs.mkdirSync(H.goc + "/data-private/tro-ly", { recursive: true });
+fs.writeFileSync(H.goc + "/data-private/tro-ly/khoa-ho-so-app.txt", "k".repeat(64));
+const M = await H.nap("server/tao-ho-so.mjs");
+after(() => { delete globalThis.__APP_FETCH; delete globalThis.__PANCAKE_FETCH; H.don(); });
+
+const AI = { id: "NS16", ten: "Sales 1", vai: "sales" };
+let goiApp, canhBao, loiApp, hsCu, xungCu, ghiPK;
+const tl = (status, b) => ({ ok: status < 300, status, json: async () => b });
+beforeEach(() => {
+  goiApp = []; canhBao = []; loiApp = {}; hsCu = []; xungCu = null; ghiPK = [];
+  for (const f of ["nhat-ky.jsonl", "don-sales.jsonl", "nen-tang.json"]) H.xoa("tao-ho-so/" + f);
+  globalThis.__APP_FETCH = async (url, init) => {
+    const path = url.replace("http://app-gia", ""), body = JSON.parse(init.body || "{}");
+    goiApp.push({ path, body, auth: init.headers.authorization || null, khoa: init.headers["x-tro-ly-khoa"] || null });
+    if (path === "/api/auth/tro-ly") return tl(200, { token: "phien-app", user: { id: body.staffId } });
+    if (path === "/api/pancake/find") return tl(200, { rows: hsCu });
+    if (path === "/api/enrollments/check") return tl(200, { errors: loiApp, warnings: canhBao.map((text) => ({ text })), code: "A09999", salutation: xungCu,
+      preview: { endText: "02/05/2027", pancakeNote: body.sd ? "A09999 (14/12/2026 - 02/05/2027)" : "A09999 (chưa kích hoạt)" } });
+    if (path === "/api/enrollments") return tl(200, { id: 1, code: "A09999", studentId: 77, pancakeNote: body.sd ? "A09999 (14/12/2026 - 02/05/2027)" : "A09999 (chưa kích hoạt)" });
+    return tl(404, {});
+  };
+  globalThis.__PANCAKE_FETCH = async (url, init = {}) => {
+    if (/\/messages\?/.test(url)) return { ok: true, status: 200, json: async () => ({ success: true, customers: [{ id: "pc-1" }], notes: [] }) };
+    if (init.method === "POST") ghiPK.push(JSON.parse(init.body));
+    if (init.method === "POST") return { ok: true, status: 200, json: async () => ({ success: true, note_id: "n-moi" }) };
+    return { ok: false, status: 404, json: async () => null };
+  };
+});
+const VAO = (them = {}) => ({ conv: PAGE + "_1", hs: { loai: "moi", gmail: "Hv.Gia@Gmail.com", goi: "20W", sd: "2026-12-14", fb: "Học Viên Giả", sdt: "0900000000" },
+  don: { thanhTien: 3100000, nganHang: "ACB KIM LAN MUSIC", ptgd: "Chuyển khoản" }, ...them });
+
+test("Thiếu ô bắt buộc (Gmail, gói, thành tiền, ngân hàng) ⇒ không gọi app, không tạo", async () => {
+  const r = await M.tao({ conv: PAGE + "_1", hs: { gmail: "sai", goi: "" }, don: {} }, AI);
+  assert.match(r.loi, /Gmail.*gói.*thành tiền.*ngân hàng/);
+  assert.equal(goiApp.length, 0);
+});
+
+test("Đủ ô ⇒ app tạo hồ sơ đúng người, ghi chú Pancake, đơn Sales + tài khoản nền tảng (mô phỏng)", async () => {
+  const r = await M.tao(VAO(), AI);
+  assert.equal(r.ma, "A09999"); assert.equal(r.ghiChu.ok, true); assert.equal(r.donSales.moPhong, true); assert.equal(r.nenTang.moPhong, true);
+  const xin = goiApp.find((g) => g.path === "/api/auth/tro-ly");
+  assert.equal(xin.body.staffId, "NS16"); assert.equal(xin.khoa.length, 64);
+  const tao = goiApp.find((g) => g.path === "/api/enrollments");
+  assert.equal(tao.auth, "Bearer phien-app");
+  assert.deepEqual([tao.body.regType, tao.body.gmail, tao.body.goi, tao.body.sd], ["first", "hv.gia@gmail.com", "20W", "2026-12-14"]);
+  const don = H.goc + "/data-private/tao-ho-so/don-sales.jsonl";
+  const d = JSON.parse(fs.readFileSync(don, "utf8").trim());
+  assert.deepEqual([d.nguoiChot, d.phanLoai, d.thoiLuong, d.thanhTien, d.maKhoa, d.tinhTrang], ["Sales 1", "mới", "20W", 3100000, "A09999", "Không GH"]);
+  const nt = H.doc("tao-ho-so/nen-tang.json");
+  assert.equal(nt.tk["hv.gia@gmail.com"].studentId, 77); // tài khoản = đúng Gmail + mã học viên của hồ sơ
+});
+
+test("Bấm 2 lần cùng hội thoại + Gmail trong ngày ⇒ không tạo hồ sơ thứ hai", async () => {
+  await M.tao(VAO(), AI);
+  hsCu = [{ code: "A09999" }]; // hồ sơ vừa tạo còn trong app
+  const n = goiApp.filter((g) => g.path === "/api/enrollments").length;
+  const r2 = await M.tao(VAO(), AI);
+  assert.equal(r2.daCo, true); assert.equal(r2.ma, "A09999");
+  assert.equal(goiApp.filter((g) => g.path === "/api/enrollments").length, n);
+});
+
+test("14/12: tạo mới rồi GIA HẠN ngay trong 10 phút, cùng hội thoại + Gmail ⇒ vẫn tạo hồ sơ gia hạn; bấm lại gia hạn lần nữa thì chặn", async () => {
+  await M.tao(VAO(), AI);
+  hsCu = [{ code: "A09999" }];
+  const GH = VAO({ hs: { loai: "gh", previousId: 1, gmail: "hv.gia@gmail.com", goi: "20W", fb: "Học Viên Giả" } });
+  const r = await M.tao(GH, AI);
+  assert.equal(r.daCo, undefined);
+  assert.deepEqual(goiApp.filter((g) => g.path === "/api/enrollments").map((g) => g.body.regType), ["first", "renewal"]);
+  assert.equal((await M.tao(GH, AI)).daCo, true);
+});
+
+test("14/12: hồ sơ vừa tạo đã bị xoá trên web ⇒ tạo lại ngay được; app không trả lời ⇒ vẫn chặn", async () => {
+  await M.tao(VAO(), AI);
+  const r = await M.tao(VAO(), AI); // hsCu rỗng = app không còn mã này
+  assert.equal(r.daCo, undefined); assert.equal(goiApp.filter((g) => g.path === "/api/enrollments").length, 2);
+  const that = globalThis.__APP_FETCH;
+  globalThis.__APP_FETCH = async (url, init) => (url.endsWith("/api/pancake/find") ? tl(500, {}) : that(url, init));
+  assert.equal((await M.tao(VAO(), AI)).daCo, true);
+});
+
+test("App cảnh báo (Gmail đã có hồ sơ) ⇒ hỏi lại; đồng ý mới tạo", async () => {
+  canhBao = ["Gmail này đã có hồ sơ A01111 (20W). Có phải học viên gia hạn?"];
+  const r = await M.tao(VAO(), AI);
+  assert.equal(r.canDongY, true); assert.equal(goiApp.some((g) => g.path === "/api/enrollments"), false);
+  const r2 = await M.tao(VAO({ dongYCanhBao: true }), AI);
+  assert.equal(r2.ma, "A09999");
+});
+
+test("App báo lỗi (khoá chồng ngày) ⇒ trả lỗi, không tạo, không ghi đơn", async () => {
+  loiApp = { sd: "Trùng thời gian với khoá A01111 đang học." };
+  const r = await M.tao(VAO(), AI);
+  assert.match(r.loi, /Trùng thời gian/);
+  assert.equal(goiApp.some((g) => g.path === "/api/enrollments"), false);
+  assert.equal(fs.existsSync(H.goc + "/data-private/tao-ho-so/don-sales.jsonl"), false);
+});
+
+test("Gia hạn ⇒ gửi hồ sơ cũ, không gửi ngày bắt đầu (chưa kích hoạt)", async () => {
+  const r = await M.tao(VAO({ hs: { loai: "gh", previousId: 5, gmail: "hv.gia@gmail.com", goi: "20W", sd: "2026-12-14", fb: "Học Viên Giả" } }), AI);
+  const tao = goiApp.find((g) => g.path === "/api/enrollments");
+  assert.deepEqual([tao.body.regType, tao.body.previousId, tao.body.sd], ["renewal", 5, null]);
+  assert.equal(r.nenTang.chuaKichHoat, true);
+});
+
+test("13/12 tối thầy: ghi chú máy ghi CHỈ còn đúng mã khoá (mới, gia hạn, kể cả app cũ trả dòng dài)", async () => {
+  const r = await M.tao(VAO(), AI);
+  assert.deepEqual(ghiPK, [{ message: "A09999" }]); assert.equal(r.dongGhiChu, "A09999");
+  H.xoa("tao-ho-so/nhat-ky.jsonl"); ghiPK = [];
+  await M.tao(VAO({ conv: PAGE + "_3", hs: { loai: "gh", previousId: 5, gmail: "hv.gia@gmail.com", goi: "20W", fb: "Học Viên Giả", xung: "Bom" } }), AI);
+  assert.deepEqual(ghiPK, [{ message: "A09999" }]);
+});
+
+test("Xưng hô Sales chọn / gõ được gửi vào Hồ sơ nguyên chữ; để trống ⇒ null (không đụng chữ đang có)", async () => {
+  for (const [xung, mong] of [["Bom", "Bom"], [" sư  cô ", "sư cô"], ["sr", "sr"], ["con", "con"], ["", null], [undefined, null]]) {
+    goiApp = []; H.xoa("tao-ho-so/nhat-ky.jsonl");
+    await M.tao(VAO({ hs: { ...VAO().hs, xung } }), AI);
+    const b = goiApp.find((g) => g.path === "/api/enrollments").body;
+    assert.equal(b.salutation, mong);
+    assert.ok(!JSON.stringify(b).match(/tep|trẻ em/i)); // "con" không kéo theo tệp
+  }
+});
+
+test("Kiểm: trả khoá cũ theo thứ tự Hồ sơ kèm ngày hết hạn, và xưng hô đã lưu", async () => {
+  hsCu = [{ id: 9, code: "A02222", goi: "20W", end: "2027-03-01" }, { id: 5, code: "A01111", goi: "20W", end: "2026-10-01" }]; xungCu = "Bom";
+  const r = await M.kiem(VAO(), AI);
+  assert.deepEqual(r.cu.map((x) => [x.ma, x.het]), [["A02222", "2027-03-01"], ["A01111", "2026-10-01"]]);
+  assert.equal(r.xungHo, "Bom");
+  xungCu = null; assert.equal((await M.kiem(VAO(), AI)).xungHo, "");
+});
+
+test("Xuất CSV đủ cột như sheet Sales, có dấu tiếng Việt", async () => {
+  await M.tao(VAO(), AI);
+  const x = M.xuatCsv();
+  assert.equal(x.soDon, 1);
+  assert.ok(x.csv.startsWith("﻿Ngày,Người chốt,Tình trạng,Tên,Phân loại"));
+  assert.match(x.csv, /A09999/);
+});
+
+test("13/12 thầy: bỏ ô Trả bằng ⇒ Nhận tiền TIỀN MẶT … là tiền mặt; KHÁC lấy chữ điền tay", async () => {
+  const r = await M.tao(VAO({ don: { thanhTien: 3100000, nganHang: "TIỀN MẶT (CS1: Bùi Hữu Nghĩa)" } }), AI);
+  assert.equal(r.ma, "A09999");
+  const d1 = JSON.parse(fs.readFileSync(H.goc + "/data-private/tao-ho-so/don-sales.jsonl", "utf8").trim().split("\n").pop());
+  assert.equal(d1.ptgd, "Tiền mặt"); assert.equal(d1.nganHang, "TIỀN MẶT (CS1: Bùi Hữu Nghĩa)");
+  H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO({ conv: PAGE + "_2", don: { thanhTien: 3100000, nganHang: "KHÁC", nganHangKhac: "MB NGUYEN VAN A" } }), AI);
+  const d2 = JSON.parse(fs.readFileSync(H.goc + "/data-private/tao-ho-so/don-sales.jsonl", "utf8").trim().split("\n").pop());
+  assert.equal(d2.ptgd, "Chuyển khoản"); assert.equal(d2.nganHang, "MB NGUYEN VAN A");
+});
+
+test("13/12 17:20: chặn trùng chỉ trong 10 phút; lần tạo cũ hơn (hồ sơ có thể đã xoá) ⇒ tạo lại thật", async () => {
+  const cu = { luc: new Date(Date.now() - 60 * 60e3).toISOString(), ai: "NS16", khoaTrung: `${PAGE}_1|hv.gia@gmail.com|${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}|first|`, ma: "A09999", ketQua: { ma: "A09999" } };
+  fs.mkdirSync(H.goc + "/data-private/tao-ho-so", { recursive: true });
+  fs.writeFileSync(H.goc + "/data-private/tao-ho-so/nhat-ky.jsonl", JSON.stringify(cu) + "\n");
+  const r = await M.tao(VAO(), AI);
+  assert.equal(r.daCo, undefined); assert.ok(goiApp.some((g) => g.path === "/api/enrollments"));
+  hsCu = [{ code: "A09999" }];
+  const r2 = await M.tao(VAO(), AI);
+  assert.equal(r2.daCo, true);
+});

@@ -59,6 +59,10 @@ test("Ghép nhiều bài bằng ' + ' ⇒ mỗi bài một kết quả, tối đ
 test("Hai bài tập luyện quãng 8 khác nhau không lẫn", () => {
   assert.equal(tra("BT LUYỆN QUÃNG 8").ketQua[0].ma, "n7-27");
   assert.equal(tra("BT luyện ngón 8 quãng").ketQua[0].ma, "n7-10");
+  // 14/12: "BT luyện ngón" trống không thường là bài luyện ngón 1, 2 đầu khoá ⇒ không được đoán là bài 8 quãng (đọc 40 ca: 29 ca sai).
+  assert.equal(tra("em tập BT luyện ngón nhé").ketQua.some((k) => k.ma === "n7-10"), false);
+  assert.equal(tra("bài tập luyện ngón 1").ketQua.some((k) => k.ma === "n7-10"), false);
+  assert.equal(tra("BT luyện ngón (trang 10)").ketQua[0].ma, "n7-10");
 });
 
 test("Chỉ có số bài học ⇒ vị trí cả bài học, ghi rõ chưa biết bài tập nào", () => {

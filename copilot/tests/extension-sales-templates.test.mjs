@@ -3,20 +3,45 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyPronoun,
   detectHandoverKind,
   EMAIL_PATTERN,
   listHandoverMessages,
   PACKAGE_DAYS,
+  PRONOUNS,
 } from "../extension/content/sales/templates.js";
 import { activationDeadlineIso, addDaysIso, dmyToIso, isoToDmy, parseDmyToIso } from "../extension/content/shared/dates.js";
 
-test("new student: four ordered messages, end date = start + package days", () => {
+test("new student: eight ordered messages (13/12 real quick replies), end date = start + package days", () => {
   const messages = listHandoverMessages({ gh: false, goi: "12W", sd: "2026-12-14", bai: 3 }, "2026-12-12");
-  assert.deepEqual(messages.map((message) => message.ma), ["gtl1", "gtl2", "gtl3", "gtl4"]);
+  assert.deepEqual(
+    messages.map((message) => message.ma),
+    ["gtl1", "gtl2a", "gtl2", "gtl2c", "gtl2d", "gtl3", "gtl4", "gtl4b"],
+  );
   assert.match(messages[0].t, /14\/12\/2026 – 22\/03\/2027/);
-  assert.equal(messages[1].t, "/gtl2");
-  assert.equal(messages[1].anh, 1);
-  assert.match(messages[2].t, /BÀI HỌC 3 /);
+  assert.equal(messages[2].t, "/gtl2");
+  assert.equal(messages[2].anh, 1);
+  assert.equal(messages[6].anh, 1);
+  assert.match(messages[5].t, /video BÀI HỌC 3 /);
+});
+
+test("13/12: start lesson named from the curriculum; pronoun replaces the first 'mình' of each paragraph; edits win", () => {
+  const lessons = [{ so: 2, ten: "Khoá Fa" }];
+  const flow = { gh: false, goi: "12W", sd: "2026-12-14", bai: 2, xung: "chị" };
+  const messages = listHandoverMessages(flow, "2026-12-12", lessons);
+  assert.match(messages[5].t, /video BÀI 2: Khoá Fa nhé/);
+  assert.match(messages[0].t, /^Chị kiểm tra gmail/);
+  assert.match(messages[0].t, /Nếu chị có việc bận/); // second paragraph: its first "mình" too
+  assert.match(messages[0].t, /cho mình để tránh/); // later ones stay "mình"
+  assert.equal(applyPronoun("Mình ơi, mình nhé", ""), "Mình ơi, mình nhé");
+  const edited = listHandoverMessages({ ...flow, sua: { gtl4b: "tin sửa tay" } }, "2026-12-12", lessons);
+  assert.equal(edited[7].t, "tin sửa tay");
+  assert.ok(PRONOUNS.includes("chị"));
+});
+
+test("13/12: welcome message uses the end date the Hồ sơ app computed (flow.het) when there is one", () => {
+  const [first] = listHandoverMessages({ gh: false, goi: "12W", sd: "2026-12-14", bai: 1, het: "05/04/2027" }, "2026-12-12");
+  assert.match(first.t, /14\/12\/2026 – 05\/04\/2027/);
 });
 
 test("renewal: one confirmation dated today with the package weeks", () => {
@@ -57,4 +82,32 @@ test("package days match the shared package rules (luat-goi.json)", () => {
     PACKAGE_DAYS,
     Object.fromEntries(Object.entries(rules).map(([code, item]) => [code, item.ngay + item.fp])),
   );
+});
+
+test("13/12 21:34 thầy: Sách chọn nhiều mục, lưu nối bằng ' + ', tự cộng giá khi đủ giá", async () => {
+  const { bookList, toggleBook, bookPriceTotal } = await import("../extension/content/sales/templates.js");
+  const catalog = ["Sách A", "Sách B", "Flashcards"];
+  let v = toggleBook("", "Flashcards", catalog);
+  v = toggleBook(v, "Sách A", catalog);
+  assert.equal(v, "Sách A + Flashcards"); // theo thứ tự danh mục
+  assert.equal(toggleBook(v, "Sách A", catalog), "Flashcards"); // bấm lần nữa để bỏ
+  assert.equal(toggleBook("Sách cũ", "Sách B", catalog), "Sách B + Sách cũ"); // sách ngoài danh mục giữ lại
+  assert.deepEqual(bookList("Không"), []);
+  assert.equal(bookPriceTotal(v, { "Sách A": 150000, Flashcards: 0 }), 150000);
+  assert.equal(bookPriceTotal(v, { "Sách A": 150000 }), null); // thiếu giá ⇒ giữ số đang gõ
+});
+
+test("13/12 tối thầy chốt: trình đơn xưng hô đúng mục, đúng thứ tự; mục khác gõ tay tối đa 20 chữ", async () => {
+  const { isPronounInvalid, normalizePronoun } = await import("../extension/content/sales/templates.js");
+  assert.deepEqual(PRONOUNS, ["cô", "chú", "anh", "chị", "em", "bạn", "bác", "con", "sr", "cha"]);
+  for (const ok of ["Bom", "sư cô", "chị Liên", "Sr"]) assert.equal(isPronounInvalid(ok), false, ok);
+  for (const bad of ["1", "anh/chị", "<b>", "a".repeat(21)]) assert.equal(isPronounInvalid(bad), true, bad);
+  assert.equal(normalizePronoun("  Sư   cô "), "sư cô");
+  assert.deepEqual(["Chị", "Bom", "Sr"].map(normalizePronoun), ["chị", "Bom", "Sr"]);
+  assert.equal(applyPronoun("Mình kiểm tra gmail nhé", "Bom"), "Bom kiểm tra gmail nhé");
+});
+
+test("13/12 tối: danh sách xưng hô ở tiện ích khớp máy chủ", () => {
+  const source = readFileSync(new URL("../server/ho-so-tu-pancake.mjs", import.meta.url), "utf8");
+  assert.deepEqual(PRONOUNS, JSON.parse(/DS_XUNG = (\[.*?\]);/.exec(source)[1]));
 });

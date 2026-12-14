@@ -5,6 +5,7 @@ Toàn bộ hồ sơ được nạp một lần vào bộ nhớ (World), các ph�
 """
 from __future__ import annotations
 
+import datetime as dt
 import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -103,6 +104,11 @@ class Enr:
     pending_requests: int = 0
     deletion: dict | None = None
     merged: bool = False  # gộp vì ghi chú Pancake (khác Gmail)
+    # 14/12 thầy "Tạo mới hôm nay": ngày tạo hồ sơ. Tạo trên web / từ Trợ lý ⇒ created_at; nạp từ sheet ⇒ ngày đăng ký
+    # (created_at của dòng sheet chỉ là giờ nạp), nên dòng sheet không có giờ và người tạo.
+    made: int | None = None
+    made_at: dt.datetime | None = None
+    made_by: str | None = None
 
     # ---------- tính
     @property
@@ -179,6 +185,10 @@ class World:
                 via=r.created_via, legacy_book=r.legacy_book, sheet_note=r.sheet_note, sheet_res_note=r.sheet_reservation_note,
                 sheet_name_note=r.sheet_name_note, sheet_renewal=r.sheet_renewal,
             )
+            if r.created_via == "web":
+                e.made, e.made_at, e.made_by = d2n(r.created_at.date()), r.created_at, r.created_by
+            else:
+                e.made = d2n(r.registered_on)
             self.E[e.id] = e
             self.by_code[e.code] = e
         for r in db.execute(select(M.Reservation)).scalars():

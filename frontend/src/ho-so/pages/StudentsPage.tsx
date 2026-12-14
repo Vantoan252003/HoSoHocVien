@@ -37,6 +37,8 @@ export function StudentsPage() {
     <>
       <div className="sum">
         <button className={`chip ${o.loc === 'all' ? 'on' : ''}`} onClick={() => doi({ loc: 'all', n: MOI_LAN })}>Tất cả <b>{d.total}</b></button>
+        {/* 14/12 thầy: mọi vai cùng thấy, số 0 vẫn hiện */}
+        <button className={`chip ${o.loc === 'moi' ? 'on' : ''}`} onClick={() => doi({ loc: 'moi', n: MOI_LAN })}>Tạo mới hôm nay <b>{d.newToday}</b></button>
         {d.counts.map((c) => (
           <button key={c.status} className={`chip ${o.loc === c.status ? 'on' : ''}`} onClick={() => doi({ loc: c.status, n: MOI_LAN })}>
             {c.status} <b>{c.n}</b>
@@ -58,7 +60,7 @@ export function StudentsPage() {
           <option value="all">Mọi khoá học</option>
           {d.courses.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
-        <select aria-label="Sắp xếp" value={o.sx} onChange={(e) => doi({ sx: e.currentTarget.value })}>
+        <select aria-label="Sắp xếp" value={o.loc === 'moi' ? 'moi' : o.sx} disabled={o.loc === 'moi'} onChange={(e) => doi({ sx: e.currentTarget.value })}>
           {SAP_XEP.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </div>
@@ -70,7 +72,8 @@ export function StudentsPage() {
         <div className="r hd"><div>Học viên</div><div className="c-goi">Gói</div><div>Trạng thái</div><div className="c-ed">Kết thúc</div><div className="c-con">Còn lại</div><div className="c-bl">Bảo lưu</div></div>
         {d.rows.length ? d.rows.map((p) => (
           <div key={p.studentId} className="r" role="button" tabIndex={0} onClick={() => mo(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mo(p) } }}>
-            <div><b>{p.fb}</b>{p.dh && <HuyHieuDH />}<div className="meta">{p.gmail}</div></div>
+            <div><b>{p.fb}</b>{p.dh && <HuyHieuDH />}<div className="meta">{p.gmail}</div>
+              {p.made?.map((x) => <div key={x.code} className="meta">{[x.code, x.at, x.by, x.renewal && 'Gia hạn'].filter(Boolean).join(' · ')}</div>)}</div>
             <div className="c-goi">{p.goi}{p.regCount > 1 && <div className="meta">{p.regCount} lần đăng ký</div>}</div>
             <div><Pill tone={p.tone}>{p.status}</Pill></div>
             <div className="c-ed">{fmt(p.end)}</div>

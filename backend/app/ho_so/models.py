@@ -11,6 +11,7 @@ Nhóm bảng:
                    pancake_links, pancake_phones, sales_phones, sales_orders, merge_pairs,
                    reminder_signals, renewal_signals, curriculum_lessons, curriculum_items, progress_events,
                    reservation_suggestions, suggestion_dismissals, data_snapshots
+  - Nạp sheet:     sheet_baselines (bản sheet lần trước, để nạp cập nhật không đè việc sửa trên web)
 Nhân sự, đăng nhập, nhật ký (staff, auth_sessions, login_attempts, audit_log) là bảng chung: app/core/models.py.
 """
 from __future__ import annotations
@@ -71,7 +72,9 @@ class Student(Base):
 
     __tablename__ = "students"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    salutation: Mapped[str | None] = mapped_column(String(8))  # xưng hô: anh/chị/em/con/bạn
+    # xưng hô theo NGƯỜI. 13/12 thầy: nhận cả chữ gõ tay ("Bom", "Sr", "sư cô"…), tối đa 20 ký tự (write.chuan_xung_ho).
+    # Cột MySQL cũ là VARCHAR(8): phải chạy ALTER TABLE students MODIFY salutation VARCHAR(20) NULL (create_all không tự nới).
+    salutation: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
     enrollments: Mapped[list[Enrollment]] = relationship(back_populates="student")
@@ -374,6 +377,14 @@ class SuggestionDismissal(Base):
     conversation_id: Mapped[str] = mapped_column(String(80), primary_key=True)
     dismissed_by: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+class SheetBaseline(Base):
+    """Bản sheet lần nạp trước của từng mã khoá (13/12): lần nạp sau so ba phía, sheet đổi mà web chưa sửa thì mới lấy sheet."""
+
+    __tablename__ = "sheet_baselines"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON)  # {f: {ô: giá trị}, res: [[bắt đầu, học lại]], extra: [[loại, ngày, lý do]], rem: [[việc, ngày]]}
 
 
 class DataSnapshot(Base):

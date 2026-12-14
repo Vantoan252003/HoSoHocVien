@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- KHO TIN CHUNG trên M1 (vai nguồn). Thay __HOME__ bằng thư mục nhà của M1 rồi chép vào ~/Library/LaunchAgents/com.kimlanmusic.kho-tin.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.kimlanmusic.kho-tin</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__HOME__/.local/bin/chi-may-chu.sh</string>
+    <string>__HOME__/.local/node/bin/node</string>
+    <string>kho-tin/chay.mjs</string>
+    <string>--lap</string>
+  </array>
+  <key>WorkingDirectory</key><string>__HOME__/kho-tin/copilot</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__HOME__/kho-tin/log/kho-tin.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/kho-tin/log/kho-tin.log</string>
+</dict>
+</plist>

@@ -8,6 +8,16 @@ export function getActiveConversationId() {
   return row && PANCAKE_SELECTORS.conversationIdPattern.test(row.id) ? row.id : null;
 }
 
+// 13/12: the personal Zalo conversation open in Pancake (selected row id, else ?c_id= in the URL), or null.
+// Separate from getActiveConversationId so Facebook-only code never sees a Zalo id.
+export function getActiveZaloConversationId() {
+  const pattern = PANCAKE_SELECTORS.zaloConversationIdPattern;
+  const row = document.querySelector(PANCAKE_SELECTORS.selectedRow)?.closest("div[id]");
+  if (row) return pattern.test(row.id) ? row.id : null;
+  const fromUrl = new URLSearchParams(location.search).get("c_id") || "";
+  return pattern.test(fromUrl) ? fromUrl : null;
+}
+
 export function insertIntoReplyComposer(text) {
   const textarea = document.querySelector(PANCAKE_SELECTORS.replyComposer);
   if (!textarea) {

@@ -1,0 +1,72 @@
+// 14/12 thầy: "Tạo hồ sơ" on the main page works like a Google form (empty required field ⇒ red + reminder);
+// books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { applySlip, createCatalog, dropSlip, missingFields } from "../extension/content/sales/handover-flow.js";
+import { renderBookChoices } from "../extension/content/sales/closing-slip.js";
+
+const FULL = { gh: false, gmail: "khach.gia@example.com", goi: "20W", sd: "2026-12-15", bai: 1, xung: "chị", xungTu: "", tien: "3,060,000 đ", nh: "ACB GIẢ" };
+
+test("a complete form has nothing missing; an empty one lists every required field in form order", () => {
+  assert.deepEqual(missingFields(FULL), {});
+  assert.deepEqual(Object.keys(missingFields({})), ["gmail", "goi", "batDau", "bai", "xung", "tien", "nhan"]);
+});
+
+test("each field has its own reminder", () => {
+  const one = (change) => missingFields({ ...FULL, ...change });
+  assert.deepEqual(one({ gmail: "khach" }), { gmail: "Gmail chưa đúng dạng" });
+  assert.deepEqual(one({ bai: null }), { bai: "Chưa chọn bài bắt đầu" });
+  assert.deepEqual(one({ xungTu: "tin nhắn" }), { xung: "Máy đang đoán: bấm “đúng” hoặc chọn lại" });
+  assert.deepEqual(one({ tien: "" }), { tien: "Chưa điền thành tiền" });
+  assert.deepEqual(one({ nh: "KHÁC", nhKhac: " " }), { nhan: "Ghi rõ nơi nhận tiền" });
+  assert.deepEqual(one({ sdGo: "" }), { batDau: "Chưa điền ngày bắt đầu" });
+  assert.deepEqual(one({ sdGo: "31/02/2026" }), { batDau: "Ngày gõ kiểu 30/11/2026" });
+});
+
+test("renewal needs no start date or lesson; not activated yet needs no pronoun either", () => {
+  assert.deepEqual(missingFields({ ...FULL, gh: true, sd: "", bai: null }), {});
+  assert.deepEqual(missingFields({ ...FULL, chuaKH: true, sd: "", bai: null, xung: "" }), {});
+});
+
+test("book drop-down: closed shows only the chosen names, no helper text", () => {
+  createCatalog.books = ["Sách A", "Sách B"];
+  assert.match(renderBookChoices("x", ""), /— chọn —/);
+  const html = renderBookChoices("x", "Sách A + Sách B");
+  assert.match(html, />Sách A, Sách B<\/button>/);
+  assert.doesNotMatch(html, /muted|book-menu-list/);
+});
+
+test("14/12: the slip's Gmail replaces the one guessed from old messages, but never one the person typed", () => {
+  const slip = { id: "p1", nguon: "Page nhỏ", phieu: { gmail: "moi@example.com", thanhTien: 3060000, nganHang: "ACB GIẢ" } };
+  const flow = { gmail: "cu@example.com" };
+  applySlip(flow, slip, "Sales chọn");
+  assert.equal(flow.gmail, "moi@example.com");
+  dropSlip(flow); // "không phải khách này" ⇒ nothing of that slip stays
+  assert.equal(flow.gmail, "cu@example.com");
+  assert.equal(flow.tien, "");
+  assert.equal(flow.nh, "");
+  const typed = { gmail: "tu.go@example.com", gmailNguoi: true };
+  applySlip(typed, slip, "Sales chọn");
+  assert.equal(typed.gmail, "tu.go@example.com");
+  dropSlip(typed);
+  assert.equal(typed.gmail, "tu.go@example.com");
+});
+
+test("14/12 GỘP: dropping a wrong slip gives the package back and forgets the check made for that slip", () => {
+  const slip = { id: "p1", phieu: { gmail: "moi@example.com", goi: "8W" } };
+  const flow = { gmail: "cu@example.com", goi: "20W", prevId: 5, kiemLan: 1 };
+  applySlip(flow, slip, "Sales chọn");
+  assert.equal(flow.goi, "8W");
+  Object.assign(flow, { kq: { ma: "A09999" }, kqDang: true, canhBaoTao: ["x"], canhBaoDaDongY: ["x"] });
+  const round = flow.kiemLan;
+  dropSlip(flow);
+  assert.equal(flow.goi, "20W");
+  assert.deepEqual([flow.kq, flow.kqDang, flow.canhBaoTao, flow.canhBaoDaDongY], [null, false, null, null]);
+  assert.ok(flow.kiemLan > round, "an answer still on its way is ignored");
+  assert.equal(flow.prevId, 5, "the previous course belongs to the conversation, not to the slip");
+
+  applySlip(flow, slip, "Sales chọn");
+  Object.assign(flow, { goi: "12W", goiNguoi: true }); // the person picked another package
+  dropSlip(flow);
+  assert.equal(flow.goi, "12W");
+});

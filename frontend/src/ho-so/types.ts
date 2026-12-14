@@ -151,6 +151,8 @@ export interface PersonRow {
   pancake: Pancake | null
   /** 12/12: được lên Khoá Đồng Hành */
   dh?: boolean
+  /** Chỉ có khi lọc "Tạo mới hôm nay": hồ sơ tạo trong ngày. Dòng nạp từ sheet không có giờ và người tạo. */
+  made?: { code: string; at: string | null; by: string | null; renewal: boolean }[] | null
 }
 
 export interface PeopleList {
@@ -163,6 +165,8 @@ export interface PeopleList {
   packages: string[]
   /** số người được lên Khoá Đồng Hành (nút lọc "★ Đồng Hành") */
   dhCount: number
+  /** số học viên có hồ sơ tạo trong ngày đang xem (nút lọc "Tạo mới hôm nay") */
+  newToday: number
 }
 
 export interface ReservationView {

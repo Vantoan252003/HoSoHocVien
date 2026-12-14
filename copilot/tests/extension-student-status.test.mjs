@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPancakeNoteLines,
   getCourseRank,
   getCourseStatus,
   getReservationPeriodStatus,
@@ -27,20 +26,6 @@ test("course status follows the web Hồ sơ order", () => {
   assert.deepEqual(getCourseStatus(course({ sd: TODAY - 98, ed: TODAY }), TODAY), ["Hết hạn hôm nay", "tt-bad"]);
   assert.deepEqual(getCourseStatus(course({ sd: TODAY - 90, ed: TODAY + 10 }), TODAY), ["Sắp hết hạn", "tt-warn"]);
   assert.deepEqual(getCourseStatus(course({ sd: TODAY - 10, ed: TODAY + 88 }), TODAY), ["Đang học", "tt-ok"]);
-});
-
-test("Pancake note lines use the team format with reservation periods", () => {
-  const start = day("2026-09-11");
-  const originalEnd = day("2027-02-26");
-  const note = buildPancakeNoteLines(
-    course({ ma: "Z05403", sd: start, goc: originalEnd, khoa: "PIANO GRADE 1", bl: [[day("2026-07-19"), day("2026-08-02")]] }),
-  );
-  assert.equal(note, "Z05403 (11/09/2026 - 26/02/2027) - GRADE 1\nBL1: 14d (19/07 - 02/08) => 12/03/2027");
-  assert.equal(buildPancakeNoteLines(course({ ma: "Z00002", khoa: "PIANO" })), "Z00002 (chưa kích hoạt)");
-  assert.equal(
-    buildPancakeNoteLines(course({ sd: start, goc: originalEnd, blTinh: false, bl: [[start, start + 7]] })),
-    "Z00001 (11/09/2026 - 26/02/2027)",
-  );
 });
 
 test("main course: running course first, old never-activated codes sink, chosen key wins", () => {

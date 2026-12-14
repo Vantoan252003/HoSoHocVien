@@ -14,7 +14,7 @@ import { moPancakeChepTen, NutPK } from '../pancake'
 import { OngNgay, OSoNgay } from '../../core/components/OngNgay'
 import { Pill } from '../../core/components/Pill'
 import { copyText, fmt, fmtS } from '../../core/lib/format'
-import { XUNG } from '../messages'
+import { ChonXungHo } from '../features/ChonXungHo'
 import { congNgay, iso, soNgay, thuHaiToi, tuIso } from '../../core/lib/ngay'
 import { tuPK } from '../../core/tro-ly/tuPancake'
 
@@ -189,7 +189,8 @@ function BLForm({ h, d }: { h: EnrollmentDetail; d: PersonDetail }) {
   const [f, datF0] = useState<FormBL>(nho.bl)
   const datF = (x: FormBL | ((o: FormBL) => FormBL)) => datF0((o) => { const v = typeof x === 'function' ? x(o) : x; nho.bl = v; return v })
   const [xung, datXung] = useState<string | null>(d.student.salutation)
-  const luuXung = useWrite<string>((x) => ({ path: `/students/${h.studentId}/salutation`, body: { value: x } }), { silent: true })
+  const [xungGoc, datXungGoc] = useState(d.student.salutation) // người khác vừa đổi trong hồ sơ ⇒ hiện đúng chữ mới
+  if (xungGoc !== d.student.salutation) { datXungGoc(d.student.salutation); datXung(d.student.salutation) }
   // Ô "Số ngày" ăn khớp với "Từ ngày" / "Đến ngày" (dongBo bản gốc)
   const doi = (k: 's' | 'e' | 'n', v: string) => datF((o) => {
     const x = { ...o, [k]: v }
@@ -251,9 +252,7 @@ function BLForm({ h, d }: { h: EnrollmentDetail; d: PersonDetail }) {
         {ok && (
           <div className="soan" style={{ margin: '0 0 12px' }}>
             <div className="soan-h"><span className="pill p-ok" title="Theo tin GV đã gửi trên Pancake">Câu GV hay dùng</span>
-              <span className="xh">Xưng hô: {XUNG.map((x) => (
-                <button key={x} className={(xung || 'bạn') === x ? 'on' : ''} onClick={() => { datXung(x); luuXung.mutate(x) }}>{x}</button>
-              ))}</span></div>
+              <span className="xh">Xưng hô: <ChonXungHo studentId={h.studentId} value={xung} onDoi={datXung} /></span></div>
             <textarea id="tinbl" rows={4} value={tin} onChange={(e) => datF({ ...f, tin: e.currentTarget.value })} />
             {h.pancake && <div className="soan-n"><button className="lk" onClick={() => moPancakeChepTen(h, h.gmail)}>Mở Pancake, chép tên</button></div>}
           </div>

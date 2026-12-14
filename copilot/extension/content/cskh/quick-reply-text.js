@@ -7,11 +7,17 @@ import { buildStartLessonMessage, buildWelcomeMessage } from "../sales/templates
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
+// "các em", "những em", "trẻ em", "chị em", "em bé" are not addressed to this one student ⇒ left alone.
 // Replace "anh/chị/em" and standalone "em"/"Em" with the student's honorific (e.g. "chị").
+// One pass, so a custom name is never replaced inside itself.
+const HONORIFIC_PATTERN =
+  /anh\/chị\/em|(?<!\p{L})(?<!(?<!\p{L})(?:[Cc]ác|[Nn]hững|[Tt]rẻ|[Cc]hị|[Aa]nh) )[Ee]m(?!\p{L}| bé(?!\p{L}))/gu;
+
 export function adjustHonorific(text, honorific) {
-  return text
-    .replace(/(\n|[.!?] )?(anh\/chị\/em)/g, (match, before) => (before || "") + (before ? capitalize(honorific) : honorific))
-    .replace(/(^|[^\p{L}])(em|Em)(?=[^\p{L}]|$)/gu, (match, before, word) => before + (word === "Em" ? capitalize(honorific) : honorific));
+  return text.replace(HONORIFIC_PATTERN, (word, offset) => {
+    const startsSentence = word === "Em" || (word !== "em" && /(^|\n|[.!?] )$/.test(text.slice(0, offset)));
+    return startsSentence ? capitalize(honorific) : honorific;
+  });
 }
 
 // Step fields: sua = [find, replace], doan = replacement for everything after the first paragraph, xung = honorific.
@@ -24,6 +30,15 @@ export function applyStepEdits(text, step) {
 }
 
 export const stepNeedsEdits = (step) => Boolean(step.xung || step.sua || step.doan);
+
+// What the person must change by hand when the machine could not apply the edits above.
+export function describeManualEdits(step) {
+  const edits = [];
+  if (step.xung) edits.push(step.xung === "em" ? "đổi “anh/chị/em” thành “em”" : `đổi “em” (hoặc “anh/chị/em”) thành “${step.xung}”`);
+  if (step.sua) edits.push(`sửa “${step.sua[0].trim()}” thành “${step.sua[1].trim()}”`);
+  if (step.doan) edits.push(`giữ đoạn đầu, thay phần dưới bằng: “${step.doan}”`);
+  return `Trước khi gửi nhớ ${edits.join("; ")}.`;
+}
 
 // Literal text to fill for a step, or null when the step is a Pancake quick reply (`sc`).
 export function getStepText(step) {

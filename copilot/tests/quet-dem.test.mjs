@@ -1,7 +1,7 @@
 // Kiểm thử phần thuần code của quét đêm (23/11). Chạy: npm test
-import { test } from "node:test";
+import { CO_MAY_CHU, testCanMayChu as test } from "./ho-tro/can-co.mjs"; // không nạp được lib/ai.mjs (thiếu openai hoặc file khoá) ⇒ bỏ qua cả file, có ghi lý do
 import assert from "node:assert/strict";
-import { trongKhung, viecTuThe } from "../server/quet-dem.mjs";
+const { trongKhung, viecTuThe } = CO_MAY_CHU ? await import("../server/quet-dem.mjs") : {};
 
 const p = (h, m = 0) => h * 60 + m;
 

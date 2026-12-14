@@ -51,7 +51,6 @@ async function handOffToProfileSite(session) {
     ...profile,
     viec: kind,
     troLy: matchingItem?.tom_tat || "",
-    xungHo: card.xung_ho?.cap || "",
     luc: Date.now(),
   };
   const response = await sendExtensionMessage({ type: "mo-ho-so", data });

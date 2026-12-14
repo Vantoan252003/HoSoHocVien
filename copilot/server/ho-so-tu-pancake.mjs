@@ -17,6 +17,18 @@ function tachSdt(text) {
 }
 const NHOM_TL = /bao luu|tam (dung|ngung|nghi)|xin nghi|nghi (hoc )?(mot|1|vai|it|2|hai) (thoi gian|tuan|thang)/;
 
+// 14/12: gói khách chọn = tin MỚI NHẤT nhắc đúng MỘT gói, rồi mới tới ghi chú. Trước đây gộp 40 tin và ưu tiên 20W ⇒ nhầm vì câu chính sách
+// bảo lưu trong tin chào của mình ("chỉ áp dụng với học viên đăng ký khoá 20 tuần") và vì tin báo giá kể cả 3 gói. Tin kể nhiều gói ⇒ không đoán.
+const CAU_CHINH_SACH = /CHI AP DUNG (VOI|CHO) (CAC )?HOC VIEN DANG KY (KHOA|GOI) 20 ?(W|TUAN)/g;
+export function docGoi(tinMoiTruoc, ghiChu = "") {
+  for (const t of [...tinMoiTruoc, ghiChu]) {
+    const x = bo(String(t || "")).toUpperCase().replace(/\s+/g, " ").replace(CAU_CHINH_SACH, " ");
+    const co = new Set([...x.matchAll(/\b(20|12|8) ?(?:W|TUAN)\b/g)].map((m) => m[1] + "W"));
+    if (co.size === 1) return [...co][0];
+  }
+  return null;
+}
+
 export async function hoSoTuPancake(convId) {
   const { list, meta } = await layTinNhan(convId, 120);
   const hv = list.filter((m) => m.vai === "hv").reverse();            // mới → cũ
@@ -35,7 +47,7 @@ export async function hoSoTuPancake(convId) {
   const gan = tatCa.slice(0, 40).map((m) => m.text).join("\n") + "\n" + ghiChu;
   const ganKd = bo(gan).toUpperCase();
   const khoa = KHOA.find((k) => ganKd.includes(k)) || null;
-  const goi = /\b20 ?(W|TUAN)\b/.test(ganKd) ? "20W" : /\b12 ?(W|TUAN)\b/.test(ganKd) ? "12W" : /\b8 ?(W|TUAN)\b/.test(ganKd) ? "8W" : null;
+  const goi = docGoi(tatCa.slice(0, 40).map((m) => m.text), ghiChu);
 
   // 28/11 (khung Sales): ngày của từng mã trong ghi chú, để biết khoá cũ còn hạn hay đã hết.
   // Bảo lưu ghi ngay dưới mã trong cùng ghi chú, dạng "BL1: 14d (19/07 - 02/08) => 28/12/2026": lấy ngày sau "=>" cuối cùng làm hết hạn mới.
@@ -79,8 +91,11 @@ export async function hoSoTuPancake(convId) {
   // Câu xin bảo lưu mới nhất của học viên (để hiện lý do bên Hồ sơ)
   const xin = hv.slice(0, 30).find((m) => NHOM_TL.test(bo(m.text.toLowerCase())));
 
+  // 13/12 thầy: tin gửi khách phải đúng nhân xưng. Đoán: ghi chú Sales ("xưng anh") > cách page gọi khách gần đây > giới tính FB. Sales vẫn chọn lại được.
+  const xungHo = doanXungHo(ghiChu, list.filter((m) => m.vai !== "hv").slice(-40).map((m) => m.text), meta.gender);
+
   return {
-    conv: convId, page: "LON", ten: meta.name || "",
+    conv: convId, page: "LON", ten: meta.name || "", gioiTinh: meta.gender || null, xungHo, // 13/12: cột Giới tính của đơn Sales
     gmail: [...new Set(gmail)].slice(0, 4), sdt: [...new Set(sdt)].slice(0, 4), ma, khoa, goi, ghiMa, ck, ghTin, bd,
     lyDo: xin ? { t: xin.t, cau: xin.text.replace(/\s+/g, " ").slice(0, 220) } : null,
   };
@@ -108,5 +123,39 @@ export function ngayBatDau(tin) {
       return { sd: isoTu(y, mo, d + them), cau };
     }
   }
+  return null;
+}
+
+// 13/12 thầy chốt trình đơn xưng hô: đúng các mục này, đúng thứ tự, rồi tới "khác" (gõ tay).
+export const DS_XUNG = ["cô", "chú", "anh", "chị", "em", "bạn", "bác", "con", "sr", "cha"];
+const XUNG_NGOAI = ["mẹ", "ba", "bố", "má", "sơ", "sư cô", "sư thầy", "thầy", "ông", "bà", "dì", "cậu", "mợ", "thím", "dượng"]; // danh từ chung ⇒ viết thường
+const TIENG_DEM = /^(nhé|nha|nhen|ạ|thôi|luôn|cho|với)$/i;
+/**
+ * Chữ xưng hô trong ghi chú: "XƯNG CÔ", "xưng hô: chị", "xưng Bom". Không dùng \b vì JS coi chữ có dấu (ị, ô, ú) không phải chữ ⇒ trước đây trượt.
+ * tu === "ghi chú" = ghi rõ, khỏi hỏi lại. Còn chữ lạ / có chữ theo sau ⇒ điền sẵn nguyên chữ đó nhưng Sales xác nhận.
+ */
+function xungTuGhiChu(ghiChu) {
+  const m = /(?<![\p{L}\p{M}])xưng(?:\s+hô)?(?![\p{L}\p{M}])[ \t]*(?:là(?![\p{L}\p{M}]))?[ \t]*[:=]?[ \t]*["“'‘]?(\p{L}[^\n\r,.;:()|–"”\-/+&]*)(\/[^\s,.;:()|]*)?/iu.exec(String(ghiChu || "").normalize("NFC"));
+  if (!m) return null;
+  const cum = m[1].replace(/\s+/g, " ").trim(), thuong = cum.toLowerCase(), tu = cum.split(" "), chua = `ghi chú “${cum.slice(0, 30)}${m[2] || ""}”`;
+  if (!m[2] && DS_XUNG.includes(thuong)) return { x: thuong, tu: "ghi chú" };
+  if (!m[2] && XUNG_NGOAI.includes(thuong)) return { x: thuong, tu: "ghi chú" };
+  const dau = tu[0].toLowerCase();
+  if (DS_XUNG.includes(dau)) {
+    if (!m[2] && tu.length === 2 && TIENG_DEM.test(tu[1])) return { x: dau, tu: "ghi chú" };
+    if (tu.length === 2 && /^\p{Lu}/u.test(tu[1])) return { x: `${dau} ${tu[1]}`.slice(0, 20), tu: chua }; // "xưng chị Liên": giữ cả tên
+    return { x: dau, tu: chua }; // "anh/chị", "xưng em gọi chị"…
+  }
+  return tu.length <= 3 && cum.length <= 20 ? { x: cum, tu: chua } : null;
+}
+export function doanXungHo(ghiChu, tinPage = [], gioiTinh = null) {
+  const g = xungTuGhiChu(ghiChu);
+  if (g) return g;
+  const dem = {};
+  for (const t of tinPage) for (const m of String(t || "").toLowerCase().matchAll(/(?:^|[\s,.!?])(?:dạ\s+|vâng\s+|cảm ơn\s+)?(anh|chị|bạn|cô|chú|bác)(?=\s+(?:ơi|nhé|nha|ạ|à|có|đã|cần|muốn|kiểm|xem|nhận|gửi|học)|[\s,.!?]*$)/g)) dem[m[1]] = (dem[m[1]] || 0) + 1;
+  const tot = Object.entries(dem).sort((a, b) => b[1] - a[1])[0];
+  if (tot && tot[1] >= 2) return { x: tot[0], tu: "tin nhắn" };
+  if (gioiTinh === "male") return { x: "anh", tu: "giới tính" };
+  if (gioiTinh === "female") return { x: "chị", tu: "giới tính" };
   return null;
 }

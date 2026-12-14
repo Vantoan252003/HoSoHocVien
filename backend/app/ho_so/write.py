@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
+import unicodedata
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -62,15 +64,25 @@ class NewIn(BaseModel):
     studyPath: str = ""
     rd: str | None = None
     sd: str | None = None
+    salutation: str | None = None  # 13/12: Sales chọn xưng hô lúc Tạo hồ sơ ⇒ ghi vào students.salutation (không gửi = giữ nguyên)
 
 
 def _check_new_out(k: dict) -> dict:
     return {"errors": k["errors"], "warnings": k["warnings"], "code": k["code"], "preview": k["preview"]}
 
 
+def _sid_cua_ho_so_moi(w: World, body: NewIn, k: dict) -> int | None:
+    """Học viên mà hồ sơ mới sẽ gắn vào (cùng cách chọn với create): gia hạn ⇒ người của hồ sơ cũ; còn lại ⇒ theo Gmail."""
+    prev = k.get("prev")
+    return prev.sid if body.regType == "renewal" and prev else checks.sid_of_gmail(w, body.gmail)
+
+
 @router.post("/enrollments/check")
 def check_new(body: NewIn, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    return _check_new_out(checks.check_new(w, body.model_dump(), T))
+    k = checks.check_new(w, body.model_dump(), T)
+    sid = _sid_cua_ho_so_moi(w, body, k)
+    # xưng hô đã có của người này (gia hạn / Gmail cũ) ⇒ khung Tạo hồ sơ điền sẵn, ưu tiên hơn máy đoán
+    return {**_check_new_out(k), "salutation": (w.salutation.get(sid) if sid is not None else None) or None}
 
 
 @router.post("/enrollments")
@@ -78,6 +90,7 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
     k = checks.check_new(w, body.model_dump(), T)
     if k["errors"]:
         raise HTTPException(422, {"message": "Còn ô chưa đúng.", "errors": k["errors"]})
+    xung = chuan_xung_ho(body.salutation) if (body.salutation or "").strip() else None  # sai dạng ⇒ 422 TRƯỚC khi tạo gì
     prev = k["prev"]
     if body.regType == "renewal" and prev:
         sid = prev.sid
@@ -98,6 +111,8 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
     db.add(e)
     db.execute(delete(M.ReleasedCode).where(M.ReleasedCode.code == code))
     log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi})")
+    if xung:
+        dat_xung_ho(db, T, me, sid, xung, code)
     done(db)
     return {"id": e.id, "code": code, "studentId": sid, "pancakeNote": (k["preview"] or {}).get("pancakeNote", "")}
 
@@ -187,18 +202,51 @@ def add_note(eid: int, body: NoteIn, db: Session = Depends(get_db), me: Me = Dep
     return {"ok": True}
 
 
-class SalutIn(BaseModel):
-    value: Literal["anh", "chị", "em", "con", "bạn"]
+# 13/12 thầy: xưng hô là trình đơn thả xuống + mục "Khác" gõ tay ("Bom" là dùng được ngay). Lưu theo NGƯỜI ở students.salutation,
+# không tạo kho riêng. Một cửa ghi duy nhất (dat_xung_ho) cho Sales lúc Tạo hồ sơ, CSKH ở trang Việc, và màn GV sửa xưng hô sau này.
+XUNG_HO_TOI_DA = 20
+# Danh xưng quen gõ hoa ("Chị") ⇒ lưu chữ thường, vì câu mẫu tra theo "chị", "em"… Tên riêng và "Sr" giữ nguyên chữ người gõ.
+DANH_XUNG = {"cô", "chú", "anh", "chị", "em", "bạn", "bác", "con", "cha", "mẹ", "ba", "bố", "má", "sơ", "sư cô", "sư thầy", "thầy", "ông", "bà",
+             "dì", "cậu", "mợ", "thím", "dượng"}
+_XUNG_HO_HOP_LE = re.compile(r"[^\W\d_][\w .'\-]*")  # bắt đầu bằng chữ; chỉ gồm chữ, số, dấu cách, chấm, nháy, gạch
 
 
-@router.post("/students/{sid}/salutation")
-def set_salutation(sid: int, body: SalutIn, db: Session = Depends(get_db), me: Me = Depends(current_user)):
+def chuan_xung_ho(v) -> str:
+    """Cắt khoảng trắng thừa, chặn rỗng, giới hạn độ dài. Giữ nguyên hoa thường của tên riêng ("Bom", "Sr")."""
+    x = " ".join(unicodedata.normalize("NFC", str(v or "")).split())
+    if not x:
+        raise HTTPException(422, "Chưa chọn cách xưng hô.")
+    if len(x) > XUNG_HO_TOI_DA:
+        raise HTTPException(422, f"Xưng hô dài quá {XUNG_HO_TOI_DA} ký tự.")
+    if "_" in x or not _XUNG_HO_HOP_LE.fullmatch(x):
+        raise HTTPException(422, "Xưng hô chỉ gồm chữ (vd anh, sư cô, Sr, Bom).")
+    return x.lower() if x.lower() in DANH_XUNG else x
+
+
+def dat_xung_ho(db: Session, T: int, me: Me, sid: int, value, code: str = "") -> bool:
+    """Ghi xưng hô cho một học viên. Có đổi thì ghi nhật ký (ai, lúc nào, từ gì sang gì) và trả True; không đổi thì không ghi gì."""
     s = db.get(M.Student, sid)
     if not s:
         raise HTTPException(404, "Không thấy học viên")
-    s.salutation = body.value
-    done(db)
-    return {"ok": True}
+    moi, cu = chuan_xung_ho(value), s.salutation or ""
+    if moi == cu:
+        return False
+    s.salutation = moi
+    log(db, T, me, code, "salutation", f"đổi xưng hô học viên #{sid}: {('“' + cu + '”') if cu else 'chưa có'} → “{moi}”")
+    return True
+
+
+class SalutIn(BaseModel):
+    value: str
+
+
+@router.post("/students/{sid}/salutation")
+def set_salutation(sid: int, body: SalutIn, db: Session = Depends(get_db), me: Me = Depends(current_user), T: int = Depends(today)):
+    code = db.scalar(select(M.Enrollment.code).where(M.Enrollment.student_id == sid).order_by(M.Enrollment.id.desc()).limit(1)) or ""
+    doi = dat_xung_ho(db, T, me, sid, body.value, code)
+    if doi:
+        done(db)
+    return {"ok": True, "value": db.get(M.Student, sid).salutation, "changed": doi}
 
 
 # ================================================================ bảo lưu

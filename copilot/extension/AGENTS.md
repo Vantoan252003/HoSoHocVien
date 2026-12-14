@@ -56,8 +56,9 @@ copilot/extension/
     │   └── sheet-sync.js              # Manager "Đồng bộ sheet" button + sync-failure warning polling
     ├── sales/                         # Sales panel (hand-over after payment, no AI)
     │   ├── templates.js               # PURE: welcome / start-lesson / renewal messages, hand-over kind detection
-    │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ
-    │   └── panel.js                   # Sales panel renderer & bindings
+    │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ, server writes the Pancake note (13/12)
+    │   ├── closing-slip.js            # "Phiếu chốt" on the small page / Zalo (13/12): server drafts, Sales presses Chốt; no Tạo hồ sơ there
+    │   └── panel.js                   # Sales panel renderer & bindings ("Tạo hồ sơ" một bấm 13/12: form checked live by the Hồ sơ app, 5 tasks)
     ├── cskh/                          # CSKH panel
     │   ├── panel.js                   # Tabs: "Việc hôm nay" / "Nhắc trả bài" / "Học viên"
     │   ├── daily-tasks.js             # `/api/viec-cskh` list, runs (storage `vh-luot`), step fill, sent detection, `/api/nhac-tay`

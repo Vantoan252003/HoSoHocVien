@@ -237,6 +237,9 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .soan.xoa{border-color:var(--danger-line);background:var(--danger-bg)}
 .soan-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .xh{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fg-3)}
+.xh-o{display:inline-flex;gap:4px;align-items:center}
+.xh-o select,.xh-o input{border:1px solid var(--line-strong);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--fg);font-size:13px}
+.xh-o input{width:112px}
 .soan textarea{width:100%;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;background:var(--surface);resize:vertical}
 .soan-n{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 

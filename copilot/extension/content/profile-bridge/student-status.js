@@ -3,8 +3,6 @@
 //   ma (course code), k (key), sd/ed/rd/goc (start/end/registration/original-end day numbers),
 //   bl ([[start, end], ...] reservation periods), blTinh (package counts reservations), them, gh, gm, blgc, loai, khoa, goi.
 
-import { formatDayNumber, formatDayNumberShort } from "../shared/dates.js";
-
 export const RESERVATION_LIMIT_DAYS = 90;
 
 // Same rules as trangThai() on web Hồ sơ. Returns [label, tone class].
@@ -16,26 +14,6 @@ export function getCourseStatus(course, today) {
   if (today === course.ed) return ["Hết hạn hôm nay", "tt-bad"];
   if (course.ed - today <= 10) return ["Sắp hết hạn", "tt-warn"];
   return ["Đang học", "tt-ok"];
-}
-
-// Pancake note line in the team's format (the server parses it back):
-// "A05403 (11/09/2026 - 26/02/2027) - GRADE 1", then per period "BL1: 14d (19/07 - 02/08) => 28/12/2026".
-export function buildPancakeNoteLines(course) {
-  const grade = (String(course.khoa || "").match(/GRADE \d+/) || [""])[0];
-  const gradeSuffix = grade ? ` - ${grade}` : "";
-  if (course.sd == null) return `${course.ma} (chưa kích hoạt)${gradeSuffix}`;
-
-  const lines = [`${course.ma} (${formatDayNumber(course.sd)} - ${formatDayNumber(course.goc)})${gradeSuffix}`];
-  if (course.blTinh) {
-    let usedDays = 0;
-    course.bl.forEach(([start, end], index) => {
-      usedDays += end - start;
-      lines.push(
-        `BL${index + 1}: ${end - start}d (${formatDayNumberShort(start)} - ${formatDayNumberShort(end)}) => ${formatDayNumber(course.goc + usedDays)}`,
-      );
-    });
-  }
-  return lines.join("\n");
 }
 
 const MAIN_COURSE_PRIORITY = [

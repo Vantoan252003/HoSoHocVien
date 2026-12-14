@@ -222,11 +222,14 @@ export function datLuot(b) {
 let mtCu = 0;
 setInterval(() => { try { const t = fs.statSync(fileURLToPath(new URL("bo-dem.json", D))).mtimeMs; if (t !== mtCu) { mtCu = t; ghiChoWeb(); } } catch {} }, 60e3).unref();
 
+// 14/12: người đang đứng chờ ở màn hình ⇒ quá 10 giây thì báo chưa kiểm được, không bắt chờ 4 lượt × 30 giây như việc quét nền.
+const CHO_NGUOI_MS = 10e3;
 // 30/11: "5 tin cuối" — đọc TRỰC TIẾP từ Pancake (chỉ đọc) khi CSKH bấm, trả về để xem, KHÔNG lưu ra file.
 export async function xemTin(b) {
   const conv = String(b?.conv || ""); if (!/^\d+_\d+$/.test(conv)) return { loi: "Thiếu hội thoại." };
   const dem = docJson(new URL("bo-dem.json", D), { hoi: {} }); if (!dem.hoi[conv]) return { loi: "Hội thoại này không trong danh sách nhắc." };
-  const { list } = await layTinNhan(conv, 40), T = hom(), n = Math.min(12, Math.max(3, Number(b.n) || 6));
+  const { list } = await layTinNhan(conv, 40, CHO_NGUOI_MS), T = hom(), n = Math.min(12, Math.max(3, Number(b.n) || 6));
+  if (b.kiem && !list.length) return { loi: "Pancake không trả tin nào" }; // 14/12: hội thoại thật luôn có tin ⇒ rỗng là chưa đọc được, không phải "không có tin mới"
   // 30/11 thầy (kẽ hở 2): trước khi điền câu đã chốt, đếm tin MỚI sau lúc chốt lượt (học viên gửi bài/nhắn, GV/CSKH nhắn).
   if (b.kiem) {
     const tu = Number(b.tu) || 0, moi = list.filter((m) => Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")) > tu);

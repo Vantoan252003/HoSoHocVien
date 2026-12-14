@@ -8,8 +8,12 @@ import {
   getRunGroup,
   highlightRanges,
   needsReview,
+  pronounToApply,
+  seriesForRow,
 } from "../extension/content/cskh/reminder-rules.js";
-import { adjustHonorific, applyStepEdits, getStepLabel, getStepText, stepNeedsEdits } from "../extension/content/cskh/quick-reply-text.js";
+import { fillAndRewriteShortcut } from "../extension/content/cskh/quick-reply-fill.js";
+import { fillReminderTemplate } from "../extension/content/cskh/reminder-fill.js";
+import { adjustHonorific, applyStepEdits, describeManualEdits, getStepLabel, getStepText, stepNeedsEdits } from "../extension/content/cskh/quick-reply-text.js";
 
 const row = (conv, fields = {}) => ({ conv, nhom: "nay", dh: [], gianGC: [], gian: null, don: null, ...fields });
 
@@ -69,3 +73,99 @@ test("quick-reply edits: honorific, find/replace, keep first paragraph", () => {
   assert.equal(getStepLabel({ sc: "nt12" }), "/nt12");
   assert.equal(getStepLabel({}), "câu nhắc");
 });
+
+test("13/12: reminder text follows the pronoun saved in the profile, custom words included", () => {
+  const row = { xungHS: "Bom", cau: { s: "nt", i: 3 } };
+  assert.equal(pronounToApply(row, "nt"), "Bom");
+  assert.equal(pronounToApply(row, "ng"), ""); // a series picked by hand that says "chị" is left as written
+  assert.equal(pronounToApply({ xungHS: null }, "nt"), "");
+  assert.equal(pronounToApply({ xungHS: "em" }, "nat"), "");
+  assert.equal(seriesForRow(row, "ng"), "nt");
+  assert.equal(seriesForRow(row, "nat"), "nat");
+  assert.equal(seriesForRow({ xungHS: null, cau: { s: "nt" } }, "ng"), "ng");
+  assert.equal(seriesForRow({ xungHS: "chị", cau: { s: "ng" } }, "ng"), "ng");
+  assert.equal(adjustHonorific("Hi em! Em ơi, bài của em đâu?\nEm nhớ nha", "Bom"), "Hi Bom! Bom ơi, bài của Bom đâu?\nBom nhớ nha");
+  assert.equal(adjustHonorific("Em ơi, em gửi bài nhé", "sr"), "Sr ơi, sr gửi bài nhé");
+  assert.equal(adjustHonorific("anh/chị/em ơi, chào anh/chị/em", "cô"), "Cô ơi, chào cô");
+  assert.equal(adjustHonorific("Chào em, anh/chị/em nhé", "bé Em"), "Chào bé Em, bé Em nhé");
+  assert.equal(adjustHonorific("Các em, những em, trẻ em và em bé. Nhưng em thì học nhé", "cha"), "Các em, những em, trẻ em và em bé. Nhưng cha thì học nhé");
+});
+
+// Fake composer: Pancake shows `texts[k]` at the k-th wait; what we write stays unless `redraw` puts the old text back.
+function fakePage({ texts = [], mau = true, loi, leaveAt = Infinity, redraw = 0 } = {}) {
+  const page = { value: "/nt1", waits: 0, writes: 0 };
+  return Object.assign(page, {
+    fill: async () => (loi ? { loi } : { mau }),
+    isRightFrame: () => page.waits < leaveAt,
+    read: () => page.value,
+    write: (conv, text) => {
+      page.writes++;
+      page.old = page.value;
+      page.value = text;
+    },
+    wait: async () => {
+      page.waits++;
+      if (texts[page.waits] !== undefined) page.value = texts[page.waits];
+      else if (page.writes && page.writes <= redraw && page.old) [page.value, page.old] = [page.old, ""];
+    },
+  });
+}
+
+test("14/12: a sentence whose pronoun was not switched is an error, never 'filled'", async () => {
+  const row = { conv: "c1", xungHS: "Bom" };
+  const work = { s: "nt", i: 1 };
+  const run = async (options, r = row, w = work) => {
+    const page = fakePage(options);
+    return { result: await fillReminderTemplate(r, w, page), page };
+  };
+
+  let { result, page } = await run({ texts: { 1: "Hi em! Em ơi" } });
+  assert.deepEqual([result, page.value], [{ mau: true }, "Hi Bom! Bom ơi"]);
+  // slow network: the text shows after 6 s (the old limit was 3 s)
+  ({ result, page } = await run({ texts: { 30: "Hi em!" } }));
+  assert.deepEqual([result, page.value], [{ mau: true }, "Hi Bom!"]);
+  // Pancake redraws its own text once ⇒ switched again
+  ({ result, page } = await run({ texts: { 1: "Hi em!" }, redraw: 1 }));
+  assert.deepEqual([result.loi, page.value, page.writes], [undefined, "Hi Bom!", 2]);
+
+  // never shown · redraw always wins · shortcut list missing · conversation changed ⇒ a clear message with the right word
+  for (const options of [{}, { texts: { 1: "Hi em!" }, redraw: 999 }, { mau: false }, { leaveAt: 2 }]) {
+    ({ result, page } = await run(options));
+    assert.match(result.loi, /đổi “em” thành “Bom” trước khi gửi/, JSON.stringify(options));
+    assert.doesNotMatch(result.loi, /^Đã/); // "Đã…" messages are drawn muted
+    assert.equal(result.mau, undefined);
+  }
+  assert.equal(page.writes, 0); // conversation changed ⇒ nothing written into the other person's composer
+
+  // nothing to switch ⇒ exactly the old flow, no waiting
+  for (const r of [{ conv: "c1", xungHS: null }, { conv: "c1", xungHS: "em" }, { conv: "c1" }]) {
+    ({ result, page } = await run({ mau: false }, r));
+    assert.deepEqual([result, page.waits], [{ mau: false }, 0]);
+  }
+  ({ result } = await run({}, { conv: "c1", xungHS: "chị" }, { s: "ng", i: 1 }));
+  assert.deepEqual(result, { mau: true });
+  ({ result } = await run({ loi: "Ô soạn đang có chữ." }));
+  assert.equal(result.loi, "Ô soạn đang có chữ.");
+});
+
+test("14/12 Việc hôm nay: text that could not be rewritten is reported, with what to change by hand", async () => {
+  const step = { sc: "nhac2A", xung: "chị", sua: ["từ ngày \n", "từ ngày 23/11/2026.\n"], doan: "Đoạn riêng." };
+  const saved = "Hi anh/chị/em! Bảo lưu từ ngày \n hôm nay.\n\nĐoạn cũ của em.";
+  const run = async (options) => {
+    const page = fakePage(options);
+    page.value = "/nhac2A";
+    return { result: await fillAndRewriteShortcut(step.sc, "c1", (text) => applyStepEdits(text, step), page), page };
+  };
+  let { result, page } = await run({ texts: { 30: saved } }); // 6 s: the old code looked once after 0.45 s
+  assert.deepEqual([result, page.value], [{ mau: true }, "Hi chị! Bảo lưu từ ngày 23/11/2026.\n hôm nay.\n\nĐoạn riêng."]);
+  for (const options of [{}, { mau: false }, { leaveAt: 2 }, { texts: { 1: saved }, redraw: 999 }]) {
+    ({ result } = await run(options));
+    assert.ok(result.chuaDoi && !result.mau && !result.loi, JSON.stringify(options));
+  }
+  assert.deepEqual((await run({ loi: "Ô soạn đang có chữ." })).result, { loi: "Ô soạn đang có chữ." });
+
+  const byHand = describeManualEdits(step);
+  for (const part of ["thành “chị”", "thành “từ ngày 23/11/2026.”", "“Đoạn riêng.”"]) assert.ok(byHand.includes(part), part);
+  assert.equal(describeManualEdits({ xung: "em" }), "Trước khi gửi nhớ đổi “anh/chị/em” thành “em”.");
+});
+

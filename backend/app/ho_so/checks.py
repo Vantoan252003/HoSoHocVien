@@ -59,19 +59,16 @@ def overlap(w: World, sd: int | None, goi: str, gmail: str, skip: Enr | None, pr
     return None
 
 
-def pancake_note_line(code: str, course: str | None, reg_type: str, goi: str, sd: int | None, end: int | None) -> str:
-    """Dòng ghi chú Pancake theo mẫu GV đang ghi: "A04567 (11/09/2026 - 26/02/2027) - GRADE 1"."""
-    code = (code or "").strip()
-    if not code:
-        return ""
-    m = re.search(r"GRADE \d+", course or "")
-    gr = m.group(0) if m else (course or "")
-    if sd is None:
-        if reg_type == "renewal":
-            g = PACKAGES[goi]
-            return f"{code} (chưa kích hoạt) - GIA HẠN {(g['days'] + g['bonus']) // 7} TUẦN"
-        return f"{code} (chưa kích hoạt)" + (f" - {gr}" if gr else "")
-    return f"{code} ({fmt(sd)} - {fmt(end)})" + (f" - {gr}" if gr else "")
+def pancake_note_line(code: str) -> str:
+    """Dòng máy ghi lên Pancake. 13/12 thầy: CHỈ còn đúng mã khoá ("A09999"), bỏ ngày, Grade, số tuần gia hạn. Ngày xem ở Hồ sơ."""
+    return (code or "").strip()
+
+
+def thu_tu_khoa_cu(h: Enr) -> tuple[int, int, int]:
+    """Khoá nào là khoá cũ gần nhất: ngày hết hạn trong hồ sơ. Khoá chưa kích hoạt thì ước từ ngày đăng ký + số ngày của gói."""
+    g = PACKAGES.get(h.goi) or PACKAGES[DEFAULT_PACKAGE]
+    het = h.end() if h.sd is not None else (h.rd or 0) + g["days"] + g["bonus"]
+    return (het or 0, h.rd or 0, h.id)
 
 
 def plain_end(goi: str, sd: int | None) -> int | None:
@@ -151,7 +148,7 @@ def check_new(w: World, f: dict, T: int) -> dict:
             "status": status[0], "tone": status[1], "end": e, "endText": fmt(e),
             "formula": f"{g['days']} ngày gói" + (f" + {g['bonus']} ưu đãi" if g["bonus"] else "") if e is not None else "",
             "learnDays": e - max(T, sd) if e is not None and e >= T else None, "hints": hints,
-            "pancakeNote": pancake_note_line(code, f.get("course"), reg, goi, sd, e),
+            "pancakeNote": pancake_note_line(code),
         }
     return {"errors": err, "warnings": warn, "code": code, "preview": prev_view, "rd": rd, "sd": sd, "prev": prev}
 

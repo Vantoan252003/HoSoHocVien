@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # Để trống tro_ly_dir = không nối.
     tro_ly_dir: str = ""
     tro_ly_url: str = "http://127.0.0.1:8787"
+    # 13/12: khoá chung để máy chủ Trợ lý xin phiên tạo hồ sơ (POST /api/auth/tro-ly). Không ghi = <tro_ly_dir>/../tro-ly/khoa-ho-so-app.txt
+    tro_ly_khoa_file: str | None = None
 
     # 12/12: luật gói dùng chung (copilot/data/luat-goi.json). Không ghi = file trong kho.
     luat_goi_file: str | None = None

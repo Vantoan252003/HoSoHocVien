@@ -4,7 +4,9 @@ Tính hạn y hệt web Hồ sơ (ed, tla trong ho-so-hoc-vien-thu.html). Chỉ 
 Ngày = số ngày kể từ 01/01/1970 (giống web Hồ sơ)."""
 import os, json
 
-GOI = {'20W': {'ngay': 140, 'fp': 28, 'bl': True}, '12W': {'ngay': 84, 'fp': 14, 'bl': False}, '8W': {'ngay': 56, 'fp': 0, 'bl': False}}
+# 12/12 thầy: luật gói ở một file chung (copilot/data/luat-goi.json), không viết cứng ở đây nữa
+_LUAT = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'copilot', 'data', 'luat-goi.json'), encoding='utf-8'))
+GOI, GOI_MD = _LUAT['goi'], _LUAT['goi_mac_dinh']
 
 
 def che(gm):
@@ -20,13 +22,16 @@ def xuat(data, thu_muc):
         nguon = r[21] if len(r) > 21 else ''
         k = ma if ma not in da else ma + ' (' + goi + ')'  # giống napThat: mã dùng lại ở 2 gói
         da.add(k)
-        g = GOI.get(goi, GOI['20W'])
-        bl = sorted([list(x) for x in bl], key=lambda x: x[0])
+        g = GOI.get(goi, GOI[GOI_MD])
+        blg = [list(x) for x in bl]  # thứ tự như sheet: web Hồ sơ đánh số đợt (bl0, bl1…) theo thứ tự này
+        bl = sorted(blg, key=lambda x: x[0])
         goc = None if sd is None else sd + g['ngay'] + (g['fp'] if fp is None else fp) + sum(x[1] for x in them)
         ed = None if goc is None else goc + (sum(e - s for s, e in bl) if g['bl'] else 0)
         the[k] = {'ma': ma.split(' ')[0].split('·')[0], 'goi': goi, 'khoa': khoa or '', 'loai': loai or '', 'rd': rd, 'sd': sd,
                   'goc': goc, 'ed': ed, 'blTinh': g['bl'], 'bl': bl, 'them': [[x[0], x[1]] for x in them],
-                  'gh': at or '', 'blgc': (blgc or '')[:160], 'gm': che(gmail), 'nguon': nguon or ''}
+                  'gh': at or '', 'blgc': (blgc or '')[:160], 'gm': che(gmail), 'nguon': nguon or '',
+                  # 04/12: máy chủ tự tính Việc hôm nay của CSKH (không cần mở web Hồ sơ) ⇒ cần thêm tên, ngày sheet ghi đã nhắc 1/2
+                  'fb': fb or '', 'tpk': ((data.get('pk') or {}).get(k) or [''])[0] or '', 'n1': aq, 'n2': ar, **({'blg': blg} if blg != bl else {})}
         key = (gmail or '').strip().lower()
         if key:
             theo_gm.setdefault(key, []).append(k)
@@ -39,7 +44,7 @@ def xuat(data, thu_muc):
         conv = v[4] if len(v) > 4 else None
         if conv and ma in the:
             theo_conv.setdefault(conv, []).append(ma)
-    ra = {'ngay': data['ngay'], 'the': the, 'conv': theo_conv}
+    ra = {'ngay': data['ngay'], 'the': the, 'conv': theo_conv, 'gop': data.get('gop') or []}
     f = os.path.join(thu_muc, 'the-hoc-vien.json')
     tam = f + '.tam'
     with open(tam, 'w', encoding='utf-8') as o:

@@ -1,10 +1,15 @@
 // Context tab ("Bối cảnh"): student honorifics, session tasks, attention notes,
 // current lesson, previous feedback, old errors, quick Q&A, and calibration widget.
 
-import { callCopilotApi } from "../shared/api.js";
+import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
+import { appState } from "../shared/app-state.js";
 import { QUICK_ASK_SUGGESTIONS, TASK_CODE_LABELS } from "../shared/constants.js";
+import { todayDayNumber } from "../shared/dates.js";
 import { escapeHtml, renderQuotesByCode, renderWeakSourcePill } from "../shared/dom.js";
+import { getStudentPronoun, isPronounFromProfile } from "../shared/student-pronoun.js";
 import { bindOpenProfileButton, renderOpenProfileButton } from "../profile-bridge/open-profile.js";
+import { getStudentCourses } from "../profile-bridge/student-card.js";
+import { pickMainCourse } from "../profile-bridge/student-status.js";
 import { renderAttentionNotes } from "./attention-notes.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./calibration.js";
 import { bindCurriculumEvents, renderCurrentLesson } from "./curriculum.js";
@@ -29,6 +34,18 @@ function renderQuickAskAnswer(askState) {
   return `<div class="ask-answer">${escapeHtml(response.traLoi || response.loi)}${quotesHtml}</div>`;
 }
 
+// 13/12 thầy: pronoun = the one saved in the student profile; teachers fix it there ("sửa" opens that profile).
+function renderPronounRow(card, quotesHtml) {
+  const fromProfile = isPronounFromProfile(card);
+  const called = fromProfile ? getStudentPronoun(card) : card.xung_ho?.cap || "chưa rõ";
+  const group = card.xung_ho?.tep ? ` · ${escapeHtml(card.xung_ho.tep)}` : "";
+  const code = pickMainCourse(getStudentCourses(appState.activeConvId), todayDayNumber())?.ma;
+  const editLink = code
+    ? ` <button type="button" class="link-btn" id="editPronounBtn" data-code="${escapeHtml(code)}" title="Mở hồ sơ để sửa cách gọi">sửa</button>`
+    : "";
+  return `<div class="meta-row" data-expand="honorific" title="Bấm để xem câu gốc">Gọi: <b>${escapeHtml(called)}</b>${group} <span class="muted">· ${fromProfile ? "theo hồ sơ" : "máy đoán"}</span>${editLink}${quotesHtml}</div>`;
+}
+
 export function renderContextTab(session, lessonTitle) {
   const data = session.data;
   const card = data.card || {};
@@ -46,7 +63,7 @@ export function renderContextTab(session, lessonTitle) {
     html += `<div class="note-text" style="padding-bottom:0">${escapeHtml(card.phien_moi.ly_do)}</div>`;
   }
 
-  html += `<div class="meta-row" data-expand="honorific" title="Bấm để xem câu gốc">Gọi: <b>${escapeHtml(card.xung_ho?.cap || "chưa rõ")}</b> · ${escapeHtml(card.xung_ho?.tep || "chưa rõ")}${renderExpandableQuotes("honorific", card.xung_ho?.nguon)}</div>`;
+  html += renderPronounRow(card, renderExpandableQuotes("honorific", card.xung_ho?.nguon));
 
   const actionItems = card.phien_moi?.viec || [];
   if (actionItems.length) {
@@ -138,11 +155,11 @@ export function renderContextTab(session, lessonTitle) {
     html += `<div class="cta-wrap"><button class="primary-btn" data-tab="draft">Soạn trả lời →</button></div>`;
   }
 
-  const pronoun = String(card.xung_ho?.cap || "").split(/[ –-]/)[0] || "học viên";
+  const pronoun = getStudentPronoun(card);
   html += `<hr>
     <div class="quick-ask" style="margin-top:8px">
       <form id="quickAskForm">
-        <input id="quickAskInput" placeholder="Hỏi về ${escapeHtml(pronoun)} này…" value="${escapeHtml(session.ask?.question || "")}">
+        <input id="quickAskInput" placeholder="Hỏi về ${isPronounFromProfile(card) ? escapeHtml(pronoun) : `${escapeHtml(pronoun || "học viên")} này`}…" value="${escapeHtml(session.ask?.question || "")}">
         <button>Hỏi</button>
       </form>
       <div class="suggestion-chips">
@@ -157,6 +174,14 @@ export function renderContextTab(session, lessonTitle) {
 
 export function bindContextTabEvents(root, session, getActiveId, onRender) {
   bindOpenProfileButton(session);
+  const editPronounBtn = root.querySelector("#editPronounBtn");
+  if (editPronounBtn) {
+    editPronounBtn.onclick = async (event) => {
+      event.stopPropagation(); // the row itself toggles the quotes
+      const response = await sendExtensionMessage({ type: "mo-hv", ma: editPronounBtn.dataset.code });
+      if (response?.loi) editPronounBtn.title = response.loi;
+    };
+  }
   root.querySelectorAll("[data-expand]").forEach((element) => {
     element.onclick = (event) => {
       if (event.target.closest(".quotes, .curriculum-editor")) return;

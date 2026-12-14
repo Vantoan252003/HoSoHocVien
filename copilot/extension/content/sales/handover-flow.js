@@ -1,19 +1,26 @@
-// Sales hand-over state machine (thầy 29/11 "cắt gọn"): one "Chốt" click ⇒ web Hồ sơ saves the profile
-// in the background, the Pancake note line and message 1 are pre-filled; when the person sends a message the
-// next one is pre-filled. Never saves the note, never sends: the person presses Enter / Send in Pancake.
+// Sales hand-over state machine. 13/12 thầy chốt: "TẠO HỒ SƠ một bấm" (online NLCB only, new + renewal) replaces
+// "Gửi tài liệu". One click ⇒ the Copilot server (/api/tao-ho-so/*) creates the profile in the Hồ sơ app
+// (MySQL, via its own /api/enrollments), writes the course code into the Pancake note, records the web-Sales order
+// and opens the video-platform account (the last two are SIMULATED for now). Messages to the student are only
+// pre-filled; when the person sends one the next is pre-filled. Never sends: the person presses Send in Pancake.
+// 13/12 thầy duyệt ("Có, gắn vào"): the Pancake note line (new course code) is WRITTEN BY THE SERVER
+// (POST /api/pancake/ghi-chu: Page lớn only, adds one note, never edits/deletes; skips if the code is already there).
+// If the server cannot write it, fall back to pre-filling the note box; the person presses Enter.
 /* global chrome */
 
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
 import { appState, requestRender } from "../shared/app-state.js";
-import { addDaysIso, dmyToIso, todayIsoVN } from "../shared/dates.js";
+import { addDaysIso, isoToDmy, todayIsoVN } from "../shared/dates.js";
 import {
   countPageMessages,
   fillEmptyCustomerNote,
   fillEmptyReplyComposer,
+  FRAME_MISMATCH_MESSAGE,
   isCustomerNoteEmpty,
+  isFrameShowingConversation,
   isReplyComposerEmpty,
 } from "../shared/pancake-dom.js";
-import { listHandoverMessages } from "./templates.js";
+import { EMAIL_PATTERN, isPronounInvalid, listHandoverMessages, PACKAGE_DAYS, PRONOUNS } from "./templates.js";
 
 const PROFILE_SITE_TIMEOUT_MS = 25e3;
 
@@ -46,9 +53,9 @@ export async function loadSalesProfile(conversationId) {
 
 // Steps: "phat" (detected) → "xem" (review form) → "lam" (doing the 4 tasks).
 export function createHandoverFlow(profile) {
-  const previousCourse =
-    (profile.ghiMa || []).slice().sort((a, b) => dmyToIso(a.den).localeCompare(dmyToIso(b.den))).pop() ||
-    (profile.ma.length ? { ma: profile.ma[profile.ma.length - 1] } : null);
+  // 13/12 tối thầy: notes hold only the course code, no dates ⇒ never compare note dates (could pick an older course).
+  // Start with the largest code; the real previous course and its end date come from Hồ sơ (setPreviousCourse).
+  const previousCourse = profile.ma.length ? { ma: profile.ma.slice().sort().pop() } : null;
   return {
     buoc: "phat",
     gh: Boolean(previousCourse),
@@ -57,15 +64,20 @@ export function createHandoverFlow(profile) {
     goi: profile.goi || "20W",
     sd: profile.bd?.sd || addDaysIso(todayIsoVN(), 1),
     sdCau: profile.bd?.cau || "",
-    bai: 1,
+    bai: null, // 13/12 thầy: must be picked from the curriculum, no default lesson 1
+    xung: profile.xungHo?.x || "", // pronoun guessed by the server: Sales note > how the page addresses them > FB gender
+    xungTu: profile.xungHo?.tu || "", // where the guess came from; "" = the person picked it
     xong: {},
     tin: 0,
     msg: "",
   };
 }
 
+// Messages for this flow, with the curriculum lesson names once the catalog is loaded.
+export const flowMessages = (flow) => listHandoverMessages(flow, todayIsoVN(), createCatalog.lessons || []);
+
 export function fillCurrentMessage(flow, conversationId) {
-  const message = listHandoverMessages(flow)[flow.tin];
+  const message = flowMessages(flow)[flow.tin];
   if (!message) return false;
   const result = fillEmptyReplyComposer(message.t, conversationId);
   if (result.loi) {
@@ -87,6 +99,437 @@ export function fillNoteLine(flow, conversationId) {
   flow.xong.gc = true;
   flow.gcTT = "dien";
   return true;
+}
+
+// 13/12: web Hồ sơ saved ⇒ the server writes the note line on Pancake (the conversation need not be open).
+// gcTT: "may" = server writing · "luu" = saved (gcMay: "ghi" written / "co" code already in notes).
+// Error ⇒ gcLy = reason, and pre-fill the note box if this conversation is the one open.
+export async function autoWriteNoteLine(conversationId, flow) {
+  if (flow.gcTT === "may" || flow.gcTT === "luu" || !flow.gcDong) return;
+  flow.gcTT = "may";
+  flow.gcLy = "";
+  if (conversationId === appState.activeConvId) requestRender();
+  let phien = "";
+  try {
+    phien = (await chrome.storage.local.get("phien")).phien || "";
+  } catch {
+    // signed out / extension reloaded: the server answers 401 and we fall back below
+  }
+  const result = await callCopilotApi("/api/pancake/ghi-chu", "POST", { conv: conversationId, dong: flow.gcDong, phien });
+  if (!result?.loi) {
+    flow.xong.gc = true;
+    flow.gcTT = "luu";
+    flow.gcMay = result.daCo ? "co" : "ghi";
+  } else {
+    flow.gcTT = "";
+    flow.gcLy = result.loi;
+    const stillThisFlow = salesStates.get(conversationId)?.flow === flow;
+    if (conversationId === appState.activeConvId && stillThisFlow && flow.buoc === "lam") fillNoteLine(flow, conversationId);
+  }
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// ===== 13/12: TẠO HỒ SƠ một bấm =====
+export async function readSession() {
+  try {
+    return (await chrome.storage.local.get("phien")).phien || "";
+  } catch {
+    return "";
+  }
+}
+
+// Loaded once from the server: bank accounts that receive the money (data-private, not in code), curriculum lessons
+// (nlcb-7) and which picture quick replies the server holds pictures for.
+// `pages` = { lon: <main page id>, … } (13/12: tells the main page from the small page / Zalo).
+// 13/12 21:34–21:40 thầy: books = catalog of books; prices = { goi: {8W: …}, sach: {name: …} } for the closing slip.
+export const createCatalog = { banks: null, lessons: null, books: null, prices: null, hasImages: {}, pages: null, loading: false, errorAt: 0 };
+export async function loadCreateCatalog() {
+  if (createCatalog.banks || createCatalog.loading || Date.now() - createCatalog.errorAt < 30000) return; // error ⇒ ask again after 30 s
+  createCatalog.loading = true;
+  const response = await callCopilotApi("/api/tao-ho-so/danh-muc", "POST", { phien: await readSession() });
+  createCatalog.loading = false;
+  if (response.loi) createCatalog.errorAt = Date.now();
+  else {
+    createCatalog.pages = response.trang || {};
+    createCatalog.banks = response.nganHang || [];
+    createCatalog.lessons = response.baiHoc || [];
+    createCatalog.hasImages = response.coAnh || {};
+    createCatalog.books = response.sach || [];
+    createCatalog.prices = response.gia || { goi: {}, sach: {} };
+    requestRender();
+  }
+}
+
+export const parseMoney = (value) => Number(String(value || "").replace(/\D/g, "")) || 0;
+// 13/12 thầy: typing 3100000 shows "3,100,000 đ".
+export const formatMoney = (value) => {
+  const amount = parseMoney(value);
+  return amount ? `${amount.toLocaleString("en-US")} đ` : "";
+};
+export const isOtherBank = (bank) => /^KHÁC$/i.test(String(bank || "").trim());
+
+// 14/12 thầy: like a Google form — pressing "Tạo hồ sơ" with a required field empty marks that field in red with a reminder.
+// Returns { field: reminder } for what is still missing, in form order; {} = ready.
+export function missingFields(flow) {
+  const fields = {
+    gmail: !String(flow.gmail || "").trim() ? "Chưa điền Gmail" : !EMAIL_PATTERN.test(flow.gmail) && "Gmail chưa đúng dạng",
+    goi: !flow.goi && "Chưa chọn gói",
+    batDau: !flow.gh && !flow.chuaKH && (flow.sdGo != null ? (flow.sdGo ? "Ngày gõ kiểu 30/11/2026" : "Chưa điền ngày bắt đầu") : !flow.sd && "Chưa điền ngày bắt đầu"),
+    bai: !flow.gh && !flow.chuaKH && !flow.bai && "Chưa chọn bài bắt đầu",
+    // no messages are sent (customer has no start date yet) ⇒ the pronoun can wait
+    xung:
+      needsMessages(flow) &&
+      (!flow.xung ? "Chưa chọn xưng hô" : isPronounInvalid(flow.xung) ? "Chỉ gồm chữ, tối đa 20 ký tự" : isPronounUnsure(flow) && "Máy đang đoán: bấm “đúng” hoặc chọn lại"),
+    tien: !(parseMoney(flow.tien) > 0) && "Chưa điền thành tiền",
+    nhan: !flow.nh ? "Chưa chọn nơi nhận tiền" : isOtherBank(flow.nh) && !String(flow.nhKhac || "").trim() && "Ghi rõ nơi nhận tiền",
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, reminder]) => reminder));
+}
+
+// BÍ THƯ 13/12: a pronoun or start lesson the machine is not sure of blocks automatic sending.
+// Sure = from the Sales note ("xưng anh"), saved in Hồ sơ, or picked by the person. Not-activated new students get no messages.
+export const needsMessages = (flow) => !(!flow.gh && flow.chuaKH);
+const pronounUnsure = (flow) =>
+  !flow.xung || isPronounInvalid(flow.xung) || (Boolean(flow.xungTu) && !["ghi chú", "hồ sơ"].includes(flow.xungTu));
+// Text that is not exactly a menu item is shown in the "khác" box, unchanged.
+export const isCustomPronoun = (flow) => Boolean(flow.xungKhac) || (Boolean(flow.xung) && !PRONOUNS.includes(flow.xung));
+export const unsureFields = (flow) =>
+  needsMessages(flow) ? [pronounUnsure(flow) && "xưng hô", !flow.gh && !flow.bai && "bài bắt đầu"].filter(Boolean) : [];
+export const isPronounUnsure = pronounUnsure;
+
+function buildCreateRequest(flow, profile, conversationId) {
+  return {
+    conv: conversationId,
+    ma: profile.ma || [],
+    gmailTin: profile.gmail || [],
+    phieuId: flow.phieu?.id || null, // 13/12: closing slip used; the server takes source + closer from the slip itself
+    hs: {
+      loai: flow.gh ? "gh" : "moi",
+      gmail: flow.gmail,
+      goi: flow.goi,
+      sd: flow.gh || flow.chuaKH ? "" : flow.sd,
+      fb: profile.ten || "",
+      sdt: flow.sdt ?? (profile.sdt?.[0] || ""),
+      previousId: flow.prevId || null,
+      xung: pronounUnsure(flow) ? "" : flow.xung, // saved per person in Hồ sơ; "" = leave what is there
+    },
+    don: {
+      thanhTien: parseMoney(flow.tien),
+      nganHang: flow.nh || "",
+      nganHangKhac: flow.nhKhac || "", // the server derives cash/transfer from the bank (13/12: "Trả bằng" removed)
+      sach: flow.sach || "Không",
+      tienSach: parseMoney(flow.tienSach),
+      diaChi: flow.diaChi || "",
+      khuVuc: flow.khuVuc || "",
+      ghiChu: flow.ghiChu || "",
+      gioiTinh: profile.gioiTinh || "",
+      nguon: flow.phieu?.nguon || "Page lớn",
+    },
+  };
+}
+
+// The person already has a pronoun in Hồ sơ ⇒ it beats every guess. Never overrides what Sales picked (xungNguoi).
+function applySavedPronoun(flow, profile, response) {
+  if (flow.xungNguoi || response.xungHo === undefined) return; // Hồ sơ did not answer ⇒ keep
+  if (response.xungHo) {
+    flow.xung = response.xungHo;
+    flow.xungTu = "hồ sơ";
+    flow.xungKhac = false;
+  } else if (flow.xungTu === "hồ sơ") {
+    // Gmail changed to another person ⇒ back to the guess
+    flow.xung = profile.xungHo?.x || "";
+    flow.xungTu = profile.xungHo?.tu || "";
+    flow.xungKhac = false;
+  }
+}
+
+// Previous course according to Hồ sơ: the server puts the course that ends last first.
+// Hồ sơ answers that it does NOT have this code ⇒ only then use the date in an old note, and only next to that same code.
+export function setPreviousCourse(flow, profile, response) {
+  const course = response?.cu?.[0];
+  if (course) flow.cu = { ma: course.ma, den: course.het ? isoToDmy(course.het) : "", chuaKH: !course.het, hs: true };
+  else if (Array.isArray(response?.cu) && flow.cu && !flow.cu.hs) {
+    flow.cu.den = (profile.ghiMa || []).filter((noted) => noted.ma === flow.cu.ma).pop()?.den || "";
+  }
+  return course;
+}
+
+// First screen: the note has a code ⇒ ask Hồ sơ once for the real previous course (dry run, writes nothing).
+export async function findPreviousCourse(flow, profile) {
+  if (flow.cuTim) return;
+  flow.cuTim = "dang";
+  const conversationId = appState.activeConvId;
+  const response = await callCopilotApi("/api/tao-ho-so/kiem", "POST", { ...buildCreateRequest(flow, profile, conversationId), phien: await readSession() });
+  flow.cuTim = "xong";
+  setPreviousCourse(flow, profile, response);
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// Something the Hồ sơ check depends on changed ⇒ forget the old answer, including one still on its way, and ask again.
+// The previous course (prevId) stays: the server finds it by conversation, note codes and Gmails in the chat, not by the form's Gmail.
+export function resetProfileCheck(flow) {
+  flow.kq = null;
+  flow.kqDang = false;
+  flow.kiemLan = (flow.kiemLan || 0) + 1;
+  flow.canhBaoTao = null;
+  flow.canhBaoDaDongY = null;
+}
+
+// Dry-run against the Hồ sơ app (writes nothing): errors, warnings, the code it would give, end date.
+// Renewal: pick the old profile that ends last, then check again.
+export async function checkProfileWithApp(flow, profile) {
+  const conversationId = appState.activeConvId;
+  const round = (flow.kiemLan = (flow.kiemLan || 0) + 1);
+  flow.kqDang = true;
+  const response = await callCopilotApi("/api/tao-ho-so/kiem", "POST", { ...buildCreateRequest(flow, profile, conversationId), phien: await readSession() });
+  if (round !== flow.kiemLan) return; // a newer check started meanwhile
+  flow.kqDang = false;
+  flow.kq = response.loi && !Array.isArray(response.loi) ? { loi: [response.loi] } : response;
+  const previous = setPreviousCourse(flow, profile, response);
+  applySavedPronoun(flow, profile, response);
+  if (flow.gh && !flow.prevId && previous) {
+    flow.prevId = previous.id;
+    flow.prevMa = previous.ma;
+    return checkProfileWithApp(flow, profile);
+  }
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// Create for real. `acceptWarnings` = the person accepted the app's warnings. `conversationId` is fixed when the
+// countdown starts, so switching conversation meanwhile still creates for the right student.
+export async function createProfile(flow, profile, acceptWarnings, conversationId = appState.activeConvId) {
+  flow.taoDang = true;
+  flow.msg = "";
+  requestRender();
+  const response = await callCopilotApi("/api/tao-ho-so/tao", "POST", {
+    ...buildCreateRequest(flow, profile, conversationId),
+    dongYCanhBao: Boolean(acceptWarnings),
+    phien: await readSession(),
+  });
+  flow.taoDang = false;
+  if (response.canDongY) {
+    flow.canhBaoTao = response.canhBao;
+  } else if (response.loi) {
+    flow.msg = response.loi;
+  } else {
+    flow.kqTao = response;
+    flow.buoc = "lam";
+    flow.maMoi = response.ma;
+    flow.het = response.het || "";
+    flow.xong.hs = true;
+    flow.gcDong = response.dongGhiChu || "";
+    if (response.ghiChu?.ok) {
+      flow.xong.gc = true;
+      flow.gcTT = "luu";
+      flow.gcMay = response.ghiChu.daCo ? "co" : "ghi";
+    } else {
+      flow.gcLy = response.ghiChu?.loi || "";
+      if (conversationId === appState.activeConvId && flow.gcDong) fillNoteLine(flow, conversationId);
+    }
+    tagNewProfile(flow, conversationId); // 13/12 20:27 thầy: the server adds exactly ONE tag, HỌC VIÊN (no package/Grade tags)
+    flow.tin = 0;
+    flow.dien = false;
+    flow.guiBuoc = "xem"; // 13/12 thầy: messages drafted for review ⇒ "Xác nhận" ⇒ "Gửi tự động"
+  }
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// 13/12 20:20 thầy ("Có, gắn giùm"), 20:27 ("chỉ cần gắn tag HỌC VIÊN thôi"): after the profile is created the server
+// ADDS the HỌC VIÊN tag on the main page (never removes a tag; the tag id is fixed on the server and checked against
+// its name on Pancake first). BÍ THƯ: already tagged ⇒ nothing sent; on error the machine does not retry, Sales tags by hand.
+// tagTT: "dang" | "ok" | "loi" (tagLy = reason); tagCoSan = the conversation already had the tag.
+export async function tagNewProfile(flow, conversationId) {
+  if (flow.tagTT === "dang" || flow.tagTT === "ok") return;
+  flow.tagTT = "dang";
+  flow.tagLy = "";
+  const response = await callCopilotApi("/api/tao-ho-so/gan-tag", "POST", {
+    conv: conversationId,
+    ma: flow.maMoi,
+    phien: await readSession(),
+  });
+  flow.tagTT = response.ok ? "ok" : "loi";
+  flow.tagCoSan = Boolean(response.ok && response.coSan?.length && !response.da?.length);
+  flow.tagLy = response.ok ? "" : response.loi || "Máy chưa gắn được tag HỌC VIÊN. Sales gắn tay.";
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// 13/12 thầy: "cho phép hoàn tác trong vòng 10 giây đếm ngược, và có xác nhận 2 bước" (17:14: 5 giây; 17:22: lại 10 giây).
+// Step 2 confirmed ⇒ count down and send NOTHING yet; undo during the count = nothing is created.
+// Re-read / start over / reload during the count = cancelled too (nothing is kept outside this page).
+export const CREATE_COUNTDOWN_SECONDS = 10; // 13/12: 17:14 thầy đổi 5 giây + vòng tròn; 17:22 thầy cho quay lại 10 giây (giữ vòng tròn)
+export function startCreateCountdown(flow, profile, acceptWarnings) {
+  const conversationId = appState.activeConvId;
+  const countdown = { endsAt: Date.now() + CREATE_COUNTDOWN_SECONDS * 1000, acceptWarnings, conversationId };
+  countdown.timer = setInterval(() => {
+    if (flow.dem !== countdown) return clearInterval(countdown.timer);
+    if (Date.now() >= countdown.endsAt) {
+      clearInterval(countdown.timer);
+      flow.dem = null;
+      flow.xacNhan = false;
+      createProfile(flow, profile, countdown.acceptWarnings, countdown.conversationId);
+      return;
+    }
+    if (conversationId === appState.activeConvId) requestRender();
+  }, 250);
+  flow.dem = countdown;
+  requestRender();
+}
+
+// Stop a running countdown. Returns true when one was running.
+export function cancelCreateCountdown(flow) {
+  if (!flow?.dem) return false;
+  clearInterval(flow.dem.timer);
+  flow.dem = null;
+  flow.xacNhan = false;
+  return true;
+}
+
+// 13/12 thầy: after the 2 clicks ("Xác nhận", "Gửi tự động") the server sends the messages through Pancake.
+// guiBuoc: xem (review, editable) → xn (confirmed) → dang (sending) → xong | loi (unsure or failed ⇒ the rest is
+// filled one by one for the person to send, as before). The server only sends to the conversation whose profile was
+// just created, once per code, and stops at the first error without resending.
+export async function sendMessagesAutomatically(flow, conversationId) {
+  if (!isFrameShowingConversation(conversationId)) {
+    flow.msg = FRAME_MISMATCH_MESSAGE;
+    return requestRender();
+  }
+  const unsure = unsureFields(flow);
+  if (unsure.length) {
+    flow.guiBuoc = "loi";
+    flow.msg = `Máy chưa chắc ${unsure.join(", ")}: không gửi tự động, điền sẵn để sửa rồi gửi tay.`;
+    flow.tin = 0;
+    return requestRender();
+  }
+  const messages = flowMessages(flow).filter((message) => !message.anh || createCatalog.hasImages[message.ma]);
+  flow.guiBuoc = "dang";
+  flow.msg = "";
+  requestRender();
+  const response = await callCopilotApi("/api/tao-ho-so/gui-tin", "POST", {
+    conv: conversationId,
+    ma: flow.maMoi,
+    xacNhan: true,
+    nut: "gui-tu-dong",
+    tin: messages.map((message) => (message.anh ? { ma: message.ma, anh: true } : { ma: message.ma, chu: message.t })),
+    phien: await readSession(),
+  });
+  flow.daGuiTin = (response.da || []).map((sent) => sent.ma);
+  const all = flowMessages(flow);
+  if (response.ok) {
+    flow.guiBuoc = "xong";
+    flow.tin = all.length;
+  } else {
+    flow.guiBuoc = "loi";
+    flow.msg = response.loi || "Không gửi được";
+    const next = all.findIndex((message) => !flow.daGuiTin.includes(message.ma));
+    flow.tin = next < 0 ? all.length : next;
+  }
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// ===== 13/12 thầy duyệt: closing slip (phiếu chốt) made on the small page / Zalo, picked up here on the main page.
+// "dd/mm hh:mm" in Vietnam time.
+export function formatVnTime(iso) {
+  const date = new Date(Date.parse(iso) + 7 * 3600e3);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+// Fill the form from a slip. `how` = how it matched (shared FB id ⇒ Gmail ⇒ phone, or "Sales chọn").
+export function applySlip(flow, slip, how) {
+  const data = slip.phieu || {};
+  flow.phieu = { id: slip.id, nguon: slip.nguon, nguoi: slip.nguoi, luc: slip.luc, cach: how || slip.cach, ten: slip.ten, goc: slip };
+  if (data.sdt) flow.sdt = data.sdt;
+  // 14/12 thầy: the Gmail guessed from old main-page messages used to win over the slip. The slip was checked and closed by
+  // Sales ⇒ it wins; only a Gmail the person typed or picked on this form (gmailNguoi) stays.
+  if (data.gmail && !flow.gmailNguoi) {
+    flow.gmailDoan ??= flow.gmail || "";
+    flow.gmail = data.gmail;
+  }
+  flow.diaChi = data.diaChi || "";
+  flow.khuVuc = data.khuVuc || "";
+  flow.sach = data.sach || "";
+  flow.tienSach = data.tienSach ? formatMoney(data.tienSach) : "";
+  flow.ghiChu = data.ghiChu || "";
+  if (data.goi && PACKAGE_DAYS[data.goi]) {
+    flow.goiDoan ??= flow.goi;
+    flow.goi = data.goi; // package closed on the small page / Zalo
+    flow.goiNguoi = false;
+  }
+  if (data.thanhTien && !parseMoney(flow.tien)) flow.tien = formatMoney(data.thanhTien);
+  if (data.nganHang && !flow.nh) flow.nh = data.nganHang;
+  flow.moThem = true;
+  resetProfileCheck(flow);
+}
+
+// Drop a wrongly matched slip ("không phải khách này") and the fields it filled.
+// 13/12 20:14 thầy: a mistaken click must not lose the slip ⇒ it goes back to the top of the waiting list.
+export function dropSlip(flow) {
+  const original = flow.phieu?.goc;
+  if (original) flow.phCho = [original, ...(flow.phCho || []).filter((slip) => slip.id !== original.id)];
+  // what came from this customer's slip must not stay on another customer's form
+  const data = original?.phieu || {};
+  if (data.gmail && flow.gmail === data.gmail && !flow.gmailNguoi) flow.gmail = flow.gmailDoan || "";
+  if (flow.goiDoan && !flow.goiNguoi) flow.goi = flow.goiDoan;
+  flow.gmailDoan = undefined;
+  flow.goiDoan = undefined;
+  if (data.thanhTien && parseMoney(flow.tien) === data.thanhTien) flow.tien = "";
+  if (data.nganHang && flow.nh === data.nganHang) flow.nh = "";
+  flow.phieu = null;
+  flow.sdt = undefined;
+  flow.diaChi = "";
+  flow.khuVuc = "";
+  flow.sach = "";
+  flow.tienSach = "";
+  flow.ghiChu = "";
+  flow.phCho ??= [];
+  resetProfileCheck(flow); // code, warnings and end date on the form were for the wrong customer's Gmail / package
+}
+
+// Look for this customer's slip; no match ⇒ the waiting slips (phCho) for Sales to pick.
+// 13/12 20:15: nothing found ⇒ search again after 10 s (21:40, was 30 s) (the slip may be closed on the small page after this chat
+// was opened), only while nothing is chosen and no profile is being created.
+export const shouldSearchSlip = (flow) =>
+  !flow.phTim ||
+  (flow.phTim === "xong" &&
+    !flow.phieu &&
+    !(flow.phCho || []).length &&
+    flow.buoc !== "lam" &&
+    !flow.dem &&
+    Date.now() - (flow.phLuc || 0) > 10000);
+export async function findSlip(flow, profile) {
+  const conversationId = appState.activeConvId;
+  flow.phLai = Boolean(flow.phTim); // searching again ⇒ no "Đang tìm…" flicker
+  flow.phTim = "dang";
+  flow.phLuc = Date.now();
+  const response = await callCopilotApi("/api/tao-ho-so/phieu-tim", "POST", {
+    conv: conversationId,
+    gmail: profile.gmail || [],
+    sdt: profile.sdt || [],
+    ten: profile.ten || "",
+    phien: await readSession(),
+  });
+  flow.phTim = "xong";
+  flow.phLuc = Date.now();
+  if (response.khop && !flow.phieu) applySlip(flow, response.khop);
+  else flow.phCho = response.cho || [];
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// Simulated web-Sales orders as a CSV Excel opens (same columns as the Sales sheet).
+export async function exportSimulatedOrders() {
+  const response = await callCopilotApi("/api/tao-ho-so/xuat", "POST", { phien: await readSession() });
+  if (response.loi) return response.loi;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([response.csv], { type: "text/csv;charset=utf-8" }));
+  link.download = `don-sales-mo-phong-${todayIsoVN()}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+    link.remove();
+  }, 1000);
+  return `Đã xuất ${response.soDon} đơn (mở bằng Excel).`;
 }
 
 // Hand the data to web Hồ sơ. `silent` = auto-save in the background tab (Chốt);
@@ -128,15 +571,13 @@ export async function sendToProfileSite(flow, profile, silent) {
 export function receiveNoteLine(conversationId, value) {
   const flow = salesStates.get(conversationId)?.flow;
   if (!flow || !value?.ghiChu) return false;
-  flow.gcDong = value.ghiChu;
+  flow.gcDong = value.ma || value.ghiChu; // 13/12 tối: notes hold only the course code
   flow.maMoi = value.ma || "";
   flow.xong.hs = true;
   flow.hsTT = "xong";
   chrome.storage.local.remove(`gc:${conversationId}`);
-  // The note box belongs to the open conversation ⇒ only fill when it is this one.
-  if (conversationId === appState.activeConvId && flow.buoc === "lam" && !flow.xong.gc) {
-    fillNoteLine(flow, conversationId);
-  }
+  // 13/12: the server writes the note; on error it pre-fills only when this conversation is open.
+  if (flow.buoc === "lam" && !flow.xong.gc) autoWriteNoteLine(conversationId, flow);
   if (conversationId === appState.activeConvId) requestRender();
   return true;
 }
@@ -172,7 +613,7 @@ function watchHandoverProgress() {
     flow.dien = false;
     flow.tin++;
     changed = true;
-    const total = listHandoverMessages(flow).length;
+    const total = flowMessages(flow).length;
     if (flow.tin < total) {
       setTimeout(() => {
         const stillHere =

@@ -3,7 +3,7 @@
 
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { copyImageFromProfileSite } from "../shared/clipboard.js";
-import { formatClockVN, formatDayNumberShort, todayVietnamDayNumber } from "../shared/dates.js";
+import { formatDayNumberShort, todayVietnamDayNumber } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
 import { isFrameShowingConversation } from "../shared/pancake-dom.js";
 import {
@@ -33,13 +33,17 @@ import { goToConversation, reminderState } from "./reminder-store.js";
 
 export { countOpenTasks, isTaskListFresh };
 
+// 14/12: text in the composer that the machine could not rewrite. Kept apart from `msg`, which other actions overwrite.
+const renderNotRewritten = (task, work) =>
+  work.dien && work.chuaDoi && !isTaskDone(task) ? `<div class="error-text">${escapeHtml(work.chuaDoi)}</div>` : "";
+
 function renderSteps(task) {
   const work = getTaskWork(task);
   const steps = getTaskVariant(task)?.buoc || [];
   const done = isTaskDone(task);
   return steps
     .map((step, index) =>
-      index === work.b && work.dien && !work.msg && !done
+      index === work.b && work.dien && !work.msg && !work.chuaDoi && !done
         ? `<div class="filled-note">${escapeHtml(getStepLabel(step))} đã nằm trong ô soạn. <b>Đọc lại rồi bấm Gửi.</b></div>`
         : `<div class="task-step ${index === work.b && !done ? "is-current" : ""}">${done || index < work.b ? "✓" : "○"} ${escapeHtml(getStepLabel(step))}</div>`,
     )
@@ -78,8 +82,8 @@ function renderRunBanner() {
     }`;
   } else if (!check || check.tt === "dang") {
     state = `<div class="muted">Đang kiểm tin mới hôm nay…</div>`;
-  } else if (check.tt === "loi") {
-    state = `<div class="muted error-text">${escapeHtml(check.ly)} <button class="link-btn" data-task-run="recheck">Kiểm lại</button></div>`;
+  } else if (check.tt === "loi" && !work.dien && !isTaskDone(task)) {
+    state = `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(check.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-task-run="recheck">Kiểm lại</button><button data-task-run="fill-anyway">Đã đọc, vẫn điền</button></div></div>`;
   } else if (check.tt === "xet" && !work.dien && !isTaskDone(task)) {
     state = `<div class="student-warning is-block">Cần xét lại: hôm nay học viên đã nhắn ${check.hv} tin${check.bai ? ` (có ${check.bai} bài/ảnh)` : ""}. Đọc lại hội thoại trước khi nhắc.<div class="reminder-actions"><button data-task-run="fill-anyway">Đã đọc, vẫn điền</button></div></div>`;
   }
@@ -97,7 +101,7 @@ function renderRunBanner() {
 
   return `<div class="run-banner"><b>ĐANG LÀM · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))} · người ${Math.min(taskRun.i + 1, total)}/${total}</b>
     <div class="mt-4"><b>${escapeHtml(task.ten || task.ma)}</b> <span class="muted">${escapeHtml(task.ma)}${task.xung ? ` · xưng "${escapeHtml(task.xung)}"` : ""}</span></div>
-    <div class="muted">${escapeHtml(task.txt)}</div>${state}${renderVariantSwitch(task)}${renderSteps(task)}${renderSheetImages(task)}
+    <div class="muted">${escapeHtml(task.txt)}</div>${state}${renderVariantSwitch(task)}${renderSteps(task)}${renderNotRewritten(task, work)}${renderSheetImages(task)}
     ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
     ${dailyTasks.tuBo ? `<div class="muted">Máy bỏ qua ${dailyTasks.tuBo} người đã xong.</div>` : ""}
     ${leaveForm || buttons}</div>`;
@@ -116,15 +120,27 @@ function renderOpenPersonTasks() {
       const multiStep = (getTaskVariant(task)?.buoc?.length || 0) > 1 || work.dien || work.b;
       return `<div class="mt-6"><div>${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)}${task.ton ? ` · từ ${formatDayNumberShort(task.D)}` : ""}</div>
         ${task.txt && task.txt !== TASK_KIND_LABELS[task.loai] ? `<div class="muted">${escapeHtml(task.txt)}</div>` : ""}
-        ${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderSheetImages(task)}
+        ${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderNotRewritten(task, work)}${renderSheetImages(task)}
         ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
         <div class="reminder-actions">${
           work.dien
-            ? `<span class="muted">Câu nhắc đang nằm trong ô soạn. Bấm Gửi trên Pancake, hoặc xoá chữ nếu không gửi.</span>`
+            ? work.chuaDoi
+              ? `<span class="muted">Sửa câu trong ô soạn rồi bấm Gửi trên Pancake, hoặc xoá chữ rồi điền lại.</span>`
+              : `<span class="muted">Câu nhắc đang nằm trong ô soạn. Bấm Gửi trên Pancake, hoặc xoá chữ nếu không gửi.</span>`
             : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">${runTask ? "Làm luôn" : "Điền sẵn"}</button>`
         }</div></div>`;
     })
     .join("")}</div>`;
+}
+
+// 14/12: show the day of the profile data itself, not the minute the server computed the list
+// (a failed sheet sync looked fresh). Data from the day before is normal until the morning sync.
+function renderDataDay() {
+  if (!Number.isFinite(dailyTasks.nguon)) return `<div class="mt-8 muted">Chưa rõ ngày dữ liệu hồ sơ · máy chỉ điền sẵn, người bấm gửi.</div>`;
+  const day = formatDayNumberShort(dailyTasks.nguon);
+  return todayVietnamDayNumber() - dailyTasks.nguon > 1
+    ? `<div class="mt-8 error-text"><b>Dữ liệu hồ sơ đang dừng ở ngày ${day}.</b> Danh sách có thể thiếu hoặc thừa người, báo quản lý.</div>`
+    : `<div class="mt-8 muted">Dữ liệu hồ sơ ngày ${day} · máy chỉ điền sẵn, người bấm gửi.</div>`;
 }
 
 export function renderDailyTasksTab() {
@@ -174,7 +190,7 @@ export function renderDailyTasksTab() {
     ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">Đã đi hết lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}.</div>` : ""}
     <div class="group-heading">VIỆC HÔM NAY · còn ${total - done}/${total}</div>${groups}
     <div class="task-group"><span class="task-name"><b>Nhắc trả bài</b>${counts ? ` · còn ${reminderDue}/${reminderDue + (counts.da || 0)}` : " …"}</span><button data-cskh-tab="nhac">Mở</button></div>
-    <div class="mt-8 muted">Danh sách từ web Hồ sơ lúc ${formatClockVN(dailyTasks.luc)} · máy chỉ điền sẵn, người bấm gửi.</div></div>`;
+    ${renderDataDay()}</div>`;
 }
 
 export function bindDailyTasksTab() {

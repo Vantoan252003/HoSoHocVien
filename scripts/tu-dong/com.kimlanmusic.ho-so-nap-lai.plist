@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- App Hồ sơ: nạp cập nhật dữ liệu sheet mới mỗi ngày (13/12, BÍ THƯ giao). Xem backend/scripts/nap_lai.py.
+     Gọi 15 phút một lần; lệnh tự bỏ qua 01:00–07:00 và khi file dữ liệu chưa đổi. Chỉ chạy ở máy làm việc M3 (khoá chi-may-lam-viec.sh).
+     Cài (BÍ THƯ làm):  cp scripts/tu-dong/com.kimlanmusic.ho-so-nap-lai.plist ~/Library/LaunchAgents/
+                        launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kimlanmusic.ho-so-nap-lai.plist
+     Tắt:               launchctl bootout gui/$(id -u)/com.kimlanmusic.ho-so-nap-lai
+     Log: ~/Library/Logs/ho-so-nap-lai.log (chỉ giờ và số đếm) -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.kimlanmusic.ho-so-nap-lai</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>/Users/user/.local/bin/chi-may-lam-viec.sh</string>
+    <string>/Users/user/dev/ho-so-hoc-vien/backend/.venv/bin/python</string>
+    <string>/Users/user/dev/ho-so-hoc-vien/backend/scripts/nap_lai.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/user/dev/ho-so-hoc-vien/backend</string>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/Users/user/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key><string>/Users/user</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/user/Library/Logs/ho-so-nap-lai.log</string>
+  <key>StandardErrorPath</key><string>/Users/user/Library/Logs/ho-so-nap-lai.log</string>
+</dict>
+</plist>

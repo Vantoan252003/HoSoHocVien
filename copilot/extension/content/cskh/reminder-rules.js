@@ -105,3 +105,17 @@ export const RUN_SKIP_REASONS = {
   chua: "học viên đã gửi bài / chưa tới hạn",
   khoa: "đã khoá hoặc tạm ngưng nhắc",
 };
+
+// 13/12 thầy: reminders use the pronoun saved in the student profile (row.xungHS; null = server's guess, unchanged flow).
+// Each Pancake series is written for one pronoun. Series "nt"/"nat" say "em" and can be switched to any pronoun or name.
+const SERIES_PRONOUN = { nt: "em", nat: "em", ng: "chị", nag: "anh", te: "con" };
+
+// Word that must replace "em" after Pancake expands a shortcut of this series ("" = leave the text alone).
+export const pronounToApply = (row, series) =>
+  SERIES_PRONOUN[series] === "em" && row.xungHS && row.xungHS !== "em" ? row.xungHS : "";
+
+// Series chosen earlier (a web run, or before the profile changed) that says another pronoun ⇒ the server's series.
+export function seriesForRow(row, series) {
+  if (!row.xungHS || SERIES_PRONOUN[series] === row.xungHS || SERIES_PRONOUN[series] === "em") return series;
+  return row.cau.s;
+}

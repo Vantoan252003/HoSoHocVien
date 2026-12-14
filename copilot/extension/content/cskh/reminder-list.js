@@ -144,7 +144,7 @@ function renderWebRunBanner() {
   else if (row && isWaitingForReview(row)) state = `<div class="reminder-alert is-red">Cần xem trước khi nhắc. Máy chưa điền gì.</div>`;
   else if (!check || check.tt === "dang") state = `<div class="muted">Đang kiểm tin mới của người này…</div>`;
   else if (check.tt === "loi") {
-    state = `<div class="reminder-alert is-amber">Chưa kiểm được tin mới (${escapeHtml(check.ly)}). Máy chưa điền.</div><div class="reminder-actions"><button data-web-run="recheck">Kiểm lại</button></div>`;
+    state = `<div class="reminder-alert is-amber">Chưa kiểm được tin mới (${escapeHtml(check.ly)}). Máy chưa điền.</div><div class="reminder-actions"><button data-web-run="recheck">Kiểm lại</button><button data-web-run="fill-anyway">Đã đọc, vẫn điền ${sentence}</button></div>`;
   } else if (check.tt === "xet") {
     state = `<div class="reminder-alert is-amber"><b>Cần xét lại:</b> sau lúc chốt lượt có ${describeNewMessages(check)}. Máy chưa điền câu đã chốt.</div><div class="reminder-actions"><button data-web-run="fill-anyway">Đã đọc, vẫn điền ${sentence}</button></div>`;
   } else {

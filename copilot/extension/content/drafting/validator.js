@@ -2,6 +2,7 @@
 
 import { getFollowUpDateInfo } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
+import { getPronounKind, getStudentPronoun, isCalledByPronoun } from "../shared/student-pronoun.js";
 
 export const STEP_ORDER = ["chao", "khen", "che", "ly_do", "sua", "hen"];
 
@@ -182,17 +183,16 @@ export function validateDraft(
   const results = [];
 
   // 1. Honorific check
-  const pronoun = String(card?.xung_ho?.cap || "").split(/[ –-]/)[0].toLowerCase();
+  const savedPronoun = getStudentPronoun(card);
+  const pronoun = savedPronoun.toLowerCase();
+  const pronounKind = getPronounKind(card);
   if (pronoun && pronoun !== "chưa") {
-    const pronounPattern = new RegExp(
-      `(^|[^a-zà-ỹđ])(${pronoun === "em" ? "em|e" : pronoun})([^a-zà-ỹđ]|$)`,
-    );
-    results.push([pronounPattern.test(textWithoutLinks), `Gọi đúng “${pronoun}”`]);
+    results.push([isCalledByPronoun(textWithoutLinks, pronoun), `Gọi đúng “${savedPronoun}”`]);
   }
-  if (variant === "T" && ["chị", "anh", "cô", "chú", "bác"].includes(pronoun)) {
+  if (variant === "T" && ["chị", "anh", "cô", "chú", "bác"].includes(pronounKind)) {
     results.push([
       !/(^|[^a-zà-ỹđ])em(?! bé)([^a-zà-ỹđ]|$)/.test(textWithoutLinks),
-      `Học viên gọi là “${pronoun}”: nháp không được gọi “em”`,
+      `Học viên gọi là “${savedPronoun}”: nháp không được gọi “em”`,
     ]);
   }
 
@@ -314,11 +314,11 @@ export function validateDraft(
       ]);
     }
 
-    if (ELDER_HONORIFICS.includes(pronoun)) {
+    if (ELDER_HONORIFICS.includes(pronounKind)) {
       const stretched = findStretchedWord(rawJoined);
       results.push([
         !stretched,
-        `Học viên gọi là “${pronoun}”: không kéo dài chữ${stretched ? ` (“${stretched}”)` : ""}`,
+        `Học viên gọi là “${savedPronoun}”: không kéo dài chữ${stretched ? ` (“${stretched}”)` : ""}`,
       ]);
     }
 

@@ -13,10 +13,9 @@ import {
   fillQuickReplyShortcut,
   getReplyComposer,
   isFrameShowingConversation,
-  replaceReplyComposerText,
-  sleep,
 } from "../shared/pancake-dom.js";
-import { applyStepEdits, getStepText, stepNeedsEdits } from "./quick-reply-text.js";
+import { fillAndRewriteShortcut } from "./quick-reply-fill.js";
+import { applyStepEdits, describeManualEdits, getStepText, stepNeedsEdits } from "./quick-reply-text.js";
 import { goToConversation, reminderState } from "./reminder-store.js";
 import { addSendFailureListener, hasRecentSendFailure } from "./send-failure.js";
 
@@ -37,7 +36,7 @@ export const TASK_KIND_LABELS = {
 };
 
 // ds: tasks { id "<code>|<kind>", ma, ten, conv, loai, D, ton, xong, txt, xung, kmd, kieu[{k, ten, buoc[]}], phieu[], bo }
-export const dailyTasks = { ds: null, ngay: 0, luc: 0, loi: "", xong: {}, de: {}, mo: {}, w: {}, boLy: null, kiem: null, cho: false };
+export const dailyTasks = { ds: null, ngay: 0, luc: 0, nguon: null, loi: "", xong: {}, de: {}, mo: {}, w: {}, boLy: null, kiem: null, cho: false };
 // Persisted run (storage `vh-luot`) so a page reload resumes.
 export const taskRun = { chay: false, nhom: "", ids: [], i: 0, ngay: 0 };
 
@@ -76,6 +75,7 @@ function acceptTaskList(payload) {
   dailyTasks.ds = payload.ds;
   dailyTasks.ngay = payload.ngay;
   dailyTasks.luc = payload.luc;
+  dailyTasks.nguon = payload.nguon ?? null; // day of the profile data the list was computed from
   for (const task of payload.ds) if (task.xong) delete dailyTasks.xong[task.id];
 }
 
@@ -90,7 +90,7 @@ export async function loadDailyTasks() {
     return;
   }
   dailyTasks.loi = "";
-  const payload = JSON.stringify([response.ngay, response.ds]);
+  const payload = JSON.stringify([response.ngay, response.nguon, response.ds]);
   if (payload === lastPayload) return;
   lastPayload = payload;
   acceptTaskList(response);
@@ -112,16 +112,16 @@ export async function fillTaskStep(task) {
   let result;
   if (literal) {
     result = fillEmptyReplyComposer(literal, task.conv);
+  } else if (stepNeedsEdits(step)) {
+    result = await fillAndRewriteShortcut(step.sc, task.conv, (text) => applyStepEdits(text, step));
   } else {
     result = await fillQuickReplyShortcut(step.sc, task.conv);
-    if (!result.loi && result.mau && stepNeedsEdits(step)) {
-      await sleep(450);
-      replaceReplyComposerText(task.conv, (text) => applyStepEdits(text, step));
-    }
   }
   if (result.loi) work.msg = result.loi;
   else {
+    // dien = watch for the person's Send. chuaDoi = the text still has the old words: shown in red, never as ready (14/12).
     work.dien = true;
+    work.chuaDoi = result.chuaDoi ? `${result.chuaDoi} ${describeManualEdits(step)}` : "";
     work.n0 = before;
     work.msg = result.mau === false ? `Pancake chưa hiện phím tắt /${step.sc}: gõ lại /${step.sc} rồi chọn mẫu.` : "";
   }

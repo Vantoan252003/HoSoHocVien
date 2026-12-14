@@ -8,7 +8,7 @@
     "kiem-tra-ai": "node scripts/kiem-tra-ai.mjs",
     "danh-sach-model": "node scripts/danh-sach-model.mjs",
     "chay": "node server/server.mjs",
-    "test": "node --test tests/"
+    "test": "node --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
     "openai": "^7.57.0"

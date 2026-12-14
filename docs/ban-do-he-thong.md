@@ -242,6 +242,7 @@ Mã: `copilot/server/nhac-tra-bai.mjs` (hàm `danhSach`). Bài kiểm: `copilot/
 **Câu nhắc**
 - Câu mẫu là phím tắt Pancake kèm ảnh: 35 câu, 5 dãy theo xưng hô. Câu kế tiếp bằng câu lần trước cộng 1; hết câu 35 quay về câu 1.
 - Đã nhắc **5 lần liền mà học viên chưa đáp**: thôi câu mẫu, dùng **câu riêng** do máy soạn theo giọng thầy. Vẫn 5 ngày một lần, không ngưng.
+- **Tin máy gửi (13/12):** tin luồng Tạo hồ sơ của Sales gửi qua API Pancake mang tên người gửi "Public API". Tin này vẫn tính là tương tác, nên mốc 5 ngày tính lại từ đó. Nhưng nó không được tính là lần nhắc (không thành "câu riêng", không cộng số lần nhắc). Mã: `laTinMay` trong `copilot/lib/dau-hieu-nhac.mjs`. Máy tự xác nhận việc CSKH (`server/xac-nhan-nhac.mjs`) cũng bỏ tin máy gửi, nên tin Sales gửi tự động không làm xanh Nhắc học, Nhắc 1/2 hay Hết bảo lưu. Khi máy soạn câu riêng, đoạn hỏi han hoặc màn "xem tin", tin này hiện nhãn "MÁY".
 
 **Ba loại ca khi tới lượt**
 
@@ -307,23 +308,34 @@ Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.t
 
 ### 8.7 Việc hôm nay của CSKH
 
+- **Kiểm tin mới trước khi điền câu (14/12):** máy đọc Pancake xem học viên có vừa nhắn không. Không kiểm được thì **không tự điền**, hiện "Chưa kiểm được tin mới" với hai nút Kiểm lại và "Đã đọc, vẫn điền". Áp dụng cho cả Việc hôm nay và Nhắc trả bài. Người đang chờ thì hạn 10 giây (`CHO_NGUOI_MS` trong `nhac-tra-bai.mjs`); các lượt quét nền vẫn chờ như cũ. Người có Việc hôm nay mà chưa vào danh sách nhắc trả bài cũng kiểm được. Dòng cuối màn hình ghi ngày của dữ liệu hồ sơ, cũ quá 1 ngày thì báo đỏ. Bài kiểm: `tests/kiem-tin-nhanh.test.mjs`, `tests/extension-cskh-live-check.test.mjs`.
 - Các ngăn: Còn tồn, Hết hạn hôm nay, Sắp hết hạn, Hết bảo lưu, Nhắc học, Nhắc kích hoạt. Mỗi ngăn có nút **Làm**; người có việc ở ngăn khác thì hiện "Người này còn việc khác".
 - **Từ 04/12 máy chủ tự tính** (`copilot/server/viec-cskh.mjs`, đường `GET /api/viec-cskh`). Trợ lý lấy lúc mở và mỗi phút; CSKH không phải mở web Hồ sơ nữa. Luật chép đúng web Hồ sơ bản gốc (`viecNgay`, `xongV`, `dsViec`, `kieuTL`, phần "đã gia hạn"); đã so trên dữ liệu thật 5 ngày, khớp từng dòng. Đổi luật ở một bên thì đổi cả bên kia. Web vẫn gửi danh sách của nó nhưng Trợ lý bỏ qua.
 - Đợt bảo lưu đánh số (bl0, bl1…) theo **thứ tự sheet** ở mọi nơi: web, Trợ lý, tự xác nhận, tag Bảo lưu (sửa 04/12; trước đó tự xác nhận xếp theo ngày nên lệch ở 11 hồ sơ ghi đợt mới trước). Dấu cũ lệch số thì máy tự chuyển về đúng đợt.
-- Máy chủ chưa biết cách xưng hô riêng từng người (web cũng chỉ nhớ trong trang), nên dùng "bạn" như web khi chưa chọn.
 - **Nhắc lần 1 khi học viên đã có khoá mới chưa kích hoạt** (thầy chốt 11/12 theo CSKH): vẫn dùng `/nhac1A…` hoặc `/nhac1B…`. Trợ lý giữ đoạn đầu của phím tắt, thay phần dưới bằng câu riêng.
   - **A · có trả bài trong 60 ngày gần nhất** (theo tiến độ bài `tien-do.json`): "Thầy kích hoạt khoá mới cho em từ ngày <hết hạn cũ + 1> luôn nhen?"
   - **B · không trả bài:** đoạn hỏi han **do AI may đo** (thầy chốt 11/12), rồi đoạn cố định: còn 1 khoá chưa kích hoạt (kèm hạn 6 tháng: tính từ ngày hết hạn khoá cũ nếu đăng ký trước đó, còn không thì từ ngày đăng ký, đúng câu quy định CSKH đang gửi), khuyên khoan kích hoạt khi chưa trả bài được.
     - AI đọc khối Cần lưu ý đã lưu + 40 tin gần nhất + vài con số (lần nhắn cuối, clip cuối, số tin nhân viên gửi từ đó). Đã kể lý do (mổ, bận…) thì hỏi thăm đúng chuyện, không hỏi lại.
     - **Không có lượt quét riêng** (chủ trương "một lượt đọc, nhiều việc"): viết trong lượt soạn trước câu riêng của nhắc trả bài (00:05 + bù trong giờ làm), cho việc hôm nay và ngày mai. Trần $1/ngày. Mã: `server/hoi-han-het-han.mjs`.
     - Đoạn dùng được 3 ngày; hội thoại có tin mới sau lúc viết thì lượt sau viết lại. Chưa có đoạn thì dùng câu hỏi cố định.
-    - Xưng hô lấy theo máy quét nhắc trả bài (chị ⇒ `/nhac1…G`, con ⇒ `…K`, em/anh ⇒ `…T`).
+    - Xưng hô lấy từ hồ sơ, ô trống thì theo máy quét nhắc trả bài (chị ⇒ `/nhac1…G`, con ⇒ `…K`, em/anh ⇒ `…T`).
   - Giọng đoạn hỏi han học theo 6 câu mẫu của CSKH Củ Cải Trắng (quét 11/12, `data-private/ref-cu-cai-trang/mau-giong.json`).
   - Máy chọn sẵn A hoặc B; CSKH đổi được. Không dùng mẫu C cho ca này. Khoá mới đã kích hoạt rồi thì giữ luật cũ (A/B/C).
   - Tiến độ bài đọc lại mỗi ngày sau lượt đọc gia hạn (chỉ đọc Pancake). Mã: `kieuCoKhoaMoi` trong `viec-cskh.mjs` và `KIEU_KM` ở web.
+- **Xưng hô lấy từ hồ sơ trước (thầy duyệt 13/12):** nguồn duy nhất là ô xưng hô của học viên trong app Hồ sơ (`students.salutation`, theo người, có lịch sử đổi). Máy chỉ đọc, không tự ghi, không tự đổi.
+  - Đường đọc: app có `GET /api/tro-ly/xung-ho` (chỉ máy chủ Trợ lý trên cùng máy, có khoá chung, không mượn phiên nhân viên). `server/dong-bo-xung-ho.mjs` chép về `data-private/ho-so-hoc-vien/xung-ho.json` 20 giây một lần; app tắt thì dùng bản gần nhất. Mọi nơi đọc qua `lib/xung-ho.mjs` (`xungHoSo`).
+  - Dùng cho: Việc hôm nay, nhắc trả bài, câu riêng, hỏi han hết hạn, thư Gmail. Ô trống thì máy đoán như cũ.
+  - Chữ gõ tay ("Bom", "sr", "cha") thay đúng ở mọi mẫu, giữ nguyên chữ hoa thường, viết hoa khi đứng đầu câu. "các em", "trẻ em", "em bé" trong mẫu thì để nguyên. Đã có tên gọi riêng thì không ghép thêm tên Facebook.
+  - Người đổi chữ thì nháp soạn theo chữ cũ (câu riêng, đoạn hỏi han) bị bỏ, máy viết lại.
+  - Nhắc trả bài: có dãy viết đúng chữ đó (chị, anh, em) thì dùng dãy đó, hơn cả dãy chọn tay; không có thì dùng dãy "em", Trợ lý đổi chữ "em" ngay trong ô soạn. Máy quét nhận lại được câu đã đổi chữ.
+  - Không suy tệp học viên từ xưng hô: "con" trong hồ sơ không tự chuyển sang dãy trẻ em `te`, và nhắc lần 1 không dùng `/nhac1AK` (mẫu đó viết cho trẻ em, có chữ "mẹ").
+  - Web: trang Việc và trang Bảo lưu dùng chung `frontend/src/ho-so/features/ChonXungHo.tsx`, trình đơn 11 mục (cô, chú, anh, chị, em, bạn, bác, con, sr, cha, khác), luôn hiện đúng chữ đang lưu.
+- **Khi ô xưng hô trống (13/12):** máy chủ lấy cách xưng của nhân viên trong hội thoại page lớn (máy quét nhắc trả bài đã nhận ra: chị / anh / con / em). Có mẫu riêng thì dùng mẫu riêng (…AG, …AK); không có thì đổi chữ "em" trong mẫu. Chưa nhận ra thì "bạn" như cũ. Trước 13/12 máy chủ luôn dùng "bạn", nên mọi tin Nhắc 1, Nhắc 2, Hết bảo lưu điền sẵn đều xưng "bạn". Các mẫu dùng chung /nhac1C, /nhac2A, /nhac2B viết "anh/chị/em", nên máy chủ luôn gửi kèm xưng hô, kể cả "em"; thiếu thì học viên nhận nguyên chữ "anh/chị/em". Mã: `xungCua` trong `viec-cskh.mjs`.
+- **Nối hồ sơ với hội thoại (13/12):** `noi-pancake.json` đứng ở bản 30/11, vì `demo/noi-pancake-ho-so.py` không nằm trong lượt đồng bộ. Hậu quả: 273/285 hồ sơ đăng ký từ 30/11 không có hội thoại cho Trợ lý. Từ 13/12, `dong-bo-ho-so.mjs` chạy bước nối ngay trước mỗi lần `nap-ho-so-that.py`. Bước này chỉ đọc file sẵn có, mất ~1 giây; lỗi thì ghi một dòng vào log máy chủ và giữ bản nối cũ.
 - **Hạn kích hoạt (thầy chốt 12/12, theo cách CSKH Củ Cải Trắng làm):** khoá chưa kích hoạt có hạn 6 tháng. Đăng ký **trước** ngày hết hạn khoá cũ của cùng người (cùng Gmail hoặc cùng hội thoại) thì tính từ ngày hết hạn khoá cũ; còn không thì từ ngày đăng ký. Một luật cho danh sách "Nhắc kích hoạt", ngày nhắc (đầu tháng chứa hạn), ô "Đang chờ kích hoạt" và câu nhắc lần 1 nhánh B. Web: `hanKH` + `tinhGiaHan` (`h._tuKH`); máy chủ: `viec-cskh.mjs` (`h.tuKH` trong `lamGiaHan`). Đếm 12/12: 61 khoá chưa kích hoạt, 18 đổi hạn, chỉ 1 khoá còn hạn bị dời (12/06 thành 09/09/2027).
 - **Máy tự xác nhận việc đã làm** bằng cách đọc Pancake: khớp đúng câu mẫu, rồi từ khoá, cuối cùng mới hỏi AI. Người vẫn có nút "Đánh dấu hoàn thành" (không bắt buộc). "Để lại" phải ghi lý do và người đó ở lại Còn tồn.
   - **Hết bảo lưu, học viên tự quay lại (thầy chốt 12/12):** học viên tự gửi clip **đúng ngày hết bảo lưu** thì máy đánh dấu việc **đã hoàn thành** (vẫn hiện trong danh sách, ghi "học viên tự gửi bài"), CSKH không nhắc. Gửi sớm hơn thì không tính: GV hỏi huỷ kỳ (kỳ 7 ngày, hoặc bắt đầu chưa đủ 7 ngày) hoặc cắt ngắn (đã đủ 7 ngày), hồ sơ đổi thì tag tự gỡ và việc không tới CSKH. Học viên không đồng ý thì kỳ giữ nguyên, tới ngày CSKH nhắc. Mã: `xet` trong `xac-nhan-nhac.mjs` (cách `hv`).
+  - **Nhắc bắt đầu học, học viên đã vào học (thầy chốt 13/12):** học viên đã gửi **clip** từ ngày bắt đầu học trở đi thì việc tự tính là xong, ghi "Học viên đã gửi clip ngày …, không cần nhắc". Chỉ nhắn tin, hoặc clip gửi trước ngày bắt đầu, thì vẫn ở Còn tồn. CSKH đã nhắc bằng câu mẫu thì vẫn ghi là đã nhắc. Web và Trợ lý cùng đọc kết quả ở `xac-nhan-nhac.json`, nên luật chỉ nằm một chỗ: `xet` trong `xac-nhan-nhac.mjs`.
 - **Phiếu đánh giá cuối khoá:** máy viết một lần vào ngày trước hết hạn, cho mọi khoá. Phiếu là cố định, không có nút viết lại. CSKH chép ảnh phiếu rồi dán vào ô soạn.
 - Quyền xem video Drive: thiết kế là máy cấp quyền ("gửi tài liệu" nghĩa là cấp quyền, không phải máy gửi tin). Hiện chưa nối Drive; web chỉ hiện trạng thái tính theo luật.
 

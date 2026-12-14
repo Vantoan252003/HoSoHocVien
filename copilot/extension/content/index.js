@@ -30,7 +30,7 @@ import { appState, getPanelMode } from "./shared/app-state.js";
 import { SESSION_TASKS } from "./shared/constants.js";
 import { formatTimeHm } from "./shared/dates.js";
 import { escapeHtml } from "./shared/dom.js";
-import { createOverlayController, getActiveConversationId } from "./shared/pancake-dom.js";
+import { createOverlayController, getActiveConversationId, getActiveZaloConversationId } from "./shared/pancake-dom.js";
 
 const POLL_INTERVAL_MS = 700;
 // 30/11: the server returned a saved card while still reading new messages ⇒ ask again silently.
@@ -313,6 +313,17 @@ function bootstrap() {
 
     // Signed out: read no conversation at all.
     if (!appState.user) return;
+
+    // 13/12: Sales closing slip on Zalo. Zalo ids (pzl_u_…) never become activeConvId; Sales mode tracks them here.
+    if (getPanelMode() === "sales") {
+      const zaloId = getActiveZaloConversationId();
+      if (zaloId !== appState.zaloConvId) {
+        appState.zaloConvId = zaloId;
+        if (zaloId) appState.activeConvId = null;
+        render();
+        return;
+      }
+    }
 
     const detectedId = getActiveConversationId();
     if (!detectedId || detectedId === appState.activeConvId) return;

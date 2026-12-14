@@ -67,6 +67,7 @@ export async function draftCustomSentence(row, redo) {
   }
   work.rieng = true;
   work.txt = response.cau;
+  work.mayTxt = response.cau;
   work.msg = response.canh || "";
   requestRender();
   return true;

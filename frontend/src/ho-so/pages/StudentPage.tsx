@@ -3,6 +3,7 @@
 import { GhiDH, HuyHieuDH } from '../features/DongHanh'
 import { DongPhieu } from '../features/PhieuDanhGia'
 import { DriveThat } from '../features/DriveThat'
+import { ChonXungHo } from '../features/ChonXungHo'
 import { notifications } from '@mantine/notifications'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -360,7 +361,9 @@ export function StudentPage() {
         <div className="mhead" style={{ margin: 0 }}>
           <div>
             <h2>{s.fb}<NutPancake d={d} /> <Pill tone={s.tone}>{s.status}</Pill>{d.dongHanh.length > 0 && <HuyHieuDH to />}</h2>
-            <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail}{s.salutation ? ' · xưng hô: ' + s.salutation : ''} {VIDEO[s.video]}</div>
+            <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail} {VIDEO[s.video]}</div>
+            {/* 13/12 thầy: xưng hô chỉ một nguồn là ô này, GV sửa tại chỗ; Trợ lý và tin CSKH đọc theo */}
+            <div className="xh">Xưng hô: <ChonXungHo studentId={s.id} value={s.salutation} onDoi={() => {}} /></div>
             <GhiDH ds={d.dongHanh} />
             {s.phones.length ? (
               <div className="sdt">

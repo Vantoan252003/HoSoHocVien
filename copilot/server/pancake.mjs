@@ -8,13 +8,17 @@ let last = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mask = (s) => String(s).replace(/(page_access_token)=[^&\s"]+/g, "$1=***");
 
-async function get(url) {
+// 14/12: `het` = giờ chót (ms) cho việc NGƯỜI đang đứng chờ (kiểm tin mới trước khi nhắc). Không truyền ⇒ chờ như cũ, các lượt quét nền không đổi.
+const QUA_LAU = "Pancake trả lời quá lâu";
+async function get(url, het = Infinity) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const wait = last + GAP_MS - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
-    const res = await fetch(url, { headers: { accept: "application/json" } }).catch((e) => ({ ok: false, status: 0, err: e }));
-    if (res.status === 429 || res.status >= 500 || res.status === 0) { await sleep(1500 * attempt); continue; }
+    const con = het - Date.now(); if (con <= 0) throw new Error(QUA_LAU);
+    const res = await fetch(url, { headers: { accept: "application/json" }, ...(het === Infinity ? {} : { signal: AbortSignal.timeout(con) }) }).catch((e) => ({ ok: false, status: 0, err: e }));
+    if (res.status === 429 || res.status >= 500 || res.status === 0) { if (Date.now() + 1500 * attempt >= het) throw new Error(QUA_LAU); await sleep(1500 * attempt); continue; }
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error(`Pancake HTTP ${res.status}`);
+    if (!body && het !== Infinity) throw new Error(QUA_LAU); // đứt giữa chừng: không được coi là "không có tin nào"
     if (body?.success === false) throw new Error(mask(`Pancake lỗi ${body.error_code ?? ""}`));
     return body;
   }
@@ -90,12 +94,13 @@ export async function danhSachHoiThoai(tuGiay, toiDa = 8000) {
   return [...ds.values()].filter((c) => String(c.updated_at) >= moc);
 }
 
-/** Lấy tối đa `max` tin gần nhất, trả theo thứ tự cũ → mới. */
-export async function layTinNhan(convId, max = 240) {
+/** Lấy tối đa `max` tin gần nhất, trả theo thứ tự cũ → mới. `hanMs` (14/12): chờ tối đa bấy nhiêu ms rồi báo lỗi; bỏ trống ⇒ chờ như cũ. */
+export async function layTinNhan(convId, max = 240, hanMs = 0) {
+  const het = hanMs > 0 ? Date.now() + hanMs : Infinity;
   const seen = new Map(); let count = 0; let meta = {};
   while (count < max) {
     const url = `https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(PAGE_ID)}/conversations/${encodeURIComponent(convId)}/messages?page_access_token=${encodeURIComponent(TOKEN)}` + (count ? `&current_count=${count}` : "");
-    const body = await get(url);
+    const body = await get(url, het);
     if (!count) meta = { gender: body?.gender ?? body?.customers?.[0]?.gender ?? null, name: body?.conv_from?.name ?? null,
       // 19/11: Ghi chú nội bộ Pancake (toàn thời gian, do nhân viên viết) đi kèm lượt đọc đầu, không tốn thêm lượt gọi. Bỏ ghi chú đã xoá.
       ghiChu: (Array.isArray(body?.notes) ? body.notes : []).filter((n) => n && !n.removed_at && n.message)

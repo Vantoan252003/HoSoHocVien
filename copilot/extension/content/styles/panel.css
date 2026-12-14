@@ -473,6 +473,81 @@ hr {
   padding: 0 8px;
 }
 
+/* 14/12 thầy: required field left empty ⇒ red border + reminder, like a Google form */
+.field-required {
+  color: #c5221f;
+  margin-left: 2px;
+}
+
+.field-row.is-missing .field-label {
+  color: #c5221f;
+}
+
+.field-row.is-missing :is(input, select, .segmented button) {
+  border-color: #c5221f;
+}
+
+.field-reminder {
+  color: #c5221f;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+/* 14/12 thầy: books = drop-down, multi-choice */
+.book-menu {
+  position: relative;
+}
+
+.book-menu-btn {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 24px 4px 8px;
+  text-align: left;
+  position: relative;
+}
+
+.book-menu-btn::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid #5f6670;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.book-menu-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #d0d5db;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.book-menu-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 6px;
+  text-align: left;
+}
+
+.book-tick {
+  flex: none;
+  width: 20px;
+  color: #0f6e56;
+  font-weight: 700;
+}
+
 .ask-answer {
   background: #f4f5f7;
   border-radius: 8px;
@@ -1352,3 +1427,78 @@ hr {
 .full-width { width: 100%; }
 .is-static { cursor: default; }
 button.is-label:disabled { opacity: 1; cursor: default; }
+
+/* 13/12 Sales "Tạo hồ sơ": optional order fields (book, phone, address) folded under <details> */
+.handover-more-fields {
+  padding: 6px 0 0;
+}
+
+/* 13/12 Sales "Tạo hồ sơ": 10-second countdown after step 2, undo is red */
+.handover-countdown {
+  font-weight: 600;
+  padding: 4px 0;
+}
+.primary-btn.danger-btn {
+  background: #a32d2d;
+  border-color: #a32d2d;
+}
+
+/* 13/12 Sales "Tạo hồ sơ": drafted messages to review (step 1 editable, step 2 read-only) before "Gửi tự động" */
+.handover-message-title {
+  margin-top: 6px;
+}
+.handover-message-edit {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+}
+.handover-message-text {
+  white-space: pre-wrap;
+  font-size: 12px;
+  padding: 2px 0 4px;
+}
+
+/* 13/12 17:14 Sales "Tạo hồ sơ": countdown ring (5 s) before the profile is created, undo still possible */
+.countdown-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.countdown-ring-track,
+.countdown-ring-bar {
+  fill: none;
+  stroke-width: 4;
+}
+.countdown-ring-track {
+  stroke: #e5e5e5;
+}
+.countdown-ring-bar {
+  stroke: #a32d2d;
+  stroke-linecap: round;
+}
+.countdown-ring-number {
+  font-size: 14px;
+  font-weight: 600;
+  fill: currentColor;
+}
+
+/* 13/12 "khác" pronoun: free text + back-to-list button */
+.pronoun-custom {
+  display: flex;
+  gap: 6px;
+}
+
+.pronoun-custom input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 13/12 Sales closing slip (phiếu chốt) on the small page / Zalo: the customer's address, kept as typed */
+.slip-address {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+}

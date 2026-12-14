@@ -13,7 +13,8 @@ import { moPancakeChepTen, NutPK } from '../pancake'
 import { Pill } from '../../core/components/Pill'
 import { NhomNTB } from '../features/NhacTraBai'
 import { copyText, fmt, fmtS } from '../../core/lib/format'
-import { compose, KIEU_CHON, XUNG } from '../messages'
+import { compose, KIEU_CHON } from '../messages'
+import { ChonXungHo } from '../features/ChonXungHo'
 import { congNgay } from '../../core/lib/ngay'
 import { useSession } from '../../core/session'
 import { ROLE_TABS } from '../tabs'
@@ -52,21 +53,21 @@ function Soan({ v }: { v: Task }) {
   const [xung, datXung] = useState(v.msg.salutation)
   const [kieu, datKieu] = useState<string | undefined>(nho.kieu[v.id])
   const [sua, datSua] = useState<string | undefined>(nho.tin[v.id])
-  const luuXung = useWrite<string>((x) => ({ path: `/students/${v.enrollment.studentId}/salutation`, body: { value: x } }), { silent: true })
+  const boSua = () => { delete nho.tin[v.id]; datSua(undefined) }
+  // Người khác vừa đổi xưng hô trong hồ sơ ⇒ hiện đúng chữ mới và soạn lại tin
+  const [xungGoc, datXungGoc] = useState(v.msg.salutation)
+  if (xungGoc !== v.msg.salutation) { datXungGoc(v.msg.salutation); if (xung !== v.msg.salutation) { datXung(v.msg.salutation); boSua() } }
   if (!meta) return null
   const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
   const tin = sua ?? c.text
   const pk = !!v.enrollment.pancake
   const anh = c.hasImage ? `Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ /${c.shortcut} trên Pancake. ` : ''
-  const boSua = () => { delete nho.tin[v.id]; datSua(undefined) }
   const chep = (mo: boolean) => copyText(tin).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : !mo ? 'Đã chép tin.' : `Đã chép tin. Bản thật sẽ mở hội thoại của ${v.enrollment.fb} trên Pancake để dán và gửi.`))
   return (
     <div className="soan">
       <div className="soan-h">
         {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Câu mẫu giả · chờ SOP</span>}
-        <span className="xh">Xưng hô: {XUNG.map((x) => (
-          <button key={x} className={(xung || 'bạn') === x ? 'on' : ''} onClick={() => { datXung(x); boSua(); luuXung.mutate(x) }}>{x}</button>
-        ))}{!xung && <span className="meta">chọn một lần, lần sau tự nhớ</span>}</span>
+        <span className="xh">Xưng hô: <ChonXungHo studentId={v.enrollment.studentId} value={xung} onDoi={(x) => { datXung(x); boSua() }} /></span>
       </div>
       {c.kieu && (
         <div className="xh" style={{ marginBottom: 8 }}>Kiểu: {c.kieu.map((k) => (

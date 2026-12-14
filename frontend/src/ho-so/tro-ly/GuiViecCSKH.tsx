@@ -28,7 +28,7 @@ function kieuTL(v: Task, meta: Meta, T: string) {
   const km = coKhoaMoi(v)
   return ds.map((k) => {
     const sc = k.sc[x] || k.sc['*'] || k.sc.em, b: Buoc = { sc }
-    if (!k.sc[x] && x !== 'em' && PHIM[sc] && /(^|[^\p{L}])(em|Em)([^\p{L}]|$)|anh\/chị\/em/u.test(PHIM[sc].t)) b.xung = x
+    if (!k.sc[x] && PHIM[sc] && /(^|[^\p{L}])(em|Em)([^\p{L}]|$)|anh\/chị\/em/u.test(PHIM[sc].t)) b.xung = x
     if (sc === 'hhbl') b.sua = ['từ ngày \n', 'từ ngày ' + fmt(v.msg.resStart || v.day) + '.\n']
     if (k.doan && km) { b.doan = k.doan(km, x); delete b.xung; if (!k.sc[x] && x !== 'em') b.xung = x }
     return { k: k.k, ten: k.ten, buoc: [b] }

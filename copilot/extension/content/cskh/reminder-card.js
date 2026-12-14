@@ -5,7 +5,7 @@ import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
 import { addDaysIso, todayIsoVN } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
-import { countPageMessages, fillEmptyReplyComposer, fillQuickReplyShortcut } from "../shared/pancake-dom.js";
+import { countPageMessages, fillEmptyReplyComposer } from "../shared/pancake-dom.js";
 import {
   draftCustomSentence,
   fillReviewedSentence,
@@ -13,7 +13,9 @@ import {
   markReminder,
   setReminderRule,
 } from "./reminder-actions.js";
+import { adjustHonorific } from "./quick-reply-text.js";
 import { isWaitingForReview } from "./reminder-autofill.js";
+import { fillReminderTemplate } from "./reminder-fill.js";
 import { renderChangeHistory, renderLock, renderLockControls, renderSpacedNotice } from "./reminder-lock.js";
 import {
   describeNewMessages,
@@ -21,8 +23,10 @@ import {
   getReminderLabel,
   getReviewSignals,
   highlightRanges,
+  isDue,
+  pronounToApply,
 } from "./reminder-rules.js";
-import { moveOnIfDone } from "./reminder-runs.js";
+import { checkSinceLastScan, moveOnIfDone } from "./reminder-runs.js";
 import {
   findReminderRow,
   getWebRunItem,
@@ -88,7 +92,9 @@ function renderReviewCase(row, work) {
 }
 
 function renderTemplateChooser(row, work) {
-  const templateText = reminderState.mau?.[work.s + work.i];
+  const pronoun = pronounToApply(row, work.s);
+  const savedText = reminderState.mau?.[work.s + work.i];
+  const templateText = savedText && pronoun ? adjustHonorific(savedText, pronoun) : savedText;
   const series = reminderState.ds.day;
   const preview = templateText
     ? escapeHtml(templateText.slice(0, 220))
@@ -142,10 +148,15 @@ export function renderReminderCard(row) {
   for (const note of row.gianGC) {
     html += `<div class="reminder-alert is-amber">Ghi chú Pancake: ${escapeHtml(note)}${row.gian ? "" : ` <button class="link-btn" data-reminder="space">Đặt Giãn</button>`}</div>`;
   }
-  const check =
-    reminderState.kiem?.conv === row.conv && reminderState.kiem.tt === "xet" && getWebRunItem()?.conv !== row.conv
-      ? reminderState.kiem
-      : null;
+  const liveCheck = reminderState.kiem?.conv === row.conv && getWebRunItem()?.conv !== row.conv ? reminderState.kiem : null;
+  // 14/12: the check failed ⇒ nothing was filled; the person checks again, or reads the chat and decides.
+  if (liveCheck?.tt === "loi" && isDue(row) && !work.dien) {
+    html += `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(liveCheck.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-reminder="recheck">Kiểm lại</button>${
+      isWaitingForReview(row) ? "" : `<button data-reminder="fill-anyway">Đã đọc, vẫn điền</button>`
+    }</div></div>`;
+  }
+  if (liveCheck?.tt === "dang" && isDue(row) && !work.dien) html += `<div class="mt-3 muted">Đang kiểm tin mới của người này…</div>`;
+  const check = liveCheck?.tt === "xet" ? liveCheck : null;
   if (check) {
     html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}. Máy chưa điền.${
       isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Vẫn điền</button>`
@@ -171,9 +182,10 @@ export function renderReminderCard(row) {
 
 async function fillTemplate(row, work) {
   const before = countPageMessages();
-  const result = await fillQuickReplyShortcut(work.s + work.i, row.conv);
+  const result = await fillReminderTemplate(row, work);
   if (result.loi) work.msg = result.loi;
   else {
+    work.msg = "";
     work.dien = true;
     work.mau = result.mau;
     work.n0 = before;
@@ -361,6 +373,11 @@ export function bindReminderCard() {
           work.rieng = false;
           work.dien = false;
           break;
+        case "recheck":
+          reminderState.cho = row.conv;
+          reminderState.on = 0;
+          checkSinceLastScan(row.conv);
+          return;
         case "fill-anyway":
           if (reminderState.kiem?.conv === row.conv) {
             reminderState.kiem.tt = "dien";

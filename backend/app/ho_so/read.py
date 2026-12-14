@@ -3,11 +3,12 @@ import json
 from pathlib import Path
 
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
+from ..core import auth
 from ..core.config import get_settings
 from ..core.db import get_db
 from .deps import Me, current_user, real_today, require_ql, today, world
@@ -65,11 +66,11 @@ def tag_bao_luu(me: Me = Depends(current_user), w: World = Depends(world), T: in
 
 
 @router.get("/dong-bo")
-def dong_bo(me: Me = Depends(current_user)):
-    """Cảnh báo đồng bộ sheet (dong-bo.json của máy chủ Trợ lý). Chỉ quản lý thấy."""
+def dong_bo(me: Me = Depends(current_user), db: Session = Depends(get_db)):
+    """Cảnh báo đồng bộ sheet (dong-bo.json của máy chủ Trợ lý) + nạp sheet mới vào app (13/12). Chỉ quản lý thấy."""
     from . import canh_dong_bo
 
-    return {"canh": canh_dong_bo.canh() if me.role == "ql" else []}
+    return {"canh": canh_dong_bo.canh() + canh_dong_bo.canh_nap(db) if me.role == "ql" else []}
 
 
 @router.get("/search")
@@ -138,7 +139,7 @@ def missing_codes(me: Me = Depends(current_user), w: World = Depends(world), T: 
         if not h:
             continue
         rows.append({**w.summary(h, T), "tt": x.get("tt"), "conv": x.get("conv"), "page": x.get("page"), "rd": iso(h.rd),
-                     "note": checks.pancake_note_line(h.base, h.course, h.reg_type, h.goi, h.sd, h.end()), "how": x.get("cach")})
+                     "note": checks.pancake_note_line(h.base), "how": x.get("cach")})
     rows.sort(key=lambda r: r["rd"] or "", reverse=True)
     rows.sort(key=lambda r: 0 if r["tt"] == "thieu" else 1)  # thiếu mã trước, rồi mới đăng ký trước
     return {"read": (L["meta"].get("tm") or {}).get("luc"), "count": (L["meta"].get("tm") or {}).get("dem"), "rows": rows}
@@ -152,7 +153,7 @@ class TimPK(BaseModel):
 
 @router.post("/pancake/find")
 def pancake_find(body: TimPK, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    """Hồ sơ ứng với một hội thoại Pancake (timTheoPK bản gốc): theo hội thoại / mã khoá, không có thì theo Gmail. Mới nhất trước."""
+    """Hồ sơ ứng với một hội thoại Pancake (timTheoPK bản gốc): theo hội thoại / mã khoá, không có thì theo Gmail. Khoá hết hạn muộn nhất trước."""
     codes = set(body.ma) | {e.base for e in w.by_conv.get(body.conv, [])} if body.conv else set(body.ma)
     hs = [h for h in w.E.values() if h.base in codes]
     how = "hội thoại / mã khoá"
@@ -160,8 +161,11 @@ def pancake_find(body: TimPK, me: Me = Depends(current_user), w: World = Depends
         g = {x.strip().lower() for x in body.gmail}
         hs = [h for h in w.E.values() if h.gmail.strip().lower() in g]
         how = "Gmail"
-    hs.sort(key=lambda h: -(h.rd or 0))
-    return {"how": how, "rows": [{**w.summary(h, T), "gmail": h.gmail, "fullName": h.full_name, "studyPath": h.study_path, "course": h.course,
+    # 13/12 thầy: ghi chú Pancake chỉ còn mã, không còn ngày ⇒ khoá cũ chọn theo HỒ SƠ. Lấy đủ khoá của (các) học viên vừa tìm thấy
+    # (ghi chú có thể thiếu mã mới nhất), khoá hết hạn muộn nhất đứng đầu.
+    sids = {h.sid for h in hs}
+    hs = sorted((h for h in w.E.values() if h.sid in sids), key=checks.thu_tu_khoa_cu, reverse=True)
+    return {"how": how, "rows": [{**w.summary(h, T), "end": iso(h.end()), "rd": iso(h.rd), "gmail": h.gmail, "fullName": h.full_name, "studyPath": h.study_path, "course": h.course,
                                   "phone": (w.phones(h) or [""])[0], "resBlock": checks.res_block(h, T)} for h in hs]}
 
 
@@ -233,3 +237,13 @@ def the_hv(me: Me = Depends(current_user), w: World = Depends(world), T: int = D
         if blg != out[h.code]["bl"]:
             out[h.code]["blg"] = blg
     return {"ngay": w.TS, "the": out}
+
+
+@router.get("/tro-ly/xung-ho")
+def tro_ly_xung_ho(req: Request, db: Session = Depends(get_db)):
+    """13/12 thầy: tin CSKH của Trợ lý theo xưng hô đã lưu trong hồ sơ. Chỉ đọc: {mã khoá: chữ}, bỏ ô trống.
+    Cửa giữa hai máy chủ trên cùng máy (khoá chung như /api/auth/tro-ly), không cấp phiên của nhân viên nào."""
+    auth.kiem_khoa_tro_ly(req)
+    rows = db.execute(select(M.Enrollment.code, M.Student.salutation).join(M.Student, M.Enrollment.student_id == M.Student.id)
+                      .where(M.Student.salutation.is_not(None), M.Student.salutation != ""))
+    return {"ok": True, "ds": {code: x for code, x in rows}}
