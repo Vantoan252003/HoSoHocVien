@@ -58,10 +58,10 @@ function pancake(dauMa, che = "that", them = {}) {
 const daBat = () => H.ghi("tag-bao-luu/ton.json", { da: { gan: 1, go: 1 }, ds: {} }); // đã qua lượt đầu, không có ca tồn
 const A = "A90011", B = "A90012", C = "A90013";
 
-test("Cả hai công tắc đang BẬT (thầy cho bật 14/12; tắt thì sửa bài này cùng lúc)", () => {
+test("Cả hai công tắc đang TẮT (thầy 14/12: giai đoạn này máy chưa đụng; bật thì sửa bài này cùng lúc)", () => {
   const ma = fs.readFileSync(path.join(COPILOT, "server/tag-bao-luu.mjs"), "utf8");
-  assert.match(ma, /export const GAN_THAT = true;/); assert.match(ma, /export const GO_THAT = true;/);
-  assert.deepEqual([M.GAN_THAT, M.GO_THAT], [true, true]);
+  assert.match(ma, /export const GAN_THAT = false;/); assert.match(ma, /export const GO_THAT = false;/);
+  assert.deepEqual([M.GAN_THAT, M.GO_THAT], [false, false]);
   assert.match(ma, /export const TAG_BL = 136;/); assert.equal(ma.match(/method: "POST"/g).length, 1); // một lệnh ghi duy nhất, một tag duy nhất
 });
 
@@ -74,13 +74,10 @@ test("Công tắc tắt: có đợt đang chạy ⇔ có tag; máy chỉ ghi ý 
   assert.equal(o.ds[`A90005|gan@${T - 1}`].kq, "dinhgan"); assert.equal(Object.keys(o.ds).length, 3); assert.deepEqual(o.ls, []);
 });
 
-test("Lệnh thật: mỗi người đúng một lệnh, đúng chiều, đúng hội thoại, chỉ tag 136", async () => {
+test("Khoá an toàn: dù bật nhầm lúc chạy, lệnh thật vẫn tự từ chối cả hai chiều và không gọi mạng", async () => {
   hoSo({ [A]: { sheet: [[T - 9, T]] }, [B]: { sheet: [[T - 1, T + 9]] } }); daBat();
-  const goiDi = [];
-  globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); goiDi.push([o.method, /conversations\/([^/]+)\/tags/.exec(String(u))[1], b.action, b.tag_id]); return { ok: true, status: 200, json: async () => ({ success: true, data: b.action === "add" ? [{ id: 136 }, { id: 144 }] : [{ id: 144 }] }) }; };
   M._datGoi({ ds: async () => new Set([cv(A)]) }, "that"); // KHÔNG thay lệnh ⇒ dùng lệnh thật của mã
-  const r = await M.xetTag(); assert.deepEqual([r.thao, r.gan, r.loi], [1, 1, 0]);
-  assert.deepEqual(goiDi.sort(), [["POST", cv(A), "remove", 136], ["POST", cv(B), "add", 136]].sort());
+  const r = await M.xetTag(); assert.deepEqual([r.thao, r.gan, r.loi], [0, 0, 2]); assert.equal(goiPancake, 0);
 });
 
 test("Chỉ bật GẮN ⇒ không bao giờ gọi lệnh gỡ, ở mọi đường", async () => {

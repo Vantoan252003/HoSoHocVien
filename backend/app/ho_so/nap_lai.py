@@ -286,7 +286,8 @@ def cap_nhat(db: Session, D: dict, S: dict | None, nguon: str, now: dt.datetime)
     gone = [enr[c] for c in sorted(sheet_codes - set(new_by_code))]
     if gone:
         touched = _codes_touched_on_web(db)
-        audited = set(db.scalars(select(AuditLog.enrollment_code).where(AuditLog.enrollment_code.in_([e.code for e in gone]))))
+        audited = set(db.scalars(select(AuditLog.enrollment_code).where(AuditLog.enrollment_code.in_([e.code for e in gone]),
+                                                                             ~AuditLog.actor.startswith("Máy"))))  # 14/12: máy điền xưng hô, không phải người sửa
         held = {h.split("@")[1] for h in db.scalars(select(M.VideoHold.task_key)) if h.count("@") >= 2}
         drop = [e for e in gone if e.id not in touched and e.code not in audited and e.base_code not in held]
         kq["giu_ma_sheet_bo_vi_co_sua_web"] = len(gone) - len(drop)

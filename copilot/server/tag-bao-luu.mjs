@@ -1,6 +1,6 @@
 // TAG BẢO LƯU trên Pancake page lớn: máy tự GẮN khi đợt bảo lưu đang chạy, tự GỠ khi đợt đã hết. Hai công tắc riêng, xem GAN_THAT và GO_THAT.
 // Diễn biến: 02/12 thầy cho chạy "chỉ báo" để so · 12/12 thầy chốt luật (có đợt ĐANG chạy ⇔ có tag) · 14/12 thầy cho bật thật cả gắn lẫn gỡ (BÍ THƯ chuyển lời,
-// "tới ngày hết bảo lưu là tag tự bị gỡ"). Chat CSKH nộp mã ở TẮT; BÍ THƯ soát, bật cả hai tối 14/12.
+// "tới ngày hết bảo lưu là tag tự bị gỡ"). Chat CSKH nộp mã ở TẮT; BÍ THƯ bật 22:13, tắt lại 22:30 cùng tối: thầy "giai đoạn này máy ko nên đụng vô sửa, vì chưa thay đổi hệ thống vận hành bằng máy".
 //
 // Công tắc TẮT = chỉ báo: máy ghi việc nó ĐỊNH làm, không gọi lệnh đổi tag; doiTagThat() tự từ chối.
 // Máy KHÔNG đụng:
@@ -17,8 +17,8 @@ import { env } from "../lib/ai.mjs";
 import { docWeb, ghiWeb } from "../lib/bao-luu-the.mjs";
 import { danhDauDoi, donDoi, ghepDot, kiemDoi, layTuWeb } from "./bao-luu-web.mjs";
 
-export const GAN_THAT = true; // 14/12 BÍ THƯ bật theo lời thầy
-export const GO_THAT = true; // 14/12 BÍ THƯ bật theo lời thầy
+export const GAN_THAT = false; // 14/12 22:30 thầy: "giai đoạn này máy ko nên đụng vô sửa" ⇒ tắt, chờ thầy cho bật lại
+export const GO_THAT = false; //  như trên
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
 const P = fileURLToPath(new URL("tag-bao-luu.json", D_HS));
 const P_MANG = fileURLToPath(new URL("../data-private/tag-bao-luu/mang.json", import.meta.url)); // ảnh chụp các hội thoại đang mang tag (để biết ai vừa được tháo tay)
