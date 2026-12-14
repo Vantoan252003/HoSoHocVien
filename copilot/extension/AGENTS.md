@@ -57,6 +57,7 @@ copilot/extension/
     ├── sales/                         # Sales panel (hand-over after payment, no AI)
     │   ├── templates.js               # PURE: welcome / start-lesson / renewal messages, hand-over kind detection
     │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ, server writes the Pancake note (13/12)
+    │   ├── form-fields.js             # Shared by both Sales forms: field row (red when a required field is empty) + the "Xưng hô" field
     │   ├── closing-slip.js            # "Phiếu chốt" on the small page / Zalo (13/12): server drafts, Sales presses Chốt; no Tạo hồ sơ there
     │   └── panel.js                   # Sales panel renderer & bindings ("Tạo hồ sơ" một bấm 13/12: form checked live by the Hồ sơ app, 5 tasks)
     ├── cskh/                          # CSKH panel

@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { env } from "../lib/ai.mjs";
 import { danhMuc, GOI_BAN } from "./tao-ho-so.mjs";
+import { doanXungHo } from "./ho-so-tu-pancake.mjs";
 
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
 const P = fileURLToPath(new URL("phieu-chot.jsonl", D));
@@ -191,12 +192,15 @@ export async function deXuat(b, ai) {
   let nganHang = "";
   if (stk) { const chuTk = bo((/ten chu tai khoan:?\s*([^\n]+?)(?:\s+ngan hang|\n|$)/i.exec(bo(stk.text)) || [])[1] || "");
     if (chuTk) nganHang = (danhMuc().nganHang || []).find((n) => { const x = bo(n).replace(/^(acb|vib|tcb|vcb|mb)\s+/, ""); return x.length > 5 && (chuTk.includes(x) || x.includes(chuTk)); }) || ""; }
+  // 14/12 12:37 thầy: chọn xưng hô ngay trên phiếu. Máy chỉ đoán (cùng cách đoán của form Tạo hồ sơ), Sales xác nhận trên phiếu.
+  const xungHo = doanXungHo((Array.isArray(goc.notes) ? goc.notes : []).filter((n) => n && !n.removed_at).map((n) => chu(n.message)).join("\n"),
+    pg.slice(-40).map((t) => t.text), goc.gender ?? (goc.customers || [])[0]?.gender);
   let cu = hienHanh().find((p) => p.conv === conv) || null;
   if (luotMoi(cu, pg)) cu = null; // lượt chốt mới ⇒ soạn phiếu mới
   return {
     trang, nguon: TEN_TRANG[trang], conv, ten: tenKhach(goc), coMaFb: !!maFb(goc),
     dauChot: !!(hoi || stk || tong), // Sales đã xin thông tin / báo học phí / gửi số tài khoản
-    deXuat: { sdt, sdtTuTin, gmail, diaChi, khuVuc: nuocNgoai ? "Nước ngoài" : khuVucTu(diaChi), nuocNgoai,
+    deXuat: { sdt, sdtTuTin, gmail, xungHo, diaChi, khuVuc: nuocNgoai ? "Nước ngoài" : khuVucTu(diaChi), nuocNgoai,
       goi, hocPhi, khacNlcb, sach: "", coSach: !!mSach, banPdf: !!pdf, // 13/12 21:34 thầy: sách là hộp chọn nhiều mục ⇒ máy không đoán tên sách, Sales chọn; máy chỉ báo "có tiền sách" và "bản PDF"
       tienSach: mSach ? Number(mSach[1]) * 1e3 : 0, thanhTien, nganHang, ghiChu },
     daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: cu.phieu, daNoi: !!cu.daNoi } : null,
@@ -209,9 +213,11 @@ export async function chot(b, ai) {
   const conv = String(b?.conv || ""), trang = trangCua(conv);
   if (trang !== "NHO" && trang !== "ZALO") return { loi: "Phiếu chốt chỉ lập ở Page nhỏ hoặc Zalo." };
   const p = b?.phieu || {}, s = (x, n = 200) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-  const phieu = { sdt: s(p.sdt, 20), gmail: s(p.gmail, 120).toLowerCase(), diaChi: s(p.diaChi, 400), khuVuc: s(p.khuVuc, 20), nuocNgoai: !!p.nuocNgoai,
+  const phieu = { sdt: s(p.sdt, 20), gmail: s(p.gmail, 120).toLowerCase(), xung: s(p.xung).normalize("NFC"), diaChi: s(p.diaChi, 400), khuVuc: s(p.khuVuc, 20), nuocNgoai: !!p.nuocNgoai,
     goi: GOI_BAN.includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
     combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
+  // Cùng luật chữ với web Hồ sơ (write.chuan_xung_ho). Khung bắt buộc chọn; máy chủ vẫn nhận phiếu trống xưng hô vì khung bản cũ chưa có ô này.
+  if (phieu.xung && !/^\p{L}[\p{L}\p{M}\p{N} .'-]{0,19}$/u.test(phieu.xung)) return { loi: "Xưng hô chỉ gồm chữ, tối đa 20 ký tự (vd anh, sư cô, Sr, Bom)." };
   if (phieu.gmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phieu.gmail)) return { loi: "Gmail chưa đúng dạng." };
   if (!phieu.sdt && !phieu.gmail) return { loi: "Phiếu cần ít nhất SĐT hoặc Gmail của khách." };
   // BÍ THƯ 13/12: số ghi vào phiếu phải ĐÚNG con số Sales nhìn thấy lúc bấm. Thành tiền = học phí + tiền sách; khung gửi số khác thì chặn, không tự sửa.

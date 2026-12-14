@@ -188,9 +188,7 @@ export function missingFields(flow) {
     batDau: !flow.gh && !flow.chuaKH && (flow.sdGo != null ? (flow.sdGo ? "Ngày gõ kiểu 30/11/2026" : "Chưa điền ngày bắt đầu") : !flow.sd && "Chưa điền ngày bắt đầu"),
     bai: !flow.gh && !flow.chuaKH && !flow.bai && "Chưa chọn bài bắt đầu",
     // no messages are sent (customer has no start date yet) ⇒ the pronoun can wait
-    xung:
-      needsMessages(flow) &&
-      (!flow.xung ? "Chưa chọn xưng hô" : isPronounInvalid(flow.xung) ? "Chỉ gồm chữ, tối đa 20 ký tự" : isPronounUnsure(flow) && "Máy đang đoán: bấm “đúng” hoặc chọn lại"),
+    xung: needsMessages(flow) && pronounReminder(flow),
     tien: !(parseMoney(flow.tien) > 0) && "Chưa điền thành tiền",
     nhan: !flow.nh ? "Chưa chọn nơi nhận tiền" : isOtherBank(flow.nh) && !String(flow.nhKhac || "").trim() && "Ghi rõ nơi nhận tiền",
   };
@@ -207,6 +205,15 @@ export const isCustomPronoun = (flow) => Boolean(flow.xungKhac) || (Boolean(flow
 export const unsureFields = (flow) =>
   needsMessages(flow) ? [pronounUnsure(flow) && "xưng hô", !flow.gh && !flow.bai && "bài bắt đầu"].filter(Boolean) : [];
 export const isPronounUnsure = pronounUnsure;
+// Why the pronoun is not ready yet ("" = ready). Same rule on the closing slip and on the Tạo hồ sơ form.
+export const pronounReminder = (form) =>
+  !form.xung
+    ? "Chưa chọn xưng hô"
+    : isPronounInvalid(form.xung)
+      ? "Chỉ gồm chữ, tối đa 20 ký tự"
+      : pronounUnsure(form)
+        ? "Máy đang đoán: bấm “đúng” hoặc chọn lại"
+        : "";
 
 function buildCreateRequest(flow, profile, conversationId) {
   return {
@@ -239,8 +246,9 @@ function buildCreateRequest(flow, profile, conversationId) {
   };
 }
 
-// The person already has a pronoun in Hồ sơ ⇒ it beats every guess. Never overrides what Sales picked (xungNguoi).
-function applySavedPronoun(flow, profile, response) {
+// The person already has a pronoun in Hồ sơ ⇒ it beats every guess. Never overrides what Sales picked (xungNguoi), here or on the slip.
+export function applySavedPronoun(flow, profile, response) {
+  flow.xungHS = response.xungHo || ""; // shown next to the slip's pronoun when they differ
   if (flow.xungNguoi || response.xungHo === undefined) return; // Hồ sơ did not answer ⇒ keep
   if (response.xungHo) {
     flow.xung = response.xungHo;
@@ -467,6 +475,11 @@ export function applySlip(flow, slip, how) {
     flow.goi = data.goi; // package closed on the small page / Zalo
     flow.goiNguoi = false;
   }
+  // 14/12 12:37 thầy: the pronoun is chosen once, on the slip ⇒ counts as picked by a person. Only one already picked on this form stays.
+  if (data.xung && (!flow.xungNguoi || flow.xungPhieu)) {
+    flow.xungDoan ??= { xung: flow.xung, xungTu: flow.xungTu, xungKhac: flow.xungKhac };
+    Object.assign(flow, { xung: data.xung, xungTu: "", xungKhac: false, xungNguoi: true, xungPhieu: true });
+  }
   if (data.thanhTien && !parseMoney(flow.tien)) flow.tien = formatMoney(data.thanhTien);
   if (data.nganHang && !flow.nh) flow.nh = data.nganHang;
   flow.moThem = true;
@@ -482,6 +495,8 @@ export function dropSlip(flow) {
   const data = original?.phieu || {};
   if (data.gmail && flow.gmail === data.gmail && !flow.gmailNguoi) flow.gmail = flow.gmailDoan || "";
   if (flow.goiDoan && !flow.goiNguoi) flow.goi = flow.goiDoan;
+  if (flow.xungPhieu) Object.assign(flow, flow.xungDoan, { xungNguoi: false, xungPhieu: false }); // back to the guess for this customer
+  flow.xungDoan = undefined;
   flow.gmailDoan = undefined;
   flow.goiDoan = undefined;
   if (data.thanhTien && parseMoney(flow.tien) === data.thanhTien) flow.tien = "";

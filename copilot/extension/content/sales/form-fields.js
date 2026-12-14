@@ -1,0 +1,94 @@
+// Form pieces shared by the closing slip (closing-slip.js) and the main-page Tạo hồ sơ form (panel.js):
+// a field row that turns red when a required field is empty, and the "Xưng hô" field.
+// 14/12 12:37 thầy: on the small page / Zalo the pronoun is chosen once, on the slip ⇒ both forms use this same field.
+
+import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
+import { escapeHtml } from "../shared/dom.js";
+import { isCustomPronoun, isPronounUnsure } from "./handover-flow.js";
+import { isPronounInvalid, normalizePronoun, PRONOUNS } from "./templates.js";
+
+// `field` = name of a required field (adds the star); `reminder` = text under the field, which is then red.
+export const fieldRow = (label, valueHtml, field = "", reminder = "") =>
+  `<div class="field-row${reminder ? " is-missing" : ""}"${field ? ` data-field="${field}"` : ""}><div class="field-label">${label}${
+    field ? `<span class="field-required" aria-hidden="true">*</span>` : ""
+  }</div><div>${valueHtml}${reminder ? `<div class="field-reminder" role="alert">${escapeHtml(reminder)}</div>` : ""}</div></div>`;
+
+// Scrolls only the Trợ lý panel when it can, so Pancake's own columns do not jump.
+export function scrollToField(element) {
+  const panelEl = queryPanel("#panel");
+  if (!element || !panelEl) return;
+  if (panelEl.scrollHeight > panelEl.clientHeight + 1) {
+    const top = panelEl.scrollTop + element.getBoundingClientRect().top - panelEl.getBoundingClientRect().top;
+    panelEl.scrollTop = Math.max(0, top - 70);
+  } else element.scrollIntoView({ block: "nearest" });
+}
+
+// `form` = the slip form or the hand-over flow. Fields: xung (the word), xungTu (where the guess came from, "" = picked by a
+// person), xungKhac ("khác" chosen), xungNguoi (picked by a person ⇒ no guess replaces it), xungPhieu (came from the slip).
+// 13/12 tối thầy chốt: drop-down of 10 pronouns + "khác" (free text).
+export function renderPronounField(form) {
+  const field = isCustomPronoun(form)
+    ? `<div class="pronoun-custom"><input id="pronounCustomInput" value="${escapeHtml(form.xung || "")}" maxlength="20" placeholder="gõ cách xưng hô"><button id="pronounListBtn" title="Chọn từ danh sách" aria-label="Chọn từ danh sách">▾</button></div>`
+    : `<select id="pronounSelect"><option value="">— chọn —</option>${PRONOUNS.map(
+        (pronoun) => `<option value="${pronoun}"${form.xung === pronoun ? " selected" : ""}>${pronoun}</option>`,
+      ).join("")}<option value="khác">khác</option></select>`;
+  return `${field}<div class="muted" id="pronounHint">${renderPronounHint(form)}</div>`;
+}
+
+function renderPronounHint(form) {
+  if (!form.xung) return "";
+  if (isPronounInvalid(form.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
+  if (isPronounUnsure(form)) return `máy đoán từ ${escapeHtml(form.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
+  // The slip wins over what Hồ sơ has saved, so Sales must see that the two differ.
+  if (form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung) return `hồ sơ đang ghi: ${escapeHtml(form.xungHS)}`;
+  return "";
+}
+
+// `readInputs` keeps what is typed in the other fields before a re-render.
+export function bindPronounField(form, readInputs) {
+  const setPronoun = (pronoun, custom) => {
+    form.xung = pronoun;
+    form.xungKhac = custom;
+    form.xungTu = "";
+    form.xungNguoi = true;
+    form.xungPhieu = false;
+    form.sua = null; // messages edited for the old pronoun
+  };
+  onPanelClick("#pronounOkBtn", () => {
+    readInputs();
+    form.xungTu = "";
+    form.xungNguoi = true;
+    requestRender();
+  });
+  const select = queryPanel("#pronounSelect");
+  if (select) {
+    select.onchange = () => {
+      readInputs();
+      const custom = select.value === "khác";
+      setPronoun(custom ? "" : select.value, custom);
+      requestRender();
+      if (custom) focusPronounInput();
+    };
+  }
+  const input = queryPanel("#pronounCustomInput");
+  if (input) {
+    input.oninput = () => {
+      setPronoun(normalizePronoun(input.value), true);
+      const hint = queryPanel("#pronounHint"); // no re-render while typing
+      if (hint) hint.innerHTML = renderPronounHint(form);
+    };
+  }
+  onPanelClick("#pronounListBtn", () => {
+    readInputs();
+    setPronoun("", false);
+    requestRender();
+  });
+}
+
+export const isTypingPronoun = () => appState.root?.activeElement?.id === "pronounCustomInput";
+export function focusPronounInput() {
+  const input = queryPanel("#pronounCustomInput");
+  if (!input) return;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}

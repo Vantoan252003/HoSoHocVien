@@ -17,6 +17,7 @@ import {
 } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
 import { renderBookChoices, renderClosingSlip, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
+import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
 import {
   applySlip,
   cancelCreateCountdown,
@@ -36,8 +37,6 @@ import {
   getSalesState,
   isOtherBank,
   findPreviousCourse,
-  isCustomPronoun,
-  isPronounUnsure,
   loadCreateCatalog,
   loadSalesProfile,
   missingFields,
@@ -49,27 +48,10 @@ import {
   sendMessagesAutomatically,
   startCreateCountdown,
 } from "./handover-flow.js";
-import { detectHandoverKind, isPronounInvalid, lessonLabel, normalizePronoun, PACKAGE_DAYS, PRONOUNS } from "./templates.js";
+import { detectHandoverKind, lessonLabel, PACKAGE_DAYS } from "./templates.js";
 
 const previousCourseEnd = (flow) =>
   flow.cu?.den ? ` · hết hạn ${escapeHtml(flow.cu.den)}` : flow.cu?.chuaKH ? " · chưa kích hoạt" : "";
-
-// 13/12 tối thầy chốt: drop-down of 10 pronouns + "khác" (free text).
-function renderPronounField(flow) {
-  const field = isCustomPronoun(flow)
-    ? `<div class="pronoun-custom"><input id="pronounCustomInput" value="${escapeHtml(flow.xung || "")}" maxlength="20" placeholder="gõ cách xưng hô"><button id="pronounListBtn" title="Chọn từ danh sách" aria-label="Chọn từ danh sách">▾</button></div>`
-    : `<select id="pronounSelect"><option value="">— chọn —</option>${PRONOUNS.map(
-        (pronoun) => `<option value="${pronoun}"${flow.xung === pronoun ? " selected" : ""}>${pronoun}</option>`,
-      ).join("")}<option value="khác">khác</option></select>`;
-  return `${field}<div class="muted" id="pronounHint">${renderPronounHint(flow)}</div>`;
-}
-
-function renderPronounHint(flow) {
-  if (!flow.xung) return "";
-  if (isPronounInvalid(flow.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
-  if (isPronounUnsure(flow)) return `máy đoán từ ${escapeHtml(flow.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
-  return "";
-}
 
 function renderNoHandover(profile, flow) {
   const courseLine = flow.cu
@@ -116,10 +98,7 @@ function renderReviewForm(profile, flow) {
   const appWarnings = flow.canhBaoTao || check.canhBao || [];
   // `field` = key in missingFields(): a required field, red once "Tạo hồ sơ" was pressed while it is missing
   const missing = flow.nhacThieu ? missingFields(flow) : {};
-  const row = (label, valueHtml, field = "") =>
-    `<div class="field-row${missing[field] ? " is-missing" : ""}"${field ? ` data-field="${field}"` : ""}><div class="field-label">${label}${
-      field ? `<span class="field-required" aria-hidden="true">*</span>` : ""
-    }</div><div>${valueHtml}${missing[field] ? `<div class="field-reminder" role="alert">${escapeHtml(missing[field])}</div>` : ""}</div></div>`;
+  const row = (label, valueHtml, field = "") => fieldRow(label, valueHtml, field, missing[field]);
   const input = (id, value, placeholder, extra = "") => `<input id="${id}" value="${escapeHtml(value || "")}" placeholder="${placeholder}"${extra}>`;
   const endText = check.xem?.endText || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi] || 0));
   const packageButtons = `<div class="segmented" id="packageSeg">${Object.keys(PACKAGE_DAYS)
@@ -524,28 +503,11 @@ export function renderSalesPanel(panelEl) {
   } else {
     body = renderTaskList(flow);
   }
-  const typingPronoun = appState.root?.activeElement?.id === "pronounCustomInput"; // a check finished while typing ⇒ keep the caret
+  const typingPronoun = isTypingPronoun(); // a check finished while typing ⇒ keep the caret
   panelEl.innerHTML = header + summary + body;
   finish();
   bindHandover(state, profile, conversationId);
   if (typingPronoun) focusPronounInput();
-}
-
-function focusPronounInput() {
-  const input = queryPanel("#pronounCustomInput");
-  if (!input) return;
-  input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
-}
-
-// Scrolls only the Trợ lý panel when it can, so Pancake's own columns do not jump.
-function scrollToField(element) {
-  const panelEl = queryPanel("#panel");
-  if (!element || !panelEl) return;
-  if (panelEl.scrollHeight > panelEl.clientHeight + 1) {
-    const top = panelEl.scrollTop + element.getBoundingClientRect().top - panelEl.getBoundingClientRect().top;
-    panelEl.scrollTop = Math.max(0, top - 70);
-  } else element.scrollIntoView({ block: "nearest" });
 }
 
 function bindHandover(state, profile, conversationId) {
@@ -624,41 +586,7 @@ function bindHandover(state, profile, conversationId) {
     flow.sdCau = "";
     flow.kq = null;
   });
-  // Picked or typed by the person = sure (xungTu "") and never overridden by Hồ sơ (xungNguoi).
-  const setPronoun = (pronoun, custom) => {
-    flow.xung = pronoun;
-    flow.xungKhac = custom;
-    flow.xungTu = "";
-    flow.xungNguoi = true;
-    flow.sua = null;
-  };
-  on("#pronounOkBtn", () => {
-    readInputs();
-    flow.xungTu = "";
-    flow.xungNguoi = true;
-  });
-  const pronounSelect = queryPanel("#pronounSelect");
-  if (pronounSelect) {
-    pronounSelect.onchange = () => {
-      readInputs();
-      const custom = pronounSelect.value === "khác";
-      setPronoun(custom ? "" : pronounSelect.value, custom);
-      requestRender();
-      if (custom) focusPronounInput();
-    };
-  }
-  const pronounInput = queryPanel("#pronounCustomInput");
-  if (pronounInput) {
-    pronounInput.oninput = () => {
-      setPronoun(normalizePronoun(pronounInput.value), true);
-      const hint = queryPanel("#pronounHint"); // no re-render while typing
-      if (hint) hint.innerHTML = renderPronounHint(flow);
-    };
-  }
-  on("#pronounListBtn", () => {
-    readInputs();
-    setPronoun("", false);
-  });
+  bindPronounField(flow, readInputs);
   on("#editAfterWarningBtn", () => {
     readInputs();
     flow.canhBaoTao = null;

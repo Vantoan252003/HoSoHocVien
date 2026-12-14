@@ -8,7 +8,8 @@ import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
-import { createCatalog, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, readSession } from "./handover-flow.js";
+import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
+import { createCatalog, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pronounReminder, readSession } from "./handover-flow.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, PACKAGE_DAYS, toggleBook } from "./templates.js";
 
 const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam"];
@@ -78,11 +79,15 @@ async function loadSlip(conversationId) {
 }
 
 // Form state from a closed slip (shown read-only) or from the server's proposal.
-function initialForm(data) {
+export function initialForm(data) {
   const closed = data.daChot?.phieu;
+  // Guess for "Xưng hô"; Sales confirms it on the slip. A slip closed before 14/12 has none ⇒ the guess is offered when it is edited.
+  const guess = data.deXuat?.xungHo;
+  const pronoun = closed?.xung ? { xung: closed.xung, xungTu: "" } : { xung: guess?.x || "", xungTu: guess?.tu || "" };
   if (closed) {
     return {
       ...closed,
+      ...pronoun,
       hocPhi: feeOf(closed) ? formatMoney(feeOf(closed)) : "",
       tienSach: closed.tienSach ? formatMoney(closed.tienSach) : "",
       buoc: "xong",
@@ -93,6 +98,7 @@ function initialForm(data) {
     // 13/12 21:21 thầy: the customer sent no number this round ⇒ leave empty, the old Pancake numbers are only chips.
     sdt: proposal.sdtTuTin === false ? "" : proposal.sdt?.[0] || "",
     gmail: proposal.gmail?.[0] || "",
+    ...pronoun,
     diaChi: proposal.diaChi || "",
     khuVuc: proposal.khuVuc || "",
     nuocNgoai: Boolean(proposal.nuocNgoai),
@@ -108,7 +114,7 @@ function initialForm(data) {
   };
 }
 
-const row = (label, valueHtml) => `<div class="field-row"><div class="field-label">${label}</div><div>${valueHtml}</div></div>`;
+const row = fieldRow;
 const input = (id, value, placeholder, extra = "") => `<input id="${id}" value="${escapeHtml(value || "")}" placeholder="${placeholder}"${extra}>`;
 
 function renderClosedSlip(form, closed) {
@@ -116,6 +122,7 @@ function renderClosedSlip(form, closed) {
   const rows = [
     ["SĐT", form.sdt],
     ["Gmail", form.gmail],
+    ["Xưng hô", closed?.phieu?.xung],
     ["Địa chỉ", form.nuocNgoai ? "Ở nước ngoài" : form.diaChi],
     ["Khu vực", form.khuVuc],
     ["Combo", form.combo],
@@ -172,6 +179,7 @@ function renderSlipForm(form, proposal, closed) {
     ${row("Ở đâu", `<div class="segmented" id="slipAbroadSeg"><button data-abroad="0" aria-pressed="${!form.nuocNgoai}">Trong nước</button><button data-abroad="1" aria-pressed="${Boolean(form.nuocNgoai)}">Nước ngoài</button></div>`)}
     ${row("SĐT", input("slipPhoneInput", form.sdt, phonePlaceholder(form, proposal), ' inputmode="tel"') + chips(proposal.sdt, "phone"))}
     ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail"))}
+    ${row("Xưng hô", renderPronounField(form), "xung", form.nhacXung ? pronounReminder(form) : "")}
     ${address}
     ${proposal.khacNlcb ? `<div class="error-text">Sales đang báo giá lớp videocall / trực tiếp trong hội thoại này. Phiếu chốt chỉ dùng cho khoá NLCB online.</div>` : ""}
     ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá trên web Hồ sơ. Gõ tay học phí, sách và tiền sách.</div>` : ""}
@@ -244,9 +252,11 @@ export function renderClosingSlip(panelEl, conversationId) {
   } else {
     body = renderSlipForm(form, proposal, closed);
   }
+  const typingPronoun = isTypingPronoun(); // a re-render while typing ⇒ keep the caret
   panelEl.innerHTML = header + summary + body;
   finish();
   bindSlip(state, form, conversationId);
+  if (typingPronoun) focusPronounInput();
 }
 
 function bindSlip(state, form, conversationId) {
@@ -283,6 +293,18 @@ function bindSlip(state, form, conversationId) {
   on("#cancelSlipEditBtn", () => {
     state.slipForm = null;
   });
+  bindPronounField(form, readInputs);
+  // The red field turns normal as soon as it is filled in, without re-rendering while the person types.
+  const missingRow = queryPanel(".field-row.is-missing");
+  missingRow?.addEventListener("input", () => {
+    if (pronounReminder(form)) return;
+    missingRow.classList.remove("is-missing");
+    missingRow.querySelector(".field-reminder")?.remove();
+  });
+  if (form.cuonThieu) {
+    form.cuonThieu = false;
+    scrollToField(missingRow);
+  }
   on("#slipAbroadSeg [data-abroad]", (button) => {
     readInputs();
     form.nuocNgoai = button.dataset.abroad === "1";
@@ -363,6 +385,12 @@ function bindSlip(state, form, conversationId) {
         form.msg = "Phiếu cần ít nhất SĐT hoặc Gmail của khách.";
         return requestRender();
       }
+      form.nhacXung = Boolean(pronounReminder(form)); // required: red field + reminder, like Tạo hồ sơ
+      if (form.nhacXung) {
+        form.msg = "";
+        form.cuonThieu = true;
+        return requestRender();
+      }
       form.dang = true;
       form.msg = "";
       requestRender();
@@ -371,6 +399,7 @@ function bindSlip(state, form, conversationId) {
         phieu: {
           sdt: form.sdt,
           gmail: form.gmail,
+          xung: form.xung,
           diaChi: form.nuocNgoai ? "" : form.diaChi,
           khuVuc: form.khuVuc,
           nuocNgoai: Boolean(form.nuocNgoai),

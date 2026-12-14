@@ -6,7 +6,8 @@ import fs from "node:fs";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
 const LON = "999", NHO = "555", ZALO = "pzl_777";
-const H = hopCat(["server/phieu-chot.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "data/giao-trinh/nlcb-7.json"], {
+const H = hopCat(["server/phieu-chot.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "server/ho-so-tu-pancake.mjs", "data/giao-trinh/nlcb-7.json"], {
+  "server/pancake.mjs": "export const layTinNhan = async () => ({ list: [], meta: {} });\n",
   "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "${LON}", PANCAKE_PAGE_LON_TOKEN: "tk", PANCAKE_PAGE_NHO_ID: "${NHO}", PANCAKE_PAGE_NHO_TOKEN: "tk", PANCAKE_PAGE_ZALO_ID: "${ZALO}", PANCAKE_PAGE_ZALO_TOKEN: "tk", HO_SO_APP_URL: "http://app-gia" };\n`,
 });
 const M = await H.nap("server/phieu-chot.mjs");
@@ -241,4 +242,22 @@ test("14/12: câu chào đứng riêng một dòng không dính vào Địa ch�
   assert.equal(M.gonDiaChi("E gửi thầy\nSdt 0900000001\n9 duong gia, quan gia\nmail: khach.gia@example.com"), "9 duong gia, quan gia");
   assert.equal(M.gonDiaChi("Dạ em gửi thầy ạ\n12 Đường Giả, Quận 3"), "12 Đường Giả, Quận 3");
   assert.equal(M.gonDiaChi("Chị Giả\n12 Đường Giả, gửi cô Lan giúp em"), "Chị Giả, 12 Đường Giả, gửi cô Lan giúp em");
+});
+
+test("14/12 12:37 thầy: xưng hô chọn trên phiếu — máy đoán kèm nguồn đoán, lưu nguyên chữ Sales chọn, Page lớn nhận được", async () => {
+  kho[C_NHO] = khachNho({ gender: "female" });
+  assert.deepEqual((await M.deXuat({ conv: C_NHO }, AI)).deXuat.xungHo, { x: "chị", tu: "giới tính" });
+  kho[C_NHO] = khachNho({ gender: "female", notes: [{ message: "xưng cô" }, { message: "xưng bác", removed_at: "2026-12-12" }] });
+  assert.deepEqual((await M.deXuat({ conv: C_NHO }, AI)).deXuat.xungHo, { x: "cô", tu: "ghi chú" }, "ghi chú đã xoá thì bỏ qua");
+  kho[C_NHO] = khachNho();
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.xungHo, null, "không có gì để đoán thì để trống");
+
+  const phieu = { sdt: "0901234567", gmail: "a.nguyen@gmail.com" };
+  assert.match((await M.chot({ conv: C_NHO, phieu: { ...phieu, xung: "chị <b>" } }, AI)).loi, /Xưng hô chỉ gồm chữ/);
+  assert.match((await M.chot({ conv: C_NHO, phieu: { ...phieu, xung: "x".repeat(21) } }, AI)).loi, /tối đa 20 ký tự/);
+  assert.equal((await M.chot({ conv: C_NHO, phieu: { ...phieu, xung: "sư cô" } }, AI)).ok, true);
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).daChot.phieu.xung, "sư cô");
+  kho[C_LON] = { global_id: "fb-chung-1", customers: [{ name: "Nguyễn Văn A", global_id: "fb-chung-1" }], messages: [] };
+  assert.equal((await M.tim({ conv: C_LON }, AI)).khop.phieu.xung, "sư cô");
+  assert.equal((await M.chot({ conv: C_NHO, phieu }, AI)).ok, true, "khung bản cũ chưa có ô này vẫn chốt được");
 });

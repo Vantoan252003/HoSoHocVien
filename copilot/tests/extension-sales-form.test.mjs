@@ -2,8 +2,9 @@
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySlip, createCatalog, dropSlip, loadCreateCatalog, missingFields } from "../extension/content/sales/handover-flow.js";
-import { applyCombo, renderBookChoices } from "../extension/content/sales/closing-slip.js";
+import { applySavedPronoun, applySlip, createCatalog, dropSlip, loadCreateCatalog, missingFields, pronounReminder } from "../extension/content/sales/handover-flow.js";
+import { applyCombo, initialForm, renderBookChoices } from "../extension/content/sales/closing-slip.js";
+import { renderPronounField } from "../extension/content/sales/form-fields.js";
 
 const FULL = { gh: false, gmail: "khach.gia@example.com", goi: "20W", sd: "2026-12-15", bai: 1, xung: "chị", xungTu: "", tien: "3,060,000 đ", nh: "ACB GIẢ" };
 
@@ -90,4 +91,47 @@ test("14/12 BÍ THƯ: price list not readable ⇒ no old price and no old books 
   assert.match(renderBookChoices("slipBookMenu", "Sách gõ tay"), /<input id="slipBookMenuText" value="Sách gõ tay"/);
   delete globalThis.chrome;
   Object.assign(createCatalog, before);
+});
+
+test("14/12 12:37 thầy: the slip has a pronoun field; a guess must be confirmed, an old slip without one gets the guess when edited", () => {
+  const guess = { xungHo: { x: "chị", tu: "giới tính" } };
+  const form = initialForm({ deXuat: guess, dauChot: true });
+  assert.equal(form.xung, "chị");
+  assert.match(pronounReminder(form), /Máy đang đoán/);
+  assert.match(renderPronounField(form), /máy đoán từ giới tính · <button class="link-btn" id="pronounOkBtn">đúng/);
+  assert.equal(pronounReminder(initialForm({ deXuat: {} })), "Chưa chọn xưng hô");
+  assert.equal(pronounReminder({ ...form, xung: "Bom", xungTu: "" }), "");
+  assert.equal(pronounReminder({ ...form, xung: "a<b", xungTu: "" }), "Chỉ gồm chữ, tối đa 20 ký tự");
+  const closed = (phieu) => initialForm({ deXuat: guess, daChot: { phieu } });
+  assert.deepEqual([closed({ xung: "cô" }).xung, closed({ xung: "cô" }).xungTu], ["cô", ""]);
+  assert.deepEqual([closed({}).xung, closed({}).xungTu], ["chị", "giới tính"]);
+});
+
+test("14/12 12:37 thầy: the pronoun on the slip is taken as picked by a person; wrong customer ⇒ it goes away with the slip", () => {
+  const profile = { xungHo: { x: "anh", tu: "tin nhắn" } };
+  const slip = { id: "p1", nguon: "Zalo", phieu: { gmail: "moi@example.com", xung: "Bom" } };
+  const start = () => ({ ...FULL, xung: "anh", xungTu: "tin nhắn" });
+
+  const flow = start();
+  applySlip(flow, slip, "Gmail");
+  assert.deepEqual([flow.xung, missingFields(flow)], ["Bom", {}], "nothing left to confirm");
+  applySavedPronoun(flow, profile, { xungHo: "chị" }); // renewal: Hồ sơ has another word ⇒ the slip wins and Sales sees the old one
+  assert.equal(flow.xung, "Bom");
+  assert.match(renderPronounField(flow), /hồ sơ đang ghi: chị/);
+  applySavedPronoun(flow, profile, { xungHo: "Bom" });
+  assert.doesNotMatch(renderPronounField(flow), /hồ sơ đang ghi/);
+  dropSlip(flow);
+  assert.deepEqual([flow.xung, flow.xungTu, flow.xungNguoi], ["anh", "tin nhắn", false]);
+  applySavedPronoun(flow, profile, { xungHo: "chị" }); // as before: Hồ sơ beats the guess
+  assert.deepEqual([flow.xung, flow.xungTu], ["chị", "hồ sơ"]);
+
+  const picked = { ...start(), xung: "cô", xungTu: "", xungNguoi: true }; // already picked on this form ⇒ stays
+  applySlip(picked, slip, "Gmail");
+  dropSlip(picked);
+  assert.deepEqual([picked.xung, picked.xungNguoi], ["cô", true]);
+
+  const old = start(); // slip closed before 14/12 ⇒ exactly as before
+  applySlip(old, { ...slip, phieu: { gmail: "moi@example.com" } }, "Gmail");
+  assert.deepEqual([old.xung, old.xungTu, Object.keys(missingFields(old))], ["anh", "tin nhắn", ["xung"]]);
+  assert.doesNotMatch(renderPronounField({ ...start(), xungHS: "chị" }), /hồ sơ đang ghi/);
 });
