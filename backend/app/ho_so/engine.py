@@ -511,6 +511,12 @@ class World:
         return bool(((tro_ly.live().get("pd") or {}).get(h.code) or {}).get("kem"))
 
     @staticmethod
+    def it_clip(h: Enr) -> bool:
+        """15/12 thầy: tới mốc Nhắc 1 mà trả bài kém thì chọn sẵn câu "không nhận được clip". Máy chủ Trợ lý tính, cờ kem1 theo đúng ngày hết hạn."""
+        k = ((tro_ly.live().get("pd") or {}).get(h.code) or {}).get("kem1") or {}
+        return bool(k.get("kem")) and k.get("ed") == h.end()
+
+    @staticmethod
     def phieu(h: Enr, T: int) -> dict | None:
         """Phiếu đánh giá cuối khoá: có rồi ⇒ số trang ảnh; chưa có và sắp hết hạn ⇒ ngày máy sẽ tạo (nutPhieu bản gốc)."""
         # 14/12 thầy: web chỉ hiện phiếu khung mới (phieu/moi.json); phiếu máy viết theo khung cũ không hiện nữa, file vẫn giữ.
@@ -562,6 +568,8 @@ class World:
             v["msg"]["noTemplate"] = kich_hoat.khong_dien(loai, self.renewals(T)[h.id][0] == "Đã gia hạn", moi, don["d"] if don else None) or None
         if loai == "l2" and self.tra_bai_kem(h):
             v["msg"]["noReport"] = True
+        if loai == "l1" and self.it_clip(h):
+            v["msg"]["fewClips"] = True
         if loai == "l1":
             km = kich_hoat.khoa_moi_info(h, moi or kich_hoat.khoa_moi_tu_don(don["d"] if don else None), self.last_work(h), T)
             if km:
