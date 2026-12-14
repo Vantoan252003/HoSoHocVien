@@ -87,7 +87,8 @@ export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan) {
 }
 
 const loaiTin = (v) => (v.key === "hoc" ? "hoc" : v.key.slice(0, 2));
-const kieuMacDinh = (v) => (loaiTin(v) === "l1" && v.h.loai === "Gia hạn" ? "C" : KIEU[loaiTin(v)][0].k);
+// 14/12 thầy: trả bài kém thì Nhắc 2 không có phiếu ⇒ chọn sẵn câu B (/nhac2B), đúng như CSKH vẫn gửi. Người vẫn đổi được.
+const kieuMacDinh = (v, kem) => (loaiTin(v) === "l2" && kem ? "B" : loaiTin(v) === "l1" && v.h.loai === "Gia hạn" ? "C" : KIEU[loaiTin(v)][0].k);
 
 /** Dựng danh sách hồ sơ như web (napThat + phần "sheet cũ không ghi ngày nhắc"). */
 function dungHV(T) {
@@ -254,8 +255,8 @@ export function viecCSKH(luc = Date.now()) {
   for (const [v, ton] of [...sot.map((v) => [v, 1]), ...hom.map((v) => [v, 0])]) {
     const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, trong = khongDien(v, gh), kieu = trong ? [] : kieuTL(v, T, gh);
     ds.push({ id, ma: h.ma, ten: h.tpk || h.fb, conv: h.n && h.n.page === "LON" ? h.n.conv : null, loai: L, D: v.D, ton, xong: xongV(v) ? 1 : 0, txt: v.txt, xung: xungCua(h) === "bạn" ? "" : xungCua(h), goi: h.goi,
-      kieu, kmd: kieu.kmd || (KIEU[L] && !trong ? kieuMacDinh(v) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
-      phieu: L === "l2" && pm && !pm.thu ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
+      kieu, kmd: kieu.kmd || (KIEU[L] && !trong ? kieuMacDinh(v, PDG[h.ma]?.kem) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
+      phieu: L === "l2" && pm && !pm.thu && !PDG[h.ma]?.kem ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
   }
   return { ngay: T, luc, ai: "Máy chủ", nguon: th.ngay, ds };
 }

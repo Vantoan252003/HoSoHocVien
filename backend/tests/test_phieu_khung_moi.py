@@ -17,3 +17,10 @@ def test_ten_file_phieu():
         assert tro_ly.PHIEU_TEN.match(ten), ten
     for ten in ("moi.json", "ds.json", "../A00001-moi-1.png", "A00001-cu-1.png"):
         assert not tro_ly.PHIEU_TEN.match(ten), ten
+
+
+def test_tra_bai_kem_thi_khong_co_phieu(monkeypatch):
+    live = {"pd": {"A00001": {"xong": True, "kem": 1}}, "pm": {"A00001": {"trang": 2, "luc": 21}}}
+    monkeypatch.setattr(tro_ly, "live", lambda: live)
+    assert World.phieu(SimpleNamespace(code="A00001"), 0) == {"done": False, "code": "A00001", "none": True}
+    assert World.tra_bai_kem(SimpleNamespace(code="A00001")) and not World.tra_bai_kem(SimpleNamespace(code="A00002"))

@@ -142,7 +142,7 @@ function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | 
       {xong && v.group === 'khoa' && (
         <div className="kqgh">Kết quả: <b>{v.renewal?.result || 'chưa có'}</b>{v.renewal?.why && <> <span className="meta">{v.renewal.why}</span></>}</div>
       )}
-      {v.phieu && (v.phieu.done || v.phieu.makeOn) && <div className="kqgh"><NutPhieu p={v.phieu} /></div>}
+      {v.phieu && (v.phieu.done || v.phieu.makeOn || v.phieu.none) && <div className="kqgh"><NutPhieu p={v.phieu} /></div>}
       {v.group === 'bl' && v.tag && <div className="kqgh">{v.tag}</div>}
       {dangMo && <Soan v={v} />}
     </div>

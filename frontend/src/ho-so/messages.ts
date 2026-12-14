@@ -36,6 +36,7 @@ export const dsKieu = (v: Task): Kieu[] | undefined => (v.msg.noTemplate ? undef
 export const defaultKieu = (v: Task) => {
   const km = coKhoaMoi(v)
   if (km) return km.kieu
+  if (v.kind === 'l2' && v.msg.noReport) return 'B' // 14/12 thầy: trả bài kém thì không có phiếu, gửi câu /nhac2B
   return v.kind === 'l1' && v.msg.regType === 'renewal' ? 'C' : KIEU[v.kind]?.[0].k ?? ''
 }
 

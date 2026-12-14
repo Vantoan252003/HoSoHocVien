@@ -506,9 +506,16 @@ class World:
         return {"color": "do", "text": "Chưa thấy tin nhắc nào"}
 
     @staticmethod
+    def tra_bai_kem(h: Enr) -> bool:
+        """14/12 thầy: trả bài kém thì không có phiếu, Nhắc 2 dùng câu không phiếu. Máy chủ Trợ lý tính (lib/tra-bai-kem.mjs), ghi vào phieu/ds.json."""
+        return bool(((tro_ly.live().get("pd") or {}).get(h.code) or {}).get("kem"))
+
+    @staticmethod
     def phieu(h: Enr, T: int) -> dict | None:
         """Phiếu đánh giá cuối khoá: có rồi ⇒ số trang ảnh; chưa có và sắp hết hạn ⇒ ngày máy sẽ tạo (nutPhieu bản gốc)."""
         # 14/12 thầy: web chỉ hiện phiếu khung mới (phieu/moi.json); phiếu máy viết theo khung cũ không hiện nữa, file vẫn giữ.
+        if World.tra_bai_kem(h):
+            return {"done": False, "code": h.code, "none": True}
         m = (tro_ly.live().get("pm") or {}).get(h.code)
         if m:
             return {"done": True, "code": f"{h.code}-moi", "pages": int(m.get("trang") or 1), "test": bool(m.get("thu")), "v": str(m.get("luc") or "")}
@@ -553,6 +560,8 @@ class World:
             moi = self.new_course(h)
             don = None if moi else self.sales_order(h)
             v["msg"]["noTemplate"] = kich_hoat.khong_dien(loai, self.renewals(T)[h.id][0] == "Đã gia hạn", moi, don["d"] if don else None) or None
+        if loai == "l2" and self.tra_bai_kem(h):
+            v["msg"]["noReport"] = True
         if loai == "l1":
             km = kich_hoat.khoa_moi_info(h, moi or kich_hoat.khoa_moi_tu_don(don["d"] if don else None), self.last_work(h), T)
             if km:

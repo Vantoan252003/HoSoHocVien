@@ -50,7 +50,7 @@ export function QuyTrinhPage() {
 
       <section className="qt-k"><h2>Làm lần lượt 7 ngăn <small>việc gấp đứng trước</small></h2>{buoc([
         ['Còn tồn', 'Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ.', 'sot'],
-        ['Hết hạn hôm nay', <>Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm <K>Chép ảnh</K>, vào ô soạn nhấn Ctrl+V.</>, 'l2'],
+        ['Hết hạn hôm nay', <>Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm <K>Chép ảnh</K>, vào ô soạn nhấn Ctrl+V. Không có phiếu thì chỉ gửi câu nhắc.</>, 'l2'],
         ['Sắp hết hạn', 'Còn 7 ngày nữa hết khoá. Gửi câu nhắc lần 1 để học viên kịp gia hạn.', 'l1'],
         ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Gỡ tag Bảo lưu trên Pancake.', 'bl'],
         ['Nhắc học', 'Học viên hẹn bắt đầu học hôm nay. Nhắn mời vào bài đầu tiên.', 'hoc'],
@@ -83,7 +83,7 @@ export function QuyTrinhPage() {
       <section className="qt-k"><h2>Máy đã làm thay <small>không cần làm tay nữa</small></h2>{neu([
         ['Ghi “đã nhắc” vào sheet', 'Bỏ hẳn. Máy đọc Pancake và tự ghi ai đã được nhắc, ngày nào, ai gửi.'],
         ['Ghi Đã gia hạn / Không gia hạn', 'Máy tự xác nhận từ hồ sơ mới và tin trên Pancake.'],
-        ['Viết phiếu đánh giá cuối khoá', 'Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2.'],
+        ['Viết phiếu đánh giá cuối khoá', 'Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2. Người trả bài quá thưa thì không có phiếu, máy chọn sẵn câu nhắc không kèm phiếu.'],
         ['Lọc người cần nhắc trả bài', 'Máy lọc trong số học viên đang học, đúng người im lặng đủ 5 ngày.'],
         ['Gỡ và cấp quyền xem video', 'Máy gỡ khi học viên bắt đầu bảo lưu hoặc hết hạn khoá, và cấp lại khi hết bảo lưu hoặc vào khoá mới. Ngăn Video ở Việc hôm nay cho biết hôm nay máy gỡ và cấp cho ai.'],
       ], true)}</section>

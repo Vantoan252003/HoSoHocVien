@@ -61,6 +61,8 @@ export interface Task {
   msg: {
     salutation: string | null
     regType: 'first' | 'renewal'
+    /** Nhắc 2 của người trả bài kém: không có phiếu, chọn sẵn câu không phiếu */
+    noReport?: boolean
     rd: string | null
     sd: string | null
     end: string | null
