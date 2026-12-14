@@ -4,6 +4,7 @@ Gồm các phần, mỗi phần một thư mục:
   core/   dùng chung: đăng nhập, nhân sự & mã, nhật ký, dải thông báo
   ho_so/  Hồ sơ học viên
   dang_ky_ca/  Đăng ký ca
+  giam_doc/  Khung Giám đốc (chỉ đọc)
 
 Chạy thử:  uv run uvicorn app.main:app --reload --port 8000
 Tài liệu API tự sinh: http://127.0.0.1:8000/docs
@@ -20,6 +21,7 @@ from .core.config import get_settings
 from .core.db import Base, SessionLocal, engine
 from .dang_ky_ca import api as dang_ky_ca_api
 from .dang_ky_ca import them as dang_ky_ca_them
+from .giam_doc import api as giam_doc_api
 from .ho_so import read as ho_so_read
 from .ho_so import san_pham
 from .ho_so import write as ho_so_write
@@ -57,6 +59,8 @@ app.include_router(ho_so_write.router)
 app.include_router(san_pham.router)
 app.include_router(dang_ky_ca_api.router)
 app.include_router(dang_ky_ca_them.router)
+app.include_router(giam_doc_api.router)
+app.include_router(giam_doc_api.kin)
 
 
 @app.get("/api/health")

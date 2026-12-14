@@ -5,6 +5,7 @@ Lệnh này được launchd gọi 15 phút một lần (scripts/tu-dong/com.kim
   - 01:00–07:00 không chạy (giờ quét đêm).
   - File HTML không mới hơn lần nạp trước → thôi, không làm gì.
   - File vừa ghi chưa đủ 2 phút, hoặc máy chủ Trợ lý đang dựng lại → đợi lượt sau.
+  - Sheet Sales đổi → gộp lại số doanh thu cho khung Giám đốc (app/giam_doc/gop.py), chạy riêng với phần nạp hồ sơ.
   - Sao lưu cơ sở dữ liệu (sao-luu/tu-dong/, giữ 14 bản) → nạp cập nhật trong MỘT giao dịch (app/ho_so/nap_lai.py).
   - Hỏng: giữ nguyên dữ liệu cũ, ghi lý do; quản lý thấy một dòng đỏ ở dải THÔNG BÁO. Bản HTML đó không thử lại (đợi bản sau).
 App tự thấy dữ liệu mới (không cần khởi động lại).
@@ -30,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import app.models_all  # noqa: E402,F401
 from app.core.config import get_settings  # noqa: E402
 from app.core.db import Base, SessionLocal, engine  # noqa: E402
+from app.giam_doc import gop  # noqa: E402
 from app.ho_so import models as M  # noqa: E402
 from app.ho_so.nap_lai import LoiNap, cap_nhat  # noqa: E402
 from app.ho_so.nap_sheet import read_blobs  # noqa: E402
@@ -110,6 +112,17 @@ def tro_ly_dang_dung(html: Path) -> bool:
         return False
 
 
+def gop_doanh_thu(st) -> None:
+    """14/12: số doanh thu cho khung Giám đốc, gộp lại khi sheet Sales đổi. Hỏng thì chỉ ghi log, không đụng lượt nạp hồ sơ."""
+    if not st.tro_ly_dir or st.giam_doc_path is None:
+        return
+    try:
+        if cau := gop.cap_nhat(Path(st.tro_ly_dir) / gop.TEN_SHEET, st.giam_doc_path):
+            log(cau)
+    except Exception as e:  # noqa: BLE001
+        log(f"doanh thu hỏng: {type(e).__name__}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--thu", action="store_true", help="chạy thử: nạp rồi bỏ, không ghi gì")
@@ -130,6 +143,8 @@ def main() -> int:
         return 0
 
     st = get_settings()
+    if not a.thu:
+        gop_doanh_thu(st)
     html = a.html or (Path(st.tro_ly_dir) / TEN_HTML if st.tro_ly_dir else None)
     if html is None or not html.exists():
         log("hỏng: không thấy file HTML dữ liệu sheet (kiểm TRO_LY_DIR trong .env)")

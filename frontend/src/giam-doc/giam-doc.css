@@ -1,0 +1,57 @@
+/* Khung Giám đốc. Màu chuỗi số liệu đã qua bộ kiểm màu (nền #ffffff và #1d211d); chữ luôn dùng màu chữ chung của web. */
+.gd{--gd-1:#257de0;--gd-2:#f47230;--gd-3:#00b894;--gd-xam:#b5bbb0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gd{--gd-1:#338ced;--gd-2:#e76624;--gd-3:#00a888;--gd-xam:#5d665b}}
+:root[data-theme="dark"] .gd{--gd-1:#338ced;--gd-2:#e76624;--gd-3:#00a888;--gd-xam:#5d665b}
+.gd{display:grid;gap:12px}
+.gd>*{min-width:0}
+.gd-dau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.gd-dau .seg{max-width:100%}
+.gd-dau select{border:1px solid var(--line-strong);border-radius:9px;padding:7px 10px;background:var(--surface);max-width:100%}
+.gd-hang{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.gd-hai{display:grid;gap:12px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
+.gd-doi{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.gd h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gd h3 .meta{text-transform:none;font-weight:400;letter-spacing:0}
+.gd-o{display:flex;flex-direction:column;gap:2px}
+.gd-o-t{font-size:13px;color:var(--fg-2)}
+.gd-o-s{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.gd-o-s small{font-size:13px;font-weight:400;color:var(--fg-2);margin-left:6px;letter-spacing:0}
+.gd-o.chinh .gd-o-s{font-size:34px}
+.gd-lech{font-size:12.5px;color:var(--fg-3)}
+.gd-lech b{font-weight:600;color:var(--fg-2)}.gd-lech .len{color:var(--ok-fg)}.gd-lech .xuong{color:var(--danger-fg)}
+.gd-cap{display:flex;gap:8px 22px;flex-wrap:wrap}
+.gd-cap.deu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gd-mo{opacity:.55;transition:opacity .15s}
+
+.gd-bd{min-width:0}
+.gd-ct{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12.5px;color:var(--fg-2);margin-bottom:4px}
+.gd-ct span{display:inline-flex;align-items:center;gap:6px}
+.gd-ct i{width:10px;height:10px;border-radius:3px}
+.gd-ct .lk{margin-left:auto;padding:2px 0}
+.gd-khung{position:relative;width:100%}
+.gd-khung svg{display:block;touch-action:pan-y}
+.gd-khung svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.gd-khung svg:focus:not(:focus-visible){outline:none}
+.gd-ke{stroke:var(--line);stroke-width:1}.gd-day{stroke:var(--line-strong);stroke-width:1}
+.gd-truc{font-size:11.5px;fill:var(--fg-3);font-variant-numeric:tabular-nums}
+.gd-vung{fill:transparent}.gd-re{fill:color-mix(in srgb,var(--fg) 6%,transparent)}.gd-chon{fill:color-mix(in srgb,var(--fg) 4%,transparent)}
+.gd-bam{cursor:pointer}
+.gd-tip{position:absolute;top:6px;z-index:3;pointer-events:none;background:var(--surface);color:var(--fg-2);border:1px solid var(--line-strong);border-radius:9px;padding:7px 10px;font-size:12.5px;line-height:1.55;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.gd-tip b{color:var(--fg)}.gd-tip i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.gd-tip-t{font-weight:600;color:var(--fg)}.gd-tip-t span{font-weight:400;color:var(--fg-3)}
+.gd-tip-c{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}
+
+.gd table.dot{margin-top:0}
+.gd-cuon{overflow-x:auto}
+.gd-xh td{vertical-align:bottom}
+.gd-xh td:first-child{width:45%}
+.gd-thanh{height:6px;margin-top:4px}
+.gd-thanh i{display:block;height:100%;background:var(--gd-1);border-radius:0 4px 4px 0}.gd-thanh i.xam{background:var(--gd-xam)}
+.gd .gd-mat{display:grid;justify-content:stretch;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;text-decoration:none;padding:8px 2px}
+.gd-mat-n{min-width:44px;text-align:right;font-size:17px;font-variant-numeric:tabular-nums}
+.gd-mat:hover .mg-t>span{color:var(--accent);text-decoration:underline}
+.gd-nk td{vertical-align:top}.gd-nk td:nth-child(-n+3){white-space:nowrap}
+.gd-ghi{font-size:12.5px;color:var(--fg-3);margin:0}
+@media (max-width:980px){.gd-hai,.gd-doi{grid-template-columns:minmax(0,1fr)}}
+.gd-xh .so,.gd-quy{white-space:nowrap}
+@media (max-width:600px){.gd-tab.seg button{padding:6px 9px}.gd-rong{display:none}.gd-hang{grid-template-columns:repeat(2,minmax(0,1fr))}.gd-hang .gd-o{grid-column:1/-1}.gd-hang .gd-o.nua{grid-column:auto}.gd-o-s{font-size:23px}.gd-o.chinh .gd-o-s{font-size:30px}.gd-nk td:nth-child(-n+3){white-space:normal}}

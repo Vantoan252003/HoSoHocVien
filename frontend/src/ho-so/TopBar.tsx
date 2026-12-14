@@ -1,10 +1,11 @@
 // Thanh trên: giống renderTop của bản gốc (tên web · đổi vai · ngày · người đăng nhập).
 import { useMeta } from './api'
 import dayjs from 'dayjs'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '../core/session'
 import { Ava } from '../core/shell/Ava'
 import { Brand, TopFrame } from '../core/shell/Khung'
+import { useLaGiamDoc } from '../giam-doc/api'
 import { ROLE_ORDER, ROLE_SHORT } from './tabs'
 
 const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
@@ -12,11 +13,14 @@ const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm',
 function DoiVai() {
   const { role, setRole, isQl } = useSession()
   const nav = useNavigate()
+  const giamDoc = useLaGiamDoc()
+  const dangGD = useLocation().pathname.startsWith('/giam-doc')
   if (!isQl) return null
   return (
     <div className="seg" role="group" aria-label="Vai">
+      {giamDoc && <button type="button" className={dangGD ? 'on' : ''} onClick={() => nav('/giam-doc')}>Giám đốc</button>}
       {ROLE_ORDER.map((r) => (
-        <button key={r} type="button" className={role === r ? 'on' : ''} onClick={() => { setRole(r); nav('/') }}>
+        <button key={r} type="button" className={role === r && !dangGD ? 'on' : ''} onClick={() => { setRole(r); nav('/') }}>
           {ROLE_SHORT[r]}
         </button>
       ))}
@@ -27,7 +31,8 @@ function DoiVai() {
 function Ngay() {
   const { day, setDay } = useSession()
   const meta = useMeta()
-  if (!meta) return null
+  const dangGD = useLocation().pathname.startsWith('/giam-doc') // trang Giám đốc luôn là số hôm nay, không đổi ngày
+  if (!meta || dangGD) return null
   const cur = day || meta.realToday
   const d = dayjs(cur)
   const move = (n: number) => {
