@@ -1,8 +1,6 @@
 """Dựng dữ liệu cho từng màn hình (chỉ đọc)."""
 from __future__ import annotations
 
-import datetime as dt
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -216,16 +214,6 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
     return out
 
 
-def _thu_tu_tao(h) -> tuple:
-    """Có giờ tạo thì theo giờ; dòng sheet không có giờ xếp sau, mã lớn trước."""
-    return (h.made_at is not None, h.made_at or dt.datetime.min, h.code)
-
-
-def _tao_moi(ds: list, T: int) -> list:
-    """Các hồ sơ của một người được tạo đúng ngày T, mới nhất trước."""
-    return sorted((h for h in ds if h.made == T), key=_thu_tu_tao, reverse=True)
-
-
 def people_list(w: World, T: int, f: dict) -> dict:
     from .rules import digits_query, fold, vi_key
 
@@ -242,18 +230,14 @@ def people_list(w: World, T: int, f: dict) -> dict:
     # 12/12: nút lọc "★ Đồng Hành" (goi = "dh")
     dh_ma = dong_hanh.ma_duoc_len()
     dh = {p["sid"] for p in allp if dong_hanh.khoa_dh(p["ds"], dh_ma)} if dh_ma else set()
-    # 14/12 thầy: nút lọc "Tạo mới hôm nay" (status = "moi"), mọi vai thấy như nhau. Đếm theo người, khớp số dòng của danh sách.
-    moi = {p["sid"]: x for p in allp if (x := _tao_moi(p["ds"], T))}
-    ds = [p for p in allp if (st == "all" or (p["sid"] in moi if st == "moi" else p["tt"] == st)) and (goi == "all" or (p["sid"] in dh if goi == "dh" else p["cur"].goi == goi))
+    ds = [p for p in allp if (st == "all" or p["tt"] == st) and (goi == "all" or (p["sid"] in dh if goi == "dh" else p["cur"].goi == goi))
           and (course == "all" or p["cur"].course == course) and (not q or any(w.match(h, q, qs) for h in p["ds"]))]
     sort = f.get("sort") or "het"
 
     def k_end(p):
         return 3e9 if p["e"] is None else (p["e"] if p["e"] >= T else 2e9 - p["e"])
 
-    if st == "moi":  # mới tạo nhất lên đầu, không theo ô sắp xếp
-        ds.sort(key=lambda p: _thu_tu_tao(moi[p["sid"]][0]), reverse=True)
-    elif sort == "ten":
+    if sort == "ten":
         ds.sort(key=lambda p: vi_key(p["fb"]))
     elif sort == "moi":
         ds.sort(key=lambda p: -p["newest"])
@@ -268,14 +252,12 @@ def people_list(w: World, T: int, f: dict) -> dict:
             "end": iso(p["e"]), "remaining": p["e"] - T if p["e"] is not None and p["e"] >= T and c.sd <= T else None,
             "res": f"{c.tla()}/{RES_MAX}" if c.pkg["res"] and c.sd is not None else None, "regCount": len(p["ds"]), "code": c.code,
             "pancake": w.pk_info(c), "dh": p["sid"] in dh,
-            "made": [{"code": h.code, "at": f"{h.made_at:%H:%M}" if h.made_at else None, "by": (h.made_by or "").split(" · ")[0] or None, "renewal": h.renewal}
-                     for h in moi[p["sid"]]] if st == "moi" else None,
         })
     used = {h.course for h in w.E.values() if h.course and h.course != "—"}
     courses = [c for c in COURSES if c in used] + sorted(used - set(COURSES))  # như bản gốc: khoá chuẩn trước
     return {"total": len(allp), "matched": len(ds), "rows": rows, "counts": [{"status": s, "n": counts.get(s, 0)} for s in STATUS_ORDER if counts.get(s)],
             "renewalRate": {"yes": yes, "no": no, "pct": round(yes * 100 / (yes + no)) if yes + no else 0}, "courses": courses,
-            "packages": list(PACKAGES), "dhCount": len(dh), "newToday": len(moi)}
+            "packages": list(PACKAGES), "dhCount": len(dh)}
 
 
 def task_board(w: World, T: int, holds: set[str]) -> dict:
