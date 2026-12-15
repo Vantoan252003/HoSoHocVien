@@ -40,3 +40,22 @@ test("01/12: dừng vì lỗi thì thử lại trong đêm; hết giờ / hết 
   assert.equal(nenChay({ ngay: D, dung: "xong hết" }, D), null);
   assert.equal(nenChay({ ngay: D, dung: null }, D), null); // đang chạy dở
 });
+
+// 02/12 (thầy chọn "Ưu tiên CSKH"): nhóm K của quét đêm
+test("Nhóm CSKH: chỉ người tới hạn chưa có thẻ, cần xem → hôm nay → tồn → dồn", async () => {
+  const { viecCSKH } = await import("../server/quet-dem.mjs"); // chỉ chạy khi nạp được lib/ai.mjs (xem can-co.mjs)
+  const ds = [
+    { conv: "p_ton", nhom: "ton" },
+    { conv: "p_don", nhom: "ton", don: true },
+    { conv: "p_nay", nhom: "nay", dh: [{ ma: "nhac_lien" }] },
+    { conv: "p_xem", nhom: "ton", dh: [{ ma: "om" }] },
+    { conv: "p_gian", nhom: "nay", gianGC: ["x"] },
+    { conv: "p_cothe", nhom: "nay" },
+    { conv: "p_chua", nhom: "cho" },
+    { conv: "q_khac", nhom: "nay" },
+    { conv: "p_ton", nhom: "ton" },
+  ];
+  const r = viecCSKH(ds, (id) => id === "p_cothe", (id) => id.startsWith("p_"));
+  assert.deepEqual(r, [["K", "p_xem"], ["K", "p_gian"], ["K", "p_nay"], ["K", "p_ton"], ["K", "p_don"]]);
+  assert.deepEqual(viecCSKH(undefined, () => false), []);
+});
