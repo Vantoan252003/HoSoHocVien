@@ -46,7 +46,8 @@ const XH_CHU = { chi: "chị", anh: "anh", con: "con", em: "em" };
 const ngayVN = (ms) => Math.floor((ms + 7 * 3600e3) / 864e5);
 const hom = () => ngayVN(Date.now());
 const d2 = (n) => String(n).padStart(2, "0");
-const fNg = (n) => { const d = new Date(n * 864e5); return `${d2(d.getUTCDate())}/${d2(d.getUTCMonth() + 1)}`; };
+// 15/12 thầy: ngày trong năm nay ghi dd/mm, ngày khác năm ghi đủ dd/mm/yyyy (chữ cho nhân viên đọc, không phải câu gửi khách).
+const fNg = (n) => { const d = new Date(n * 864e5), nam = new Date(hom() * 864e5).getUTCFullYear(); return `${d2(d.getUTCDate())}/${d2(d.getUTCMonth() + 1)}` + (d.getUTCFullYear() === nam ? "" : `/${d.getUTCFullYear()}`); };
 
 // Bài cuối máy quét thấy (ms, 0 = chưa thấy). Chỉ chắc trong phần tin vừa đọc; bài cũ hơn lấy ở thang.json.
 const baiCuoi = (o) => Math.max(o?.bai || 0, ...(o?.ev || []).filter((e) => e.ai === "hv" && e.k === "clip").map((e) => e.ms || 0));

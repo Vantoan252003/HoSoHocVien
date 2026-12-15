@@ -157,11 +157,11 @@ def loi_goi_moi(db: Session, goi: str, mon: int | None) -> str:
     if mon is not None:
         p = db.get(Product, mon)
         if not p or p.kind != "mon" or not p.active:
-            return "Món này không còn bán."
+            return "Gói này không còn bán."
         if p.package_code != goi:
-            return "Món này chưa chọn cách tính ngày." if not p.package_code else "Gói không khớp món đã chọn."
+            return "Gói này chưa chọn cách tính ngày." if not p.package_code else "Cách tính ngày không khớp gói đã chọn."
         return ""
-    return "" if goi in goi_tao_moi(db) else "Gói này đã nghỉ hưu, không bán mới. Chọn một món đang bán."
+    return "" if goi in goi_tao_moi(db) else "Gói này đã nghỉ hưu, không bán mới. Chọn một gói đang bán."
 
 
 @router.get("")
@@ -208,7 +208,7 @@ class SanPhamIn(BaseModel):
 
 
 def _tien(v: int | None) -> str:
-    return "chưa có giá" if v is None else f"{v:,} đ"
+    return "chưa có giá" if v is None else f"{v:,}".replace(",", ".") + "đ"  # thầy 15/12: 1.700.000đ
 
 
 def _loi(cau: str):
@@ -255,7 +255,7 @@ def luu(b: SanPhamIn, db: Session = Depends(get_db), me: Me = Depends(require_ql
         if tien_sach and not sach:
             _loi("Có tiền sách thì phải chọn sách")
 
-    nhan = {"goi": "Gói", "sach": "Sách", "combo": "Combo", "mon": "Món"}[b.kind] + f" {ten}"
+    nhan = {"goi": "Gói", "sach": "Sách", "combo": "Combo", "mon": "Gói"}[b.kind] + f" {ten}"
     ngay = lambda g: f"tính ngày theo {g}" if g else "chưa chọn cách tính ngày"  # noqa: E731
     mon = lambda ids: " + ".join(ten_sach.get(i, "?") for i in ids or []) or "không sách"  # noqa: E731
     if not p:

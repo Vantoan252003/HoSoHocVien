@@ -48,7 +48,7 @@ export function QuyTrinh() {
   const P: Record<string, () => ReactNode> = {
     // ---------- Sửa bài ----------
     sb: () => <>
-      <p className="dan">Sửa bài trên Pancake, có khung Trợ lý bên phải. Máy lo phần đọc lại lịch sử và viết câu chữ. Bạn lo phần xem clip, chẩn đoán và quyết định.</p>
+      <p className="dan">Sửa bài trên Pancake, có khung Trợ lý bên phải. Máy lo phần đọc lại lịch sử và viết câu chữ. GV lo phần xem clip, chẩn đoán và quyết định.</p>
       {khoi('Vào ca', 'khoảng 1 phút', buoc([
         [<>Xem giờ trực và giờ check trình độ của mình ở <K>Lịch làm</K> → <K>Của tôi</K>.</>, 'Hôm nay và Ngày mai được đánh dấu sẵn.', 'lich'],
         ['Mở Pancake page lớn, đăng nhập khung Trợ lý bằng mã 6 số.', 'Cùng mã với trang này. Mọi việc trong ca ghi theo tên của mã này, nên đừng dùng chung mã.'],
@@ -61,13 +61,13 @@ export function QuyTrinh() {
         ['Đọc khối CẦN LƯU Ý trước tiên.', 'Tang, bệnh, sự cố dịch vụ, bảo lưu, tin vui lớn. Có mục này thì câu mở đầu phải khác ngày thường.'],
         ['Xem ĐANG TẬP, LẦN TRƯỚC và LỖI CŨ.', 'Biết học viên đang ở bài nào, lần trước được giao gì, lỗi nào chưa hết. Bấm vào từng khối để xem đúng câu gốc trong chat.'],
         [<>Xem dòng “Cần làm” và ô <K>Phiên này</K>.</>, 'Trợ lý đoán đây là sửa bài, tâm sự, giải đáp hay việc khác. Máy đoán sai thì đổi lại ở ô Phiên này.'],
-        [<>Còn thắc mắc về học viên thì gõ vào ô <K>Hỏi</K>.</>, 'Ví dụ “Đã bảo lưu mấy lần?”. Máy trả lời kèm các tin gốc để bạn kiểm.'],
+        [<>Còn thắc mắc về học viên thì gõ vào ô <K>Hỏi</K>.</>, 'Ví dụ “Đã bảo lưu mấy lần?”. Máy trả lời kèm các tin gốc để kiểm lại.'],
       ]))}
-      {khoi('Sửa bài: tab Soạn trả lời', 'bạn chẩn đoán, máy viết thành lời', buoc([
+      {khoi('Sửa bài: tab Soạn trả lời', 'GV chẩn đoán, máy viết thành lời', buoc([
         ['Xem clip và tự chẩn đoán.', 'Việc này máy không làm thay. Chọn tối đa 3 lỗi trọng tâm, đừng liệt kê hết mọi lỗi nhỏ.'],
         [<>Chọn ở ô <K>Bài này</K>: Chưa đạt, Đạt còn lưu ý, hoặc Qua bài.</>, 'Chưa đạt là sửa rồi trả lại. Đạt còn lưu ý là cho qua, mang lỗi nhỏ sang bài mới. Qua bài là đạt hẳn, không cần tìm lỗi cho có.'],
         ['Với từng lỗi cũ, bấm Vẫn còn hoặc Đã hết.', 'Học viên biết thầy có theo dõi lỗi cũ của mình, không phải mỗi lần sửa một kiểu.'],
-        ['Điền Khen, Lỗi mới, Cần tập bằng vài chữ.', 'Ghi ý là đủ, không cần viết thành câu. Máy chỉ dùng đúng điều bạn ghi, không tự thêm lỗi hay bài tập.'],
+        ['Điền Khen, Lỗi mới, Cần tập bằng vài chữ.', 'Ghi ý là đủ, không cần viết thành câu. Máy chỉ dùng đúng điều đã ghi, không tự thêm lỗi hay bài tập.'],
         [<>Chọn ngày ở ô <K>Hẹn</K>.</>, 'Năm ô là năm ngày tới. Hẹn ngày cụ thể để học viên có mốc trả bài.'],
         [<>Bấm <K>Viết câu trả lời</K>.</>, 'Máy viết thành các bong bóng chat theo giọng thầy Minh. Chưa ưng chỗ nào thì sửa thẳng trong bong bóng đó.'],
         [<>Đọc dòng “Kiểm hình thức” bên dưới, rồi bấm <K>Chèn tất cả vào ô chat</K>.</>, 'Máy soát xưng hô, ngày hẹn, không bịa số liệu, không hứa vượt quyền. Máy chưa soát được cảm xúc và độ rõ của lỗi, cách tập: phần đó bạn tự rà.'],
@@ -75,11 +75,11 @@ export function QuyTrinh() {
       ]))}
       {khoi('Máy đã làm thay', 'không cần làm tay nữa', neu([
         ['Kéo ngược chat để nhớ lại học viên', 'Thẻ Bối cảnh tóm sẵn, ý nào cũng bấm ra được câu gốc.'],
-        ['Nghĩ câu chữ cho từng bong bóng', 'Máy viết từ chẩn đoán của bạn. Bạn sửa và duyệt.'],
+        ['Nghĩ câu chữ cho từng bong bóng', 'Máy viết từ chẩn đoán của GV. GV sửa và duyệt.'],
         ['Tra bài nằm ở Grade, chương, trang nào', 'Máy tra từ danh mục giáo trình và ghi ngay ở khối ĐANG TẬP.'],
-        ['Chụp report cuối ca để tính WU', <>Bỏ hẳn. Việc bạn làm được ghi nhận thẳng từ Pancake vào sổ cái. Muốn đối chiếu thì xem sổ cái ở tab <K>Kết quả</K>.</>],
+        ['Chụp report cuối ca để tính WU', <>Bỏ hẳn. Việc đã làm được ghi nhận thẳng từ Pancake vào sổ cái. Muốn đối chiếu thì xem sổ cái ở tab <K>Kết quả</K>.</>],
       ], true))}
-      {khoi('Vẫn là việc của bạn', '', neu([
+      {khoi('Vẫn là việc của GV', '', neu([
         ['Xem clip, chẩn đoán, quyết định cho qua hay sửa lại', 'Máy chỉ giúp nói cho rõ. Học viên đã đủ để đi tiếp hay chưa là quyết định của người xem clip.'],
         ['Bấm Gửi', 'Mọi tin gửi học viên đều do người bấm.'],
       ], true))}
@@ -89,8 +89,8 @@ export function QuyTrinh() {
     th: () => <>
       <p className="dan">Những việc hay gặp trong ca ngoài sửa bài thường ngày. Tìm dòng giống tình huống đang gặp rồi làm theo.</p>
       {khoi('Gặp trường hợp này thì làm vậy', '', neu([
-        ['Học viên nhắn thêm khi bạn đang soạn', <>Trợ lý báo “vừa nhắn thêm … tin” và chưa viết. Bấm <K>Cập nhật rồi viết</K> để câu trả lời không thiếu ý.</>],
-        ['Phiên chỉ có tâm sự hoặc hỏi đáp, không có bài', 'Bản này máy mới viết giúp cho phiên có sửa bài. Việc khác bạn tự viết, dựa vào Bối cảnh và CẦN LƯU Ý. Học viên đang có chuyện buồn thì hỏi thăm trước, đừng ép trả bài.'],
+        ['Học viên nhắn thêm khi đang soạn', <>Trợ lý báo “vừa nhắn thêm … tin” và chưa viết. Bấm <K>Cập nhật rồi viết</K> để câu trả lời không thiếu ý.</>],
+        ['Phiên chỉ có tâm sự hoặc hỏi đáp, không có bài', 'Máy chỉ viết giúp phiên có sửa bài. Việc khác GV tự viết, dựa vào Bối cảnh và CẦN LƯU Ý. Học viên đang có chuyện buồn thì hỏi thăm trước, đừng ép trả bài.'],
         ['Trợ lý hiện “CÂN NHẮC BÁO CASE KHÓ”', 'Lỗi đã lặp nhiều lần mà chưa hết. Đưa lên nhóm báo case khó và làm theo hướng quản lý chỉ.'],
         ['Học viên đang bệnh, đi xa, bận dài ngày', <>Cuối tab Bối cảnh có mục NHẮC TRẢ BÀI: bấm <K>Tạm ngưng tới ngày…</K> hoặc <K>Ngưng nhắc</K> và ghi lý do, để CSKH không nhắc nhầm người đang có chuyện.</>],
         ['Học viên xin bảo lưu', 'Xem tab Bảo lưu & hồ sơ ở trên.'],
@@ -107,14 +107,14 @@ export function QuyTrinh() {
       {khoi('Khi nào sang web Hồ sơ', '', neu([
         ['Học viên xin bảo lưu', <>Trên Trợ lý bấm <K>Bảo lưu bên Hồ sơ học viên →</K>. Ghi xong thì gắn tag Bảo lưu và nhắn học viên ngày nghỉ, ngày học lại. Chưa nhắn xác nhận thì chưa xong việc bảo lưu.</>],
         ['Đầu mỗi ca', 'Mở tab Bảo lưu, xem “Đề xuất từ Pancake” để không sót học viên vừa xin nghỉ.'],
-        ['Học viên đang bảo lưu mà gửi bài', 'Xem mục “Đang bảo lưu mà đã gửi bài” ở tab Bảo lưu. Chưa đủ 7 ngày bảo lưu thì hỏi huỷ kỳ, đủ 7 ngày thì đề nghị kết thúc hôm nay.'],
+        ['Học viên đang bảo lưu mà gửi bài', 'Xem mục “Đang bảo lưu mà đã gửi bài” ở tab Bảo lưu. Chưa đủ 7 ngày bảo lưu thì hỏi huỷ đợt, đủ 7 ngày thì đề nghị kết thúc hôm nay.'],
         ['Cần biết hạn khoá, số ngày bảo lưu đã dùng, tiến độ bài', 'Mở tab Học viên, tìm bằng mã khoá, tên Facebook, Gmail hoặc số điện thoại.'],
         ['Học viên đang học mà chưa có hồ sơ', 'Báo Sales. Sales tạo hồ sơ ngay lúc chốt.'],
       ]))}
       {khoi('Máy đã làm thay', '', neu([
         ['Nhập bảo lưu vào sheet', 'Một nút từ Trợ lý sang web Hồ sơ, thông tin điền sẵn.'],
         ['Tìm học viên nào vừa xin nghỉ', 'Máy đọc Pancake và đưa vào danh sách Đề xuất.'],
-        ['Tìm học viên đang bảo lưu mà gửi bài', 'Máy so ngày gửi bài với kỳ bảo lưu, ghi sẵn nên hỏi gì.'],
+        ['Tìm học viên đang bảo lưu mà gửi bài', 'Máy so ngày gửi bài với đợt bảo lưu, ghi sẵn nên hỏi gì.'],
       ], true))}
       {khoi('Nay là việc của Sales', '', neu([
         ['Gửi tài liệu và tạo hồ sơ cho học viên mới, học viên gia hạn', 'Sales làm ngay lúc chốt. Giáo viên vẫn giữ quyền tạo hồ sơ trên web Hồ sơ, chỉ để phòng khi thật cần.'],
@@ -126,33 +126,33 @@ export function QuyTrinh() {
       let nay: ReactNode = null
       if (laGv && q?.toi) {
         const me = q.toi, khoa = q.khoa
-        nay = <div className="qt-nay"><b>Lịch tuần này của bạn</b><Pill t={khoa ? 'chot' : me.tt} /><span className="num">{me.sel.length} giờ</span><span className="muted">{khoa ? 'Đã chốt. Cần đổi thì xin đổi giờ.' : me.tt === 'gui' ? 'Đã gửi. Còn điều chỉnh được tới khi quản lý chốt.' : <>Chưa gửi. Hạn gửi {q.hanTxt} · <DemNguoc han={Date.parse(q.han)} /></>}</span>{M('dk', 'Mở Đăng ký')}</div>
+        nay = <div className="qt-nay"><b>Lịch tuần này</b><Pill t={khoa ? 'chot' : me.tt} /><span className="num">{me.sel.length} giờ</span><span className="muted">{khoa ? 'Đã chốt. Cần đổi thì xin đổi giờ.' : me.tt === 'gui' ? 'Đã gửi. Còn điều chỉnh được tới khi quản lý chốt.' : <>Chưa gửi. Hạn gửi {q.hanTxt} · <DemNguoc han={Date.parse(q.han)} /></>}</span>{M('dk', 'Mở Đăng ký')}</div>
       }
       return <>
-        <p className="dan">Mỗi tuần đăng ký một lần, trước 20:00 Chủ Nhật. Lịch và kết quả xem ngay trên trang này, không cần mở sheet.</p>
+        <p className="dan">Mỗi tuần đăng ký một lần. Lịch và kết quả xem ngay trên trang này, không cần mở sheet.</p>
         {nay}
         {khoi('Mỗi tuần: đăng ký lịch', 'trước 20:00 Chủ Nhật', buoc([
           [<>Mở <K>Đăng ký</K>, chọn những giờ mình làm được.</>, <>Giữ chuột kéo để chọn nhiều giờ một lượt; bấm vào số giờ ở đầu ca để chọn cả ca. Tuần giống tuần trước thì bấm <K>Chép lịch tuần trước</K> rồi sửa.</>, 'dk'],
-          ['Ưu tiên những ô có chấm đỏ.', `Chấm đỏ là khung chưa có ai trực. Mỗi giờ cần ${CA[0].can} người (${can(CA[0].can)}) hoặc 3 người (${can(3)}).`],
+          ['Ưu tiên những ô có chấm đỏ.', `Chấm đỏ là giờ chưa có ai trực. Mỗi giờ cần ${CA[0].can} người (${can(CA[0].can)}) hoặc 3 người (${can(3)}).`],
           ['Nhìn ô “Tuần này” bên phải trước khi gửi.', 'Máy tự tính hệ số: Ca Chiều x1.5 mọi ngày, sau mốc 30 giờ mỗi giờ cộng thêm 0.5. Không cần gõ hệ số.'],
           [<>Bấm <K>Gửi đăng ký</K>.</>, <><K>Lưu nháp</K> chưa tính là đã gửi. Gửi sau hạn vẫn được, nhưng nhật ký ghi là gửi trễ.</>],
           ['Gửi rồi vẫn sửa được, cho tới khi quản lý chốt.', <>Bấm <K>Điều chỉnh lịch đăng ký</K>, sửa xong bấm <K>Gửi lại</K>. Chưa gửi lại thì quản lý vẫn thấy lịch cũ.</>],
         ]))}
         {khoi('Sau khi quản lý chốt lịch', '', buoc([
           [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>.</>, 'dk'],
-          ['Lịch chỉ đổi khi quản lý bấm Đồng ý.', 'Trong lúc chờ, giờ đã chốt vẫn là ca của bạn. Giờ xin thêm tính hệ số nào là do quản lý đặt.'],
-          ['Ô có chấm tím là giờ tăng ca quản lý thêm cho bạn.', 'Quản lý thêm khi khung đó thiếu người. Không nhận được thì báo quản lý ngay.'],
+          ['Lịch chỉ đổi khi quản lý bấm Đồng ý.', 'Trong lúc chờ, giờ đã chốt vẫn là ca của mình. Giờ xin thêm tính hệ số nào là do quản lý đặt.'],
+          ['Ô có chấm tím là giờ tăng ca quản lý thêm vào.', 'Quản lý thêm khi khung đó thiếu người. Không nhận được thì báo quản lý ngay.'],
         ]))}
         {khoi('Xem lịch mỗi ngày', '', buoc([
           [<>Mở <K>Lịch làm</K> → <K>Của tôi</K> để xem hôm nay trực giờ nào.</>, 'Hôm nay và Ngày mai được đánh dấu sẵn. Mỗi đoạn giờ liền nhau là một viên, có ghi số giờ.', 'lich'],
-          ['Dòng “Check trình độ” là những giờ bạn phụ trách check trình độ học viên.', 'Viên viền đứt là giờ check trước khi bạn vào ca: giờ đó không ai đang trực được giao check, nên máy mượn người của ca sau.'],
+          ['Dòng “Check trình độ” là những giờ được giao check trình độ học viên.', 'Viên viền đứt là giờ check trước khi vào ca: giờ đó không ai đang trực được giao check, nên máy mượn người của ca sau.'],
           [<>Muốn biết ai trực cùng: <K>Lịch làm</K> → <K>Cả đội</K>.</>, 'Ô vàng đậm là người check của giờ đó. Ô viền tím là tăng ca. Cột Có/cần cho biết giờ nào đang thiếu người.'],
           ['Cần nhắn về một giờ cụ thể (vào trễ, nhờ trực hộ, bàn giao) thì bấm vào tên ở giờ đó và ghi chú.', 'Cả đội đọc được. Ghi chú đã xoá thì quản lý vẫn xem lại được.'],
         ]))}
         {khoi('Xem kết quả', '', buoc([
-          [<>Mở <K>Kết quả</K>: giờ làm, WU và WU/giờ của bạn.</>, 'Chọn xem theo ngày, tuần, tháng hoặc khoảng tự chọn.', 'kq'],
-          ['Thu nhập tạm tính chỉ bạn và quản lý thấy.', <>Bấm <K>Xem cách tính</K> để thấy từng khoản. Đây là số tạm tính; số chính thức theo phiếu lương.</>],
-          ['Nhận xét theo ngày và sổ cái của bạn cũng nằm ở đây.', 'Sổ cái ghi việc nào đạt, việc nào bị loại và vì sao. Thấy chỗ nào sai thì báo quản lý.'],
+          [<>Mở <K>Kết quả</K>: giờ làm, WU và WU/giờ.</>, 'Chọn xem theo ngày, tuần, tháng hoặc khoảng tự chọn.', 'kq'],
+          ['Thu nhập tạm tính chỉ người đó và quản lý thấy.', <>Bấm <K>Xem cách tính</K> để thấy từng khoản. Đây là số tạm tính; số chính thức theo phiếu lương.</>],
+          ['Nhận xét theo ngày và sổ cái cũng nằm ở đây.', 'Sổ cái ghi việc nào đạt, việc nào bị loại và vì sao. Thấy chỗ nào sai thì báo quản lý.'],
           ['Ghi nhận tuần: Khối lượng cao nhất, Hiệu suất cao nhất, Thời lượng cao nhất.', 'Tuần đang chạy là tạm tính, hết Chủ Nhật mới chốt.'],
           ['Ngày có dấu “!” là ngày đã có giờ làm nhưng chưa có WU.', 'Số lấy từ sheet của quản lý. Thấy giờ hoặc WU của mình sai thì báo quản lý, trang này không tự sửa được.'],
         ]))}
@@ -168,7 +168,6 @@ export function QuyTrinh() {
 
     // ---------- Quản lý (chỉ quản lý thấy) ----------
     ql: () => <>
-      <p className="dan">Việc của quản lý trên trang này. Giáo viên không thấy tab này.</p>
       {khoi('Mỗi tuần', '', buoc([
         [<>Trước 20:00 Chủ Nhật: mở <K>Độ phủ</K>, xem ai chưa gửi lịch và giờ nào còn thiếu người.</>, 'Ô đỏ là giờ chưa ai trực, ô vàng là thiếu người. Nhắc GV bổ sung trước khi chốt.'],
         [<>Qua hạn gửi: bấm <K>Chốt lịch tuần</K>.</>, 'Từ lúc chốt, GV không tự sửa lịch được nữa, chỉ đổi qua yêu cầu.'],
@@ -186,7 +185,7 @@ export function QuyTrinh() {
 
   return (
     <div className="qt">
-      <h1>Quy trình làm việc của giáo viên</h1>
+      <h1>Quy trình</h1>
       <div className="seg qt-tabs" role="group" aria-label="Phần quy trình">{TAB.map(([k, t]) => <button key={k} data-qtt={k} aria-pressed={qtTab === k} onClick={() => chon(k)}>{t}</button>)}</div>
       {P[qtTab]()}
     </div>

@@ -91,9 +91,10 @@ export function buildHomeworkQuestion(item, pronoun) {
 // What to tell the person about the Pancake tag after a save (result names: server/tag-bao-luu.mjs `baoLuuDoi`).
 // A hand job is asked for only when the machine will not do it (switch off, conversation not linked, unknown result).
 const TAG_TEXTS = {
-  gan: "Đã có tag Bảo lưu.",
-  san: "Đã có tag Bảo lưu.",
-  go: "Đã gỡ tag Bảo lưu.",
+  // 15/12 Uỷ ban mục 15: the tag is right ⇒ say nothing; only a hand job is shown.
+  gan: "",
+  san: "",
+  go: "",
   hen: "",
   khong: "", // no period running and no tag to remove
   cho: "",

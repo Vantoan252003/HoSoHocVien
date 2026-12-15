@@ -48,12 +48,13 @@ def lbl(h: int) -> str:
     return f"{h:02d}–{(h + 1) % 24:02d}"
 
 
-def gio_fmt(h: int) -> str:
-    return f"{h % 24}:00"
+def gio_fmt(a: int, b: int) -> str:
+    """Một dải giờ liền nhau, viết như tên ca: "16–22h", "20–24h", "0–3h" (Uỷ ban 15/12: một kiểu cho mọi dải giờ)."""
+    return f"{a % 24}–{(b + 1) % 24 or 24}h"
 
 
 def khoang_gio(hs: list[int]) -> str:
-    """Giờ bắt đầu theo thứ tự trong ngày → "16:00 – 22:00  ·  0:00 – 2:00" (khoangGio bản gốc)."""
+    """Giờ bắt đầu theo thứ tự trong ngày → "16–22h, 0–2h" (khoangGio bản gốc)."""
     tt = list(hs)
     out, a, b = [], None, None
     for h in tt:
@@ -61,11 +62,11 @@ def khoang_gio(hs: list[int]) -> str:
             b = h
             continue
         if a is not None:
-            out.append(f"{gio_fmt(a)} – {gio_fmt(b + 1)}")
+            out.append(gio_fmt(a, b))
         a = b = h
     if a is not None:
-        out.append(f"{gio_fmt(a)} – {gio_fmt(b + 1)}")
-    return "  ·  ".join(out)
+        out.append(gio_fmt(a, b))
+    return ", ".join(out)
 
 
 def thu_hai(d: dt.date) -> dt.date:
@@ -97,7 +98,7 @@ def ngay_txt(tuan: dt.date, d: int) -> str:
 
 
 def ca_txt(tuan: dt.date, ks: list[int]) -> str:
-    """Các ô của MỘT ngày → "T5 03/12 · 20:00 – 22:00"."""
+    """Các ô của MỘT ngày → "T5 03/12 · 20–22h"."""
     d = ngay_cua(ks[0])
     return f"{THU[d]} {ngay_txt(tuan, d)} · {khoang_gio([SLOTS[slot_cua(k)]['h'] for k in ks])}"
 

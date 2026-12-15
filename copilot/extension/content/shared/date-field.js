@@ -15,7 +15,7 @@ export function renderDateField({ id, value = "", min = "" }) {
   const focused = appState.root?.activeElement;
   // The panel can redraw while someone is halfway through typing a day: keep those characters.
   const text = toText(value) || (focused?.id === id ? focused.value : "");
-  return `<span class="date-field"><input id="${id}" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="ngày/tháng" value="${escapeHtml(text)}"><button type="button" tabindex="-1" data-date-open="${id}" data-date-min="${min}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
+  return `<span class="date-field"><input id="${id}" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/yyyy" value="${escapeHtml(text)}"><button type="button" tabindex="-1" data-date-open="${id}" data-date-min="${min}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
 }
 
 // ISO day currently in the field, or "" while it is empty or not a date.

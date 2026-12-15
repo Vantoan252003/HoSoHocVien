@@ -101,7 +101,7 @@ export function getGalleryClipsByPiece(pieceNames) {
 export function formatSourceTooltip(sources, teacherLines) {
   return escapeHtml(
     [
-      ...(teacherLines || []).map((line) => `Thầy nói: “${line.q}” (${line.n})`),
+      ...(teacherLines || []).map((line) => `GV nói: “${line.q}” (${line.n})`),
       sources?.length ? `Nguồn: ${sources.join(", ")}` : "",
     ]
       .filter(Boolean)

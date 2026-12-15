@@ -1,7 +1,6 @@
 // "Nhắc trả bài" tab: run banners, the open person's card, and the grouped list
 // (Cần xem / Hôm nay / Tồn / Dồn / Giãn / Đã nhắc / Đang nghỉ).
 
-import { renderStaffAttention } from "../context/staff-attention.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { formatClockVN } from "../shared/dates.js";
@@ -94,9 +93,7 @@ const runButton = (groupKey) =>
 
 function renderGroupRunBanner() {
   if (!groupRun.chay) {
-    return reminderState.diXong
-      ? `<div class="my-6 muted">Đã đi hết nhóm ${RUN_GROUP_LABELS[reminderState.diXong] || ""}.</div>`
-      : "";
+    return reminderState.diXong ? `<div class="my-6 muted">✓ Xong lượt ${RUN_GROUP_LABELS[reminderState.diXong] || ""}</div>` : "";
   }
   const row = findReminderRow(groupRun.muc);
   const arrived = row && row.conv === appState.activeConvId && isFrameShowingConversation(row.conv);
@@ -110,7 +107,7 @@ function renderGroupRunBanner() {
       ? `<div class="reminder-inline-form"><input id="skipReasonInput" placeholder="Lý do" value="${escapeHtml(reminderState.boLy)}"><button class="primary-btn" data-group-run="skip-confirm">Bỏ qua</button><button class="link-btn" data-group-run="back">Quay lại</button></div>`
       : "";
   return `<div class="run-banner is-compact"><div class="run-banner-head"><b>ĐANG LÀM · ${RUN_GROUP_LABELS[groupRun.nhom] || ""} · còn ${getGroupRunRemaining().length}</b>${
-    skipForm ? "" : `<button class="link-btn" data-group-run="skip">Bỏ qua</button>`
+    skipForm ? "" : `<button class="link-btn" data-group-run="skip">Bỏ qua người này</button>`
   }<button class="link-btn" data-group-run="stop">Dừng</button></div>${waiting}${skipForm}</div>`;
 }
 
@@ -120,9 +117,8 @@ function renderWebRunBanner() {
   const total = run.ds.length;
   const done = run.ds.filter((item) => findReminderRow(item.conv)?.nhom === "da").length;
   if (!webRun.chay) {
-    return `<div class="run-banner"><b>LƯỢT NHẮC HÔM NAY · ${total} người</b><div class="muted" title="${escapeHtml(run.ai)} chốt trên web">đã gửi ${done}/${total}${reminderState.luotXong ? " · đã đi hết lượt" : ""}</div>${
-      done < total ? `<div class="reminder-actions"><button class="primary-btn" data-web-run="start">${done ? "Chạy tiếp lượt" : "Bắt đầu lượt nhắc"}</button></div>` : ""
-    }</div>`;
+    if (done >= total) return `<div class="my-6 muted">✓ Lượt hôm nay · đã gửi ${done}/${total}</div>`; // 15/12: sent ⇒ one line, not the big block
+    return `<div class="run-banner"><b>LƯỢT NHẮC HÔM NAY · ${total} người</b><div class="muted" title="${escapeHtml(run.ai)} chốt trên web">đã gửi ${done}/${total}${reminderState.luotXong ? " · ✓ Xong lượt" : ""}</div><div class="reminder-actions"><button class="primary-btn" data-web-run="start">${done ? "Chạy tiếp lượt" : "Bắt đầu lượt nhắc"}</button></div></div>`;
   }
 
   const item = run.ds[webRun.i];
@@ -144,9 +140,9 @@ function renderWebRunBanner() {
   else if (row && isWaitingForReview(row)) state = `<div class="reminder-alert is-red">Cần xem trước khi nhắc</div>`;
   else if (!check || check.tt === "dang") state = `<div class="muted">Đang kiểm tin mới…</div>`;
   else if (check.tt === "loi") {
-    state = `<div class="reminder-alert is-amber">Chưa kiểm được tin mới (${escapeHtml(check.ly)})</div><div class="reminder-actions"><button data-web-run="recheck">Kiểm lại</button><button data-web-run="fill-anyway">Đã đọc, vẫn điền ${sentence}</button></div>`;
+    state = `<div class="reminder-alert is-amber">Chưa kiểm được tin mới (${escapeHtml(check.ly)})</div><div class="reminder-actions"><button data-web-run="recheck">Kiểm lại</button><button data-web-run="fill-anyway">Đã đọc, vẫn điền</button></div>`;
   } else if (check.tt === "xet") {
-    state = `<div class="reminder-alert is-amber"><b>Tin mới:</b> ${describeNewMessages(check)}</div><div class="reminder-actions"><button data-web-run="fill-anyway">Đã đọc, vẫn điền ${sentence}</button></div>`;
+    state = `<div class="reminder-alert is-amber"><b>Tin mới:</b> ${describeNewMessages(check)}</div><div class="reminder-actions"><button data-web-run="fill-anyway">Đã đọc, vẫn điền</button></div>`;
   } else {
     state = `<div class="muted">${sentence} · ${work?.dien ? "đã điền" : "sắp điền"}</div>`;
   }
@@ -162,8 +158,8 @@ function renderWebRunBanner() {
   const canAdvance = sent || (row && !isDue(row));
   const buttons = `<div class="reminder-actions">${
     canAdvance ? `<button class="primary-btn" data-web-run="next">Người tiếp theo</button>` : `<button data-web-run="next">Bỏ qua người này</button>`
-  }<button class="link-btn" data-web-run="stop">Dừng lượt</button></div>`;
-  return `<div class="run-banner"><b>ĐANG CHẠY LƯỢT · người ${Math.min(webRun.i + 1, total)}/${total}</b><div class="muted">${row ? escapeHtml(row.ten || row.ma.join(", ")) : ""}</div>${state}${skipForm || buttons}</div>`;
+  }<button class="link-btn" data-web-run="stop">Dừng</button></div>`;
+  return `<div class="run-banner"><b>ĐANG LÀM · người ${Math.min(webRun.i + 1, total)}/${total}</b><div class="muted">${row ? escapeHtml(row.ten || row.ma.join(", ")) : ""}</div>${state}${skipForm || buttons}</div>`;
 }
 
 function renderMoreButton(attribute, shown, total) {
@@ -172,10 +168,10 @@ function renderMoreButton(attribute, shown, total) {
     : "";
 }
 
-export function renderReminderTab() {
+// `notes`: CẦN LƯU Ý + Bảo lưu of the open person, drawn under the person's card (15/12).
+export function renderReminderTab(notes = "") {
   const data = reminderState.ds;
   const counts = data.dem;
-  const dueCount = counts.ton + counts.nay;
   const activeId = appState.activeConvId;
   const activeRow = activeId && findReminderRow(activeId);
   const byGroup = (key) => data.ds.filter((row) => row.nhom === key && !row.gian);
@@ -196,10 +192,9 @@ export function renderReminderTab() {
     ? renderReminderCard(activeRow)
     : "";
 
-  return `<div class="reminder-panel">${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${activeId ? renderStaffAttention() : ""}
+  return `<div class="reminder-panel">${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${notes}
     ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
     ${data.quetLuc && Date.now() - data.quetLuc > STALE_SCAN_MS ? `<div class="reminder-alert is-red">Máy quét dừng từ ${formatClockVN(data.quetLuc)}. Báo quản lý.</div>` : ""}
-    <div class="group-heading">CẦN NHẮC HÔM NAY ${escapeHtml(data.ngayChu)} · ${dueCount}</div>
     ${review.length ? `<div class="group-heading is-red">CẦN XEM TRƯỚC KHI NHẮC · ${review.length}${runButton("xem")}</div>${review.slice(0, shownReview).map(renderRow).join("")}${renderMoreButton('data-more="xem"', shownReview, review.length)}` : ""}
     ${today.length ? `<div class="group-heading">HÔM NAY · ${today.length}${runButton("nay")}</div>${today.map(renderRow).join("")}` : ""}
     ${overdue.length ? `<div class="group-heading is-red">TỒN · ${overdue.length}${runButton("ton")}</div>${overdue.slice(0, shownOverdue).map(renderRow).join("")}${renderMoreButton('data-more="ton"', shownOverdue, overdue.length)}` : ""}

@@ -125,5 +125,5 @@ test("15/12: hội thoại đã có tag Đồng hành ⇒ không gửi lệnh ta
 test("15/12: lúc tạo không đọc được bảng món (dongHanh null) ⇒ chỉ gắn HỌC VIÊN và báo Sales xem lại", async () => {
   fs.writeFileSync(D + "nhat-ky.jsonl", JSON.stringify({ khoaTrung: `${CONV}|hv@gmail.com|2026-12-15`, ma: "A09999", dongHanh: null }) + "\n");
   const r = await M.ganTag(VAO(), AI);
-  assert.deepEqual(r.da, ["HỌC VIÊN"]); assert.match(r.baoDH, /Chưa rõ có phải khoá Đồng hành.*gắn tay tag Đồng hành/);
+  assert.deepEqual(r.da, ["HỌC VIÊN"]); assert.match(r.baoDH, /Chưa rõ có phải gói Đồng hành.*gắn tay tag Đồng hành/);
 });

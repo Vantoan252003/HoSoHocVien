@@ -47,7 +47,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     let errors: Record<string, string> | undefined
     if (typeof d === 'string') msg = d
     else if (d?.message) { msg = d.message; errors = d.errors }
-    else if (Array.isArray(d)) msg = 'Dữ liệu gửi lên chưa đúng: ' + d.map((x: { loc?: string[]; msg?: string }) => `${(x.loc || []).slice(-1)[0]} ${x.msg}`).join('; ')
+    else if (Array.isArray(d)) { msg = 'Dữ liệu chưa đúng, thử lại.'; console.warn('Dữ liệu gửi lên chưa đúng:', d) } // 15/12 Uỷ ban: không lộ tên ô kỹ thuật
     const ra = Number(r.headers.get('retry-after'))
     throw new ApiError(r.status, msg, errors, ra > 0 ? ra : undefined)
   }

@@ -3,15 +3,15 @@
 import type { PersonDetail } from '../types'
 
 export function HuyHieuDH({ to }: { to?: boolean }) {
-  return <span className={`dh-huy${to ? ' to' : ''}`} title="Được lên Khoá Đồng Hành từ 01/01/2027">★ Đồng Hành</span>
+  return <span className={`dh-huy${to ? ' to' : ''}`} title="Được lên gói Đồng hành từ 01/01/2027">★ Đồng Hành</span>
 }
 
 /** Dòng dưới tên ở trang học viên: các khoá được lên, "(chưa kích hoạt)" nếu chưa học */
 export function GhiDH({ ds }: { ds: PersonDetail['dongHanh'] }) {
   if (!ds.length) return null
   return (
-    <div className="dh-ghi">★ Lên Khoá Đồng Hành từ 01/01/2027: {ds.map((h, i) => (
+    <div className="dh-ghi" title="Giữ nguyên số ngày còn lại">★ Đồng Hành từ 01/01/2027: {ds.map((h, i) => (
       <span key={h.code}>{i > 0 && ', '}<b>{h.code}</b>{h.notActivated ? ' (chưa kích hoạt)' : ''}</span>
-    ))}. Giữ nguyên số ngày còn lại.</div>
+    ))}</div>
   )
 }

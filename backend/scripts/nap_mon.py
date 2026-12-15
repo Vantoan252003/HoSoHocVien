@@ -2,6 +2,7 @@
 Không dùng phiên đăng nhập của ai: ghi thẳng bằng đường lưu của bảng Sản phẩm & giá (san_pham.luu), nhật ký ghi người là
 "máy · <ghi trong file>". Số nằm trong file ngoài git (giá không viết cứng trong mã), ví dụ van-hanh/so-xay-dung/mon-15-12.json:
   {"ghi": "lời thầy 15/12", "mon": [{"ten": "...", "goi": "DH", "gia": 4900000}], "nghi_huu": ["20W", "12W", "8W"]}
+Đổi tên một gói: thêm "ten_cu" (tên đang có trong bảng), "ten" là tên mới; nhật ký ghi "đổi tên từ …".
 
 Chạy trong thư mục backend:
     .venv/bin/python -m scripts.nap_mon <file>                 xem trước, không ghi gì
@@ -35,13 +36,13 @@ def ke_hoach(db: Session, cfg: dict) -> tuple[list[tuple[S.Product, S.SanPhamIn]
     viec, loi = [], []
     mon = {p.name.casefold(): p for p in db.scalars(select(S.Product).where(S.Product.kind == "mon"))}
     for x in cfg.get("mon") or []:
-        p = mon.get(str(x["ten"]).casefold())
+        p = mon.get(str(x["ten"]).casefold()) or (mon.get(str(x["ten_cu"]).casefold()) if x.get("ten_cu") else None)
         if not p:
-            loi.append(f"Không thấy món “{x['ten']}” trong bảng")
+            loi.append(f"Không thấy gói “{x.get('ten_cu') or x['ten']}” trong bảng")
         elif x.get("goi") not in PACKAGES:
-            loi.append(f"Món “{x['ten']}”: gói {x.get('goi')} chưa có trong luật gói")
+            loi.append(f"Gói “{x['ten']}”: cách tính ngày {x.get('goi')} chưa có trong luật gói")
         else:
-            viec.append((p, S.SanPhamIn(id=p.id, kind="mon", name=p.name, package=x["goi"], price=int(x["gia"]), active=True, tagDH=p.tag == S.TAG_DH)))
+            viec.append((p, S.SanPhamIn(id=p.id, kind="mon", name=str(x["ten"]), package=x["goi"], price=int(x["gia"]), active=True, tagDH=p.tag == S.TAG_DH)))
     return viec, loi
 
 
@@ -54,7 +55,7 @@ def lam(db: Session, cfg: dict, T: int, nghi_huu: bool = False) -> list[str]:
     ra = []
     for p, b in viec:
         r = S.luu(b, db, me, T)
-        ra.append(f"Món {p.name}: {'đã ghi' if r['changed'] else 'không đổi'}")
+        ra.append(f"Gói {b.name}: {'đã ghi' if r['changed'] else 'không đổi'}")
     if nghi_huu:
         goi = {p.package_code: p for p in db.scalars(select(S.Product).where(S.Product.kind == "goi"))}
         for g in cfg.get("nghi_huu") or []:
@@ -83,7 +84,7 @@ def main() -> None:
         if not o.that:
             viec, loi = ke_hoach(db, cfg)
             for p, b in viec:
-                print(f"Sẽ ghi: món {p.name} → tính ngày theo {b.package}, giá {b.price:,} đ (đang: {p.package_code or 'chưa chọn'}, {p.price})")
+                print(f"Sẽ ghi: gói {p.name}{' → tên ' + b.name if b.name != p.name else ''} → tính ngày theo {b.package}, giá {b.price:,} đ (đang: {p.package_code or 'chưa chọn'}, {p.price})")
             if o.nghi_huu:
                 print("Sẽ cho nghỉ hưu:", ", ".join(cfg.get("nghi_huu") or []))
             print("Lỗi:", "; ".join(loi) if loi else "không")

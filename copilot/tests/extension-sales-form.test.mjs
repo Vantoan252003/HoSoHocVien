@@ -3,7 +3,7 @@ import fs from "node:fs";
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, displayDate, formatMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
 // 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
@@ -22,7 +22,7 @@ test("each field has its own reminder", () => {
   const one = (change) => missingFields({ ...FULL, ...change });
   assert.deepEqual(one({ gmail: "khach" }), { gmail: "Gmail chưa đúng dạng" });
   assert.deepEqual(one({ bai: null }), { bai: "Chưa chọn bài bắt đầu" });
-  assert.deepEqual(one({ xungTu: "tin nhắn" }), { xung: "Máy đang đoán: bấm “đúng” hoặc chọn lại" });
+  assert.deepEqual(one({ xungTu: "tin nhắn" }), { xung: "Bấm “đúng” hoặc chọn lại" });
   assert.deepEqual(one({ tien: "" }), { tien: "Chưa điền thành tiền" });
   assert.deepEqual(one({ nh: "KHÁC", nhKhac: " " }), { nhan: "Ghi rõ nơi nhận tiền" });
   assert.deepEqual(one({ sdGo: "" }), { batDau: "Chưa điền ngày bắt đầu" });
@@ -81,9 +81,9 @@ test("14/12 thầy: a combo set by the manager fills package, fee, books and boo
   createCatalog.combos = [{ ten: "Combo giả", goi: "12W", hocPhi: 2300000, tienSach: 50000, sach: ["Sách A", "Sách B"] }];
   const form = { goi: "20W", hocPhi: "", sach: "", tienSach: "" };
   applyCombo(form, "Combo giả");
-  assert.deepEqual(form, { goi: "12W", mon: null, monTen: "", hocPhi: "2,300,000 đ", hpTuTin: false, sach: "Sách A + Sách B", tienSach: "50,000 đ", combo: "Combo giả" });
+  assert.deepEqual(form, { goi: "12W", mon: null, monTen: "", hocPhi: "2.300.000đ", hpTuTin: false, sach: "Sách A + Sách B", tienSach: "50.000đ", combo: "Combo giả" });
   applyCombo(form, "");
-  assert.deepEqual([form.combo, form.goi, form.hocPhi], ["", "12W", "2,300,000 đ"]);
+  assert.deepEqual([form.combo, form.goi, form.hocPhi], ["", "12W", "2.300.000đ"]);
   createCatalog.combos = [];
 });
 
@@ -102,8 +102,8 @@ test("14/12 12:37 thầy: the slip has a pronoun field; a guess must be confirme
   const guess = { xungHo: { x: "chị", tu: "giới tính" } };
   const form = initialForm({ deXuat: guess, dauChot: true });
   assert.equal(form.xung, "chị");
-  assert.match(pronounReminder(form), /Máy đang đoán/);
-  assert.match(renderPronounField(form), /máy đoán từ giới tính · <button class="link-btn" id="pronounOkBtn">đúng/);
+  assert.match(pronounReminder(form), /Bấm “đúng” hoặc chọn lại/);
+  assert.match(renderPronounField(form), /đoán từ giới tính · <button class="link-btn" id="pronounOkBtn">đúng/);
   assert.equal(pronounReminder(initialForm({ deXuat: {} })), "Chưa chọn xưng hô");
   assert.equal(pronounReminder({ ...form, xung: "Bom", xungTu: "" }), "");
   assert.equal(pronounReminder({ ...form, xung: "a<b", xungTu: "" }), "Chỉ gồm chữ, tối đa 20 ký tự");
@@ -148,17 +148,17 @@ test("15/12: Sales picks the manager's items; an item without a day count is gre
     items: [{ id: 1, ten: "Món Một", gia: 1000, goi: "20W", tagDH: false }, { id: 2, ten: "Món Hai", gia: null, goi: "20W", tagDH: true }, { id: 3, ten: "Món Ba", gia: null, goi: null }] });
   assert.deepEqual(saleChoices().map((c) => [c.ten, Boolean(c.off)]), [["Món Một", false], ["Món Hai", false], ["Món Ba", true], ["20W", false]]);
   const html = renderSaleChoices("seg", {});
-  assert.match(html, /<button disabled title="Quản lý chưa chọn cách tính ngày cho món này">Món Ba</);
+  assert.match(html, /<button disabled title="Quản lý chưa chọn cách tính ngày cho gói này">Món Ba</);
   const form = {};
   assert.equal(pickChoice(form, "m3"), null, "a greyed item cannot be picked");
   pickChoice(form, "m2");
-  assert.deepEqual([form.goi, form.mon, form.monTen, choiceText(form)], ["20W", 2, "Món Hai", "Món Hai (20W)"]);
+  assert.deepEqual([form.goi, form.mon, form.monTen, choiceText(form)], ["20W", 2, "Món Hai", "Món Hai"]);
   assert.match(renderSaleChoices("seg", form), /data-choice="m2" aria-pressed="true"/);
   // the manager retires 20W ⇒ it leaves prices.goi: no longer offered, and a form still holding it is cleared
   createCatalog.prices = { goi: {}, sach: {} };
   const old = { goi: "20W", mon: null };
   assert.deepEqual(saleChoices().map((c) => c.ten), ["Món Một", "Món Hai", "Món Ba"]);
-  assert.equal(dropStaleChoice(old), true); assert.deepEqual([old.goi, missingFields(old).goi], ["", "Chưa chọn khoá"]);
+  assert.equal(dropStaleChoice(old), true); assert.deepEqual([old.goi, missingFields(old).goi], ["", "Chưa chọn gói"]);
   assert.equal(dropStaleChoice(form), false, "an item still on sale stays");
   Object.assign(createCatalog, before);
 });
@@ -203,4 +203,50 @@ test("15/12: no default package; a package guessed from the chat that one item s
   const two = { goi: "TH" };
   assert.equal(dropStaleChoice(two), true, "two items sell TH ⇒ Sales picks"); assert.equal(two.goi, "");
   Object.assign(createCatalog, before);
+});
+
+// 15/12 UỶ BAN KIỂM TRA (lời thầy: "polish hoá, tinh gọn hoá, minimal hoá mà vẫn tối đa đc hiệu quả làm việc").
+test("15/12 Uỷ ban: red reminder under Xưng hô hides the grey hint (said once); slip times carry the year", () => {
+  const form = { xung: "chị", xungTu: "giới tính" };
+  assert.match(renderPronounField(form), /đoán từ giới tính/);
+  assert.doesNotMatch(renderPronounField(form, pronounReminder(form)), /đoán từ/);
+  assert.match(formatVnTime("2026-12-14T07:05:00Z"), /^14\/12(\/2026)? 14:05$/);
+});
+
+test("15/12 Uỷ ban: removed wording does not come back on the Sales panel", () => {
+  const dir = new URL("../extension/content/sales/", import.meta.url);
+  const source = ["panel.js", "closing-slip.js", "handover-flow.js", "form-fields.js"].map((file) => fs.readFileSync(new URL(file, dir), "utf8")).join("\n");
+  for (const gone of [
+    "Máy đang gửi…", "slipAbroadSeg", "Ở nước ngoài", "gmail học viên", "địa chỉ giao sách", "ghi chú đơn", "vd 3,100,000",
+    "Đang tải giáo trình", "Đang tải danh mục sách", "(mở bằng Excel)", "máy đoán từ", "Máy đang đoán",
+    "Ngày bắt đầu gõ kiểu", "XÁC NHẬN TẠO HỒ SƠ", "${index + 1}. /${message.ma}</div>", "ĐANG TẠO HỒ SƠ", "Phiếu chốt đang chờ:", "hồ sơ cũ", "Quay lại",
+  ]) assert.equal(source.includes(gone), false, gone);
+});
+
+// 15/12 thầy chốt 4 cách viết chung ("duyệt hết. số 4 đừng gọi món, môi trường giáo dục").
+test("15/12 thầy: money 1.700.000đ, this-year dates dd/mm, label Gói (not chương trình, not món), no \"món\" on screen", () => {
+  assert.equal(formatMoney("1700000"), "1.700.000đ");
+  assert.equal(formatMoney("3.100.000đ"), "3.100.000đ", "typing over a formatted amount keeps it");
+  assert.equal(formatMoney(""), "");
+  assert.equal(displayDate("2026-12-20", "2026-12-15"), "20/12");
+  assert.equal(displayDate("05/01/2027", "2026-12-15"), "05/01/2027");
+  assert.equal(displayDate("2027-01-05T00:00:00Z", "2027-01-01"), "05/01");
+  assert.equal(displayDate("Chưa kích hoạt"), "Chưa kích hoạt");
+  const dir = new URL("../extension/content/sales/", import.meta.url);
+  const source = ["panel.js", "closing-slip.js", "handover-flow.js", "form-fields.js"].map((file) => fs.readFileSync(new URL(file, dir), "utf8")).join("\n");
+  for (const gone of ['row("Khoá"', '["Khoá"', "Chưa chọn khoá", "món này", 'toLocaleString("en-US")', '"0 đ"']) assert.equal(source.includes(gone), false, gone);
+  assert.ok(source.includes('row("Gói"'));
+  for (const gone of ["hương trình", "Chưa chọn khoá"]) assert.equal(source.includes(gone), false, gone);
+});
+
+// 15/12 thầy: "chắc chắn ko cắt bỏ những phần quan trọng nhé" ⇒ Uỷ ban, đối chiếu bản 2: these stay on the Sales panel.
+test("15/12 thầy: a warned create still needs a second press (Vẫn xác nhận tạo); key working words kept", () => {
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  const accept = panel.slice(panel.indexOf('on("#acceptWarningsBtn"'), panel.indexOf('on("#confirmCreateBtn"'));
+  assert.ok(accept.length > 0 && accept.includes("flow.xacNhan = true"), "goes to the confirm step");
+  assert.equal(accept.includes("startCreateCountdown"), false, "never straight to the countdown");
+  assert.ok(panel.includes('"Vẫn xác nhận tạo"'), "the confirm step says it again for a warning");
+  const slip = fs.readFileSync(new URL("../extension/content/sales/closing-slip.js", import.meta.url), "utf8");
+  for (const kept of ["Web Sales (mô phỏng)", "Tài khoản nền tảng (mô phỏng)", "Nhấn Enter ở ô ghi chú.", "Dán vào ô ghi chú rồi Enter"]) assert.ok(panel.includes(kept), kept);
+  for (const kept of ["Chưa có sách nào đang bán", "không bắt buộc", "bấm số cũ bên dưới hoặc gõ số mới"]) assert.ok(slip.includes(kept), kept);
 });

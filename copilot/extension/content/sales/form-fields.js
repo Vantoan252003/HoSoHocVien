@@ -26,19 +26,20 @@ export function scrollToField(element) {
 // `form` = the slip form or the hand-over flow. Fields: xung (the word), xungTu (where the guess came from, "" = picked by a
 // person), xungKhac ("khác" chosen), xungNguoi (picked by a person ⇒ no guess replaces it), xungPhieu (came from the slip).
 // 13/12 tối thầy chốt: drop-down of 10 pronouns + "khác" (free text).
-export function renderPronounField(form) {
+// `reminder` = the red line under the field; when it shows, the grey hint is not repeated (15/12 Uỷ ban).
+export function renderPronounField(form, reminder = "") {
   const field = isCustomPronoun(form)
     ? `<div class="pronoun-custom"><input id="pronounCustomInput" value="${escapeHtml(form.xung || "")}" maxlength="20" placeholder="gõ cách xưng hô"><button id="pronounListBtn" title="Chọn từ danh sách" aria-label="Chọn từ danh sách">▾</button></div>`
     : `<select id="pronounSelect"><option value="">— chọn —</option>${PRONOUNS.map(
         (pronoun) => `<option value="${pronoun}"${form.xung === pronoun ? " selected" : ""}>${pronoun}</option>`,
       ).join("")}<option value="khác">khác</option></select>`;
-  return `${field}<div class="muted" id="pronounHint">${renderPronounHint(form)}</div>`;
+  return `${field}<div class="muted" id="pronounHint">${reminder ? "" : renderPronounHint(form)}</div>`;
 }
 
 function renderPronounHint(form) {
   if (!form.xung) return "";
   if (isPronounInvalid(form.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
-  if (isPronounUnsure(form)) return `máy đoán từ ${escapeHtml(form.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
+  if (isPronounUnsure(form)) return `đoán từ ${escapeHtml(form.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
   // The slip wins over what Hồ sơ has saved, so Sales must see that the two differ.
   if (form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung) return `hồ sơ đang ghi: ${escapeHtml(form.xungHS)}`;
   return "";

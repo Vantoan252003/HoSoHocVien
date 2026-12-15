@@ -12,7 +12,7 @@ import { bao, GoiY } from '../../core/components/GocUi'
 import { moPancakeChepTen, NutPK } from '../pancake'
 import { Pill } from '../../core/components/Pill'
 import { NhomNTB } from '../features/NhacTraBai'
-import { copyText, fmt, fmtS } from '../../core/lib/format'
+import { copyText, fmt, fmtS, fmtTime } from '../../core/lib/format'
 import { compose, KIEU_CHON } from '../messages'
 import { ChonXungHo } from '../features/ChonXungHo'
 import { congNgay } from '../../core/lib/ngay'
@@ -69,12 +69,12 @@ function Soan({ v }: { v: Task }) {
   const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
   const tin = sua ?? c.text
   const pk = !!v.enrollment.pancake
-  const anh = c.hasImage ? `Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ /${c.shortcut} trên Pancake. ` : ''
-  const chep = (mo: boolean) => copyText(tin).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : !mo ? 'Đã chép tin.' : `Đã chép tin. Bản thật sẽ mở hội thoại của ${v.enrollment.fb} trên Pancake để dán và gửi.`))
+  const anh = c.hasImage ? <span className="meta" title="Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ phím tắt trên Pancake">Có ảnh: /{c.shortcut}</span> : null
+  const chep = () => copyText(tin).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : 'Đã chép tin.'))
   return (
     <div className="soan">
       <div className="soan-h">
-        {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Câu mẫu giả · chờ SOP</span>}
+        {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Chưa duyệt</span>}
         <span className="xh">Xưng hô: <ChonXungHo studentId={v.enrollment.studentId} value={xung} onDoi={(x) => { datXung(x); boSua() }} /></span>
       </div>
       {c.kieu && (
@@ -84,19 +84,10 @@ function Soan({ v }: { v: Task }) {
       )}
       <textarea id="tin" rows={c.shortcut ? 6 : 3} value={tin} autoFocus onChange={(e) => { nho.tin[v.id] = e.currentTarget.value; datSua(e.currentTarget.value) }} />
       <div className="soan-n">
-        {pk ? (
-          <>
-            <button className="btn" onClick={() => chep(false)}>Chép tin</button>
-            <button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button>
-            <span className="meta">{anh}Gửi xong, máy tự thấy và báo xanh.</span>
-          </>
-        ) : (
-          <>
-            <button className="btn" onClick={() => chep(true)}>Chép tin &amp; mở hội thoại</button>
-            <button className="btn phu" onClick={() => chep(false)}>Chỉ chép</button>
-            <span className="meta">{anh}Gửi xong trên Pancake, quay lại bấm "Đã nhắc".</span>
-          </>
-        )}
+        <button className="btn" onClick={chep}>Chép tin</button>
+        {pk && <button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button>}
+        {anh}
+        {!pk && <span className="meta">Gửi xong thì bấm Đã nhắc.</span>}
         {v.group === 'bl' && v.key.startsWith('bl:') && (
           <button className="lk" onClick={() => nav(`/hoc-vien/${v.enrollment.studentId}?sua-dot=${v.key.slice(3)}`)}>Ngày bảo lưu sai? Sửa</button>
         )}
@@ -158,7 +149,7 @@ function Nhom({ id, ten, sub, ds, sot, mo, datMo }: { id: string; ten: string; s
         {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.map((v) => v.enrollment.fb), 'tên')}>Chép danh sách tên</button>}
       </h2>
       <div className="list">
-        {ds.length ? ds.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : <div className="trong-list">Hôm nay không có ai.</div>}
+        {ds.length ? ds.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : null}
       </div>
     </section>
   )
@@ -181,7 +172,7 @@ function DemKH({ d }: { d: TaskBoard }) {
             Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}{x.fromOld && ` · tính từ hết hạn khoá cũ ${fmtS(x.fromOld)}`}
             <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>
           </DongDem>
-        )) : <div className="trong-list">Không có khoá nào chờ kích hoạt.</div>}
+        )) : null}
       </div>
       {qua.length > 0 && (
         <details className="go-bo"><summary>Đã quá hạn 6 tháng {qua.length} khoá</summary>
@@ -204,7 +195,7 @@ function DemHH({ d }: { d: TaskBoard }) {
           <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className={`pill ${x.left <= 2 ? 'p-bad' : 'p-warn'}`}>còn {x.left} ngày</span>}>
             Hết hạn <b>{fmt(x.end)}</b><div className="meta">{x.remindedL1 ? 'Đã nhắc lần 1' : 'Chưa nhắc lần 1'}{x.renewed ? ' · đã gia hạn' : ''}</div>
           </DongDem>
-        )) : <div className="trong-list">Không có khoá nào sắp hết hạn.</div>}
+        )) : null}
       </div>
     </section>
   )
@@ -225,20 +216,20 @@ function NhomGo({ d }: { d: TaskBoard }) {
       </div>
     )
   }
-  const khoi = (ten: string, ds: VideoItem[], loai: 'go' | 'cap', trong: string) => (
+  const khoi = (ten: string, ds: VideoItem[], loai: 'go' | 'cap') => (
     <>
       <div className="go-dau"><b>{ten}</b> <span className="n">{ds.filter((r) => !r.held).length}</span>
         {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.filter((r) => !r.held).map((r) => (r.gmail || '').trim()), 'Gmail')}>Chép Gmail</button>}
       </div>
-      <div className="list">{ds.length ? ds.map((r) => dong(r, loai)) : <div className="trong-list">{trong}</div>}</div>
+      {ds.length > 0 && <div className="list">{ds.map((r) => dong(r, loai))}</div>}
     </>
   )
   return (
     <section className="nhom" id="n-go">
-      <h2>Quyền xem video<GoiY t="Máy tự gỡ: 1 ngày sau khi bắt đầu bảo lưu, 1 ngày sau khi hết hạn (kể cả khi khoá mới chưa kích hoạt). Máy tự cấp: 1 ngày trước khi hết bảo lưu, ngày bắt đầu khoá gia hạn, và ngày bắt đầu của học viên hẹn học từ 7 ngày sau đăng ký (hẹn gần hơn thì Sales cấp lúc chốt)." /></h2>
-      {khoi('Máy gỡ hôm nay', go, 'go', 'Hôm nay không gỡ ai.')}
-      {khoi('Máy cấp hôm nay', give, 'cap', 'Hôm nay không cấp cho ai.')}
-      <div className="go-chan"><span className="meta">Bản thử, chưa nối Drive: máy chưa gỡ hay cấp thật. Trong lúc chờ, làm tay bằng nút Chép Gmail.</span></div>
+      <h2>Quyền xem video<GoiY t="Cần gỡ: 1 ngày sau khi bắt đầu bảo lưu, 1 ngày sau khi hết hạn (kể cả khi khoá mới chưa kích hoạt). Cần cấp: 1 ngày trước khi hết bảo lưu, ngày bắt đầu khoá gia hạn, và ngày bắt đầu của học viên hẹn học từ 7 ngày sau đăng ký (hẹn gần hơn thì Sales cấp lúc chốt)." /></h2>
+      {khoi('Cần gỡ hôm nay', go, 'go')}
+      {khoi('Cần cấp hôm nay', give, 'cap')}
+      <div className="go-chan"><span className="meta">Chưa nối Drive: máy chỉ tính ai cần gỡ, cần cấp. Làm tay bằng nút Chép Gmail.</span></div>
       {keep.length > 0 && (
         <details className="go-bo"><summary>Không gỡ {keep.length} người</summary>
           <div className="list">{keep.map((r, i) => (
@@ -254,7 +245,7 @@ function NhomGo({ d }: { d: TaskBoard }) {
 function TuKhaiHop({ d }: { d: TaskBoard }) {
   const ds = d.selfMarked || []
   if (!ds.length) return null
-  const luc = (ms: number | null) => (ms ? new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+  const luc = (ms: number | null) => (ms ? fmtTime(ms) : '')
   return (
     <details className="tk-hop"><summary>Tự đánh dấu hoàn thành, máy chưa thấy tin trên Pancake: <b>{ds.length}</b> việc</summary>
       <div className="list">{ds.map((r, i) => (
@@ -277,7 +268,7 @@ function TimNhanh() {
   const co = dq.trim().length >= 2
   return (
     <>
-      <div className="search"><input id="q" placeholder="Tìm học viên: mã khoá, tên Facebook, Gmail hoặc SĐT" value={q} autoComplete="off"
+      <div className="search"><input id="q" placeholder="Tên, mã khoá, Gmail, SĐT" value={q} autoComplete="off"
         onChange={(e) => { nho.q = e.currentTarget.value; datQ(e.currentTarget.value) }} /></div>
       <div className="kq" id="kq">
         {co && r.data && (
@@ -286,7 +277,7 @@ function TimNhanh() {
               <b>{h.fb}</b><span className="meta">{h.code} · {h.goi}</span><span style={{ marginLeft: 'auto' }}><Pill tone={h.tone}>{h.status}</Pill></span>
             </button>
           )) : (
-            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Thử mã khoá, Gmail hoặc SĐT.
+            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}".
               {ROLE_TABS[role].includes('moi') && <> <button className="lk" onClick={() => nav('/ho-so-moi')}>Tạo hồ sơ mới →</button></>}</div>
           )}</div>
         )}
@@ -343,7 +334,8 @@ export function TasksPage() {
         ))}
       </div>
       {L && DEN && (
-        <div className="chude"><span>Máy đọc Pancake ngày {fmtS(L.read)}, cho việc {fmtS(L.from)}–{fmtS(L.to)}:</span>
+        <div className="chude" title={`Máy đọc Pancake ngày ${fmtS(L.read)}, cho việc ${fmtS(L.from)}–${fmtS(L.to)}`}>
+          <span>Pancake {fmtS(L.read)} · việc {fmtS(L.from)}–{fmtS(L.to)}</span>
           {([['xanh', 'đã nhắc'], ['vang', 'cần xem lại'], ['do', 'chưa nhắc'], ['cho', 'chưa tới lúc']] as const).map(([m, t]) => <span key={m} className={`den den-${m}`}><i />{t}</span>)}
         </div>
       )}

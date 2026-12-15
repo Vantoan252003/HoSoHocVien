@@ -100,7 +100,7 @@ const NOI_QUY=[
   {ma:"b3",muc:"tb",ten:"Tự ý chuyển giao case hoặc từ chối case hợp lệ"},
   {ma:"b4",muc:"tb",ten:"Sửa bài sơ sài, bỏ qua lỗi trọng tâm"},
   {ma:"b5",muc:"tb",ten:"Gửi tài liệu / bảo lưu sai quy trình"},
-  {ma:"c1",muc:"ng",ten:"Tự ý bỏ ca khi chưa được quản lý duyệt",them:"Kèm chế tài bù WU (mục IV): quản lý tính riêng, bản thử chưa tự động."},
+  {ma:"c1",muc:"ng",ten:"Tự ý bỏ ca khi chưa được quản lý duyệt",them:"Kèm chế tài bù WU (mục IV): quản lý tính riêng."},
   {ma:"c2",muc:"ng",ten:"Quên đánh dấu “Chưa đọc” làm tin trôi, không báo"},
   {ma:"c3",muc:"ng",ten:"Lời lẽ thô lỗ, thiếu tôn trọng khách hàng"},
   {ma:"c4",muc:"ng",ten:"Cấp quyền Editor cho học viên khi gửi tài liệu"},
@@ -144,7 +144,7 @@ function renderVP(){
   const nhanDk=x=>{if(!vpF.n)return "";const r=duKien(vpF.n,x.ma,vpF.ngay);return r.tien?"Trừ "+tien(r.tien):"Nhắc nhở";};
   app.innerHTML=`
   <section class="card board" aria-label="Ghi vi phạm">
-    <div class="board-head"><h2>Ghi vi phạm</h2><span class="muted">Chọn giáo viên, chọn điều khoản, bấm áp dụng.</span></div>
+    <div class="board-head"><h2>Ghi vi phạm</h2></div>
     ${NOI_QUY_BAN!=="chinh-thuc"?'<p class="vp-mau">Điều khoản theo <b>bản dự thảo</b> Nội quy Team Sửa bài 2026, chưa ban hành.</p>':""}
     <div class="vp-buoc"><span class="vp-so">1</span><b>Giáo viên</b></div>
     <div class="vp-chips">${NAMES.map(n=>`<button class="chip ten-ava" data-vpn="${n}" aria-pressed="${vpF.n===n}">${ava(n,18)}${n}</button>`).join("")}</div>
@@ -158,7 +158,7 @@ function renderVP(){
     <div class="vp-cuoi"><button class="btn pri" id="vp-ok" ${san?"":"disabled"}>${san?`Áp dụng: ${cheTai(dk.tien).toLowerCase()}`:"Chọn giáo viên và điều khoản"}</button></div>
   </section>
   <aside><section class="card panel"><h3>Đã ghi</h3>${ds.length?`<ul class="vp-ds">${ds.map(x=>{const q=nqCua(x.ma)||{ten:x.ma};return `<li class="${x.go?"go":""}"><div><b>${x.gv}</b> · ${thuI(x.ngay)} ${dmI(x.ngay)}<br><span class="muted">${q.ten}${x.lan?` · ${x.lan}`:""}${x.ghi?`<br>${esc(x.ghi)}`:""}${x.tien?`<br>${phanBo(x)}`:""}</span>${x.go?`<br><span class="muted">Đã gỡ bởi ${x.go}</span>`:""}</div><div class="vp-phai"><span class="vp-tru">${x.go?"Đã gỡ":x.tien?"−"+tien(x.tien):"Nhắc nhở"}</span>${x.go?"":`<button class="link-btn" data-vpgo="${x.id}">Gỡ</button>`}</div></li>`;}).join("")}</ul>`:'<p class="muted" style="margin:0">Chưa ghi vi phạm nào.</p>'}
-    <p class="note">Mọi vi phạm cần bằng chứng và được xác minh, GV có quyền giải trình (mục V). GV thấy khoản trừ trong tab Kết quả của mình, không thấy người phát hiện. Người phát hiện được cộng nửa tiền phạt vào thu nhập. Gỡ thì khoản trừ mất, nhật ký vẫn giữ.</p></section></aside>`;
+    <p class="note" title="GV thấy khoản trừ trong tab Kết quả của mình, không thấy người phát hiện. Người phát hiện được cộng nửa tiền phạt vào thu nhập. Gỡ thì khoản trừ mất, nhật ký vẫn giữ.">Mọi vi phạm cần bằng chứng, GV có quyền giải trình (mục V).</p></section></aside>`;
 }
 // ---- Cấp bậc GV (thầy yêu cầu 28/11) ----
 // Sheet chỉ chọn cấp bậc tay trên PHIẾU LƯƠNG mỗi kỳ (ô F2 → bảng CHÍNH SÁCH G10:I12), không lưu cấp bậc của từng GV. Web lưu cấp bậc từng người kèm THÁNG BẮT ĐẦU TÍNH.
@@ -181,6 +181,7 @@ const quyThangDau=k=>{const[n,q]=k.split("-").map(Number);return n+"-"+String((q
 const quyMo=k=>{const[n,q]=k.split("-").map(Number);return new Date(Date.UTC(n,(q-1)*3-1,1));};  // ngày 1 tháng cuối của quý trước
 const quyHan=k=>{const[n,q]=k.split("-").map(Number);return new Date(Date.UTC(n,(q-1)*3,0));};    // ngày cuối của quý trước
 const ngayTxt=d=>String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0")+"/"+d.getUTCFullYear();
+const ngayGon=d=>d.getUTCFullYear()===new Date().getFullYear()?ngayTxt(d).slice(0,5):ngayTxt(d); // thầy 15/12: năm nay dd/mm, khác năm đủ năm
 const soNgay=(a,b)=>Math.round((b-a)/864e5);
 const thangNay=()=>{const t=thangKey(cbHomNay());return t<KY_DATA?KY_DATA:t;};
 function capTai(n,thang){const ls=(CB.ds[n]||[]).filter(x=>x.tu<=thang).sort((a,b)=>a.tu<b.tu?-1:a.tu>b.tu?1:a.luc-b.luc);return ls.length?ls[ls.length-1]:null;}
@@ -205,10 +206,10 @@ function cbViec(){
   return ra;
 }
 const cbTieuDe=v=>v.loai==="dau"?`Xếp cấp bậc lần đầu`:`Xếp cấp bậc ${quyTxt(v.k)}`;
-const cbHanTxt=v=>v.loai==="dau"?`Chưa có cấp bậc cho ${v.chua.length} GV`:v.tre>0?`Trễ hạn ${v.tre} ngày (hạn ${ngayTxt(quyHan(v.k))})`:`Hạn ${ngayTxt(quyHan(v.k))} · còn ${v.con} ngày`;
+const cbHanTxt=v=>v.loai==="dau"?`Chưa có cấp bậc cho ${v.chua.length} GV`:v.tre>0?`Trễ hạn ${v.tre} ngày (hạn ${ngayGon(quyHan(v.k))})`:`Hạn ${ngayGon(quyHan(v.k))} · còn ${v.con} ngày`;
 function cbNhac(){ // nhắc bắt buộc ở đầu mọi tab của quản lý, không tắt được tới khi chốt
   const v=cbViec()[0];if(!v)return "";
-  return `<div class="cb-nhac${v.tre>0?" tre":""}" role="alert"><span><b>${cbTieuDe(v)}</b> · ${cbHanTxt(v)}. Cấp bậc nhân vào lương nên cần chốt đúng hạn.</span><button class="btn sm pri" data-tab="cb">Xếp ngay</button></div>`;
+  return `<div class="cb-nhac${v.tre>0?" tre":""}" role="alert"><span><b>${cbTieuDe(v)}</b> · ${cbHanTxt(v)}.</span><button class="btn sm pri" data-tab="cb">Xếp ngay</button></div>`;
 }
 function renderCB(){
   const vs=cbViec(),v=vs[0],nay=cbHomNay(),tNay=thangNay();
@@ -230,26 +231,24 @@ function renderCB(){
   }else{
     const s=cbF.sua;
     chinh=`<section class="card board" aria-label="Cấp bậc giáo viên">
-      <div class="board-head"><h2>Cấp bậc giáo viên</h2><span class="muted">Đã chốt đủ. Kỳ xếp sau mở ngày ${ngayTxt(quyMo(quyChuaChot(nay)))}.</span></div>
-      <div class="cb-bang">${NAMES.map(n=>s===n?`<div class="cb-dong sua"><span class="ten-ava">${ava(n,22)}${n}</span><div class="seg sm">${CAP_DS.map(c=>`<button data-cbs="${c}" aria-pressed="${cbF.suaCap===c}">${c}</button>`).join("")}</div>
+      <div class="board-head"><h2>Cấp bậc giáo viên</h2><span class="muted">Đã chốt đủ. Kỳ xếp sau mở ngày ${ngayGon(quyMo(quyChuaChot(nay)))}.</span></div>
+      <div class="cb-bang" title="Đổi giữa quý khi cần (ví dụ thăng sớm). Chỉ chọn được từ tháng này trở đi, không tính lùi.">${NAMES.map(n=>s===n?`<div class="cb-dong sua"><span class="ten-ava">${ava(n,22)}${n}</span><div class="seg sm">${CAP_DS.map(c=>`<button data-cbs="${c}" aria-pressed="${cbF.suaCap===c}">${c}</button>`).join("")}</div>
           <select id="cb-sua-tu" aria-label="Tính từ tháng">${Array.from({length:7},(_,i)=>thangCong(tNay,i)).map(t=>`<option value="${t}" ${t===(cbF.suaTu||tNay)?"selected":""}>từ ${thangTxt(t)}</option>`).join("")}</select>
           <input type="text" id="cb-ly" maxlength="120" placeholder="Lý do (bắt buộc)" value="${esc(cbF.ly)}"><span><button class="btn sm pri" id="cb-luu" ${cbF.suaCap&&cbF.ly.trim()?"":"disabled"}>Lưu</button> <button class="btn sm ghost" id="cb-thoi">Thôi</button></span></div>`
         :`<div class="cb-dong"><span class="ten-ava">${ava(n,22)}${n}</span><span>${hienTai(n)}</span><span></span><button class="btn sm ghost" data-cbsua="${esc(n)}">Đổi</button></div>`).join("")}</div>
-      <p class="note" style="margin:10px 0 0">Đổi giữa quý khi cần (ví dụ thăng sớm). Chỉ chọn được từ tháng này trở đi, không tính lùi.</p>
+
     </section>`;
   }
   // Tiến độ từng quý: giám đốc nhìn vào là biết quản lý có giữ đúng hạn không.
   const kSau=quySau(quyCua(nay)),qs=[];for(let k=CB_QUY_DAU,g=0;k<=kSau&&g<40;k=quySau(k),g++)qs.push(k);if(!qs.length)qs.push(CB_QUY_DAU);
   const tienDo=qs.map(k=>{const x=CB.quy[k];let tt;
     if(x){const tre=Math.max(0,soNgay(quyHan(k),new Date(x.ngay)));tt=`<span class="pill ${tre?"tre":"xong"}">${tre?`Chốt trễ ${tre} ngày`:"Đã chốt đúng hạn"}</span><br><span class="muted">${x.ai} · ${ngayTxt(new Date(x.ngay))} · ${x.tom}</span>`;}
-    else if(nay<quyMo(k))tt=`<span class="muted">Mở ngày ${ngayTxt(quyMo(k))}, hạn ${ngayTxt(quyHan(k))}</span>`;
+    else if(nay<quyMo(k))tt=`<span class="muted">Mở ngày ${ngayGon(quyMo(k))}, hạn ${ngayGon(quyHan(k))}</span>`;
     else{const tre=soNgay(quyHan(k),nay);tt=tre>0?`<span class="pill tre">Trễ ${tre} ngày, chưa chốt</span>`:`<span class="pill nhap">Đang mở · còn ${soNgay(nay,quyHan(k))} ngày</span>`;}
     return `<li><b>${quyTxt(k)}</b><br>${tt}</li>`;}).join("");
   const ls=NAMES.flatMap(n=>(CB.ds[n]||[]).map(x=>({n,...x}))).sort((a,b)=>b.luc-a.luc).slice(0,12);
   app.innerHTML=chinh+`<aside>
-    <section class="card panel"><h3>Tiến độ xếp theo quý</h3><ul class="cb-quy">${tienDo}</ul>
-      <p class="note">Từ ngày 1 tháng cuối quý, quản lý phải xếp cấp bậc cho quý sau. Hạn là ngày cuối quý. Chưa chốt thì nhắc hiện ở mọi tab.</p>
-      <button class="btn sm ghost" id="cb-thu">${cbThuNgay?"Thôi thử, về hôm nay":"Thử: tới kỳ xếp quý (20/12)"}</button></section>
+    <section class="card panel"><h3 title="Từ ngày 1 tháng cuối quý, quản lý xếp cấp bậc cho quý sau. Hạn là ngày cuối quý. Chưa chốt thì nhắc hiện ở mọi tab.">Tiến độ xếp theo quý</h3><ul class="cb-quy">${tienDo}</ul></section>
     <section class="card panel"><h3>Hệ số</h3><p class="note" style="margin:0">${CAP_DS.map(c=>`${c} x${so(CAP_BAC[c])}`).join(" · ")}, nhân vào (a + b) như phiếu lương. Thưởng ghi nhận và phát hiện vi phạm không nhân.</p></section>
     <section class="card panel"><h3>Lịch sử</h3>${ls.length?`<ul class="vp-ds">${ls.map(x=>`<li><div><b>${x.n}</b> · ${x.cap} từ ${thangTxt(x.tu)}<br><span class="muted">${x.ai} · ${ngayTxt(new Date(x.ngay))}${x.ly?` · ${esc(x.ly)}`:""}</span></div></li>`).join("")}</ul>`:'<p class="muted" style="margin:0">Chưa có.</p>'}</section>
   </aside>`;
@@ -272,7 +271,6 @@ document.addEventListener("click",e=>{
   const sc=e.target.closest("[data-cbs]");if(sc){cbF.suaCap=sc.dataset.cbs;render();return;}
   if(e.target.closest("#cb-thoi")){cbF.sua=null;render();return;}
   if(e.target.closest("#cb-luu")){const n=cbF.sua;if(!n||!cbF.suaCap||!cbF.ly.trim())return;const tu=cbF.suaTu||thangNay();cbGhi(n,cbF.suaCap,tu,cbF.ly.trim());H.goi("/ca/cap-bac/sua",{gv:n,cap:cbF.suaCap,tu,ly:cbF.ly.trim(),ngay:+cbHomNay()}).then(()=>H.lamMoi());cbF.sua=null;render();toast("Đã lưu cấp bậc.");return;}
-  if(e.target.closest("#cb-thu")){cbThuNgay=cbThuNgay?null:new Date(Date.UTC(2026,11,20));render();return;}
 });
 document.addEventListener("change",e=>{if(e.target.id==="cb-tu"){cbF.tu=e.target.value;render();}else if(e.target.id==="cb-sua-tu"){cbF.suaTu=e.target.value;}});
 document.addEventListener("input",e=>{if(e.target.id==="cb-ly"){cbF.ly=e.target.value;const b=$("#cb-luu");if(b)b.disabled=!(cbF.suaCap&&cbF.ly.trim());}});
@@ -285,22 +283,21 @@ function doanGio(hs){ // [8,9,11] -> "8–10h, 11–12h"
 }
 function bangCheck(){
   const ds=NAMES.filter(n=>QUYEN[n].check);
-  return `<section class="card panel"><h3>Lượt check trình độ</h3><div class="gv">${ds.map(n=>{const g=gv[n].tt==="chua"?0:gv[n].sel.size,l=luotCheck(n);
-    return `<div class="gv-row"><span class="nm ten-ava">${ava(n,20)}${n}</span><span class="num muted">${g}h trực</span><span class="num"><b>${l}</b> lượt</span></div>`;}).join("")||'<p class="muted" style="margin:0">Chưa ai được bật quyền check.</p>'}</div>
-    <p class="note">Máy chỉ xếp cho GV đang trực giờ đó và đang bật quyền Check trình độ. Trực nhiều giờ thì gánh nhiều lượt hơn, theo tỉ lệ.</p></section>`;
+  return `<section class="card panel"><h3 title="Máy chỉ xếp cho GV đang trực giờ đó và đang bật quyền Check trình độ. Trực nhiều giờ thì gánh nhiều lượt hơn, theo tỉ lệ.">Lượt check trình độ</h3><div class="gv">${ds.map(n=>{const g=gv[n].tt==="chua"?0:gv[n].sel.size,l=luotCheck(n);
+    return `<div class="gv-row"><span class="nm ten-ava">${ava(n,20)}${n}</span><span class="num muted">${g}h trực</span><span class="num"><b>${l}</b> lượt</span></div>`;}).join("")||'<p class="muted" style="margin:0">Chưa ai được bật quyền check.</p>'}</div></section>`;
 }
-const gioFmt=h=>`${h%24}:00`;
-function khoangGio(hs){ // giờ bắt đầu theo thứ tự trong ngày -> "16:00 – 22:00 · 0:00 – 2:00"
+const dai=(x,y)=>`${x%24}–${(y+1)%24||24}h`; // dải giờ x..y (giờ bắt đầu) -> "16–22h", cùng kiểu tên ca (Uỷ ban 15/12)
+function khoangGio(hs){ // giờ bắt đầu theo thứ tự trong ngày -> "16–22h, 0–2h"
   const out=[];let a=null,b=null;
   hs.forEach(h=>{if(a===null){a=b=h;}else if(h===(b+1)%24){b=h;}else{out.push([a,b]);a=b=h;}});
   if(a!==null)out.push([a,b]);
-  return out.map(([x,y])=>`${gioFmt(x)} – ${gioFmt(y+1)}`).join("  ·  ");
+  return out.map(([x,y])=>dai(x,y)).join(", ");
 }
-// Lịch của tôi: mỗi đoạn giờ liền nhau là một viên riêng, để không đọc nhầm "16:00 – 19:00 · 1:00 – 3:00" thành một dải
+// Lịch của tôi: mỗi đoạn giờ liền nhau là một viên riêng, để không đọc nhầm "16–19h, 1–3h" thành một dải
 function vienGio(hs,cls){const out=[];let a=null,b=null;
   hs.forEach(h=>{if(a===null){a=b=h;}else if(h===(b+1)%24){b=h;}else{out.push([a,b]);a=b=h;}});
   if(a!==null)out.push([a,b]);
-  return out.map(([x,y])=>`<span class="vien ${cls}">${gioFmt(x)} – ${gioFmt(y+1)}<small>${((y-x+24)%24)+1}h</small></span>`).join("");}
+  return out.map(([x,y])=>`<span class="vien ${cls}">${dai(x,y)}<small>${((y-x+24)%24)+1}h</small></span>`).join("");}
 // ---- 28/11 thầy: Lịch làm phải nhấn rõ HÔM NAY và NGÀY MAI như sheet Đăng ký ca ----
 // Ngày theo đồng hồ máy (không theo lúc tải file). Số ngày tính từ 02/11: 0–27 lấy lưới giờ của sheet tháng 11 (CA_T.lich),
 // 28–34 là tuần đang đăng ký 30/11–06/12 trên web.
@@ -344,7 +341,7 @@ const nhanHN=d=>{const t=ngayThat(),i=DK_DAU+d;return i===t?"nay":i===t+1?"mai":
 const GC=[];
 const toiLa=()=>role==="ql"?laQL:ME;
 const gcGio=(i,h,n)=>GC.filter(x=>!x.xoa&&x.i===i&&x.h===h&&x.n===n);
-const lucTxt=t=>{const d=new Date(t),p=v=>String(v).padStart(2,"0");return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth()+1)}`;};
+const lucTxt=t=>{const d=new Date(t),p=v=>String(v).padStart(2,"0");return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;};
 // 29/11 thầy: ghi giờ kiểu "Ca 20–21h Thứ 5", không ghi trơn "20-21"
 const THU_DAI=["Chủ nhật","Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7"];
 const caTxt=(i,h)=>`Ca ${h}–${(h+1)%24}h ${THU_DAI[new Date(NGAY_DAU+i*864e5).getUTCDay()]}`;
@@ -494,7 +491,7 @@ const isoI=i=>ngayI(i).toISOString().slice(0,10);
 const iTuIso=v=>{const t=Date.parse(v+"T00:00:00Z");return isNaN(t)?null:Math.round((t-NGAY_DAU)/864e5);};
 // 15/12 thầy: mọi ô ngày hiện ngày/tháng/năm. <input type="date"> theo ngôn ngữ trình duyệt (Chrome tiếng Anh ra tháng/ngày) ⇒ gõ ở ô chữ, nút 📅 mở lịch tự vẽ (core/lib/lich).
 const iTuChu=v=>{const i=docNgay(v,true,isoI(HOM_NAY_I));return i?iTuIso(i):null;};
-const oNhapNgay=(id,i,min,max)=>`<span class="ongay"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" id="${id}" value="${hienNgay(isoI(i))}" placeholder="ngày/tháng"><button type="button" data-mo-lich="${id}"${min==null?"":` data-min="${isoI(min)}"`}${max==null?"":` data-max="${isoI(max)}"`} aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
+const oNhapNgay=(id,i,min,max)=>`<span class="ongay"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" id="${id}" value="${hienNgay(isoI(i))}" placeholder="dd/mm/yyyy"><button type="button" data-mo-lich="${id}"${min==null?"":` data-min="${isoI(min)}"`}${max==null?"":` data-max="${isoI(max)}"`} aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
 appOn("click",e=>{const b=e.target.closest("[data-mo-lich]");if(!b)return;e.preventDefault();const id=b.dataset.moLich,o=document.getElementById(id),homNay=isoI(HOM_NAY_I);
   moLich({neo:b.parentElement,value:docNgay(o.value,true,homNay)||"",homNay,min:b.dataset.min,max:b.dataset.max,chon:v=>{const x=document.getElementById(id);if(x){x.value=hienNgay(v);x.dispatchEvent(new Event("change",{bubbles:true}));}}});});
 appOn("change",e=>{const d=e.target;
@@ -582,7 +579,7 @@ else{const r=seeded(23112026);NAMES.forEach(n=>{
   _kqDaNap=true;
 }
 function datKhoang(k){kqKieu=k;if(k==="homqua"){kqTu=kqDen=NGAY_CUOI;}else if(k==="nay"){kqTu=TUAN_CHAY*7;kqDen=kqTu+6;}else if(k==="tuan"){kqTu=(TUAN_CHAY-1)*7;kqDen=kqTu+6;}else if(k==="thang"){const t=thangCua(NGAY_CUOI);kqTu=t.tu;kqDen=t.den;}}
-const nhanKhoang=()=>kqTu===kqDen?`${thuI(kqTu)} ${dmI(kqTu)}/${ngayI(kqTu).getUTCFullYear()}`:`${dmI(kqTu)} – ${dmI(kqDen)}/${ngayI(kqDen).getUTCFullYear()}`;
+const nhanKhoang=()=>kqTu===kqDen?`${thuI(kqTu)} ${ngayGon(ngayI(kqTu))}`:`${dmI(kqTu)} – ${ngayGon(ngayI(kqDen))}`; // thầy 15/12: năm nay không ghi năm
 function chonNgay(i){kqTu=kqDen=i;kqKieu=i===NGAY_CUOI?"homqua":"ngay";}
 function datTuan(w){kqTu=w*7;kqDen=w*7+6;kqKieu=w===TUAN_CHAY?"nay":w===TUAN_CHAY-1?"tuan":"tuanx";}
 // Dải 7 ngày: hiện khi đang xem một tuần hoặc một ngày. Bấm một ngày để xem riêng ngày đó; mũi tên lùi/tới 1 ngày (khi xem ngày) hoặc 1 tuần.
@@ -597,7 +594,7 @@ function chonKhoang(me){
   return `<div class="khoang" role="group" aria-label="Khoảng thời gian">
     <div class="seg sm">${KHOANG.map(([k,t])=>`<button data-kh="${k}" aria-pressed="${kqKieu===k}">${t}</button>`).join("")}</div>
     ${kqKieu==="tuy"?`<label>Từ ${oNhapNgay("kq-tu",kqTu,0,SO_NGAY-1)}</label><label>đến ${oNhapNgay("kq-den",kqDen,0,SO_NGAY-1)}</label>`:`<span class="muted num">${nhanKhoang()} · ${kqDen-kqTu+1} ngày</span>`}
-  ${daiNgay(me)}</div><p class="note" style="margin:8px 0 0">${CA_T?`Số thật từ sheet Đăng ký ca, tính tới hết ngày ${dmI(HOM_NAY_I-1)} (lúc tải file sheet).`:"Cách tính mới có từ 02/11/2026. Hôm nay và những ngày chưa qua chưa tính."}</p>`;
+  ${daiNgay(me)}</div><p class="note" style="margin:8px 0 0">${CA_T?`Số sheet tới hết ${ngayGon(ngayI(HOM_NAY_I-1))}.${role==="ql"?" Đăng ký trên web chưa ghi vào sheet.":""}`:"Cách tính mới có từ 02/11/2026. Hôm nay và những ngày chưa qua chưa tính."}</p>`;
 }
 const tien=x=>Math.round(x).toLocaleString("vi-VN")+"đ";
 const so=x=>x.toLocaleString("vi-VN");
@@ -625,7 +622,7 @@ function cachTinh(n,k){
     <div class="ct-dau"><span>Tổng = (a + b) × cấp bậc + c${k.phat.length?" + e":""} − d</span><b>${tien(Math.round(abNhan(n,k,kqTu,kqDen)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru))}</b></div>
     <div class="muted"><span>${cbx?`Cấp bậc ${capBac} tính từ tháng ${thangTxt(cbx.tu)}.`:"Quản lý chưa xếp cấp bậc nên tạm tính Junior x1,0."} Khoản cộng / trừ khác do quản lý nhập ở phiếu lương. Lương chính thức theo phiếu lương cuối tháng.</span></div>`;
 }
-const tenHien=(n,me)=>BAN_GV&&me?(n===me?"Bạn":TEN_GIA[NAMES.indexOf(n)]):n;
+const tenHien=(n,me)=>BAN_GV&&me?(n===me?n:TEN_GIA[NAMES.indexOf(n)]):n; // thầy 15/12: không xưng "bạn", hiện đúng tên
 // ---- Ký hiệu nhạc trôi trên nền màn Kết quả (thầy 28/11, bản thử). 16 hình (thêm 28/11: khuông nhạc, nốt tròn, dấu lặng đơn, liên 3, hợp âm chùm 3, dấu to dần <, dấu nhỏ dần >): nốt móc đơn, khoá Sol, khoá Fa, 4 nốt móc kép nối nhau,
 // + (28/11) dấu mắt ngỗng, khoá Đô, dãy 12 nốt hoa mỹ uốn cong, dấu thăng, dấu giáng.
 // Nhẹ: mỗi khung chỉ cộng vị trí cho 9 hình SVG; dãy nốt hoa mỹ có tính cách (xem hoaTinh). Trôi chậm, chạm cạnh màn hình thì nảy lại; giữ chuột kéo rồi thả để quăng.
@@ -881,7 +878,7 @@ function veAva(){
     than=`<div class="ava-muc"><b>Từng phần <button type="button" class="btn sm ghost" id="ava-ngau">Đổi ngẫu nhiên</button></b><div class="ava-bps">${dong}</div></div>${mau}`;
   }
   hop.innerHTML=`<div class="ava-nen" data-ava-dong="1"></div><div class="ava-khung" role="dialog" aria-modal="true" aria-label="Chọn ava">
-    <div class="ava-dau"><span class="ava" style="width:88px;height:88px">${avaSvg(avaHienTai())}</span><div><b>${esc(avaF.ai)}</b><span class="muted">Ava hiện cạnh tên bạn ở lịch, kết quả và ghi nhận tuần.</span></div></div>
+    <div class="ava-dau"><span class="ava" style="width:88px;height:88px">${avaSvg(avaHienTai())}</span><div><b>${esc(avaF.ai)}</b></div></div>
     <div class="ava-muc"><b>Kiểu ava</b><div class="ava-kieus">${kieu}</div></div>
     ${than}
     <div class="ava-muc"><b>Màu nền</b><div>${AVA_NEN.map(m=>`<button type="button" class="ava-mau" data-avk="nen" data-avv="${m}" aria-pressed="${nen===m}" aria-label="Màu nền"><i class="ava-o" style="background:${m}"></i></button>`).join("")}</div></div>
@@ -906,7 +903,7 @@ const VUONG_MIEN=`<svg class="vm-i" viewBox="0 0 16 12" aria-hidden="true"><path
 function theGiai(R,me,k){ // ai được ghi nhận mỗi tuần trong khoảng. Số tiền công khai cho cả đội (thầy chốt 28/11).
   const ws=[...k.tuanTinh,...k.tuanCho];if(!ws.length)return "";
   // ds = mảng tên; đồng hạng thì hiện đủ, nối bằng dấu phẩy.
-  const nguoi=x=>`<span class="gt-ng">${ava(x,18,me)} <b>${tenHien(x,me)}</b>${x===me&&!BAN_GV?'<span class="ban">bạn</span>':""}</span>`;
+  const nguoi=x=>`<span class="gt-ng">${ava(x,18,me)} <b>${tenHien(x,me)}</b></span>`;
   const dong=(gk,ten,ds,tienTxt)=>`<div class="gt-dong" data-gn="${gk}"><span><i class="dot"></i><span class="ten-gn">${ten}</span>: ${ds.length?ds.map(nguoi).join(", ")+(ds.length>1?' <span class="muted">(đồng hạng)</span>':""):'<span class="muted">chưa có</span>'}</span><span>${tienTxt}</span></div>`;
   return `<section class="card board" aria-label="Ghi nhận tuần">
     <div class="board-head"><h2>Ghi nhận tuần</h2><span class="muted">Thưởng = WU × WU/giờ × 100đ</span></div>
@@ -921,14 +918,6 @@ function theGiai(R,me,k){ // ai được ghi nhận mỗi tuần trong khoảng.
 // Bản thử: nhớ ghi nhận tuần này lần trước để báo khi có người cao hơn.
 const GIU={doc(me){try{return JSON.parse(sessionStorage.getItem("giai-giu-"+me)||"[]");}catch(_){return [];}},ghi(me,v){try{sessionStorage.setItem("giai-giu-"+me,JSON.stringify(v));}catch(_){}}};
 let matNgoi=[];
-function giaLapVuot(me){ // bản thử: cho người đứng sau cao hơn ở mục mình đang được ghi nhận tuần này
-  const g=giaiTuan(TUAN_CHAY);
-  GIAI.forEach(([k])=>{if(!laDau(g[k],me))return;
-    const khac=NAMES.filter(n=>n!==me&&g.st[n].gio>0).sort((a,b)=>k==="wu"?g.st[b].wu-g.st[a].wu:g.st[b].wg-g.st[a].wg)[0];if(!khac)return;
-    const s=g.st[khac],m=g.st[me],them=k==="wu"?m.wu-s.wu+4:m.wg*s.gio-s.wu+s.gio*.4;
-    for(let i=HOM_NAY_I-1;i>=TUAN_CHAY*7;i--){const o=KQN[khac][i].find(x=>x.gio>0);if(o){o.wu=Math.round((o.wu+them)*10)/10;break;}}
-  });
-}
 function theChiPhi(R,cp){
   const cong=f=>NAMES.reduce((s,n)=>s+f(R[n]),0);
   const a=cong(k=>k.luong),b=cong(k=>k.thuong),c=cong(k=>k.giaiChot+k.giaiTam),e=cong(k=>k.thuongPH),d=cong(k=>k.tru);
@@ -984,11 +973,11 @@ const scMaChip=m=>m.map(x=>`<span class="sc-ma">${SC_MA[x]||x}</span>`).join("")
 function scVan(x,loi){ // một việc bị loại / kèm nhắc
   return `<div class="sc-v"><div class="sc-v-dau"><span>${scNgayTxt(x[0])} · ${SC.ca[x[1]]}${x[6]?" "+x[6]:""} · ${SC.loai[x[2]]}${x[5]?` · <span class="sc-hv">${esc(x[5])}</span>`:""}</span><span class="sc-st s${x[4]}">${SC_ST[x[4]]}</span></div>
     <div class="sc-ly">${esc(x[7]||"")}</div>${x[8].length?`<div>${scMaChip(x[8])}</div>`:""}
-    ${loi!==false&&x[9]?`<details class="sc-loi"><summary>Lời bạn đã viết</summary><p>${esc(x[9])}</p></details>`:""}</div>`;}
+    ${loi!==false&&x[9]?`<details class="sc-loi"><summary>Lời đã viết</summary><p>${esc(x[9])}</p></details>`:""}</div>`;}
 function theNhanXet(n){
   if(!SC)return "";
   const ngays=[...new Set(scCua(n).map(x=>x[0]))].sort((a,b)=>a-b);
-  if(!ngays.length)return `<section class="card board nx"><div class="board-head"><h2>Nhận xét theo ngày</h2></div><p class="muted" style="margin:0">Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của ${BAN_GV?"bạn":n}.</p></section>`;
+  if(!ngays.length)return `<section class="card board nx"><div class="board-head"><h2>Nhận xét theo ngày</h2></div><p class="muted" style="margin:0">Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của ${esc(n)}.</p></section>`;
   const d=ngays.includes(scNgay)?scNgay:ngays[ngays.length-1];
   const r=scTrong(n,d,d),diem=scDiem(n,d),mau=xemMau();
   const caCo=[...new Set(r.map(x=>x[1]))].sort();
@@ -1021,7 +1010,7 @@ function theNhanXet(n){
   </section>`;
 }
 function theSoCai(n){
-  if(!SC)return `<section class="card board sc"><div class="board-head"><h2>Sổ cái của bạn</h2></div><p class="muted" style="margin:0">Bản thử này chưa nạp sổ cái. Bản thật có sổ cái 15–26/11 của Dũng.</p></section>`;
+  if(!SC)return `<section class="card board sc"><div class="board-head"><h2>Sổ cái</h2></div><p class="muted" style="margin:0">Chưa có sổ cái.</p></section>`;
   const m=scMoc==null?SC.den:Math.max(SC.tu,Math.min(SC.den,scMoc));
   const [kTu,kDen]=scKhung==="ngay"?[m,m]:scKhung==="tuan"?[Math.floor(m/7)*7,Math.floor(m/7)*7+6]:[thangCua(m).tu,thangCua(m).den];
   const tu=Math.max(kTu,SC.tu),den=Math.min(kDen,SC.den); // chỉ đếm những ngày sổ cái đã có
@@ -1043,7 +1032,7 @@ function theSoCai(n){
       ${[...new Set(a.map(x=>x[1]))].sort().map(c=>{const b=a.filter(x=>x[1]===c);return `<div class="sc-ca"><b>${SC.ca[c]}</b><span class="muted">${b.length} việc · ${so2(b.reduce((s,x)=>s+x[3],0))} WU</span></div>
         ${b.map(x=>`<div class="sc-d"><span class="muted num">${(x[6]||"").split(/[–-]/)[0]}</span><span>${SC.loai[x[2]]}${x[5]?` · <span class="sc-hv">${esc(x[5])}</span>`:""}</span><span class="num${x[4]===0?" sc-st s0":x[4]===2?" sc-st s2":""}">${x[4]===0?"0":so2(x[3])}</span></div>`).join("")}`;}).join("")}</details>`;}).join("");
   return `<section class="card board sc" aria-label="Sổ cái">
-    <div class="board-head"><h2>${BAN_GV||role==="gv"?"Sổ cái của bạn":"Sổ cái · "+esc(n)}</h2>${scToi()}</div>
+    <div class="board-head"><h2>${BAN_GV||role==="gv"?"Sổ cái":"Sổ cái · "+esc(n)}</h2>${scToi()}</div>
     ${khung}
     ${r.length?`<div class="sc-so"><div><b>${so(r.length)}</b><span>việc</span></div><div><b>${soCa}</b><span>ca</span></div><div><b class="ok">${so(dat.length)}</b><span>đạt WU</span></div><div><b class="${loai.length?"loai":""}">${loai.length}</b><span>bị loại</span></div></div>
     <div class="sc-wu"><span>WU sổ cái <b class="num">${so2(wu)}</b></span><span>WU tính lương <b class="num">${so2(wuSheet)}</b></span><span class="${Math.abs(lech)<.01?"ok":"lech"}">${Math.abs(lech)<.01?"Khớp ✓":(lech>0?"Sheet nhiều hơn ":"Sheet ít hơn ")+so2(Math.abs(lech))}</span></div>
@@ -1234,18 +1223,17 @@ function renderKQ(me){
   else if(k.gio)bac=`<p class="note" style="margin:0">Mỗi ca tính đơn giá theo WU/giờ của chính ca đó. Thưởng giờ tính theo WU/giờ cả tuần${k.tuanCho.length?`, tuần này ${CHOT_TXT(TUAN_CHAY)}`:""}.</p>`;
   const tong=Math.round(abNhan(me,k,kqTu,kqDen)+k.giaiChot+k.giaiTam+k.thuongPH-k.tru); // = ROUND((a+b)*k+c+e-d) của phiếu lương
   const chip=k.giai.map((g,i)=>`<span class="giai${g.chot?"":" tam"}" data-gn="${g.k}" data-giai="${i}" data-tien="${Math.round(g.tien)}"><span>${tenGiai(g.k)}<small> · tuần ${tenTuan(g.w)} · ${g.chot?"đã chốt":"tạm tính"}</small></span><b>+${tien(g.tien)}</b></span>`).join("");
-  const mat=matNgoi.length?`<div class="mat-ngoi" role="status">Tuần này đã có bạn cao hơn ở ${matNgoi.map(x=>tenGiai(x.k)).join(" và ")}. Khoản ${matNgoi.map(x=>tien(x.tien)).join(" + ")} tạm thời không cộng vào. Nếu hết Chủ Nhật ${dmI(TUAN_CHAY*7+6)} bạn cao nhất lại thì khoản này được cộng lại.</div>`:"";
-  const thu=dangGiu.length?`<button class="btn sm ghost" data-gialap="1" title="Bản thử: giả lập có bạn khác cao hơn ở mục bạn đang được ghi nhận">Thử: có bạn cao hơn</button>`:"";
+  const mat=matNgoi.length?`<div class="mat-ngoi" role="status">Tuần này đã có người cao hơn ở ${matNgoi.map(x=>tenGiai(x.k)).join(" và ")}. Khoản ${matNgoi.map(x=>tien(x.tien)).join(" + ")} tạm thời không cộng vào. Nếu hết Chủ Nhật ${dmI(TUAN_CHAY*7+6)} lại cao nhất thì khoản này được cộng lại.</div>`:"";
   const cuaToi=`<section class="card board" aria-label="Kết quả của tôi">
-    <div class="board-head"><h2>${BAN_GV?"Kết quả của bạn":"Kết quả của "+me}</h2><span class="muted num">${nhanKhoang()}</span>${(()=>{const c=capKy(me,kqDen);return `<span class="cap-goc" title="${c?`Cấp bậc tính lương kỳ ${thangTxt(kyCua(kqDen))} · từ tháng ${thangTxt(c.tu)} · hệ số x${so(CAP_BAC[c.cap])}`:"Quản lý chưa xếp cấp bậc"}">${nhanCap(c&&c.cap)}</span>`;})()}</div>
+    <div class="board-head"><h2>Kết quả của ${esc(me)}</h2><span class="muted num">${nhanKhoang()}</span>${(()=>{const c=capKy(me,kqDen);return `<span class="cap-goc" title="${c?`Cấp bậc tính lương kỳ ${thangTxt(kyCua(kqDen))} · từ tháng ${thangTxt(c.tu)} · hệ số x${so(CAP_BAC[c.cap])}`:"Quản lý chưa xếp cấp bậc"}">${nhanCap(c&&c.cap)}</span>`;})()}</div>
     <div class="kq-big"><div><b>${so(k.wu)}</b><span>WU</span></div><div><b class="vang">${wgB(me)?so2(wgB(me)):"–"}</b><span>WU/giờ</span></div><div><b>${k.gio}</b><span>giờ</span></div></div>
     ${k.gio?bac:'<p class="muted" style="margin:0">Không có giờ làm trong khoảng này.</p>'}
     ${(()=>{const t=thieuWU(me,kqTu,Math.min(kqDen,HOM_NAY_I-1));return t?`<div class="mat-ngoi" style="background:var(--warn-bg);color:var(--warn-fg)">Có ${t} ca đã làm nhưng quản lý chưa nhập WU (dấu ! trên sheet). Lương các ca này chưa tính.</div>`:"";})()}
     ${chip||mat?`<div class="giai-ds">${chip}</div>${mat}`:""}
     ${k.phat.length?`<div class="ph-gv"><span>Phát hiện vi phạm · ${k.phat.length} lần</span><b>+${tien(k.thuongPH)}</b></div>`:""}
     ${k.vp.length?`<div class="vp-gv" role="note"><div class="vp-gv-dau"><b>Vi phạm</b><span class="vp-tru">${k.tru?"−"+tien(k.tru):"Nhắc nhở"}</span></div>${k.vp.map(x=>{const q=nqCua(x.ma)||{ten:x.ma};return `<div class="vp-gv-dong"><span>${thuI(x.ngay)} ${dmI(x.ngay)} · ${q.ten}<br><span class="muted">${x.lan[0].toUpperCase()+x.lan.slice(1)}${x.ghi?` · ${esc(x.ghi)}`:""}</span></span><span>${x.tien?"−"+tien(x.tien):"Nhắc nhở"}</span></div>`;}).join("")}</div>`:""}
-    <div class="tn"><span class="l">Thu nhập tạm tính<small>Chỉ bạn thấy${k.giaiTam?" · có thưởng ghi nhận tạm tính, chưa chốt":""}</small></span><b id="tn-tong" data-tong="${tong}">${tien(tong)}</b>
-      <details><summary>Xem cách tính</summary>${cachTinh(me,k)}</details>${thu}${kqKieu==="thang"?`<button class="btn sm xuat" data-phieu="1" title="Xem và in / lưu PDF phiếu lương ${thangCua(kqTu).ten.toLowerCase()}">Xuất phiếu lương</button>`:""}</div>
+    <div class="tn"><span class="l">Thu nhập tạm tính<small>Chỉ người này và quản lý thấy${k.giaiTam?" · có thưởng ghi nhận tạm tính, chưa chốt":""}</small></span><b id="tn-tong" data-tong="${tong}">${tien(tong)}</b>
+      <details><summary>Xem cách tính</summary>${cachTinh(me,k)}</details>${kqKieu==="thang"?`<button class="btn sm xuat" data-phieu="1" title="Xem và in / lưu PDF phiếu lương ${thangCua(kqTu).ten.toLowerCase()}">Xuất phiếu lương</button>`:""}</div>
   </section>`;
   app.innerHTML=`<div class="solo kq2"><div class="kq-trai">${dau}${cuaToi}${giaiCard}${bang}</div>${cotPhai(me)}</div>`;
   if(kqVuaMo){kqVuaMo=false;const lost=matNgoi.reduce((s,x)=>s+x.tien,0),truoc=kqTongTruoc;matNgoi=[];setTimeout(()=>hieuUngTien(lost,truoc),60);}
@@ -1341,7 +1329,7 @@ function luuRieng(){
 let phieuMo=null;
 function moPhieu(ds,nut){
   dongPhieu();phieuMo=nut||null;ds=[].concat(ds);const t=thangCua(kqTu),nam=+kyThang(t).slice(0,4),mot=ds.length===1;
-  const loiNhan=role==="gv"?"Chỉ bạn thấy. ":mot?`Phiếu của ${esc(ds[0])}. `:`${ds.length} phiếu, mỗi giáo viên một trang mới. `;
+  const loiNhan=role==="gv"?"Chỉ người này và quản lý thấy. ":mot?`Phiếu của ${esc(ds[0])}. `:`${ds.length} phiếu, mỗi giáo viên một trang mới. `;
   const lop=document.createElement("div");lop.id="phieu-lop";lop.setAttribute("role","dialog");lop.setAttribute("aria-modal","true");lop.setAttribute("aria-label","Phiếu lương");
   lop.innerHTML=`<div class="phieu-nut"><span class="l"><b>Phiếu lương ${t.ten.toLowerCase()}/${nam}${mot?"":" · cả đội"}</b>${loiNhan}Bấm In / Lưu PDF, chọn "Lưu dưới dạng PDF" để có ${mot?"file":"1 file gồm tất cả phiếu"}.</span><button class="btn" data-pin="1">In / Lưu PDF</button><button class="btn ghost" data-pdong="1">Đóng</button></div>${ds.map(phieuHTML).join("")}`;
   document.body.appendChild(lop);document.body.classList.add("in-phieu");
@@ -1404,7 +1392,6 @@ appOn("click",e=>{
     vpF={n:null,ma:null,ngay:vpF.ngay,ghi:"",ph:""};render();return;}
   const vpgo=e.target.closest("[data-vpgo]");if(vpgo){const x=VP.find(v=>v.id===+vpgo.dataset.vpgo);if(x){x.go=laQL;
     H.goi("/ca/vi-pham/go",{id:x.id}).then(r=>{if(r)toast("Đã gỡ. Khoản trừ không còn tính.");H.lamMoi();});render();}return;}
-  const gl=e.target.closest("[data-gialap]");if(gl){giaLapVuot(ME);kqVuaMo=true;render();return;}
   if(e.target.closest("[data-phieu-rieng]")){luuRieng();return;}
   {const ph=e.target.closest("[data-phieu]");if(ph){const v=ph.dataset.phieu;if(role!=="ql")moPhieu(ME,ph);else if(v==="ca"){const ds=NAMES.filter(n=>kqKhoang(n,kqTu,kqDen).gio>0);if(ds.length)moPhieu(ds,ph);}else if(NAMES.includes(v))moPhieu(v,ph);return;}}
   const kh=e.target.closest("[data-kh]");if(kh){datKhoang(kh.dataset.kh);kqVuaMo=true;render();return;}
@@ -1445,20 +1432,20 @@ function slotTu(tu,den){ // giờ đồng hồ -> các ô liền nhau trong mộ
   return out;
 }
 const goiYBot=()=>`<div class="bot-goi">${["thêm Huy T5 20-22h x1.5","ai trực T3 17h","T4 thiếu giờ nào"].map(t=>`<button class="chip" data-hoi="${t}">${t}</button>`).join("")}</div>`;
-const chaoBot=()=>`Em làm được 3 việc, gõ như nói chuyện:<ul><li><b>Thêm GV tăng ca</b> (sau khi chốt): tên + thứ + giờ, thêm hệ số nếu muốn.</li><li><b>Xem ai trực</b> một giờ.</li><li><b>Giờ nào thiếu người</b> trong một ngày hoặc cả tuần.</li></ul>${goiYBot()}`;
+const chaoBot=()=>`Máy làm được 3 việc, gõ như nói chuyện:<ul><li><b>Thêm GV tăng ca</b> (sau khi chốt): tên + thứ + giờ, thêm hệ số nếu muốn.</li><li><b>Xem ai trực</b> một giờ.</li><li><b>Giờ nào thiếu người</b> trong một ngày hoặc cả tuần.</li></ul>${goiYBot()}`;
 function traLoiCa(q){
   const k=boDau(q).replace(/[?!,;]/g," ").replace(/\s+/g," ").trim();
   if(!k||/^(chao|hi|hello|help|giup|huong dan)\b/.test(k))return chaoBot();
   const d=docThu(k),g=docGio(k);
   if(/them|tang ca|bo sung|xep|add|cho .* lam/.test(k)){
     const r=timGV(k);
-    if(r.mo)return`Thêm ai: ${r.mo.join(" hay ")}? Gõ lại đúng tên giúp em.`;
-    if(!r.n)return`Em chưa thấy tên GV. Ví dụ: <i>thêm Huy T5 20-22h x1.5</i>.`;
+    if(r.mo)return`Thêm ai: ${r.mo.join(" hay ")}? Gõ lại đúng tên.`;
+    if(!r.n)return`Máy chưa thấy tên GV. Ví dụ: <i>thêm Huy T5 20-22h x1.5</i>.`;
     if(d===null)return`Thêm ${r.n} vào thứ mấy? Ví dụ: <i>thêm ${r.n} T5 20-22h</i>.`;
     if(!g)return`Thêm ${r.n} ${DAYS[d][0]} mấy giờ? Ví dụ: <i>20-22h</i>.`;
     const ss=slotTu(g.tu,g.den);
     if(!ss)return`Khung ${g.tu}h–${g.den}h không nằm trong giờ ca (8h sáng tới 3h rạng sáng), hoặc bị đứt quãng.`;
-    if(!weekLocked)return`Lịch chưa chốt nên GV vẫn tự đăng ký. Chốt lịch xong em mới thêm tăng ca được.`;
+    if(!weekLocked)return`Lịch chưa chốt nên GV vẫn tự đăng ký. Chốt lịch xong máy mới thêm tăng ca được.`;
     const hs=docHs(k),co=ss.filter(si=>gv[r.n].sel.has(key(d,si))).length;
     if(co===ss.length)return`${r.n} đã có đủ các giờ này rồi.`;
     const txt=`${DAYS[d][0]} ${DAYS[d][1]} · ${khoangGio(ss.map(si=>SLOTS[si].h))}`;
@@ -1474,20 +1461,20 @@ function traLoiCa(q){
       if(!doan.length)return "";
       const muc=[...new Set(doan.map(x=>x.o===0?"0":"t"+x.thieu))].sort((a,b)=>a==="0"?-1:b==="0"?1:b.slice(1)-a.slice(1));
       return `<div class="bt-ngay"><b>${DAYS[dd][0]} ${DAYS[dd][1]}</b>${muc.map(m=>{const ds2=doan.filter(x=>(x.o===0?"0":"t"+x.thieu)===m);
-        return `<div class="bt-dong"><span class="bt-nhan ${m==="0"?"trong":""}">${m==="0"?"Chưa có ai":"Thiếu "+m.slice(1)+" người"}</span>${ds2.map(x=>`<span class="vien">${gioFmt(SLOTS[x.tu].h)} – ${gioFmt(SLOTS[x.den].h+1)}</span>`).join("")}</div>`;}).join("")}</div>`;}).join("");
+        return `<div class="bt-dong"><span class="bt-nhan ${m==="0"?"trong":""}">${m==="0"?"Chưa có ai":"Thiếu "+m.slice(1)+" người"}</span>${ds2.map(x=>`<span class="vien">${dai(SLOTS[x.tu].h,SLOTS[x.den].h)}</span>`).join("")}</div>`;}).join("")}</div>`;}).join("");
     return ds?`${d===null?"Cả tuần còn thiếu người ở các giờ sau:":"Còn thiếu người ở các giờ sau:"}${ds}`:`${d===null?"Cả tuần":DAYS[d][0]} không thiếu giờ nào.`;
   }
   if(/ai|truc|lam/.test(k)&&d!==null&&g){
     const si=SLOTS.findIndex(s=>s.h===g.tu);if(si<0)return`${g.tu}h không có ca.`;
     const ds=dangTruc(d,si);return`${DAYS[d][0]} ${DAYS[d][1]} · ${lbl(SLOTS[si].h)}: <b>${ds.length}/${CA[SLOTS[si].ci].can}</b> người${ds.length?": "+ds.join(", "):""}.`;
   }
-  return`Em chưa hiểu câu này.${goiYBot()}`;
+  return`Máy chưa hiểu câu này.${goiYBot()}`;
 }
 // ---- Hỏi nhanh cho GV (thầy 28/11): hỏi về thu nhập, kết quả, WU/giờ, lịch làm, check trình độ, vi phạm, sổ cái.
 // Chỉ trả lời về CHÍNH người đang đăng nhập, lấy đúng số trên các tab. Chạy trên máy, không gọi AI, không gửi dữ liệu đi đâu.
 const TT_TXT={chua:"chưa đăng ký",nhap:"đang nháp, chưa gửi",gui:"đã gửi",chot:"đã chốt"};
 const goiYGV=()=>`<div class="bot-goi">${["thu nhập tuần này","sao tuần này thấp hơn","ca nào chưa có WU","WU/giờ của mình bậc mấy","lịch tuần sau của mình","mình có lượt check nào","vi phạm của mình","việc nào bị loại"].map(t=>`<button class="chip" data-hoi="${t}">${t}</button>`).join("")}</div>`;
-const chaoGV=()=>`Chào ${esc(ME)}. Em trả lời về số của chính bạn, lấy đúng như trên các tab:<ul><li><b>Thu nhập, kết quả</b>: tuần này, tuần trước, hôm qua, tháng, hoặc một ngày (vd 20/11).</li><li><b>WU/giờ, bậc thưởng</b>, ca chưa có WU, ghi nhận tuần, cấp bậc.</li><li><b>Lịch làm</b>, đổi giờ, lượt <b>check trình độ</b>.</li><li><b>Vi phạm</b> và <b>việc bị loại</b> trong sổ cái.</li></ul>${goiYGV()}`;
+const chaoGV=()=>`Chào ${esc(ME)}. Máy trả lời về số của chính ${esc(ME)}, lấy đúng như trên các tab:<ul><li><b>Thu nhập, kết quả</b>: tuần này, tuần trước, hôm qua, tháng, hoặc một ngày (vd 20/11).</li><li><b>WU/giờ, bậc thưởng</b>, ca chưa có WU, ghi nhận tuần, cấp bậc.</li><li><b>Lịch làm</b>, đổi giờ, lượt <b>check trình độ</b>.</li><li><b>Vi phạm</b> và <b>việc bị loại</b> trong sổ cái.</li></ul>${goiYGV()}`;
 const diBot=(tab,nhan)=>`<div class="bot-nut-ls"><button class="btn sm" data-botdi="${tab}">${nhan}</button></div>`;
 function khoangHoi(k){
   if(/hom qua/.test(k))return[NGAY_CUOI,NGAY_CUOI,"hôm qua ("+thuI(NGAY_CUOI)+" "+dmI(NGAY_CUOI)+")"];
@@ -1501,7 +1488,7 @@ function gvThuNhap(k0){
   const [a,b,nhan]=khoangHoi(k0),k=kqKhoang(ME,a,b),t=tongTN(ME,k,a,b),ch=thieuWU(ME,a,Math.min(b,HOM_NAY_I-1));
   const dong=(x,v,dau="")=>v?`<li>${x}: <b>${dau}${tien(v)}</b></li>`:"";
   return `Thu nhập tạm tính ${nhan}: <b>${tien(t)}</b><ul>${dong("Lương theo ca",k.luong)}${dong("Thưởng giờ",k.thuong)}${hsKy(ME,b)!==1?`<li>Nhân hệ số cấp bậc x${so(hsKy(ME,b))}</li>`:""}${dong("Ghi nhận tuần",k.giaiChot+k.giaiTam,"+")}${dong("Phát hiện vi phạm",k.thuongPH,"+")}${dong("Trừ vi phạm",k.tru,"−")}</ul>
-    ${k.gio?`${so(k.wu)} WU · ${k.gio} giờ.`:"Khoảng này bạn không có giờ làm."}${k.tuanCho.length?` Thưởng giờ tuần ${k.tuanCho.map(tenTuan).join(", ")} chưa tính, ${CHOT_TXT(k.tuanCho[0])}.`:""}${k.motNgay?" Xem theo ngày chỉ có lương theo ca.":""}${ch?` <b>${ch} ca</b> chưa có WU nên chưa có lương (hỏi "ca nào chưa có WU").`:""}
+    ${k.gio?`${so(k.wu)} WU · ${k.gio} giờ.`:"Khoảng này không có giờ làm."}${k.tuanCho.length?` Thưởng giờ tuần ${k.tuanCho.map(tenTuan).join(", ")} chưa tính, ${CHOT_TXT(k.tuanCho[0])}.`:""}${k.motNgay?" Xem theo ngày chỉ có lương theo ca.":""}${ch?` <b>${ch} ca</b> chưa có WU nên chưa có lương (hỏi "ca nào chưa có WU").`:""}
     <div class="muted">Lương chính thức theo phiếu lương cuối tháng.</div>${diBot("kq","Mở Kết quả")}`;
 }
 function gvSoSanh(){
@@ -1518,7 +1505,7 @@ function gvSoSanh(){
 }
 function gvChuaWU(){
   const ds=[];for(let i=0;i<HOM_NAY_I;i++)KQN[ME][i].forEach((x,ci)=>{if(x.gio>0&&!(x.wu>0))ds.push(`${thuI(i)} ${dmI(i)} · ${CA[ci].ten} (${x.gio} giờ)`);});
-  return ds.length?`Có <b>${ds.length} ca</b> đã làm nhưng quản lý chưa nhập WU (dấu ! trên sheet):<ul>${ds.map(x=>`<li>${x}</li>`).join("")}</ul>Lương các ca này chưa tính, nhập WU xong là tự cộng. Nếu ca nào lâu chưa có thì nhắn quản lý.`:"Mọi ca bạn đã làm đều có WU rồi.";
+  return ds.length?`Có <b>${ds.length} ca</b> đã làm nhưng quản lý chưa nhập WU (dấu ! trên sheet):<ul>${ds.map(x=>`<li>${x}</li>`).join("")}</ul>Lương các ca này chưa tính, nhập WU xong là tự cộng. Nếu ca nào lâu chưa có thì nhắn quản lý.`:"Mọi ca đã làm đều có WU rồi.";
 }
 function gvBac(){
   const w=TUAN_CHAY,t=thuongTuan(ME,w),wg=wgEC(ME,w)||t.wg,b=bacCua(wg),nx=BAC[b+1];
@@ -1527,35 +1514,35 @@ function gvBac(){
 }
 function gvGhiNhan(){
   const ra=[];[TUAN_CHAY-1,TUAN_CHAY].filter(w=>w>=0).forEach(w=>{const g=giaiTuan(w);const co=[...GIAI.map(([k])=>laDau(g[k],ME)?`${tenGiai(k)} +${tien(g[k].ds.find(x=>x.ai===ME).tien)}`:""),g.gioDs.includes(ME)?"Thời lượng cao nhất":""].filter(Boolean);
-    const st=g.st[ME];ra.push(`<li>Tuần ${tenTuan(w)} (${g.chot?"đã chốt":"tạm tính"}): ${co.length?`<b>${co.join(", ")}</b>`:"chưa có ghi nhận"} · bạn ${so(st.wu)} WU, ${so2(st.wg)} WU/giờ, ${st.gio} giờ</li>`);});
+    const st=g.st[ME];ra.push(`<li>Tuần ${tenTuan(w)} (${g.chot?"đã chốt":"tạm tính"}): ${co.length?`<b>${co.join(", ")}</b>`:"chưa có ghi nhận"} · ${esc(ME)} ${so(st.wu)} WU, ${so2(st.wg)} WU/giờ, ${st.gio} giờ</li>`);});
   return `Ghi nhận tuần:<ul>${ra.join("")}</ul><div class="muted">Thưởng ghi nhận = WU × WU/giờ × 100đ, cộng thẳng không nhân cấp bậc. Đồng hạng thì chia đều.</div>`;
 }
-function gvCapBac(){const c=capKy(ME,NGAY_CUOI);return c?`Cấp bậc của bạn: <b>${c.cap}</b> (hệ số x${so(CAP_BAC[c.cap])}), tính từ tháng ${thangTxt(c.tu)}. Hệ số nhân vào lương theo ca và thưởng giờ.`:`Quản lý chưa xếp cấp bậc cho bạn nên đang tạm tính <b>Junior x1,0</b>. Trainee x0,85 · Junior x1,0 · Senior x1,2.`;}
-function nhomGio(sis){const ra=[];sis.sort((a,b)=>a-b).forEach(s=>{const l=ra[ra.length-1];if(l&&s===l[1]+1)l[1]=s;else ra.push([s,s]);});return ra.map(([a,b])=>`${gioFmt(SLOTS[a].h)}–${gioFmt(SLOTS[b].h+1)}`).join(", ");}
+function gvCapBac(){const c=capKy(ME,NGAY_CUOI);return c?`Cấp bậc: <b>${c.cap}</b> (hệ số x${so(CAP_BAC[c.cap])}), tính từ tháng ${thangTxt(c.tu)}. Hệ số nhân vào lương theo ca và thưởng giờ.`:`Quản lý chưa xếp cấp bậc nên đang tạm tính <b>Junior x1,0</b>. Trainee x0,85 · Junior x1,0 · Senior x1,2.`;}
+function nhomGio(sis){const ra=[];sis.sort((a,b)=>a-b).forEach(s=>{const l=ra[ra.length-1];if(l&&s===l[1]+1)l[1]=s;else ra.push([s,s]);});return ra.map(([a,b])=>dai(SLOTS[a].h,SLOTS[b].h)).join(", ");}
 function gvLich(k){
   const g=gv[ME],tt=weekLocked?"chot":g.tt,ngay=DAYS.map((d,i)=>{const s=[...g.sel].filter(x=>Math.floor(x/100)===i).map(x=>x%100);return s.length?`<li>${d[0]} ${d[1]}: ${nhomGio(s)}</li>`:"";}).join("");
-  let t=`Lịch tuần ${DAYS[0][1]}–${DAYS[6][1]} của bạn: <b>${g.sel.size} giờ</b>, ${TT_TXT[tt]||tt}.${ngay?`<ul>${ngay}</ul>`:""}`;
-  if(tt==="chot")t+=` Lịch đã chốt. Muốn đổi giờ thì gửi <b>yêu cầu đổi giờ</b> ở tab Đăng ký, quản lý duyệt.${g.yc?" Bạn đang có 1 yêu cầu chờ duyệt.":""}`;
+  let t=`Lịch tuần ${DAYS[0][1]}–${DAYS[6][1]} của ${esc(ME)}: <b>${g.sel.size} giờ</b>, ${TT_TXT[tt]||tt}.${ngay?`<ul>${ngay}</ul>`:""}`;
+  if(tt==="chot")t+=` Lịch đã chốt. Muốn đổi giờ thì gửi <b>yêu cầu đổi giờ</b> ở tab Đăng ký, quản lý duyệt.${g.yc?" Đang có 1 yêu cầu chờ duyệt.":""}`;
   else t+=` Hạn gửi: <b>${HAN_TXT}</b> (${demTxt().replace(/<\/?b>/g,"")}). Gửi rồi vẫn sửa và gửi lại được tới hạn.`;
   return t+diBot("dk","Mở Đăng ký");
 }
 function gvCheck(){
-  if(!QUYEN[ME].check)return `Bạn chưa được bật quyền <b>Check trình độ</b> nên máy không xếp lượt check cho bạn. Muốn nhận thì báo quản lý bật ở mục Thẩm quyền.`;
+  if(!QUYEN[ME].check)return `Chưa được bật quyền <b>Check trình độ</b> nên máy không xếp lượt check. Muốn nhận thì báo quản lý bật ở mục Thẩm quyền.`;
   const ds=[...CHECK].filter(([,v])=>v.n===ME).map(([k,v])=>[Math.floor(k/100),k%100,v.muon]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  const theoNgay=DAYS.map((d,i)=>{const s=ds.filter(x=>x[0]===i);const t=s.filter(x=>!x[2]).map(x=>x[1]),m=s.filter(x=>x[2]).map(x=>x[1]);return s.length?`<li>${d[0]} ${d[1]}: ${[t.length?nhomGio(t):"",m.length?nhomGio(m)+" (giờ không ai bật Check trực, mượn bạn)":""].filter(Boolean).join(" · ")}</li>`:"";}).join("");
-  return `${ds.length?`Tuần ${DAYS[0][1]}–${DAYS[6][1]} bạn có <b>${ds.length} lượt</b> check trình độ:<ul>${theoNgay}</ul>`:"Tuần này máy chưa xếp lượt check nào cho bạn."}<div class="muted">Máy chỉ xếp cho người đang trực giờ đó và đang bật quyền Check. Trực nhiều giờ thì nhận nhiều lượt hơn theo tỉ lệ. Lịch đổi thì lượt check xếp lại.</div>${diBot("lich","Mở Lịch làm")}`;
+  const theoNgay=DAYS.map((d,i)=>{const s=ds.filter(x=>x[0]===i);const t=s.filter(x=>!x[2]).map(x=>x[1]),m=s.filter(x=>x[2]).map(x=>x[1]);return s.length?`<li>${d[0]} ${d[1]}: ${[t.length?nhomGio(t):"",m.length?nhomGio(m)+" (giờ không ai bật Check trực, mượn sang)":""].filter(Boolean).join(" · ")}</li>`:"";}).join("");
+  return `${ds.length?`Tuần ${DAYS[0][1]}–${DAYS[6][1]} có <b>${ds.length} lượt</b> check trình độ:<ul>${theoNgay}</ul>`:"Tuần này máy chưa xếp lượt check nào."}<div class="muted">Máy chỉ xếp cho người đang trực giờ đó và đang bật quyền Check. Trực nhiều giờ thì nhận nhiều lượt hơn theo tỉ lệ. Lịch đổi thì lượt check xếp lại.</div>${diBot("lich","Mở Lịch làm")}`;
 }
 function gvViPham(){
   const ds=xuLyGV(ME).sort((a,b)=>b.ngay-a.ngay);
-  const luat=`<div class="muted" style="margin-top:6px">Luật: mức Nhẹ và Trung bình lần đầu chỉ nhắc nhở, tái phạm cùng mức mới trừ tiền (${tien(MUC.nhe.phat)} / ${tien(MUC.tb.phat)}); mức Nghiêm trọng trừ ${tien(MUC.ng.phat)} ngay. 3 tháng liền không vi phạm thì tính lại từ đầu. Bạn có quyền giải trình: nhắn quản lý, nếu được gỡ thì khoản trừ mất.</div>`;
-  return (ds.length?`Bạn có <b>${ds.length}</b> lần vi phạm đang tính:<ul>${ds.map(x=>{const q=nqCua(x.ma)||{ten:x.ma};return `<li>${thuI(x.ngay)} ${dmI(x.ngay)} · ${q.ten} · ${x.lan}: <b>${x.tien?"−"+tien(x.tien):"nhắc nhở"}</b>${x.ghi?` <span class="muted">(${esc(x.ghi)})</span>`:""}</li>`;}).join("")}</ul>`:"Bạn không có vi phạm nào.")+luat;
+  const luat=`<div class="muted" style="margin-top:6px">Luật: mức Nhẹ và Trung bình lần đầu chỉ nhắc nhở, tái phạm cùng mức mới trừ tiền (${tien(MUC.nhe.phat)} / ${tien(MUC.tb.phat)}); mức Nghiêm trọng trừ ${tien(MUC.ng.phat)} ngay. 3 tháng liền không vi phạm thì tính lại từ đầu. GV có quyền giải trình: nhắn quản lý, nếu được gỡ thì khoản trừ mất.</div>`;
+  return (ds.length?`Có <b>${ds.length}</b> lần vi phạm đang tính:<ul>${ds.map(x=>{const q=nqCua(x.ma)||{ten:x.ma};return `<li>${thuI(x.ngay)} ${dmI(x.ngay)} · ${q.ten} · ${x.lan}: <b>${x.tien?"−"+tien(x.tien):"nhắc nhở"}</b>${x.ghi?` <span class="muted">(${esc(x.ghi)})</span>`:""}</li>`;}).join("")}</ul>`:"Không có vi phạm nào.")+luat;
 }
 function gvSoCai(k){
   if(!SC)return "Bản này chưa nạp sổ cái. Bản thật có sổ cái 15–26/11 của Dũng.";
   const r=scCua(ME),l=r.filter(x=>x[4]===0),nh=r.filter(x=>x[4]===2);
-  if(!r.length)return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của bạn.`;
+  if(!r.length)return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào.`;
   const gan=[...l,...(/nhac/.test(k)?nh:[])].sort((a,b)=>b[0]-a[0]).slice(0,3);
-  return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)}: bạn có <b>${so(r.length)}</b> việc, <b>${l.length}</b> bị loại (không tính WU), ${nh.length} đạt kèm nhắc (vẫn tính WU).${gan.length?`<ul>${gan.map(x=>`<li>${scNgayTxt(x[0])} · ${SC.ca[x[1]]} · ${SC.loai[x[2]]}: ${esc(x[7])}</li>`).join("")}</ul>`:""}${l.length>3?"Xem đủ danh sách ở Kết quả → Sổ cái.":""}${diBot("kq","Mở Sổ cái")}`;
+  return `Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)}: có <b>${so(r.length)}</b> việc, <b>${l.length}</b> bị loại (không tính WU), ${nh.length} đạt kèm nhắc (vẫn tính WU).${gan.length?`<ul>${gan.map(x=>`<li>${scNgayTxt(x[0])} · ${SC.ca[x[1]]} · ${SC.loai[x[2]]}: ${esc(x[7])}</li>`).join("")}</ul>`:""}${l.length>3?"Xem đủ danh sách ở Kết quả → Sổ cái.":""}${diBot("kq","Mở Sổ cái")}`;
 }
 function traLoiGV(q){
   const k=boDau(q).replace(/[?!,;]/g," ").replace(/\s+/g," ").trim();
@@ -1571,10 +1558,10 @@ function traLoiGV(q){
   if(/ai|truc/.test(k)&&docThu(k)!==null&&docGio(k)){const d=docThu(k),g=docGio(k),si=SLOTS.findIndex(s=>s.h===g.tu);if(si<0)return`${g.tu}h không có ca.`;const ds=dangTruc(d,si);return`${DAYS[d][0]} ${DAYS[d][1]} · ${lbl(SLOTS[si].h)}: <b>${ds.length}/${CA[SLOTS[si].ci].can}</b> người${ds.length?": "+ds.join(", "):""}.`;}
   if(/thu nhap|luong|tien|bao nhieu|kiem duoc|phieu|wu|ket qua|gio lam/.test(k))return gvThuNhap(k);
   if(/lich|dang ky|tuan sau|doi gio|ca cua|nghi|han/.test(k))return gvLich(k);
-  return `Em chưa hiểu câu này. Thử một trong các câu dưới, hoặc nhắn quản lý nếu là chuyện riêng.${goiYGV()}`;
+  return `Máy chưa hiểu câu này. Thử một trong các câu dưới, hoặc nhắn quản lý nếu là chuyện riêng.${goiYGV()}`;
 }
 function veBot(){const el=$("#bot-ls");el.innerHTML=BOT.ls.map(m=>`<div class="bot-m ${m.ai}">${m.html}</div>`).join("");el.scrollTop=el.scrollHeight;}
-function botHoi(q){q=String(q||"").trim();if(!q)return;BOT.ls.push({ai:"ban",html:esc(q)});let t;try{t=role==="gv"?traLoiGV(q):traLoiCa(q);}catch(e){t="Có lỗi, thử lại giúp em.";}BOT.ls.push({ai:"tra",html:t});veBot();}
+function botHoi(q){q=String(q||"").trim();if(!q)return;BOT.ls.push({ai:"ban",html:esc(q)});let t;try{t=role==="gv"?traLoiGV(q):traLoiCa(q);}catch(e){t="Có lỗi, thử lại.";}BOT.ls.push({ai:"tra",html:t});veBot();}
 function botMo(mo){BOT.mo=mo;$("#bot").hidden=!mo;$("#botNut").setAttribute("aria-expanded",mo);if(mo){$("#bot-o").placeholder=role==="gv"?"VD: sao tuần này thu nhập thấp hơn?":"VD: thêm Huy T5 20-22h x1.5";if(!BOT.ls.length)BOT.ls.push({ai:"tra",html:role==="gv"?chaoGV():chaoBot()});veBot();$("#bot-o").focus();}}
 function ganBot(){ // bản gốc gắn một lần lúc mở trang; bản này gắn mỗi lần vào Đăng ký ca
 $("#botNut").addEventListener("click",()=>botMo(!BOT.mo));
@@ -1585,7 +1572,7 @@ $("#bot").addEventListener("click",e=>{
   const h=e.target.closest("[data-hoi]");if(h){botHoi(h.dataset.hoi);return;}
   const di=e.target.closest("[data-botdi]");if(di){const t=di.dataset.botdi;if(t==="lich")lichMode="toi";H.diTab(t);return;}
   const ok=e.target.closest("[data-botok]");if(ok){const [n,d,si,len,hs]=ok.dataset.botok.split("|");ok.closest(".bot-nut-ls").remove();
-    themTangCa(n,+d,+si,+len,hs).then(r=>{BOT.ls.push({ai:"tra",html:!r?"Chưa thêm được, thử lại giúp em.":r.moi?`Đã thêm <b>${n}</b> vào ${r.txt} (${hsTxt(hs)}). Ghi vào Nhật ký rồi.`:`${n} đã có sẵn các giờ này.`});veBot();});return;}
+    themTangCa(n,+d,+si,+len,hs).then(r=>{BOT.ls.push({ai:"tra",html:!r?"Chưa thêm được, thử lại.":r.moi?`Đã thêm <b>${n}</b> vào ${r.txt} (${hsTxt(hs)}). Ghi vào Nhật ký rồi.`:`${n} đã có sẵn các giờ này.`});veBot();});return;}
   if(e.target.closest("[data-botno]")){e.target.closest(".bot-nut-ls").remove();BOT.ls.push({ai:"tra",html:"Dạ, không thêm."});veBot();}
 });
 }
@@ -1594,7 +1581,7 @@ document.addEventListener("keydown",e=>{if(e.key!=="/"||e.ctrlKey||e.metaKey||e.
 // ---- nối với React ----
 const BOT_HTML=`<button id="botNut" class="bot-nut" type="button" aria-controls="bot" aria-expanded="false" title="Phím tắt: /" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Hỏi nhanh<kbd class="bot-kbd" aria-hidden="true">/</kbd></button>
 <section id="bot" class="bot" role="dialog" aria-label="Hỏi nhanh" hidden>
-  <div class="bot-dau"><div><b>Hỏi nhanh</b><div class="muted">Chạy trên máy này, không gửi dữ liệu đi đâu</div></div><button id="bot-dong" class="bot-x" type="button" aria-label="Đóng">×</button></div>
+  <div class="bot-dau"><div><b>Hỏi nhanh</b></div><button id="bot-dong" class="bot-x" type="button" aria-label="Đóng">×</button></div>
   <div id="bot-ls" class="bot-ls" aria-live="polite"></div>
   <form id="bot-f" class="bot-f"><input id="bot-o" autocomplete="off" placeholder="VD: thêm Huy T5 20-22h x1.5" aria-label="Câu lệnh"><button class="btn pri" type="submit">Gửi</button></form>
 </section>`;
@@ -1652,11 +1639,11 @@ export { napAva, nhanKhoang };
 /** Số việc Cấp bậc quản lý phải làm (số đỏ trên tab), và dải nhắc ở đầu các tab khác của quản lý */
 export const soViecCB=()=>NAP&&role==="ql"?cbViec().length:0;
 export const nhacCB=()=>NAP&&role==="ql"?cbNhac():"";
-/** Dòng dưới thanh trên: nói rõ số của tab Kết quả là số thật của sheet hay số giả */
+/** Dòng dưới thanh trên: chỉ hiện khi tab Kết quả đang là số giả (chưa nạp sheet) */
 export function tinMock(){
   if(!NAP)return "";
-  if(CA_T)return `Tab Kết quả dùng SỐ THẬT của sheet Đăng ký ca ${THANG.map(t=>t.ten.toLowerCase()).join(", ")} (file tải ngày ${dmI(Math.min(HOM_NAY_I,SO_NGAY-1))}, tính tới hết ${dmI(HOM_NAY_I-1)}). Đăng ký hay sửa trên web chưa ghi vào sheet.`;
-  return "Chưa nạp số của sheet Đăng ký ca nên tab Kết quả đang dùng SỐ GIẢ. Lịch đăng ký lưu ở máy chủ trên máy này, không ghi vào sheet thật.";
+  if(CA_T)return ""; // 15/12 Uỷ ban: số thật thì thôi dải loa; ngày "tới hết" đã ở tab Kết quả
+  return "Chưa nạp số của sheet Đăng ký ca: tab Kết quả đang là SỐ GIẢ.";
 }
 export const laKhoangKq=t=>t==="kq"||t==="td";
 /** Nút "Mở" ở tab Quy trình của GV (data-qtmo bản gốc 02/12): Lịch làm mở ở "Của tôi", Kết quả như vừa mở tab */

@@ -116,7 +116,7 @@ def test_nhat_ky_ghi_gia_cu_gia_moi_va_khong_doi_thi_khong_ghi(db):
     luu(db, id=i, kind="goi", price=1800)
     assert luu(db, id=i, kind="goi", price=1800)["changed"] is False
     nk = list(db.scalars(select(AuditLog).where(AuditLog.action == "san-pham", AuditLog.actor != "máy")))  # bỏ dòng máy nạp giá, tạo món
-    assert [(x.actor, x.detail) for x in nk] == [(QL.label, "Gói 8W: giá 1,000 đ → 1,800 đ")]
+    assert [(x.actor, x.detail) for x in nk] == [(QL.label, "Gói 8W: giá 1.000đ → 1.800đ")]
     assert S.xem(db, QL)["history"][0]["by"] == QL.label
 
 

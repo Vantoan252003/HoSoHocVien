@@ -131,7 +131,7 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
 
 def _ten_mon(db: Session, mon: int | None) -> str:
     p = db.get(san_pham.Product, mon) if mon is not None else None
-    return f", món {p.name}" if p else ""
+    return f", gói {p.name}" if p else ""
 
 
 # ================================================================ sửa hồ sơ

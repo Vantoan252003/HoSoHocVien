@@ -91,7 +91,7 @@ export function checkUnconfirmedOldErrors(bubbles, oldErrors, hasTeacherPraise =
         const statusHint = err.tt === "con" ? "bấm Còn" : "chưa bấm Hết";
         return [
           false,
-          `Bong bóng ${index + 1} nói lỗi cũ “${err.ten}” đã sửa, nhưng thầy ${statusHint}`,
+          `Bong bóng ${index + 1} nói lỗi cũ “${err.ten}” đã sửa, nhưng ${statusHint}`,
         ];
       }
     }
@@ -104,7 +104,7 @@ export function checkUnconfirmedOldErrors(bubbles, oldErrors, hasTeacherPraise =
     ) {
       return [
         false,
-        `Bong bóng ${index + 1} khen lỗi lần trước đã sửa, nhưng thầy chưa xác nhận`,
+        `Bong bóng ${index + 1} khen lỗi lần trước đã sửa, nhưng chưa xác nhận`,
       ];
     }
   }
@@ -284,8 +284,8 @@ export function validateDraft(
       results.push([
         !genericMatch,
         genericMatch
-          ? `Khen chung chung (“${genericMatch}”) khi thầy chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này`
-          : "Không khen chung chung khi thầy chưa bấm điểm tốt",
+          ? `Khen chung chung (“${genericMatch}”) khi chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này`
+          : "Không khen chung chung khi chưa bấm điểm tốt",
       ]);
     }
 
@@ -304,13 +304,13 @@ export function validateDraft(
         Boolean(greetingCheck.khop),
         greetingCheck.khop
           ? "Câu chào đáp đúng tin nhắn học viên gửi kèm"
-          : "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại",
+          : "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: cần soát lại",
       ]);
     }
     if (greetingCheck?.loai === "binh_thuong" && greetingCheck.kemKhac) {
       results.push([
         false,
-        "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại",
+        "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: cần soát lại",
       ]);
     }
 
@@ -334,7 +334,7 @@ export function validateDraft(
           !missingIndexes.length,
           missingIndexes.length
             ? `Học viên gửi ${clipNotes.length} clip: nháp chưa có câu ghi nhận riêng cho clip ${missingIndexes.join(", ")}`
-            : `Có ghi nhận riêng cho từng clip thầy ghi (${notedIndexes.length}/${clipNotes.length} clip)`,
+            : `Có ghi nhận riêng cho từng clip đã ghi (${notedIndexes.length}/${clipNotes.length} clip)`,
         ]);
       }
     }
@@ -348,8 +348,8 @@ export function validateDraft(
       results.push([
         !unauthorizedLinks.length,
         unauthorizedLinks.length
-          ? `Nháp có link không phải clip thầy chọn trong Gallery: ${unauthorizedLinks[0].slice(0, 60)}`
-          : `Link clip đúng là clip thầy chọn trong Gallery (${allowedSet.size})`,
+          ? `Nháp có link không phải clip đã chọn trong Gallery: ${unauthorizedLinks[0].slice(0, 60)}`
+          : `Link clip đúng là clip đã chọn trong Gallery (${allowedSet.size})`,
       ]);
     }
   }
@@ -381,5 +381,5 @@ export function renderValidationReport(checks) {
 
   return `<span class="${failures.length ? "is-fail" : "is-ok"}" title="${escapeHtml(tooltip)}"><b>Kiểm hình thức ${checks.length - failures.length}/${checks.length}</b></span>${failures
     .map(([, label]) => `<span class="is-fail">✗ ${escapeHtml(label)}</span>`)
-    .join("")}<span class="muted">Chưa kiểm cảm xúc, rõ bệnh – rõ thuốc. Thầy tự rà trước khi gửi.</span>`;
+    .join("")}<span class="muted">Tự rà cảm xúc, bệnh – thuốc trước khi gửi.</span>`;
 }

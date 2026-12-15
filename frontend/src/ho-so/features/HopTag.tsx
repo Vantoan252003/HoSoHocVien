@@ -1,7 +1,8 @@
 // Ô tag Bảo lưu ở ngăn Hết bảo lưu (CSKH) và tab Bảo lưu. Dữ liệu: backend/app/ho_so/tag_bao_luu.py (từ tag-bao-luu.json của máy chủ Trợ lý).
-// · Chỉ báo (bản gốc 02/12): máy không đổi tag nào, người vẫn gắn, gỡ tay; ô để so ý định của máy với thực tế trước khi bật thật.
+// · Chỉ báo (bản gốc 02/12): máy không đổi tag nào, người vẫn gắn, gỡ tay; ô để so ý định của máy với thực tế trước khi bật thật. Từ 15/12 chỉ Quản lý thấy.
 // · Làm thật (14/12 thầy cho máy tự gắn, tự gỡ): chỉ hiện cảnh báo đỏ và ca cần người xem. Không có gì cần người thì ẩn.
 import { useNavigate } from 'react-router-dom'
+import { useSession } from '../../core/session'
 import { useHopTag } from '../api'
 import type { EnrollmentSummary, HopTagThat } from '../types'
 import { NutPK } from '../pancake'
@@ -31,8 +32,10 @@ function HopThat({ o }: { o: HopTagThat }) {
 
 export function HopTagBaoLuu() {
   const o = useHopTag().data
+  const { role } = useSession()
   if (!o) return null
   if (o.mode === 'that') return <HopThat o={o} />
+  if (role !== 'ql') return null // 15/12 Uỷ ban: máy đã dừng gắn/gỡ tag, khối "chỉ báo" chỉ còn Quản lý xem
   const lech = o.tay.length + o.ganTay.length
   const le = (r: { luc: string; enrollment: EnrollmentSummary }, viec: string, nhan: string, k: string) => (
     <div className="row" key={k}><Ten e={r.enrollment} /><div className="viec">{viec}<div className="meta">thấy lúc {r.luc}</div></div><div><span className="pill p-warn">{nhan}</span></div></div>

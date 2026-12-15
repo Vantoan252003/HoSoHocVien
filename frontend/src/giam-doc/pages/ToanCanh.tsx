@@ -45,9 +45,10 @@ export function ToanCanhPage() {
         </O>
       </div>
       <div className="gd-hai">
+        <section className="card"><h3>Cần để mắt</h3><DeMat ds={d.deMat} con={d.deMatCon} /></section>
         {dt && (
           <section className="card">
-            <h3>Doanh thu theo tháng</h3>
+            <h3 title="Doanh thu = tiền các đơn đã chốt, theo ngày chốt, gồm cả tiền sách. Không phải lợi nhuận.">Doanh thu theo tháng</h3>
             <BieuDoCot
               ten={`Doanh thu theo tháng, năm ${dt.theoThang.namNay.nam} và ${dt.theoThang.namTruoc.nam}`}
               hien={tien}
@@ -65,9 +66,7 @@ export function ToanCanhPage() {
             />
           </section>
         )}
-        <section className="card"><h3>Cần để mắt</h3><DeMat ds={d.deMat} con={d.deMatCon} /></section>
       </div>
-      {dt && <p className="gd-ghi">Doanh thu = tiền các đơn đã chốt, theo ngày chốt, gồm cả tiền sách. Không phải lợi nhuận.</p>}
     </div>
   )
 }

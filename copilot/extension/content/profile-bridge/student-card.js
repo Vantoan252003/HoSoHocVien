@@ -4,10 +4,12 @@
 /* global chrome */
 
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
-import { appState, flashMessage, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
+import { appState, flashMessage, getPanelMode, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { copyText } from "../shared/clipboard.js";
-import { DAY_MS, formatDayNumber, formatDayNumberShort, todayDayNumber } from "../shared/dates.js";
+// 15/12 thầy chốt: ngày năm nay ghi dd/mm, năm khác dd/mm/yyyy.
+import { DAY_MS, formatDisplayDay as formatDayNumber, todayDayNumber } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
+import { getSalesState } from "../sales/handover-flow.js";
 import { fillEmptyCustomerNote } from "../shared/pancake-dom.js";
 import {
   bindSheetSyncButton,
@@ -114,6 +116,10 @@ function renderNoCourses(card) {
   const pendingHtml = pending
     ? `<div class="student-warning" title="Vừa chọn ở web Hồ sơ"><span>Có phải <b>${escapeHtml(pending.ten || "")}</b> · ${escapeHtml(pending.ma)}?</span><button id="fillPendingCodeBtn">Điền mã vào ghi chú</button></div>`
     : "";
+  // 15/12 Uỷ ban mục 3 (bản 2): a new Sales lead has no code yet ⇒ hidden. A renewal (the Tạo hồ sơ flow found
+  // an old profile) keeps "Chưa nối hồ sơ" so Sales writes the code into the note.
+  const isRenewal = Boolean(getSalesState(appState.activeConvId)?.cu?.hs);
+  if (getPanelMode() === "sales" && !isRenewal && !pendingHtml && !card.msg) return "";
   return `<div class="student-card"><span class="muted">Chưa nối hồ sơ: ghi chú chưa có mã khoá.</span>${pendingHtml}<span class="muted">${escapeHtml(card.msg || "")}</span></div>`;
 }
 
@@ -148,8 +154,8 @@ function renderReservationBlock(course, card, today) {
           ? `còn ${period.end - today} ngày`
           : "";
     return `<div class="reserve-period ${rowTone}" title="Hết hạn mới sau đợt này: ${formatDayNumber(period.newEnd)}">
-      <div class="reserve-period-head"><b>BL${period.index}</b><span>${period.days} ngày</span><span class="status-pill ${pillTone}">${label}</span></div>
-      <div class="reserve-period-sub">Nghỉ ${formatDayNumberShort(period.start)} → học lại ${formatDayNumber(period.end)}${extra ? ` · <b>${extra}</b>` : ""}</div>
+      <div class="reserve-period-head"><b>Đợt ${period.index}</b><span>${period.days} ngày</span><span class="status-pill ${pillTone}">${label}</span></div>
+      <div class="reserve-period-sub">${formatDayNumber(period.start)} → ${formatDayNumber(period.end)}${extra ? ` · <b>${extra}</b>` : ""}</div>
     </div>`;
   };
   // Running / scheduled periods always show; finished ones only the latest, the rest behind "Xem thêm".
@@ -158,9 +164,15 @@ function renderReservationBlock(course, card, today) {
   const visible = card.showAllPeriods ? all : collapsed;
   const hiddenCount = all.length - collapsed.length;
 
+  // 15/12 Uỷ ban mục 1: GV and CSKH have the Bảo lưu block right below with the days used ⇒ the card lists the periods only.
+  // Sales has no Bảo lưu block, so the usage line and bar stay there.
+  const usageHtml =
+    getPanelMode() === "sales"
+      ? `<span class="reserve-usage">đã dùng <b class="${usageTone}">${used}</b>/${RESERVATION_LIMIT_DAYS} ngày · còn ${Math.max(0, RESERVATION_LIMIT_DAYS - used)}</span></div>
+    <div class="reserve-bar ${usageTone}"><i style="width:${Math.min(100, Math.round((used / RESERVATION_LIMIT_DAYS) * 100))}%"></i></div>`
+      : "</div>";
   return `<div class="reserve-block">
-    <div class="reserve-head"><dt>Bảo lưu</dt><span>${periods.length} đợt</span><span class="reserve-usage">đã dùng <b class="${usageTone}">${used}</b>/${RESERVATION_LIMIT_DAYS} ngày · còn ${Math.max(0, RESERVATION_LIMIT_DAYS - used)}</span></div>
-    <div class="reserve-bar ${usageTone}"><i style="width:${Math.min(100, Math.round((used / RESERVATION_LIMIT_DAYS) * 100))}%"></i></div>
+    <div class="reserve-head"><dt>Bảo lưu</dt><span>${periods.length} đợt</span>${usageHtml}
     ${visible.map(renderPeriod).join("")}
     ${hiddenCount > 0 ? `<button class="link-btn" id="togglePeriodsBtn">${card.showAllPeriods ? "Thu gọn" : `Xem thêm ${hiddenCount} đợt trước`}</button>` : ""}
   </div>`;
@@ -210,7 +222,7 @@ export function renderStudentCard() {
   const daysLeft =
     main.sd != null && main.sd <= today && today <= main.ed && !isReserving ? main.ed - today : null;
   const statusSub = isReserving
-    ? `học lại ${formatDayNumberShort(lastPeriod[1])}`
+    ? `học lại ${formatDayNumber(lastPeriod[1])}`
     : daysLeft != null
       ? `còn ${daysLeft} ngày`
       : "";
@@ -298,7 +310,7 @@ export function bindStudentCard() {
   // thầy 30/11: only FILL the note box; the person presses Enter to save (no auto-save, no Pancake write API).
   const fillNote = (text, onFilled) => {
     const result = fillEmptyCustomerNote(text, conversationId);
-    card.msg = result.loi || "Đã điền. Nhấn Enter ở ô ghi chú để lưu.";
+    card.msg = result.loi || "Đã điền · nhấn Enter ở ô ghi chú";
     if (!result.loi) onFilled();
     requestRender();
   };

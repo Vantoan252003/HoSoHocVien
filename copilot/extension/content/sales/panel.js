@@ -29,6 +29,7 @@ import {
   dropStaleChoice,
   createCatalog,
   createHandoverFlow,
+  displayDate,
   dropSlip,
   findSlip,
   formatVnTime,
@@ -52,10 +53,10 @@ import {
   sendMessagesAutomatically,
   startCreateCountdown,
 } from "./handover-flow.js";
-import { detectHandoverKind, lessonLabel, PACKAGE_DAYS } from "./templates.js";
+import { detectHandoverKind, PACKAGE_DAYS } from "./templates.js";
 
 const previousCourseEnd = (flow) =>
-  flow.cu?.den ? ` · hết hạn ${escapeHtml(flow.cu.den)}` : flow.cu?.chuaKH ? " · chưa kích hoạt" : "";
+  flow.cu?.den ? ` · hết hạn ${escapeHtml(displayDate(flow.cu.den))}` : flow.cu?.chuaKH ? " · chưa kích hoạt" : "";
 
 // 15/12 thầy "lược hết… minimal": no "chưa có việc" block (the course code is on the student card); the reason is on hover.
 function renderNoHandover(profile, flow) {
@@ -77,7 +78,7 @@ function renderSlipChoices(flow) {
   return `<div class="suggestion-chips">${(flow.phCho || [])
     .map(
       (slip, index) =>
-        `<button data-slip-index="${index}">${escapeHtml(slip.ten || "Khách")} · ${escapeHtml(slip.nguon)} · ${formatVnTime(slip.luc)}${slip.cach ? ` · ${escapeHtml(slip.cach)}` : ""}</button>`,
+        `<button data-slip-index="${index}"${slip.cach ? ` title="${escapeHtml(slip.cach)}"` : ""}>${escapeHtml(slip.ten || "Khách")} · ${escapeHtml(slip.nguon)} · ${formatVnTime(slip.luc)}</button>`,
     )
     .join("")}</div>`;
 }
@@ -105,7 +106,7 @@ function renderReviewForm(profile, flow) {
 
   const gmailRow = row(
     "Gmail",
-    input("handoverGmailInput", flow.gmail, "gmail học viên") +
+    input("handoverGmailInput", flow.gmail, "") +
       (profile.gmail.length > 1 && flow.gmail !== flow.phieu?.goc?.phieu?.gmail
         ? `<div class="suggestion-chips">${profile.gmail.map((gmail) => `<button data-gmail="${escapeHtml(gmail)}">${escapeHtml(gmail)}</button>`).join("")}</div>`
         : ""),
@@ -118,7 +119,7 @@ function renderReviewForm(profile, flow) {
   } else if (flow.chuaKH) {
     startRows = row(
       "Bắt đầu",
-      `<b>Chưa kích hoạt</b><div class="muted">hạn kích hoạt ${isoToDmy(activationDeadlineIso(todayIsoVN()))} · <button class="link-btn" id="hasStartDateBtn">khách đã hẹn ngày</button></div>`,
+      `<b>Chưa kích hoạt</b><div class="muted">hạn kích hoạt ${displayDate(activationDeadlineIso(todayIsoVN()))} · <button class="link-btn" id="hasStartDateBtn">khách đã hẹn ngày</button></div>`,
     );
   } else {
     startRows =
@@ -129,19 +130,19 @@ function renderReviewForm(profile, flow) {
         } <button class="link-btn" id="noStartDateBtn">khách chưa hẹn ngày</button></div>`,
         "batDau",
       ) +
-      row("Hết hạn", `<b>${escapeHtml(endText)}</b>`) +
+      row("Hết hạn", `<b>${escapeHtml(displayDate(endText))}</b>`) +
       row(
         "Từ bài",
         // 13/12 thầy: pick from the curriculum in use (nlcb-7), no default, cannot go past the last lesson
         (createCatalog.lessons || []).length
           ? `<select id="handoverLessonSelect"><option value="">— chọn bài —</option>${createCatalog.lessons
-              .map((lesson) => `<option value="${lesson.so}"${flow.bai === lesson.so ? " selected" : ""}>Bài ${lesson.so}: ${escapeHtml(lesson.ten)}</option>`)
+              .map((lesson) => `<option value="${lesson.so}"${flow.bai === lesson.so ? " selected" : ""}>${escapeHtml(lessonOption(lesson.so))}</option>`)
               .join("")}</select>`
-          : `<div class="muted">Đang tải giáo trình…</div>`,
+          : `<div class="muted">—</div>`,
         "bai",
       );
   }
-  const pronounRow = row("Xưng hô", renderPronounField(flow), needsMessages(flow) ? "xung" : "");
+  const pronounRow = row("Xưng hô", renderPronounField(flow, needsMessages(flow) ? missing.xung : ""), needsMessages(flow) ? "xung" : "");
 
   const banks = createCatalog.banks || [];
   // 13/12 thầy: "Trả bằng" removed (TIỀN MẶT … ⇒ cash); KHÁC must be typed in.
@@ -152,36 +153,36 @@ function renderReviewForm(profile, flow) {
     .map((region) => `<option value="${region}"${(flow.khuVuc || "") === region ? " selected" : ""}>${region || "—"}</option>`)
     .join("")}</select>`;
   const moreFields = `<details id="handoverMoreFields"${flow.moThem ? " open" : ""}><summary class="muted">Sách, SĐT, địa chỉ</summary><div class="draft-form handover-more-fields">
-      ${row("SĐT", input("handoverPhoneInput", flow.sdt ?? (profile.sdt?.[0] || ""), "số điện thoại", ' inputmode="tel"'))}
+      ${row("SĐT", input("handoverPhoneInput", flow.sdt ?? (profile.sdt?.[0] || ""), "", ' inputmode="tel"'))}
       ${row("Sách", renderBookChoices("handoverBookMenu", flow.sach))}
       ${row("Tiền sách", input("handoverBookPriceInput", flow.tienSach, "0", ' inputmode="numeric"'))}
-      ${row("Địa chỉ", input("handoverAddressInput", flow.diaChi, "địa chỉ giao sách"))}
+      ${row("Địa chỉ", input("handoverAddressInput", flow.diaChi, ""))}
       ${row("Khu vực", regionSelect)}
-      ${row("Ghi chú", `<textarea id="handoverOrderNoteInput" rows="2" placeholder="ghi chú đơn">${escapeHtml(flow.ghiChu || "")}</textarea>`)}
+      ${row("Ghi chú", `<textarea id="handoverOrderNoteInput" rows="2">${escapeHtml(flow.ghiChu || "")}</textarea>`)}
     </div></details>`;
 
   const checkLine = !flow.kqDang && check.ma && !appErrors.length ? `<div class="muted">Mã mới: <b>${escapeHtml(check.ma)}</b></div>` : "";
   const actions = flow.canhBaoTao
     ? `<button class="primary-btn" id="acceptWarningsBtn">Vẫn tạo hồ sơ</button><button id="editAfterWarningBtn">Sửa lại</button>`
     : `<button class="primary-btn" id="confirmHandoverBtn"${flow.taoDang ? " disabled" : ""}>${flow.taoDang ? "Đang tạo…" : "Tạo hồ sơ"}</button><button id="postponeHandoverBtn">Để sau</button>`;
-  const oldProfile = flow.gh ? `<div class="muted">hồ sơ cũ: ${escapeHtml(flow.prevMa || (check.cu?.length ? "…" : "chưa tìm thấy trong Hồ sơ"))}${flow.prevMa ? previousCourseEnd(flow) : ""}</div>` : "";
+  const oldProfile = flow.gh ? `<div class="muted">mã cũ ${escapeHtml(flow.prevMa || (check.cu?.length ? "…" : "chưa tìm thấy trong Hồ sơ"))}${flow.prevMa ? previousCourseEnd(flow) : ""}</div>` : "";
 
   const slipLine = flow.phieu
     ? `<div class="muted"${flow.phieu.cach ? ` title="khớp theo ${escapeHtml(flow.phieu.cach)}"` : ""}>✓ Phiếu chốt <b>${escapeHtml(flow.phieu.nguon)}</b>${
         flow.phieu.nguoi ? ` · ${escapeHtml(flow.phieu.nguoi)}` : ""
       } · ${formatVnTime(flow.phieu.luc)} · <button class="link-btn" id="dropSlipBtn">không phải khách này</button></div>`
     : (flow.phCho || []).length
-      ? `<div class="muted">Phiếu chốt đang chờ:</div>${renderSlipChoices(flow)}`
+      ? `<div class="card-label">PHIẾU CHỐT ĐANG CHỜ</div>${renderSlipChoices(flow)}`
       : "";
 
   return `<div class="draft-form">
     ${slipLine}
     ${row("Loại", `<div class="segmented" id="handoverKindSeg"><button data-renewal="0" aria-pressed="${!flow.gh}">Học viên mới</button><button data-renewal="1" aria-pressed="${flow.gh}"${flow.cu ? "" : " disabled"}>Gia hạn</button></div>${oldProfile}`)}
     ${gmailRow}
-    ${row("Khoá", packageButtons, "goi")}
+    ${row("Gói", packageButtons, "goi")}
     ${startRows}
     ${pronounRow}
-    ${row("Thành tiền", input("handoverAmountInput", formatMoney(flow.tien), "vd 3,100,000 đ", ' inputmode="numeric"'), "tien")}
+    ${row("Thành tiền", input("handoverAmountInput", formatMoney(flow.tien), "", ' inputmode="numeric"'), "tien")}
     ${row("Nhận tiền", bankSelect, "nhan")}
     ${moreFields}
     ${checkLine}
@@ -192,6 +193,12 @@ function renderReviewForm(profile, flow) {
   </div>`;
 }
 
+// Same words in the drop-down and on the confirm step (the customer message keeps its own "BÀI 2: …").
+const lessonOption = (number) => {
+  const lesson = (createCatalog.lessons || []).find((item) => item.so === number);
+  return lesson ? `Bài ${lesson.so}: ${lesson.ten}` : number ? `Bài ${number}` : "";
+};
+
 function renderCreateCountdown(endsAt) {
   return `<div class="countdown-ring-row" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}</div>`;
 }
@@ -199,16 +206,16 @@ function renderCreateCountdown(endsAt) {
 // Step 2 of 2 (13/12 thầy): summary to confirm, then a 10-second countdown that can still be undone.
 function renderConfirmStep(profile, flow) {
   const warnings = flow.canhBaoDaDongY || flow.kq?.canhBao || [];
-  const start = flow.gh || flow.chuaKH ? "Chưa kích hoạt" : isoToDmy(flow.sd);
+  const start = flow.gh || flow.chuaKH ? "Chưa kích hoạt" : displayDate(flow.sd);
   const rows = [
-    ["Khách", profile.ten || "—"],
-    ["Loại", flow.gh ? `Gia hạn${flow.prevMa ? ` · hồ sơ cũ ${flow.prevMa}` : ""}` : "Học viên mới"],
+    ["Học viên", profile.ten || "—"],
+    ["Loại", flow.gh ? `Gia hạn${flow.prevMa ? ` · mã cũ ${flow.prevMa}` : ""}` : "Học viên mới"],
     ["Gmail", flow.gmail],
-    ["Khoá", choiceText(flow)],
+    ["Gói", choiceText(flow)],
     ["Bắt đầu", start],
     ["Thành tiền", formatMoney(flow.tien)],
     ["Nhận tiền", isOtherBank(flow.nh) ? `Khác: ${flow.nhKhac || ""}` : flow.nh],
-    ...(flow.gh || flow.chuaKH ? [] : [["Từ bài", lessonLabel(flow.bai, createCatalog.lessons || [])]]),
+    ...(flow.gh || flow.chuaKH ? [] : [["Từ bài", lessonOption(flow.bai)]]),
     ["Xưng hô", flow.xung || "—"],
     ...(flow.phieu ? [["Phiếu chốt", `${flow.phieu.nguon}${flow.phieu.nguoi ? ` · ${flow.phieu.nguoi}` : ""}`]] : []),
   ];
@@ -216,7 +223,7 @@ function renderConfirmStep(profile, flow) {
     ? `${renderCreateCountdown(flow.dem.endsAt)}<button class="primary-btn danger-btn" id="undoCreateBtn">Hoàn tác</button>`
     : `<button class="primary-btn" id="confirmCreateBtn">${warnings.length ? "Vẫn xác nhận tạo" : "Xác nhận tạo"}</button><button id="backToFormBtn">Sửa lại</button>`;
   return `<div class="draft-form">
-    <div class="card-label">${flow.dem ? "ĐANG TẠO HỒ SƠ" : "XÁC NHẬN TẠO HỒ SƠ"}</div>
+    <div class="card-label">${flow.dem ? "ĐANG TẠO" : "XÁC NHẬN"}</div>
     ${rows.map(([label, value]) => `<div class="field-row"><div class="field-label">${label}</div><div><b>${escapeHtml(value || "")}</b></div></div>`).join("")}
     ${warnings.map((text) => `<div class="error-text">⚠ ${escapeHtml(text)}</div>`).join("")}
     ${actions}
@@ -241,13 +248,14 @@ function buildTaskList(flow) {
   let noteTask;
   if (flow.gcTT === "luu") {
     const savedMessage = flow.gcMay === "co" ? "Đã có sẵn" : "Đã ghi";
-    noteTask = { k: "gc", t: "Ghi chú Pancake", m: savedMessage, dong: flow.gcDong, xong: true };
+    noteTask = { k: "gc", t: "Ghi chú Pancake", m: savedMessage, xong: true }; // the code is on the line above
   } else {
-    const failReason = flow.gcLy ? `Chưa ghi được (${flow.gcLy}). ` : "";
+    const failReason = flow.gcLy ? `Chưa ghi được (${flow.gcLy})` : "";
     noteTask = {
       k: "gc",
       t: "Ghi chú Pancake",
-      m: failReason + (flow.xong.gc ? "Nhấn Enter ở ô ghi chú." : "Điền sẵn rồi nhấn Enter ở ô ghi chú."),
+      // 15/12 thầy "không cắt phần quan trọng": without Enter the course code never reaches the note ⇒ said here too
+      m: failReason + (flow.xong.gc ? `${failReason ? ". " : ""}Nhấn Enter ở ô ghi chú.` : `${failReason ? ". " : ""}Điền sẵn rồi nhấn Enter ở ô ghi chú.`),
       dong: flow.gcDong,
       nut: flow.xong.gc ? "Điền lại" : "Điền sẵn",
       phu: "Chép",
@@ -282,9 +290,9 @@ function buildTaskList(flow) {
   const account = created.nenTang;
   const accountTask = {
     k: "nt",
-    t: "Tài khoản nền tảng (mô phỏng)",
+    t: "Tài khoản nền tảng (mô phỏng)", // Sales must see these are not real yet
     m: account?.ok
-      ? `${account.gmail} · ${account.chuaKichHoat ? "chưa kích hoạt" : `mở từ ${isoToDmy(account.moTu)}`}${account.canhBao ? ` ⚠ ${account.canhBao}` : ""}`
+      ? `${account.gmail} · ${account.chuaKichHoat ? "chưa kích hoạt" : `mở từ ${displayDate(account.moTu)}`}${account.canhBao ? ` ⚠ ${account.canhBao}` : ""}`
       : "Chưa tạo được",
     xong: Boolean(account?.ok),
   };
@@ -302,7 +310,7 @@ function buildTaskList(flow) {
         ? "Đã gửi hết"
         : flow.dien
           ? `Tin ${flow.tin + 1}/${messages.length} đã điền sẵn${shortcutHint}`
-          : `Tin ${flow.tin + 1}/${messages.length}: /${current.ma}`,
+          : `Tin ${flow.tin + 1}/${messages.length}${current.anh ? `: /${current.ma}` : ""}`,
       nut: hasMoreMessages ? (flow.dien ? "Điền lại" : "Điền") : "",
       phu: hasMoreMessages && flow.dien ? "Đã gửi" : "",
       xong: !hasMoreMessages,
@@ -341,14 +349,15 @@ function renderMessageReview(flow) {
       const body = editable
         ? `<textarea class="handover-message-edit" data-edit-message="${message.ma}" rows="${Math.min(8, Math.ceil(message.t.length / 48) + 1)}">${escapeHtml(message.t)}</textarea>`
         : `<div class="handover-message-text">${escapeHtml(message.t)}</div>`;
-      return `<div class="muted">${index + 1}. /${message.ma}</div>${body}`;
+      // 15/12 Uỷ ban: text pieces (gtl2a, gtl4b…) are not Pancake shortcuts ⇒ number only; the text is shown in full
+      return `<div class="muted" title="${message.ma}">${index + 1}.</div>${body}`;
     })
     .join("");
   const actions = editable
     ? `<button class="primary-btn" id="confirmMessagesBtn">Xác nhận</button>`
     : flow.guiBuoc === "xn"
-      ? `<button class="primary-btn danger-btn" id="sendMessagesBtn">Gửi tự động</button><button id="backToMessagesBtn">Quay lại</button>`
-      : `<div class="handover-countdown">Máy đang gửi…</div>`;
+      ? `<button class="primary-btn danger-btn" id="sendMessagesBtn">Gửi tự động</button><button id="backToMessagesBtn">Sửa lại</button>`
+      : ""; // 15/12 Uỷ ban: "Đang gửi…" is already on the task line
   return `<div class="card-label handover-message-title">${editable ? "TIN SẼ GỬI" : "GỬI TIN"}</div>${items}${actions}`;
 }
 const needsMessagesShown = (flow) => !(!flow.gh && flow.chuaKH) && ["xem", "xn", "dang"].includes(flow.guiBuoc);
@@ -402,9 +411,10 @@ export function renderSalesPanel(panelEl) {
         ? `<button class="icon-btn" id="rereadSalesBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>`
         : "",
     }) +
-    renderAskGv() +
     renderStudentCard() +
     renderStaffAttention();
+  // 15/12 Uỷ ban: Nhờ GV under the main work (Tạo hồ sơ), as on the closing slip
+  const askGv = renderAskGv();
 
   const finish = () => {
     bindPanelHeader();
@@ -419,18 +429,18 @@ export function renderSalesPanel(panelEl) {
   };
 
   if (!conversationId) {
-    panelEl.innerHTML = header;
+    panelEl.innerHTML = header + askGv;
     finish();
     return;
   }
   if (!state.profile) loadSalesProfile(conversationId);
   if (!state.profile || state.profile.busy) {
-    panelEl.innerHTML = `${header}<p class="note-text">Đang đọc hội thoại…</p>`;
+    panelEl.innerHTML = `${header}<p class="note-text">Đang đọc hội thoại…</p>${askGv}`;
     finish();
     return;
   }
   if (state.profile.loi) {
-    panelEl.innerHTML = `${header}<p class="note-text error-text">${escapeHtml(state.profile.loi)}</p><p class="note-text"><button id="retrySalesBtn">Thử lại</button></p>`;
+    panelEl.innerHTML = `${header}<p class="note-text error-text">${escapeHtml(state.profile.loi)}</p><p class="note-text"><button id="retrySalesBtn">Thử lại</button></p>${askGv}`;
     finish();
     onPanelClick("#retrySalesBtn", () => {
       state.profile = null;
@@ -451,7 +461,7 @@ export function renderSalesPanel(panelEl) {
   const paid = detectHandoverKind(profile, flow.cu);
   const detected = paid || (flow.phieu ? (flow.cu ? "gh" : "moi") : null);
   if (!detected && flow.buoc === "phat") {
-    panelEl.innerHTML = header + renderNoHandover(profile, flow);
+    panelEl.innerHTML = header + renderNoHandover(profile, flow) + askGv;
     finish();
     onPanelClick("#manualHandoverBtn", () => {
       flow.buoc = "xem";
@@ -473,15 +483,21 @@ export function renderSalesPanel(panelEl) {
     : "";
   const reason = [
     paid ? profile.ck.ly : slipReason || "làm thủ công",
-    profile.gmail.length ? "có gmail" : "chưa thấy gmail",
+    profile.gmail.length ? "có Gmail" : "chưa thấy Gmail",
     flow.cu ? `đã có mã ${flow.cu.ma}` : "ghi chú chưa có mã khoá",
   ].join(" · ");
   // 15/12 thầy "minimal": why the machine thinks so is on hover, not on the card.
   const summary = `<div class="card-block ${detected ? "tone-green" : "tone-gray"}" title="${escapeHtml(reason)}">
     <div class="card-label">TẠO HỒ SƠ</div>
-    <div class="lesson-title">${flow.gh ? `Gia hạn · mã cũ ${escapeHtml(flow.cu.ma)}` : "Học viên mới"}</div>
-  </div>`;
+    ${flow.buoc === "phat" ? `<div class="lesson-title">${flow.gh ? `Gia hạn · mã cũ ${escapeHtml(flow.cu.ma)}` : "Học viên mới"}</div>` : ""}
+  </div>`; // 15/12 Uỷ ban: once the form is open, the kind and old code are on the form itself
 
+  // 15/12 Uỷ ban: a transfer or a closing slip seen ⇒ the form opens by itself (one press less). Safety steps unchanged:
+  // nothing is created before "Xác nhận" + 10 s, nothing is sent before "Xác nhận" + "Gửi tự động". "Để sau" keeps it closed.
+  if (flow.buoc === "phat" && detected && !flow.deSau) {
+    loadCreateCatalog({ fresh: true }); // today's packages and books
+    flow.buoc = "xem";
+  }
   let body;
   if (flow.buoc === "phat") {
     body = `<div class="draft-form"><button class="primary-btn" id="startHandoverBtn">Tạo hồ sơ</button></div>`;
@@ -491,7 +507,7 @@ export function renderSalesPanel(panelEl) {
     body = renderTaskList(flow);
   }
   const typingPronoun = isTypingPronoun(); // a check finished while typing ⇒ keep the caret
-  panelEl.innerHTML = header + summary + body;
+  panelEl.innerHTML = header + summary + body + askGv;
   finish();
   bindHandover(state, profile, conversationId);
   if (typingPronoun) focusPronounInput();
@@ -549,6 +565,7 @@ function bindHandover(state, profile, conversationId) {
   on("#postponeHandoverBtn", () => {
     readInputs();
     flow.buoc = "phat";
+    flow.deSau = true; // not opened again by itself
     flow.msg = "";
   });
   on("#restartHandoverBtn", () => {
@@ -610,7 +627,7 @@ function bindHandover(state, profile, conversationId) {
   const startInput = queryPanel("#handoverStartInput");
   if (startInput) {
     startInput.onchange = () => {
-      flow.msg = parseDmyToIso(startInput.value) || flow.nhacThieu ? "" : "Ngày bắt đầu gõ kiểu 30/11/2026.";
+      flow.msg = parseDmyToIso(startInput.value) || flow.nhacThieu ? "" : "Ngày gõ kiểu 30/11/2026";
       readInputs();
       recheck();
       requestRender();
@@ -677,7 +694,7 @@ function bindHandover(state, profile, conversationId) {
       return;
     }
     if (flow.kqDang || !flow.kq) {
-      flow.msg = "Đang kiểm với Hồ sơ, đợi một chút rồi bấm lại.";
+      flow.msg = "Đang kiểm, bấm lại sau giây lát.";
       return;
     }
     flow.msg = "";
@@ -688,7 +705,7 @@ function bindHandover(state, profile, conversationId) {
     readInputs();
     flow.canhBaoDaDongY = flow.canhBaoTao;
     flow.canhBaoTao = null;
-    flow.xacNhan = true;
+    flow.xacNhan = true; // ⇒ step 2 with the warning: "Vẫn xác nhận tạo" must still be pressed (thầy 15/12: safety step kept)
   });
   on("#confirmCreateBtn", () => {
     const accepted = Boolean((flow.canhBaoDaDongY || flow.kq?.canhBao || []).length); // warnings were shown in step 2

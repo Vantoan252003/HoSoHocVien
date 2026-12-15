@@ -1,7 +1,7 @@
 // Manager-only blind Chemistry calibration widget (hidden when server returns hieuChuan = null).
 
 import { callCopilotApi } from "../shared/api.js";
-import { formatTimeAndDate } from "../shared/dates.js";
+import { shortTimeAndDate } from "./short-date.js";
 import { escapeHtml } from "../shared/dom.js";
 
 const CALIBRATION_LABELS = {
@@ -34,7 +34,7 @@ export function renderCalibrationWidget(session) {
         .join("")}</div>
       <input id="calibrationReason" style="margin-top:5px" placeholder="Lý do ngắn" value="${escapeHtml(session.calibrationReason ?? currentLabel?.lyDo ?? "")}">
       ${session.calibrationError ? `<div class="error-text">${escapeHtml(session.calibrationError)}</div>` : ""}`
-    : `<div class="card-sub">Ông đã gán <b>${escapeHtml(CALIBRATION_LABELS[currentLabel.mau])}</b> lúc ${escapeHtml(formatTimeAndDate(currentLabel.luc))}${currentLabel.lyDo ? ` · ${escapeHtml(currentLabel.lyDo)}` : ""} <button type="button" class="icon-btn" id="editCalibrationBtn" style="min-height:20px">Gán lại</button></div>`;
+    : `<div class="card-sub">Đã gán <b>${escapeHtml(CALIBRATION_LABELS[currentLabel.mau])}</b> lúc ${escapeHtml(shortTimeAndDate(currentLabel.luc))}${currentLabel.lyDo ? ` · ${escapeHtml(currentLabel.lyDo)}` : ""} <button type="button" class="icon-btn" id="editCalibrationBtn" style="min-height:20px">Gán lại</button></div>`;
 
   return `<div class="calibration-box">
     <div class="card-label" title="${escapeHtml(countSummary)}">${heading} · đã gán ${escapeHtml(calibration.daGan)}/${escapeHtml(calibration.mucTieu)}</div>

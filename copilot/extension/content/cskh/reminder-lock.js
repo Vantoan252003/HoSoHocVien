@@ -3,9 +3,10 @@
 // cannot deliver (01/12: two steps Xác nhận → Gửi; only CSKH has the buttons, teachers see the status).
 
 import { appState, getPanelMode } from "../shared/app-state.js";
-import { addDaysIso, formatTimestampDayMonthVN, todayIsoVN } from "../shared/dates.js";
+import { addDaysIso, todayIsoVN } from "../shared/dates.js";
 import { renderDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
+import { formatStampText } from "./day-text.js";
 import { findReminderRow, getWorkState, loadReminders, reminderState } from "./reminder-store.js";
 
 const SENDER_MAILBOX = "thayminhpiano@gmail.com";
@@ -27,14 +28,14 @@ function renderGmailLock(row) {
       : `${lastMail.ai || ""} gửi tay`;
     status = `<div class="muted"><b>Đã gửi thư ${escapeHtml(lastMail.ngay)}</b> · ${lastMail.n ? `${lastMail.n} ngày chưa hồi âm` : "hôm nay"}${gmail.thu.length > 1 ? ` · ${gmail.thu.length} thư` : ""} · ${escapeHtml(sender)}</div>`;
   } else {
-    status = `<div class="muted reply-missing"><b>Chưa gửi thư.</b></div>`;
+    status = `<div class="muted reply-missing"><b>Chưa gửi thư.</b></div>`; // 15/12 Uỷ ban bản 2: kept for CSKH too, so no letter goes twice
   }
 
   let actions = "";
   if (isCskh && !draft) {
     actions = `<div class="reminder-actions"><button class="primary-btn" data-reminder="gmail-open">${lastMail ? "Gửi thư nhắc lại" : "Liên hệ qua Gmail"}</button>${
       work.moKhoa
-        ? `<span class="muted">Messenger dùng lại được rồi?</span><button data-reminder="unlock-confirm">Đúng, nhắc lại ở đây</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
+        ? `<span class="muted">Facebook dùng lại được rồi?</span><button data-reminder="unlock-confirm">Đúng, nhắc lại ở đây</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
         : `<button class="link-btn" data-reminder="unlock">Đã liên lạc lại</button>`
     }</div>`;
   } else if (isCskh && !draft.body) {
@@ -61,7 +62,7 @@ function renderGmailLock(row) {
 
   return `<div class="reminder-lock">
     <b title="Không nhắc trả bài ở đây, học viên nhắn lại thì máy tự đưa về">✉ TIN KHÔNG GỬI TỚI · LIÊN HỆ QUA GMAIL</b>
-    <div class="muted">${escapeHtml(lock.lydo || "")}${lock.lydo ? " · " : ""}${escapeHtml(lock.ai || "")} ${formatTimestampDayMonthVN(lock.luc)}</div>
+    <div class="muted">${escapeHtml(lock.lydo || "")}${lock.lydo ? " · " : ""}${escapeHtml(lock.ai || "")} ${formatStampText(lock.luc)}</div>
     ${status}${actions}
   </div>`;
 }
@@ -77,12 +78,12 @@ export function renderLock(row) {
       ? "Theo ghi chú Pancake"
       : lock.nguon === "may"
         ? "Máy tự ngưng"
-        : `${escapeHtml(lock.ai || "")} · ${formatTimestampDayMonthVN(lock.luc)}`;
+        : `${escapeHtml(lock.ai || "")} · ${formatStampText(lock.luc)}`;
   const actions = work.moKhoa
     ? `<span class="muted">Mở khoá để nhắc lại người này?</span><button class="primary-btn" data-reminder="unlock-confirm">Mở khoá</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
     : `<button data-reminder="unlock">Mở khoá</button>`;
   return `<div class="reminder-lock${lock.loai === "tam" ? " is-paused" : ""}"><b>${title}</b>
-    <div class="muted">${byWhom}${lock.lydo ? ` · ${escapeHtml(lock.lydo)}` : ""}</div>
+    <div class="muted">${lock.nguon === "gc" && lock.lydo ? escapeHtml(lock.lydo) : `${byWhom}${lock.lydo ? ` · ${escapeHtml(lock.lydo)}` : ""}`}</div>
     <div class="reminder-actions">${actions}</div>
   </div>`;
 }
@@ -91,10 +92,10 @@ export function renderLock(row) {
 export function renderLockControls(row) {
   const work = getWorkState(row);
   if (work.dat === "ngung") {
-    return `<div class="reminder-inline-form"><input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="stop-confirm">Ngưng nhắc</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
+    return `<div class="reminder-inline-form"><input id="lockReasonInput" placeholder="Lý do" title="Không bắt buộc"><button class="primary-btn" data-reminder="stop-confirm">Ngưng nhắc</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   if (work.dat === "tam") {
-    return `<div class="reminder-inline-form"><span class="muted">Mở lại ngày</span>${renderDateField({ id: "lockUntilInput", min: addDaysIso(todayIsoVN(), 1) })}<input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="pause-confirm">Lưu</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
+    return `<div class="reminder-inline-form"><span class="muted">Mở lại ngày</span>${renderDateField({ id: "lockUntilInput", min: addDaysIso(todayIsoVN(), 1) })}<input id="lockReasonInput" placeholder="Lý do" title="Không bắt buộc"><button class="primary-btn" data-reminder="pause-confirm">Lưu</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   if (work.dat === "gmtay") {
     return `<div class="reminder-inline-form"><span class="muted" title="Xoá tài khoản, chặn trang">Tin không gửi tới người này?</span><button class="primary-btn" data-reminder="gmail-manual-confirm">Đúng, liên hệ qua Gmail</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
@@ -110,7 +111,7 @@ export function renderLockControls(row) {
 export function renderSpacedNotice(row) {
   const spaced = row.gian;
   if (!spaced) return "";
-  const source = spaced.nguon === "tag" ? "tag NTB cũ" : `${escapeHtml(spaced.ai || "")} · ${formatTimestampDayMonthVN(spaced.luc)}`;
+  const source = spaced.nguon === "tag" ? "tag NTB cũ" : `${escapeHtml(spaced.ai || "")} · ${formatStampText(spaced.luc)}`;
   let state;
   if (spaced.gn === "nay") state = "Cuối tuần này cần nhắc.";
   else if (spaced.gn === "ton") state = `Cuối tuần trước chưa nhắc (tồn ${spaced.tre} ngày).`;
@@ -118,16 +119,19 @@ export function renderSpacedNotice(row) {
   else if (spaced.gn === "bo") {
     state = `Không cần nhắc tuần này${spaced.baiCuoi ? ` · bài cuối ${escapeHtml(spaced.baiCuoi)}` : spaced.nhacCuoi ? ` · vừa nhắc ${escapeHtml(spaced.nhacCuoi)}` : ""}.`;
   } else state = `Chờ cuối tuần${spaced.baiCuoi ? ` · bài cuối ${escapeHtml(spaced.baiCuoi)}` : ""}.`;
-  return `<div class="reminder-alert is-amber"><b title="Chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày">GIÃN</b> (${source}). ${state} <button class="link-btn" data-reminder="unspace">Bỏ giãn</button></div>`;
+  // 15/12: CSKH sees the state on the status pill ⇒ here only in the hover text; the teacher block has no pill, so it keeps it.
+  const rule = "Chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày";
+  const cskh = getPanelMode() === "cskh";
+  return `<div class="reminder-alert is-amber"><b title="${escapeHtml(cskh ? `${rule}. ${state}` : rule)}">GIÃN</b> (${source})${cskh ? "" : `. ${state}`} <button class="link-btn" data-reminder="unspace">Bỏ giãn</button></div>`;
 }
 
 export function renderChangeHistory(row) {
   if (!row.ls?.length) return "";
   const last = row.ls.at(-1);
   const full = row.ls
-    .map((entry) => `${formatTimestampDayMonthVN(entry.luc)} ${entry.ai}: ${entry.viec}${entry.lydo ? ` (${entry.lydo})` : ""}`)
+    .map((entry) => `${formatStampText(entry.luc)} ${entry.ai}: ${entry.viec}${entry.lydo ? ` (${entry.lydo})` : ""}`)
     .join("\n");
-  return `<div class="mt-5 muted" title="${escapeHtml(full)}">Lần đổi gần nhất: ${escapeHtml(last.viec)} · ${escapeHtml(last.ai)} · ${formatTimestampDayMonthVN(last.luc)}</div>`;
+  return `<div class="mt-5 muted" title="${escapeHtml(full)}">Đổi gần nhất: ${escapeHtml(last.viec)} · ${escapeHtml(last.ai)} · ${formatStampText(last.luc)}</div>`;
 }
 
 // Teacher panel (context tab footer): only the lock part — teachers often learn a student asked to pause.

@@ -193,7 +193,7 @@ export async function undoLastChange(state) {
   state.saving = "";
   let response = null;
   if (undo.kind === "huy") response = await save(state, "chot", { khoa: undo.courseId, s: undo.before.s, e: undo.before.e, lyDo: UNDO_REASON });
-  else if (!periodId) state.saveError = "Chưa hoàn tác được. Bấm Tải lại, rồi dùng nút Huỷ của đợt này.";
+  else if (!periodId) state.saveError = "Chưa hoàn tác được. Bấm ↻ đọc lại hồ sơ, rồi dùng nút Huỷ của đợt này.";
   else if (undo.kind === "chot") response = await save(state, "huy", { khoa: undo.courseId, dot: periodId, lyDo: UNDO_REASON });
   else response = await save(state, "sua", { khoa: undo.courseId, dot: periodId, s: undo.before.s, e: undo.before.e, lyDo: UNDO_REASON });
   state.undoing = false;

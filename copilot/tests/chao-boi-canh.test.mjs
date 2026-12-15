@@ -73,10 +73,10 @@ test("phần kiểm: báo khi câu chào trích điều không có trong tin nh�
   const extCheck = (greetingCheck, variant = "T") =>
     extValidateDraft(bb, card, 3, { variant, greetingCheck }).filter(([, t]) => /Câu chào|nhắn kèm/.test(t));
   assert.deepEqual(extCheck({ loai: "tin_kem", khop: true, kemKhac: true }), [[true, "Câu chào đáp đúng tin nhắn học viên gửi kèm"]]);
-  assert.deepEqual(extCheck({ loai: "tin_kem", khop: false, kemKhac: true }), [[false, "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: thầy soát lại"]]);
-  assert.deepEqual(extCheck({ loai: "binh_thuong", khop: true, kemKhac: true }), [[false, "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: thầy soát lại"]]);
+  assert.deepEqual(extCheck({ loai: "tin_kem", khop: false, kemKhac: true }), [[false, "Câu chào trích điều không có trong tin nhắn học viên gửi kèm: cần soát lại"]]);
+  assert.deepEqual(extCheck({ loai: "binh_thuong", khop: true, kemKhac: true }), [[false, "Học viên có nhắn kèm điều khác bình thường nhưng câu chào chưa đáp lại: cần soát lại"]]);
   const draftTabSrc = readFileSync(new URL("../extension/content/drafting/tab.js", import.meta.url), "utf8");
-  for (const x of ["Câu chào bám theo: <b>", "Tool dò lượt này:"]) assert.ok(draftTabSrc.includes(x), `tiện ích thiếu: ${x}`);
+  for (const x of ["Câu chào bám theo: <b>", "Máy dò lượt này:"]) assert.ok(draftTabSrc.includes(x), `tiện ích thiếu: ${x}`);
   assert.ok(!/điều lạ/i.test(draftTabSrc), "tiện ích còn chữ của bản hiểu nhầm (điều lạ)");
 });
 

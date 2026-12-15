@@ -171,3 +171,24 @@ export function shiftMonth(month, step) {
   const [year, number] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7);
 }
+
+// 15/12 thầy chốt (cả hệ thống): ngày trên màn hình trong năm nay ghi "dd/mm", năm khác ghi đủ "dd/mm/yyyy".
+// Ô gõ ngày vẫn dd/mm/yyyy (date-field.js). Câu gửi khách không dùng các hàm này.
+export function formatDisplayIso(iso, todayIso = todayIsoVN()) {
+  const text = String(iso || "");
+  if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return "";
+  const [year, month, day] = text.slice(0, 10).split("-");
+  return year === todayIso.slice(0, 4) ? `${day}/${month}` : `${day}/${month}/${year}`;
+}
+
+// Same rule for a day number (days since 1970-01-01). Missing ⇒ "—".
+export function formatDisplayDay(dayNumber, todayIso) {
+  if (dayNumber == null || !Number.isFinite(Number(dayNumber))) return "—";
+  return formatDisplayIso(new Date(Number(dayNumber) * DAY_MS).toISOString().slice(0, 10), todayIso);
+}
+
+// Same rule for a "dd/mm/yyyy" text from the server; anything else is returned as it came.
+export function formatDisplayDmy(text, todayIso) {
+  const iso = parseDmyToIso(text);
+  return iso ? formatDisplayIso(iso, todayIso) : String(text ?? "");
+}

@@ -113,7 +113,7 @@ def reg_json(r: M.CaReg | None, hom_nay: dt.date) -> dict:
     yc = None
     if r.yc:
         yc = {**r.yc, "luc": luc_txt(dt.datetime.fromisoformat(r.yc["at"]), hom_nay) if r.yc.get("at") else ""}
-    return {"tt": r.status, "sel": r.sel or [], "selGui": r.sel_gui, "guiLuc": r.gui_at.strftime("%H:%M") if r.gui_at else "",
+    return {"tt": r.status, "sel": r.sel or [], "selGui": r.sel_gui, "guiLuc": luc_txt(r.gui_at, hom_nay),
             "rieng": {str(k): v for k, v in (r.rieng or {}).items()}, "tang": r.tang or [], "yc": yc, "ycKq": r.yc_kq}
 
 
@@ -127,7 +127,7 @@ def xem_tuan(tuan: str | None = Query(None), db: Session = Depends(get_db), me: 
     lk = khoa(db, w)
     han = han_gui(w)
     out = {
-        "tuan": w.isoformat(), "ten": ten_tuan(w) + f"/{(w + dt.timedelta(days=6)).year}",
+        "tuan": w.isoformat(), "ten": ten_tuan(w) + ("" if (w + dt.timedelta(days=6)).year == dt.date.today().year else f"/{(w + dt.timedelta(days=6)).year}"),  # thầy 15/12: năm nay không ghi năm
         "ngay": [ngay_txt(w, d) for d in range(7)], "han": han.isoformat(), "hanTxt": han_txt(w),
         "quaHan": dt.datetime.now() > han,
         "khoa": lk, "tuanDk": tuan_dang_ky(hom_nay).isoformat(), "tuanNay": thu_hai(hom_nay).isoformat(),
@@ -205,7 +205,7 @@ def luu(body: LuuIn, db: Session = Depends(get_db), me: Me = Depends(gv_ca), T: 
             ghi(db, T, me.label, f"Lưu nháp ({len(sel)} giờ)")
     db.merge(r)
     db.commit()
-    return {"ok": True, "tt": r.status, "guiLuc": r.gui_at.strftime("%H:%M") if r.gui_at else ""}
+    return {"ok": True, "tt": r.status, "guiLuc": luc_txt(r.gui_at, n2d(T))}
 
 
 class TuanIn(BaseModel):

@@ -51,11 +51,11 @@ export function renderClassicForm(form, followUpRowHtml) {
           : ""
       }
       <div class="field-row"><label class="field-label" for="khen">Khen</label><input id="khen" value="${escapeHtml(form.khen)}" placeholder="Điểm tốt hôm nay"></div>
-      <div class="field-row"><label class="field-label" for="loiMoi">Lỗi mới</label><input id="loiMoi" value="${escapeHtml(form.loiMoi)}" placeholder="Nếu có"></div>
+      <div class="field-row"><label class="field-label" for="loiMoi">Lỗi mới</label><input id="loiMoi" value="${escapeHtml(form.loiMoi)}"></div>
       <div class="field-row"><label class="field-label" for="canTap">Cần tập</label><input id="canTap" value="${escapeHtml(form.canTap)}" placeholder="Học viên cần tập gì tiếp"></div>
       ${
         extraTaskLabel
-          ? `<div class="field-row"><label class="field-label" for="extra">${extraTaskLabel}</label><input id="extra" value="${escapeHtml(form.extra)}" placeholder="Ý chính thầy muốn nói"></div>`
+          ? `<div class="field-row"><label class="field-label" for="extra">${extraTaskLabel}</label><input id="extra" value="${escapeHtml(form.extra)}" placeholder="Ý chính muốn nói"></div>`
           : ""
       }`;
 

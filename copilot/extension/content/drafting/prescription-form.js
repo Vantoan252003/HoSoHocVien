@@ -104,7 +104,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
   html +=
     renderStepHeading(2, "Khen") +
     `<div class="option-group">
-      <input id="khen" value="${escapeHtml(form.khen)}" placeholder="Điểm tốt thầy thấy trong clip">
+      <input id="khen" value="${escapeHtml(form.khen)}" placeholder="Điểm tốt thấy trong clip">
       ${catalog.khen
         .map((item) =>
           renderCheckOption("data-praise-item", item.ma, form.khenChon.includes(item.ma), item.t, item.n, item.lt),

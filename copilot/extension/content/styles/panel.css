@@ -1127,8 +1127,8 @@ hr {
 .reserve-usage b {
   color: #1f2328;
 }
-.reserve-usage b.is-near { color: #b4650a; }
-.reserve-usage b.is-over { color: #a32d2d; }
+.reserve-usage b.is-near, .resv b.is-near { color: #b4650a; }
+.reserve-usage b.is-over, .resv b.is-over { color: #a32d2d; }
 .reserve-bar {
   height: 4px;
   border-radius: 2px;
@@ -1417,7 +1417,7 @@ hr {
 .person-tasks > b { font-size: 12.5px; }
 
 /* Bảo lưu inside the panel (14/12), shared by GV and CSKH */
-.resv { margin: 6px 12px; padding: 6px 10px; border: 1px solid #e3e6ea; border-radius: 10px; font-size: 12.5px; }
+.resv { margin: 6px 10px; padding: 6px 10px; border: 1px solid #e3e6ea; border-radius: 10px; font-size: 12.5px; }
 .resv { scroll-margin-top: 84px; }
 .resv.is-open { border-color: #c3a0e6; }
 .resv [hidden] { display: none; }

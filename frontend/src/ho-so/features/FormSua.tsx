@@ -41,7 +41,7 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
 
   return (
     <div className="soan" style={{ marginTop: 8 }}>
-      <b>Sửa hồ sơ {h.code}</b> <span className="meta">· gói {h.goi}, mã khoá không sửa ở đây</span>
+      <b>Sửa hồ sơ {h.code}</b> <span className="meta">· gói {h.goi}</span>
       <div className="two fld" style={{ marginTop: 8 }}>
         <div><label htmlFor="hs-fb">Tên Facebook</label><input id="hs-fb" autoFocus={!!h.sd} value={f.fb} onChange={(e) => doi({ fb: e.currentTarget.value })} /></div>
         <div><label>Gmail</label><div className="gm-cu">{h.gmail || '—'} <button className="lk" onClick={doiGmail}>Đổi Gmail</button></div></div>
@@ -50,7 +50,7 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
         <label htmlFor="hs-sdt">Số điện thoại</label>
         <input id="hs-sdt" value={f.phone} inputMode="tel" autoComplete="off" onChange={(e) => doi({ phone: e.currentTarget.value })} />
         {(h.phonesSales.length > 0 || h.phonesPancake.length > 0) && (
-          <small>{[h.phonesSales.length && 'Sheet Sales: ' + h.phonesSales.map(hienSDT).join(' · '), h.phonesPancake.length && 'Pancake tự nhận ra: ' + h.phonesPancake.map(hienSDT).join(' · ')].filter(Boolean).join('. ')}. Số gõ ở đây sẽ đứng đầu.</small>
+          <small>{[h.phonesSales.length && 'Sheet Sales: ' + h.phonesSales.map(hienSDT).join(' · '), h.phonesPancake.length && 'Pancake tự nhận ra: ' + h.phonesPancake.map(hienSDT).join(' · ')].filter(Boolean).join('. ')}.</small>
         )}
       </div>
       <div className="two fld">
@@ -80,7 +80,7 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
         </div>
       </div>
       <div className="fld">
-        <label htmlFor="hs-gc">Ghi chú (không bắt buộc)</label>
+        <label htmlFor="hs-gc" title="Không bắt buộc">Ghi chú</label>
         <input id="hs-gc" value={f.note} placeholder="VD: học viên hẹn lại ngày học" onChange={(e) => doi({ note: e.currentTarget.value })} />
       </div>
       {k && (k.error ? (!k.noChange && <Loi>{k.error}</Loi>) : (
@@ -96,7 +96,6 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
         <button className="btn" disabled={!k || !!k.error || luu.isPending}
           onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); if (r.studentId && r.studentId !== h.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Lưu</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
-        <span className="meta">Mọi lần sửa đều được ghi lại.</span>
         {!h.deletion && xx === null && <button className="lk" style={{ marginLeft: 'auto', color: 'var(--danger-fg)' }} onClick={() => datXx('')}>Xoá hồ sơ</button>}
       </div>
       {xx !== null && (
@@ -106,9 +105,8 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
             <input id="xx-l" autoFocus value={xx} placeholder="VD: tạo nhầm, trùng hồ sơ" onChange={(e) => datXx(e.currentTarget.value)} />
           </div>
           <div className="soan-n">
-            <button className="btn" disabled={!xx.trim() || xinXoa.isPending} onClick={() => xinXoa.mutate(undefined, { onSuccess: dong })}>Gửi đề nghị xoá</button>
+            <button className="btn" disabled={!xx.trim() || xinXoa.isPending} onClick={() => xinXoa.mutate(undefined, { onSuccess: dong })} title={`Áp dụng sau khi quản lý duyệt. Mã ${h.code} sẽ được cấp lại cho hồ sơ mới.`}>Gửi đề nghị xoá</button>
             <button className="btn phu" onClick={() => datXx(null)}>Huỷ</button>
-            <span className="meta">Áp dụng sau khi quản lý duyệt. Mã {h.code} sẽ được cấp lại cho hồ sơ mới.</span>
           </div>
         </div>
       )}
@@ -139,7 +137,7 @@ function CanhXin({ cho, xn, datXn, suaXin }: { cho: ExtraRequest[]; xn: boolean;
     <>
       {toi.length > 0 && (
         <div className="canh" style={{ margin: '8px 0 0' }}>
-          Bạn đã gửi {toi.length > 1 ? toi.length + ' đề nghị' : 'đề nghị'} cho mã này, đang chờ quản lý duyệt:
+          Đã gửi {toi.length > 1 ? toi.length + ' đề nghị' : 'đề nghị'} cho mã này, đang chờ quản lý duyệt:
           <ul>{toi.map((x) => <li key={x.id}>{dong(x)}<button className="lk" onClick={() => suaXin(x)}>Sửa đề nghị này</button></li>)}</ul>
           Nếu chỉ cần đổi số ngày hoặc lý do, hãy sửa đề nghị cũ thay vì gửi thêm.{xnMoi}
         </div>
@@ -177,7 +175,6 @@ export function FormCongNgay({ h, sua, dong, suaXin }: { h: EnrollmentDetail; su
   return (
     <div className="soan" style={{ marginTop: 8 }}>
       <b>{sua ? 'Sửa đề nghị cộng ngày' : 'Cộng ngày học'} cho {h.code}</b>
-      {xin && !sua && <div className="meta" style={{ marginTop: 4 }}>Đề nghị được gửi đến quản lý. Số ngày cộng thêm chỉ tính vào hồ sơ và ngày kết thúc khoá sau khi quản lý duyệt.</div>}
       {!sua && <CanhXin cho={cho} xn={f.xn} datXn={(v) => doi({ xn: v })} suaXin={suaXin} />}
       <div className="fld" style={{ margin: '8px 0' }}>
         <span className="lbl">Loại</span>
@@ -196,7 +193,7 @@ export function FormCongNgay({ h, sua, dong, suaXin }: { h: EnrollmentDetail; su
         </div>
       )}
       <div className="soan-n">
-        <button className="btn" disabled={chan} onClick={() => gui.mutate(undefined, { onSuccess: dong })}>{sua ? 'Lưu đề nghị' : xin ? 'Gửi đề nghị' : 'Cộng ngày'}</button>
+        <button className="btn" disabled={chan} title={xin && !sua ? 'Đề nghị được gửi đến quản lý. Số ngày cộng thêm chỉ tính vào hồ sơ và ngày kết thúc khoá sau khi quản lý duyệt.' : undefined} onClick={() => gui.mutate(undefined, { onSuccess: dong })}>{sua ? 'Lưu đề nghị' : xin ? 'Gửi đề nghị' : 'Cộng ngày'}</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
       </div>
     </div>
@@ -216,7 +213,7 @@ export function FormDoiGmail({ d, c, dong, daDoi }: { d: PersonDetail; c: Enroll
   const ls = d.gmailChanges
   const gan = ls.filter((x) => (tuIso(homNay) as number) - (tuIso(x.on) as number) <= 90)
   const luu = useWrite<void, { count: number; studentId?: number }>(() => ({ path: `/enrollments/${c.id}/gmail`, body: { new: f.new.trim(), reason: f.reason.trim() } }),
-    { ok: (r) => `Đã đổi Gmail cho ${r.count} khoá. Chưa nối Drive: chưa cấp và gỡ quyền thật.` })
+    { ok: (r) => `Đã đổi Gmail cho ${r.count} khoá. Chưa nối Drive: cấp, gỡ quyền video bằng tay.` })
   const tt = (kq?.currentStatus || c.status).toLowerCase()
 
   return (
@@ -234,8 +231,8 @@ export function FormDoiGmail({ d, c, dong, daDoi }: { d: PersonDetail; c: Enroll
           <div className="tinh">
             Bấm đổi thì:<br />1. Sửa Gmail trên {kq.targets.join(', ')}.<br />
             {kq.grant
-              ? <>2. Cấp quyền xem video cho Gmail mới. Google tự gửi email cho học viên.<br />3. Gỡ quyền Gmail cũ ở mọi bản khoá học.</>
-              : <>2. Gỡ quyền Gmail cũ ở mọi bản khoá học.<br />Khoá đang {tt} nên chưa cấp cho Gmail mới. Máy sẽ cấp khi học viên học lại.</>}
+              ? <>2. Cần cấp quyền xem video cho Gmail mới, gỡ quyền Gmail cũ ở mọi bản khoá học. Chưa nối Drive nên làm tay.</>
+              : <>2. Cần gỡ quyền Gmail cũ ở mọi bản khoá học (làm tay, chưa nối Drive). Khoá đang {tt} nên chưa cấp cho Gmail mới; học viên học lại thì ngăn Video báo cấp.</>}
           </div>
         </>
       ))}
@@ -243,7 +240,6 @@ export function FormDoiGmail({ d, c, dong, daDoi }: { d: PersonDetail; c: Enroll
         <button className="btn" disabled={!kq || kq.error !== null || luu.isPending}
           onClick={() => luu.mutate(undefined, { onSuccess: (r) => { dong(); daDoi?.((c.gmail || '').trim(), f.new.trim()); if (r.studentId && r.studentId !== c.studentId) nav(`/hoc-vien/${r.studentId}`, { replace: true }) } })}>Đổi Gmail</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
-        <span className="meta">Có ghi lại ai đổi, ngày nào.</span>
       </div>
       {ls.length > 0 && (
         <details className="go-bo">
@@ -292,7 +288,6 @@ export function FormSuaDot({ h, r, dong, san }: { h: EnrollmentDetail; r: Reserv
       <div className="soan-n">
         <button className="btn" disabled={!k || !!k.error || !f.lydo.trim() || luu.isPending} onClick={() => luu.mutate(undefined, { onSuccess: dong })}>Lưu sửa</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
-        <span className="meta">Mọi lần sửa đều được ghi lại.</span>
       </div>
     </div>
   )

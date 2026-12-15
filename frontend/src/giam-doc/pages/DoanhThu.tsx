@@ -39,13 +39,13 @@ function BlackFriday({ b }: { b: NonNullable<DoanhThu['blackFriday']> }) {
       <h3>Black Friday {nay.nam} so {cu.nam}</h3>
       <div className="gd-cap" style={{ marginBottom: 8 }}>
         <div>
-          <div className="gd-o-t">Trong đợt, {ngay(0).format('D/M')}–{ngay(dotDo - 1).format('D/M')}</div>
+          <div className="gd-o-t">Trong đợt, {ngay(0).format('DD/MM')}–{ngay(dotDo - 1).format('DD/MM')}</div>
           <div className="gd-o-s"><Tien v={nay.dot[1]} /><small>{so(nay.dot[0])} đơn</small></div>
           <Lech nay={nay.dot[1]} cu={cu.dot[1]} moc={String(cu.nam)} />
         </div>
         {nay.sau && cu.sau && (
           <div>
-            <div className="gd-o-t">{sau} ngày sau đợt, {ngay(b.soNgayDot).format('D/M')}–{ngay(b.coNgay - 1).format('D/M')}</div>
+            <div className="gd-o-t">{sau} ngày sau đợt, {ngay(b.soNgayDot).format('DD/MM')}–{ngay(b.coNgay - 1).format('DD/MM')}</div>
             <div className="gd-o-s"><Tien v={nay.sau[1]} /><small>{so(nay.sau[0])} đơn</small></div>
             <Lech nay={nay.sau[1]} cu={cu.sau[1]} moc={String(cu.nam)} />
           </div>
@@ -54,7 +54,7 @@ function BlackFriday({ b }: { b: NonNullable<DoanhThu['blackFriday']> }) {
       <BieuDoCot
         ten={`Doanh thu từng ngày quanh Black Friday ${nay.nam} và ${cu.nam}`} hien={tien} cao={200}
         ds={nay.ngay.map((n, i) => ({
-          ten: `Ngày ${ngay(i).format('D/M')}`, nhan: ngay(i).format('D/M'), ghi: i >= b.soNgayDot ? 'sau đợt' : undefined,
+          ten: `Ngày ${ngay(i).format('DD/MM')}`, nhan: ngay(i).format('DD/MM'), ghi: i >= b.soNgayDot ? 'sau đợt' : undefined,
           cot: [{ doan: [{ ten: `Năm ${cu.nam}`, v: cu.ngay[i][1], mau: MAU_SO }] }, { doan: [{ ten: `Năm ${nay.nam}`, v: n[1], mau: MAU_NAY }] }],
         }))}
       />
@@ -99,7 +99,7 @@ export function DoanhThuPage() {
             ))}
           </div>
           <section className="card">
-            <h3>{{ thang: '24 tháng gần nhất', quy: 'Theo quý', nam: 'Theo năm' }[ky]} <span className="meta">bấm một cột để xem kỳ đó</span></h3>
+            <h3 title="Bấm một cột để xem kỳ đó">{{ thang: '24 tháng gần nhất', quy: 'Theo quý', nam: 'Theo năm' }[ky]}</h3>
             <BieuDoCot
               ten="Doanh thu theo kỳ, chia Online, Video call, Sách" hien={tien} chon={d.ma} onChon={datMa}
               ds={chuoi.map((x) => ({ ma: x.ma, ten: x.ten, nhan: nhan(ky, x.ma), ghi: x.do ? 'chưa trọn kỳ' : undefined, cot: [{ nhat: x.do, doan: MANG.map((m) => ({ ten: m.ten, v: x.mang[m.k][1], mau: m.mau })) }] }))}

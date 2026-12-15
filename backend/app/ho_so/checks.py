@@ -312,7 +312,7 @@ def check_res_edit(h: Enr, rid: int, s_iso: str | None, e_iso: str | None) -> di
         k["error"] = "Ngày chưa thay đổi."
         return k
     if e - s < RES_MIN:
-        k["error"] = f"Sau khi sửa chỉ còn {e - s} ngày, bảo lưu tối thiểu {RES_MIN} ngày. Hỏi học viên có huỷ kỳ này không, đồng ý thì xoá đợt."
+        k["error"] = f"Sau khi sửa chỉ còn {e - s} ngày, bảo lưu tối thiểu {RES_MIN} ngày. Hỏi học viên có huỷ đợt này không, đồng ý thì xoá đợt."
         return k
     k.update(days=e - s, oldDays=b.days, endOld=h.end(), endNew=h.end() - b.days + (e - s), total=moi, s=s, e=e, index=rs.index(b) + 1, res=b)
     k["endOldText"], k["endNewText"] = fmt(k["endOld"]), fmt(k["endNew"])

@@ -156,10 +156,10 @@ function renderDraftOutput(session) {
 
   if (output.ban === "T" && output.chao?.ten) {
     const evidenceText = output.chao.canCu
-      ? ` · “${escapeHtml(output.chao.canCu)}”${output.chao.khop ? "" : " (tool không tìm thấy đoạn này trong tin nhắn gửi kèm)"}`
+      ? ` · “${escapeHtml(output.chao.canCu)}”${output.chao.khop ? "" : " (máy không tìm thấy đoạn này trong tin nhắn gửi kèm)"}`
       : "";
     const reasonLine = output.chao.lyDo
-      ? `<br>Tool dò lượt này: ${output.chao.kemKhac ? "<b>khác bình thường</b>" : "bình thường"} (${escapeHtml(output.chao.lyDo)})`
+      ? `<br>Máy dò lượt này: ${output.chao.kemKhac ? "<b>khác bình thường</b>" : "bình thường"} (${escapeHtml(output.chao.lyDo)})`
       : "";
     details.push(`Câu chào bám theo: <b>${escapeHtml(output.chao.ten)}</b>${evidenceText}${reasonLine}`);
   }
@@ -169,7 +169,7 @@ function renderDraftOutput(session) {
   }
 
   if (output.noiDung) {
-    const summaryLabel = output.cauThat ? "Nguồn từng câu" : output.ban === "T" ? "Tủ thuốc đã gửi cho AI" : "Nội dung gửi cho AI";
+    const summaryLabel = output.cauThat ? "Nguồn từng câu" : output.ban === "T" ? "Tủ thuốc gửi máy viết" : "Nội dung gửi máy viết";
     details.push(`${summaryLabel}:<div style="white-space:pre-wrap;margin-top:2px">${escapeHtml(output.noiDung)}</div>`);
   }
   if (details.length) {
@@ -198,15 +198,15 @@ function renderDraftOutput(session) {
 
   if (output.ban === "T" && output.ke?.length) {
     const switchBtn = visibleVariants.includes("S")
-      ? `<div class="actions-row" style="margin-top:6px"><button type="button" id="openPrescriptionBtn" title="Mở Sổ thuốc với đúng các dòng AI đã chọn để thầy chỉnh tay">Chỉnh tay trong Sổ thuốc</button></div>`
+      ? `<div class="actions-row" style="margin-top:6px"><button type="button" id="openPrescriptionBtn" title="Mở Sổ thuốc với đúng các dòng máy đã chọn để chỉnh tay">Chỉnh tay trong Sổ thuốc</button></div>`
       : "";
     parts.push(
-      `<details class="muted prescription-summary" open>
-        <summary style="cursor:pointer" title="AI không xem clip, thầy soát lại"><b>Đơn AI kê</b></summary>
+      `<details class="muted prescription-summary">
+        <summary style="cursor:pointer" title="Máy không xem clip, cần soát lại"><b>Đơn máy kê</b></summary>
         ${output.ke
           .map(
             (item) =>
-              `<div><b>${escapeHtml(item.ten)}</b><br>Nguyên nhân: ${escapeHtml(item.nguyen_nhan || "(không ghi)")}<br>Cách tập: ${escapeHtml((item.cach_tap || []).join(" · ") || "(không ghi)")}<br>Liều: ${escapeHtml(item.lieu || "(không ghi)")}</div>`,
+              `<div><b>${escapeHtml(item.ten)}</b>${item.nguyen_nhan ? `<br>Nguyên nhân: ${escapeHtml(item.nguyen_nhan)}` : ""}${(item.cach_tap || []).length ? `<br>Cách tập: ${escapeHtml(item.cach_tap.join(" · "))}` : ""}${item.lieu ? `<br>Liều: ${escapeHtml(item.lieu)}` : ""}</div>`,
           )
           .join("")}
         ${switchBtn}
@@ -228,7 +228,7 @@ function renderDraftOutput(session) {
 
   parts.push(bubblesHtml);
   parts.push(`<div class="check-report" id="validationReport">${renderValidationReport(validateSessionOutput(session))}</div>`);
-  parts.push(`<div class="actions-row"><button class="primary-btn" style="width:auto" id="insertAllBtn">Chèn tất cả vào ô chat</button></div>`);
+  parts.push(`<div class="actions-row"><button class="primary-btn" style="width:auto" id="insertAllBtn">Chèn tất cả</button></div>`);
   parts.push(`<span class="muted" id="insertFeedback"></span>`);
 
   return `<div class="draft-output">${parts.join("")}</div>`;
@@ -237,11 +237,8 @@ function renderDraftOutput(session) {
 export function renderDraftingTab(session, lessonTitle, onReloadBook) {
   const card = session.data.card || {};
   const form = session.form;
-  const oldErrorsSummary = (card.loi_cu || []).length
-    ? ` · lỗi cũ: ${escapeHtml(card.loi_cu.map((err) => err.ten).join(", "))}`
-    : "";
 
-  let html = `<div class="context-summary">${escapeHtml(lessonTitle || "Chưa rõ tên bài")}${oldErrorsSummary}</div>`;
+  let html = `<div class="context-summary">${escapeHtml(lessonTitle || "Chưa rõ tên bài")}</div>`;
 
   if (!/Sửa bài/.test(form.tacVu)) {
     html += `<p class="note-text">Chỉ soạn cho phiên Sửa bài.</p>`;
@@ -262,9 +259,7 @@ export function renderDraftingTab(session, lessonTitle, onReloadBook) {
                 .join("")}
             </div>
           </div>`
-        : visibleVariants[0] === "T"
-          ? `<div class="segmented" id="variantSegment"><button type="button" aria-pressed="true" data-variant="T">${escapeHtml(DRAFT_VARIANT_LABELS.T)}</button></div>`
-          : "";
+        : "";
 
     const followUpRowHtml = renderFollowUpRow(form);
     const formBodyHtml =
@@ -471,7 +466,7 @@ export function bindDraftingTabEvents(root, session, { getActiveId, reloadConver
     if (failures.length && !session.confirmOverride) {
       session.confirmOverride = true;
       msgEl.className = "error-text";
-      msgEl.textContent = `Còn ${failures.length} mục chưa đạt (${failures.map(([, label]) => label).join("; ")}). Sửa lại, hoặc bấm chèn lần nữa nếu thầy vẫn muốn chèn.`;
+      msgEl.textContent = `Còn ${failures.length} mục chưa đạt. Bấm chèn lần nữa để vẫn chèn.`;
       return;
     }
     session.confirmOverride = false;

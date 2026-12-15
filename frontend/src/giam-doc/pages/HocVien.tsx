@@ -12,14 +12,14 @@ export function HocVienPage() {
   const n = Object.fromEntries(d.trangThai.map((t) => [t.ten, t.n]))
   const o: [string, number, string?][] = [
     ['Đang học', d.dangHoc, n['Sắp hết hạn'] ? `${so(n['Sắp hết hạn'])} còn 10 ngày trở xuống` : undefined],
-    ['Đang bảo lưu', d.baoLuu], ['Đã hẹn ngày học', n['Đã hẹn ngày học']], ['Chưa kích hoạt', n['Chưa kích hoạt']], ['Đã hết hạn', n['Đã hết hạn'], 'gồm hồ sơ cũ của người đã gia hạn'],
+    ['Đang bảo lưu', d.baoLuu], ['Đã hẹn ngày học', n['Đã hẹn ngày học']], ['Chưa kích hoạt', n['Chưa kích hoạt']], ['Đã hết hạn', n['Đã hết hạn']],
   ]
   const tong = d.lich.reduce((a, x) => a + x.tong, 0)
   const gh = d.lich.reduce((a, x) => a + x.giaHan, 0)
   const max = Math.max(1, ...d.nhomKhach.map((q) => phanTram(q.quayLai, q.khach)))
   return (
     <div className="gd">
-      <div className="gd-dau"><span className="meta">Học viên tới hôm nay {fmt(d.homNay)}, đếm theo hồ sơ</span><SoToi t={d.so} /></div>
+      <div className="gd-dau"><span className="meta" title="Đếm theo hồ sơ; Đã hết hạn gồm hồ sơ cũ của người đã gia hạn">Học viên tới hôm nay {fmt(d.homNay)}</span><SoToi t={d.so} /></div>
       <div className="gd-hang" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
         {o.map(([ten, v, phu]) => <section key={ten} className="card gd-o nua"><div className="gd-o-t">{ten}</div><div className="gd-o-s">{so(v || 0)}</div>{phu && <div className="gd-lech">{phu}</div>}</section>)}
       </div>

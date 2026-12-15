@@ -1,8 +1,13 @@
 import dayjs from 'dayjs'
 import type { Tone } from '../../ho-so/types'
 
-export const fmt = (iso: string | null | undefined) => (iso ? dayjs(iso).format('DD/MM/YYYY') : '—')
-export const fmtS = (iso: string | null | undefined) => (iso ? dayjs(iso).format('DD/MM') : '—')
+/** Thầy 15/12: ngày trên màn hình trong năm nay ghi dd/mm, khác năm ghi đủ dd/mm/yyyy. Ô gõ ngày vẫn dd/mm/yyyy. */
+const gon = (iso: string) => { const d = dayjs(iso); return d.format(d.year() === dayjs().year() ? 'DD/MM' : 'DD/MM/YYYY') }
+export const fmt = (iso: string | null | undefined) => (iso ? gon(iso) : '—')
+export const fmtS = fmt
+/** Câu gửi khách giữ y như cũ (thầy 15/12: câu gửi khách không đổi): luôn đủ năm / luôn dd/mm */
+export const fmtDu = (iso: string | null | undefined) => (iso ? dayjs(iso).format('DD/MM/YYYY') : '—')
+export const fmtNgan = (iso: string | null | undefined) => (iso ? dayjs(iso).format('DD/MM') : '—')
 export const fmtDow = (iso: string) => {
   const d = dayjs(iso)
   return ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.day()] + ' ' + d.format('DD/MM')
@@ -45,8 +50,8 @@ export async function copyText(t: string) {
   }
 }
 
-export const fmtTime = (ms: number | null | undefined) =>
-  ms ? new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
+/** Ngày giờ: "15/12 14:05" (ngày trước, giờ sau; khác năm thì đủ năm) */
+export const fmtTime = (ms: number | null | undefined) => (ms ? gon(dayjs(ms).format('YYYY-MM-DD')) + ' ' + dayjs(ms).format('HH:mm') : '—')
 
 /** SĐT 10 số hiện dạng 0912 345 678 (hienSDT bản gốc) */
 export const hienSDT = (x: string) => (x.length === 10 ? x.slice(0, 4) + ' ' + x.slice(4, 7) + ' ' + x.slice(7) : x)

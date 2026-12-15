@@ -81,11 +81,11 @@ function renderReviewCase(row, work) {
   } else if (work.dat) {
     actions = renderLockControls(row);
   } else {
-    actions = `${work.txt ? `<button class="primary-btn" data-reminder="review-fill"${drafting ? " disabled" : ""}>Điền vào ô soạn</button>` : ""}<button${work.txt ? "" : ` class="primary-btn"`} data-reminder="review-draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn"}</button><button data-reminder="review-pause">Tạm ngưng</button><button class="link-btn" data-reminder="review-template">Dùng /${escapeHtml(getShortcut(work))}</button>`;
+    actions = `${work.txt ? `<button class="primary-btn" data-reminder="review-fill"${drafting ? " disabled" : ""}>Điền</button>` : ""}<button${work.txt ? "" : ` class="primary-btn"`} data-reminder="review-draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : work.txt ? "Soạn lại" : "Soạn"}</button><button data-reminder="review-pause">Tạm ngưng</button><button class="link-btn" data-reminder="review-template">Dùng /${escapeHtml(getShortcut(work))}</button>`;
   }
 
   let html = `<div class="review-box"><b>CẦN XEM TRƯỚC KHI NHẮC</b>${sourceHtml}${row.an ? `<div class="mt-5 muted">${escapeHtml(row.an)}</div>` : ""}
-    ${work.txt || drafting ? `<textarea id="reminderTextInput" class="mt-7" placeholder="Máy đang soạn câu…"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>` : ""}
+    ${work.txt || drafting ? `<textarea id="reminderTextInput" class="mt-7"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>` : ""}
     <div class="reminder-actions">${actions}</div></div>`;
   if (!work.dat) {
     html += `<div class="reminder-actions reminder-footer"><button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button>${getPanelMode() === "cskh" ? `<button class="link-btn" data-reminder="gmail-manual">Gửi không tới?</button>` : ""}</div>`;
@@ -119,15 +119,15 @@ function renderTemplateChooser(row, work) {
 
 function renderCustomSentence(row, work) {
   const drafting = work.soan === "dang";
-  const draftLabel = drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn";
+  const draftLabel = drafting ? "Đang soạn…" : work.txt ? "Soạn lại" : "Soạn";
   // 01/12: reminded 5 times without reply ⇒ custom sentence in the teacher's voice.
   return `${row.cr ? `<div class="reminder-alert is-amber">Nhắc ${row.lien} lần chưa đáp: dùng câu riêng</div>` : ""}
-    <textarea id="reminderTextInput" placeholder="${drafting ? "Máy đang soạn câu riêng…" : "Câu nhắc riêng cho học viên này"}"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>
+    <textarea id="reminderTextInput" placeholder="${drafting ? "" : "Câu nhắc riêng"}"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>
     ${
       work.dien
         ? `<div class="filled-note">Đã điền</div>
-          <div class="reminder-actions"><button class="link-btn" data-reminder="fill-custom">Điền lại</button><button class="link-btn" data-reminder="draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : "Máy soạn lại"}</button><button class="link-btn" data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
-        : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-custom"${drafting ? " disabled" : ""}>Điền vào ô soạn</button><button data-reminder="draft"${drafting ? " disabled" : ""}>${draftLabel}</button><button data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
+          <div class="reminder-actions"><button class="link-btn" data-reminder="fill-custom">Điền lại</button><button class="link-btn" data-reminder="draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : "Soạn lại"}</button><button class="link-btn" data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
+        : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-custom"${drafting ? " disabled" : ""}>Điền</button><button data-reminder="draft"${drafting ? " disabled" : ""}>${draftLabel}</button><button data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
     }`;
 }
 
@@ -165,7 +165,7 @@ export function renderReminderCard(row) {
   const check = liveCheck?.tt === "xet" ? liveCheck : null;
   if (check) {
     html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}${
-      isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Vẫn điền</button>`
+      isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Đã đọc, vẫn điền</button>`
     }</div>`;
   }
   html += renderSpacedNotice(row);
@@ -174,7 +174,7 @@ export function renderReminderCard(row) {
     return `${html}${row.gian ? "" : `<div class="mt-6 muted">còn ${row.han - row.im} ngày · lần tới /${escapeHtml(row.cau.ma)}</div>`}<div class="reminder-actions">${renderLockControls(row)}</div>${renderChangeHistory(row)}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
   }
   if (row.nhom === "da") {
-    html += `<div class="reminder-actions"><span class="muted">Đã nhắc hôm nay${row.kq?.ai ? ` · ${escapeHtml(row.kq.ai)}` : ""}.</span>${row.kq?.tuMay ? "" : `<button class="link-btn" data-reminder="mark-undone">Chưa nhắc</button>`}${
+    html += `<div class="reminder-actions">${row.kq?.ai ? `<span class="muted">${escapeHtml(row.kq.ai)}</span>` : ""}${row.kq?.tuMay ? "" : `<button class="link-btn" data-reminder="mark-undone">Chưa nhắc</button>`}${
       findNextDue(rows, row) ? `<button class="primary-btn push-right" data-reminder="next-person">Người tiếp theo</button>` : ""
     }</div>`;
     return `${html}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
@@ -417,13 +417,13 @@ export function bindReminderCard() {
           }
           break;
         case "review-draft":
-          // The draft stays in the panel; only "Điền vào ô soạn" puts it into the composer.
+          // The draft stays in the panel; only "Điền" puts it into the composer.
           readReminderText(work);
           draftCustomSentence(row, Boolean(work.txt));
           return;
         case "fill-custom": {
           const text = (work.txt || "").trim();
-          if (!text) work.msg = "Gõ câu nhắc trước đã.";
+          if (!text) work.msg = "Chưa có câu để điền.";
           else {
             const before = countPageMessages();
             const result = fillEmptyReplyComposer(text, row.conv);

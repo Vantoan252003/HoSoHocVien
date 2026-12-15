@@ -78,7 +78,7 @@ function DxHang({ r, mo, homNay, chon, doi }: { r: Suggestion; mo?: 'bo'; homNay
             ))}
           </>
         )}
-        {r.teacherDone && <div className="meta" style={{ marginTop: 4 }}>GV đã báo ngày bảo lưu trên Pancake. Hồ sơ chưa có đợt này thì bấm "Bảo lưu" để ghi vào.</div>}
+        {r.teacherDone && <div className="meta" style={{ marginTop: 4 }}>GV đã báo ngày bảo lưu trên Pancake. Hồ sơ chưa có đợt này: bấm Bảo lưu.</div>}
         {r.block && <div className="meta" style={{ marginTop: 4 }}>Không bảo lưu được: {r.block}.</div>}
       </div>
       <div className="nut2">
@@ -102,7 +102,7 @@ function DeXuat({ chon }: { chon: (e: EnrollmentSummary, t: Tin) => void }) {
     return (
       <section className="card dx" id="dxBox" style={{ marginTop: 14 }}>
         <h3>Đề xuất từ Pancake</h3>
-        <p className="meta" style={{ margin: 0 }}>Chưa có kết quả đọc Pancake. Nếu máy đang đọc thì đọc xong danh sách tự hiện ở đây, không cần tải lại trang.</p>
+        <p className="meta" style={{ margin: 0 }} title="Máy đọc xong thì danh sách tự hiện, không cần tải lại trang">Chưa có kết quả đọc Pancake.</p>
       </section>
     )
   }
@@ -128,18 +128,17 @@ function DeXuat({ chon }: { chon: (e: EnrollmentSummary, t: Tin) => void }) {
       <div className="dx-h">
         <div>
           <h3 style={{ margin: 0 }}>Đề xuất từ Pancake<GoiY t={`Học viên nhắn trong ${DX.days} ngày gần nhất có dấu hiệu cần bảo lưu. Máy chỉ đoán theo tin nhắn: mở Pancake đọc kỹ, hỏi lại học viên rồi mới bảo lưu.`} /></h3>
-          <p className="meta" style={{ margin: '2px 0 0' }}>Tin {DX.days} ngày gần nhất · đọc lúc {gio} · <span className="dx-song">● tự cập nhật</span></p>
+          <p className="meta" style={{ margin: '2px 0 0' }} title={`Đọc lúc ${gio}, tự cập nhật`}>Tin {DX.days} ngày gần nhất <span className="dx-song">●</span></p>
         </div>
         {tong > 0 && <span className="pill p-bl">{tong} cần xem</span>}
       </div>
-      {!tong && <p className="meta" style={{ margin: '10px 0 0' }}>Không có học viên nào xin bảo lưu hay báo chuyện lớn trong {DX.days} ngày qua.</p>}
       {nhom('xin', DX.xin, 'nhắn xin bảo lưu, tạm dừng, nghỉ một thời gian')}
       {nhom('lon', DX.lon, 'tai nạn, nhập viện, tang, thiên tai…')}
       {gap('Có thể cần', DX.ban, undefined, 'bận, đi xa, sinh con, đàn hỏng…')}
       {gap('GV đã báo bảo lưu trên Pancake', DX.xong, undefined, 'kiểm tra đã ghi vào hồ sơ chưa')}
       {gap('Không bảo lưu được', DX.khong, undefined, 'hết hạn, gói không có bảo lưu, đã dùng hết đợt…')}
       {gap('Đã bỏ qua', DX.bo, 'bo', '')}
-      {DX.hidden > 0 && <p className="meta" style={{ margin: '12px 0 0' }}>Đã ẩn {DX.hidden} học viên đã có đợt bảo lưu mới.</p>}
+      {DX.hidden > 0 && <p className="meta" style={{ margin: '12px 0 0' }}>Đã ẩn {DX.hidden} người đã ghi bảo lưu.</p>}
     </section>
   )
 }
@@ -171,7 +170,7 @@ function BLHv({ h }: { h: EnrollmentDetail }) {
                     {b.tagOff && <div className="meta">Máy gỡ tag Bảo lưu {b.tagOff}</div>}</td></tr>
               ))}</tbody>
             </table>
-          ) : <p className="meta">Chưa bảo lưu lần nào.</p>}
+          ) : null}
         </>
       )}
     </div>
@@ -242,7 +241,7 @@ function BLForm({ h, d }: { h: EnrollmentDetail; d: PersonDetail }) {
         {k.error ? <div className="err" style={{ margin: '-6px 0 12px' }}>{k.error}</div> : k.days != null && (
           <>
             {k.late && <div className="canh">Ngày bắt đầu đã qua. Kiểm tra lại đúng ngày học viên nghỉ.</div>}
-            {k.over && <div className="canh">Vượt quyền: sau đợt này là <b>{k.after}/{h.resMax} ngày</b>. Cần quản lý phòng đào tạo duyệt.</div>}
+            {k.over && <div className="canh">Vượt quyền: sau đợt này là <b>{k.after}/{h.resMax} ngày</b>. Cần quản lý duyệt.</div>}
             <div className="tinh">Đợt này <b>{k.days} ngày</b> · đã dùng {k.used} → <b>{k.after}/{h.resMax}</b><br />Kết thúc khoá: {k.endOldText} → <b>{k.endNewText}</b></div>
           </>
         )}
@@ -252,7 +251,7 @@ function BLForm({ h, d }: { h: EnrollmentDetail; d: PersonDetail }) {
       <div id="blTin">
         {ok && (
           <div className="soan" style={{ margin: '0 0 12px' }}>
-            <div className="soan-h"><span className="pill p-ok" title="Theo tin GV đã gửi trên Pancake">Câu GV hay dùng</span>
+            <div className="soan-h">
               <span className="xh">Xưng hô: <ChonXungHo studentId={h.studentId} value={xung} onDoi={datXung} /></span></div>
             <textarea id="tinbl" rows={4} value={tin} onChange={(e) => datF({ ...f, tin: e.currentTarget.value })} />
             {h.pancake && <div className="soan-n"><button className="lk" onClick={() => moPancakeChepTen(h, h.gmail)}>Mở Pancake, chép tên</button></div>}
@@ -273,7 +272,7 @@ function TimBL({ chon }: { chon: (code: string) => void }) {
   return (
     <>
       <label className="lbl" htmlFor="blTim">Tìm học viên cần bảo lưu</label>
-      <input id="blTim" placeholder="Mã khoá, tên Facebook hoặc Gmail" autoComplete="off" value={q} onChange={(e) => datQ(e.currentTarget.value)}
+      <input id="blTim" placeholder="Tên, mã khoá, Gmail, SĐT" autoComplete="off" value={q} onChange={(e) => datQ(e.currentTarget.value)}
         style={{ width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }} />
       <div className="kq" id="blKq">
         {dq.trim().length >= 2 && r.data && (
@@ -281,7 +280,7 @@ function TimBL({ chon }: { chon: (code: string) => void }) {
             <button key={h.id} onClick={() => { datQ(''); chon(h.code) }}>
               <b>{h.fb}</b><span className="meta">{h.code} · {h.goi}</span><span style={{ marginLeft: 'auto' }}><Pill tone={h.tone}>{h.status}</Pill></span>
             </button>
-          )) : <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Thử mã khoá, Gmail hoặc SĐT.</div>}</div>
+          )) : <div className="trong">Không thấy "{dq.trim().slice(0, 40)}".</div>}</div>
         )}
       </div>
     </>

@@ -35,7 +35,7 @@ export function O({ ten, gt, phu, children }: { ten: ReactNode; gt: ReactNode; p
 
 /** Dòng "Số tới ngày…"; lượt đọc sheet mới nhất hỏng thì nói rõ đang dùng số cũ */
 export function SoToi({ t }: { t: TinhTrang }) {
-  if (!t.toi) return <p className="canh">Chưa có số doanh thu{t.loi ? `: ${t.loi}` : '. Máy gộp số trong vòng 15 phút sau khi tải sheet Sales.'}</p>
+  if (!t.toi) return <p className="canh">Chưa có số doanh thu{t.loi ? `: ${t.loi}` : '.'}</p>
   return (
     <>
       <span className="meta">Doanh thu tới hết {fmt(t.toi)}</span>

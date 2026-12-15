@@ -59,14 +59,14 @@ test("Máy chủ tự trả danh sách của đúng hôm nay, không cần mở 
 
 test("Nhắc kích hoạt: ngày đầu tháng chứa hạn 6 tháng, câu như CSKH vẫn gõ", () => {
   const [x] = theo("A99001");
-  assert.equal(x.txt, "Nhắc kích hoạt: hạn 15/01/2027 (6 tháng từ ngày đăng ký 15/07)");
+  assert.equal(x.txt, "Nhắc kích hoạt: hạn 15/01/2027 (6 tháng từ ngày đăng ký 15/07/2026)"); // 15/12 thầy: ngày khác năm ghi đủ năm
   assert.match(x.kieu[0].buoc[0].t, /^Hi Bạn, .*kích hoạt khóa học 24 tuần\. Hôm nay là đầu tháng 1 rồi nè, .*trước ngày 15\/01\/2027 kẻo/);
 });
 
 test("Nhắc kích hoạt: đăng ký trước khi khoá cũ hết ⇒ hạn tính từ ngày hết hạn khoá cũ (12/12)", () => {
   const [x] = theo("A99021");
   assert.equal(x.id, `A99021|kh@${dn(2027, 1, 20)}`);
-  assert.equal(x.txt, "Nhắc kích hoạt: hạn 20/01/2027 (6 tháng từ ngày hết hạn khoá cũ 20/07)");
+  assert.equal(x.txt, "Nhắc kích hoạt: hạn 20/01/2027 (6 tháng từ ngày hết hạn khoá cũ 20/07/2026)");
   assert.match(x.kieu[0].buoc[0].t, /trước ngày 20\/01\/2027 kẻo/);
   assert.deepEqual(theo("A99023"), []); // cách cũ: hạn 05/01 ⇒ nhắc hôm nay; cách mới: hạn 10/02 ⇒ nhắc 01/02
 });
@@ -163,10 +163,10 @@ test("14/12 thầy: Sales đã chốt gia hạn mà chưa có hồ sơ mới ⇒
   H2.ghi("ho-so-hoc-vien/gia-han.json", { ma: { A99045: [["2026-12-28", "ck"], ["2026-12-27", "gh"]] } });
   const theo2 = Object.fromEntries(M2.viecCSKH(LUC).ds.map((x) => [x.ma, x]));
   const { A99041: a, A99042: b, A99043: c, A99044: d, A99045: e } = theo2;
-  assert.match(a.txt, /Sales đã chốt 20\/12, chưa có hồ sơ mới/);
+  assert.match(a.txt, /hết hạn 08\/01 · .*Sales đã chốt 20\/12\/2026, chưa có hồ sơ mới/);
   assert.equal(a.kmd, "B"); assert.match(a.kieu[1].buoc[0].doan, /còn 1 khoá chưa kích hoạt \(hạn kích hoạt tới 08\/07\/2027\)/);
   assert.equal(b.kmd, "A"); assert.equal(b.kieu[0].buoc[0].doan, "Thầy kích hoạt khoá mới cho bạn từ ngày 09/01/2027 luôn nhen?");
-  assert.deepEqual(c.kieu, []); assert.match(c.trong, /^Sales đã chốt gia hạn ngày 20\/12, chưa có hồ sơ mới\./);
+  assert.deepEqual(c.kieu, []); assert.match(c.trong, /^Sales đã chốt gia hạn ngày 20\/12\/2026, chưa có hồ sơ mới\./);
   assert.deepEqual([d.kieu.length, "trong" in d], [3, false]);
   assert.deepEqual(e.kieu, []); assert.match(e.trong, /^Pancake có dấu hiệu/);
   H2.don();

@@ -87,7 +87,7 @@ def test_sua_con_6_ngay_thi_chan_va_chi_cach_xoa(db):
     them(db, "A00002", T - 3, T + 20)
     r = dot(db, "A00002")[0]
     k = write.check_res_edit(r.id, ngay(T - 3, T + 3), db, GV, World(db, 1))
-    assert "chỉ còn 6 ngày" in k["error"] and "huỷ kỳ" in k["error"] and "xoá đợt" in k["error"]
+    assert "chỉ còn 6 ngày" in k["error"] and "huỷ đợt" in k["error"] and "xoá đợt" in k["error"]
     with pytest.raises(HTTPException):
         sua(db, r.id, T - 3, T + 3)
     assert (r.end_on - r.start_on).days == 23
@@ -172,7 +172,7 @@ def test_huy_ky_hoac_ket_thuc_hom_nay_thi_het_hien(db):
     them(db, "A00003", T - 5, T + 10)
     bai = {"LON|conv-A00002": ms(T), "LON|conv-A00003": ms(T)}
     sua(db, dot(db, "A00002")[0].id, T - 8, T)
-    write.delete_res(dot(db, "A00003")[0].id, write.ReasonIn(reason="đồng ý huỷ kỳ"), db, GV, World(db, 1), T)
+    write.delete_res(dot(db, "A00003")[0].id, write.ReasonIn(reason="đồng ý huỷ đợt"), db, GV, World(db, 1), T)
     assert views.gui_bai_khi_bao_luu(nap_bai(db, bai), T) == []
 
 

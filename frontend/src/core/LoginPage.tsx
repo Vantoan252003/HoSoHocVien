@@ -44,15 +44,15 @@ export function LoginPage() {
       <main className="wrap">
         <div className="dn-wrap">
           <section className="card dn" aria-label="Đăng nhập">
-            <h2>Nhập mã của bạn</h2>
-            <p>Mã 6 số do quản lý cấp. Mỗi người một mã, tự giữ. Dùng chung với Đăng ký ca.</p>
+            <h2>Nhập mã đăng nhập</h2>
+            <p>Mã 6 số do quản lý cấp.</p>
             <form id="dn-f" autoComplete="off" onSubmit={submit}>
               <input ref={input} className={'dn-in' + (err && !khoa ? ' sai' : '')} id="dn-ma" inputMode="numeric" maxLength={6} aria-label="Mã 6 số" placeholder="6 số"
                 value={code} disabled={busy || khoa} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <button className="btn" type="submit" disabled={busy || khoa}>Vào</button>
             </form>
             <div className={'err' + (khoa ? ' khoa' : '')} role="alert">{chu(err)}</div>
-            <p className="meta" style={{ margin: '12px 0 0' }}>Quên mã thì nhắn thầy Minh hoặc Dũng cấp mã mới.</p>
+            <p className="meta" style={{ margin: '12px 0 0' }}>Quên mã: nhắn thầy Minh hoặc Dũng.</p>
           </section>
           <MaThu loai="hs" onChon={(m) => { setCode(m); void thu(m) }} />
         </div>

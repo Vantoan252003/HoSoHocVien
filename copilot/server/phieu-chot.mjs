@@ -16,6 +16,8 @@ import { doanXungHo } from "./ho-so-tu-pancake.mjs";
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
 const P = fileURLToPath(new URL("phieu-chot.jsonl", D));
 const HAN_CHO = 30 * 864e5; // phiếu chờ quá 30 ngày thì thôi không đưa ra nữa
+// 15/12 thầy chốt cách viết tiền cho cả hệ thống: 1.700.000đ.
+const tienVN = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "đ";
 const bo = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
 const bo2 = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d"); // như bo() nhưng giữ xuống dòng
 const chu = (s) => String(s ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
@@ -229,7 +231,7 @@ export async function chot(b, ai) {
   // BÍ THƯ 13/12: số ghi vào phiếu phải ĐÚNG con số Sales nhìn thấy lúc bấm. Thành tiền = học phí + tiền sách; khung gửi số khác thì chặn, không tự sửa.
   if (phieu.hocPhi) {
     const tong = phieu.hocPhi + phieu.tienSach;
-    if (phieu.thanhTien && phieu.thanhTien !== tong) return { loi: `Thành tiền trên khung (${phieu.thanhTien.toLocaleString("en-US")} đ) không bằng học phí + tiền sách (${tong.toLocaleString("en-US")} đ). Máy không lưu, tải lại khung rồi chốt lại.` };
+    if (phieu.thanhTien && phieu.thanhTien !== tong) return { loi: `Thành tiền trên khung (${tienVN(phieu.thanhTien)}) không bằng học phí + tiền sách (${tienVN(tong)}). Máy không lưu, tải lại khung rồi chốt lại.` };
     phieu.thanhTien = tong;
   }
   let goc, tin; try { ({ b: goc, tin } = await docPancake(trang, conv)); } catch (e) { return { loi: String(e.message || e) }; } // đọc cùng số trang với deXuat

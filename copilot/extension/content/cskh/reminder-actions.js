@@ -15,7 +15,7 @@ export async function markReminder(row, result, extra = {}) {
     ai: appState.user?.ten,
     ...extra,
   });
-  getWorkState(row).msg = response.loi || (result === "da" ? "Đã đánh dấu đã nhắc." : "Đã bỏ đánh dấu.");
+  getWorkState(row).msg = response.loi || ""; // 15/12: the status pill already shows it
   reminderState.luc = 0;
   await loadReminders();
 }
@@ -95,7 +95,10 @@ export function fillReviewedSentence(row) {
     !work.dien &&
     (work.txt || "").trim() &&
     isReplyComposerEmpty();
-  if (!ready) return;
+  if (!ready) {
+    if (!work.dien && (work.txt || "").trim() && !isReplyComposerEmpty()) work.msg = "Ô soạn đang có chữ.";
+    return;
+  }
   const before = countPageMessages();
   const result = fillEmptyReplyComposer(work.txt, row.conv);
   if (result.loi) work.msg = result.loi;

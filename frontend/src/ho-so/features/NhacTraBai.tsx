@@ -141,7 +141,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     }).filter(Boolean)
     CHOT = false
     lam()
-    hoi('nhac-tb', { path: 'luot', body: { ai, ds } }).then((k) => { bao(k.loi || `Đã chốt lượt ${k.n} người. Vào Pancake bấm Bắt đầu lượt nhắc.`); taiLai().then(ve) })
+    hoi('nhac-tb', { path: 'luot', body: { ai, ds } }).then((k) => { bao(k.loi || `Đã chốt lượt ${k.n} người.`); taiLai().then(ve) })
   }
   const doiChon = (x: NtbNguoi, f: (c: Chon) => void) => { f(chonCua(x)); CHOT = false; lam() }
 
@@ -208,7 +208,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
   const hangTam = (x: NtbNguoi, viec: string[]) => (
     <div className="xh ntb-tn">Nghỉ nhắc người này: {[7, 14, 30].map((n) => (
       <button key={n} className={n === 14 && viec.includes('tam14') ? 'on' : ''} onClick={() => tamNgung(x.conv, n)}>{n} ngày</button>
-    ))}<button className={viec.includes('ngung') ? 'on' : ''} onClick={() => ngung(x.conv)}>Ngưng hẳn</button><span className="meta">Bấm xong vẫn hoàn tác được.</span></div>
+    ))}<button className={viec.includes('ngung') ? 'on' : ''} onClick={() => ngung(x.conv)}>Ngưng hẳn</button></div>
   )
 
   const hang = (x: NtbNguoi) => {
@@ -225,7 +225,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       const con = Math.max(0, Math.ceil((vua.het - Date.now()) / 1000))
       return (
         <div className="row" key={x.conv} data-neo={'ntb@' + x.conv}>{dauDong}
-          <div className="viec"><span className="pill p-warn">{vua.viec}</span> <span className="meta">Dòng này rời danh sách sau <b>{con}</b> giây.</span></div>
+          <div className="viec"><span className="pill p-warn">{vua.viec}</span> <span className="meta" title="Dòng này rời danh sách sau chừng ấy giây"><b>{con}</b> giây</span></div>
           <div className="nut2"><button className="btn phu" onClick={() => { delete VUA[x.conv]; gui('luat', { conv: x.conv, loai: 'xoa' }) }}>Hoàn tác</button></div>
         </div>
       )
@@ -260,10 +260,10 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       {ch.kieu === 'cho' && <span className="meta" style={{ color: 'var(--danger-fg)' }}> chưa chọn</span>}
       {xem && viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
       <div>{canh}</div>{bang(x, xem)}
-      {ch.kieu === 'rieng' && <textarea className="ntb-txt" rows={2} placeholder="Câu nhắc riêng cho người này (máy điền sẵn trên Pancake, CSKH tự gửi)" value={ch.txt}
+      {ch.kieu === 'rieng' && <textarea className="ntb-txt" rows={2} placeholder="Câu riêng" title="Máy điền sẵn trên Pancake, CSKH tự gửi" value={ch.txt}
         onChange={(e) => { ch.txt = e.currentTarget.value; lam() }} />}
       {sn?.loi ? <div className="meta" style={{ color: 'var(--danger-fg)' }}>{sn.loi}</div>
-        : sn?.xong && ch.kieu === 'rieng' ? <div className="meta">Máy soạn theo các tin gần nhất của học viên. Đọc lại và sửa trước khi chốt.{sn.canh ? ' ' + sn.canh : ''}</div> : null}
+        : sn?.xong && ch.kieu === 'rieng' ? <div className="meta" title="Máy soạn theo các tin gần nhất của học viên">Đọc lại trước khi chốt.{sn.canh ? ' ' + sn.canh : ''}</div> : null}
       {TN === x.conv && hangTam(x, viec)}
     </>
     const mo = x.nhom === 'khong' && troLy && !CHO[x.conv]
@@ -387,7 +387,6 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       {xem.length > 0 && <><p className="sub" style={{ color: 'var(--danger-fg)' }}>📌 Cần xem tay · {xem.length}</p>{tach(xem)}</>}
       {cr.length > 0 && <><p className="sub">Câu riêng, đã nhắc 5 lần chưa đáp · {cr.length} <button className="lk" onClick={() => { MO.cr = !MO.cr; lam() }}>{MO.cr ? 'Ẩn' : 'Xem'}</button></p>{MO.cr && tach(cr)}</>}
       {an.length > 0 && <><p className="sub">An toàn, gửi phím tắt · {an.length}</p>{tach(an, so)}</>}
-      {!can.length && <div className="trong-list">Không còn ai cần nhắc hôm nay.</div>}
       {nhomDon(don)}
       {nhomGian()}
       {vao.length > 0 && troLy && (
@@ -403,7 +402,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       {nhomLienHeGmail()}
       {khoa.length > 0 && <><p className="sub">Đang nghỉ nhắc (ngưng, tạm ngưng) · {khoa.length} <button className="lk" onClick={() => { MO.khong = !MO.khong; lam() }}>{MO.khong ? 'Ẩn' : 'Xem'}</button></p>{MO.khong && <div className="list">{khoa.map(hang)}</div>}</>}
       <NtbQuanLy ntb={ntb} sua={user?.role === 'ql' && troLy} mo={MO.ql} doiMo={() => { MO.ql = !MO.ql; lam() }} gui={(body) => gui('luat', body)} />
-      <p className="meta" style={{ marginTop: 6 }}>{ntb.quetLuc ? `Máy quét Pancake lúc ${gio(ntb.quetLuc)}` : 'Chưa quét Pancake'}{ntb.chuaQuet ? ` · còn ${ntb.chuaQuet}/${ntb.dangHoc} hội thoại chưa quét` : ''}</p>
+      <p className="meta" style={{ marginTop: 6 }} title={ntb.quetLuc ? `Máy quét Pancake lúc ${gio(ntb.quetLuc)}` : undefined}>{ntb.quetLuc ? '' : 'Chưa quét Pancake'}{ntb.chuaQuet ? `${ntb.quetLuc ? '' : ' · '}Còn ${ntb.chuaQuet}/${ntb.dangHoc} hội thoại chưa quét` : ''}</p>
     </section>
   )
 }

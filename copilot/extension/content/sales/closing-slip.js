@@ -13,7 +13,9 @@ import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderP
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
-const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam"];
+// 15/12 Uỷ ban: "Nước ngoài" is a region, as on the main-page form (no separate "Ở đâu" row).
+const ABROAD = "Nước ngoài";
+const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam", ABROAD];
 
 // 15/12 thầy: "Chắc chắn là có" ⇒ "Request Check trình độ" also on the small page and personal Zalo. The slip shows
 // SỞ GIÁO DỤC's shared block (checklist-view.js): it picks the open conversation (Facebook or appState.zaloConvId) itself.
@@ -25,7 +27,8 @@ export function renderBookChoices(id, value) {
   const chosen = bookList(value);
   const books = [...new Set([...(createCatalog.books || []), ...chosen])];
   if (createCatalog.priceListMissing) return `<input id="${id}Text" value="${escapeHtml(value || "")}" placeholder="gõ tên sách">`;
-  if (!books.length) return `<div class="muted">${createCatalog.books ? "Chưa có sách nào đang bán" : "Đang tải danh mục sách…"}</div>`;
+  // 15/12: "Đang tải…" ⇒ "—"; "none on sale" stays, Sales then types the book by hand
+  if (!books.length) return `<div class="muted">${createCatalog.books ? "Chưa có sách nào đang bán" : "—"}</div>`;
   const open = openBookMenu === id;
   const options = books
     .map((book) => {
@@ -55,10 +58,10 @@ export function renderSaleChoices(id, form) {
   const current = choiceOf(form);
   const buttons = saleChoices().map((choice) =>
     choice.off
-      ? `<button disabled title="Quản lý chưa chọn cách tính ngày cho món này">${escapeHtml(choice.ten)}</button>`
-      : `<button data-choice="${escapeHtml(choice.key)}" aria-pressed="${current?.key === choice.key}">${escapeHtml(choice.ten)}</button>`,
+      ? `<button disabled title="Quản lý chưa chọn cách tính ngày cho gói này">${escapeHtml(choice.ten)}</button>`
+      : `<button data-choice="${escapeHtml(choice.key)}" aria-pressed="${current?.key === choice.key}"${choice.mon ? ` title="${escapeHtml(choice.goi)}"` : ""}>${escapeHtml(choice.ten)}</button>`,
   );
-  return buttons.length ? `<div class="segmented" id="${id}">${buttons.join("")}</div>` : `<div class="muted">Chưa có khoá nào đang bán</div>`;
+  return buttons.length ? `<div class="segmented" id="${id}">${buttons.join("")}</div>` : `<div class="muted">Chưa có gói nào đang bán</div>`;
 }
 
 // 14/12 thầy: a combo fills package, fee, books and book money at once; "" only forgets the combo, the amounts stay.
@@ -138,10 +141,10 @@ function renderClosedSlip(form, closed) {
     ["SĐT", form.sdt],
     ["Gmail", form.gmail],
     ["Xưng hô", closed?.phieu?.xung],
-    ["Địa chỉ", form.nuocNgoai ? "Ở nước ngoài" : form.diaChi],
-    ["Khu vực", form.khuVuc],
+    ["Địa chỉ", form.nuocNgoai ? "" : form.diaChi], // "Nước ngoài" shows as the region
+    ["Khu vực", form.nuocNgoai ? ABROAD : form.khuVuc],
     ["Combo", form.combo],
-    ["Khoá", choiceText(form)],
+    ["Gói", choiceText(form)],
     ["Học phí", formatMoney(form.hocPhi)],
     ["Sách", book],
     ["Thành tiền", formatMoney(slipTotal(form))],
@@ -162,7 +165,7 @@ function renderSlipForm(form, proposal, closed) {
     !form.sdt && !form.nuocNgoai && "SĐT",
     !form.gmail && "Gmail",
     !form.diaChi && !form.nuocNgoai && "địa chỉ",
-    !form.goi && "khoá",
+    !form.goi && "gói",
     !parseMoney(form.hocPhi) && "học phí",
   ].filter(Boolean);
   const total = slipTotal(form);
@@ -174,33 +177,32 @@ function renderSlipForm(form, proposal, closed) {
     : "";
   dropStaleChoice(form); // a retired package / stopped item guessed from the chat is not offered
   const packages = renderSaleChoices("slipPackageSeg", form);
+  // old numbers only (none sent this round) ⇒ even one is offered as a button, matching the hint in the box
   const chips = (values, kind) =>
-    (values || []).length > 1
+    (values || []).length > 1 || (kind === "phone" && proposal.sdtTuTin === false && (values || []).length)
       ? `<div class="suggestion-chips">${values.map((value) => `<button data-slip-${kind}="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join("")}</div>`
       : "";
+  const region = row(
+    "Khu vực",
+    `<select id="slipRegionSelect">${REGIONS.map((item) => `<option value="${item}"${(form.nuocNgoai ? ABROAD : form.khuVuc || "") === item ? " selected" : ""}>${item || "—"}</option>`).join("")}</select>`,
+  );
   const address = form.nuocNgoai
-    ? row("Địa chỉ", `<b>Ở nước ngoài</b>`)
-    : row(
-        "Địa chỉ",
-        `<textarea id="slipAddressInput" class="slip-address" rows="3" placeholder="địa chỉ nhận sách + ghi chú nhận hàng">${escapeHtml(form.diaChi)}</textarea>`,
-      ) +
-      row(
-        "Khu vực",
-        `<select id="slipRegionSelect">${REGIONS.map((region) => `<option value="${region}"${(form.khuVuc || "") === region ? " selected" : ""}>${region || "—"}</option>`).join("")}</select>`,
-      );
+    ? ""
+    : row("Địa chỉ", `<textarea id="slipAddressInput" class="slip-address" rows="3" placeholder="địa chỉ nhận sách">${escapeHtml(form.diaChi)}</textarea>`);
+  const pronounReminderText = form.nhacXung ? pronounReminder(form) : "";
   return `<div class="draft-form">
-    ${row("Ở đâu", `<div class="segmented" id="slipAbroadSeg"><button data-abroad="0" aria-pressed="${!form.nuocNgoai}">Trong nước</button><button data-abroad="1" aria-pressed="${Boolean(form.nuocNgoai)}">Nước ngoài</button></div>`)}
     ${row("SĐT", input("slipPhoneInput", form.sdt, phonePlaceholder(form, proposal), ' inputmode="tel"') + chips(proposal.sdt, "phone"))}
-    ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail"))}
-    ${row("Xưng hô", renderPronounField(form), "xung", form.nhacXung ? pronounReminder(form) : "")}
+    ${row("Gmail", input("slipGmailInput", form.gmail, "") + chips(proposal.gmail, "gmail"))}
+    ${row("Xưng hô", renderPronounField(form, pronounReminderText), "xung", pronounReminderText)}
+    ${region}
     ${address}
     ${proposal.khacNlcb ? `<div class="error-text">Lớp videocall / trực tiếp: phiếu chốt chỉ cho NLCB online.</div>` : ""}
     ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá. Gõ tay học phí, sách, tiền sách.</div>` : ""}
     ${comboRow}
-    ${row("Khoá", packages)}
+    ${row("Gói", packages)}
     ${row("Học phí", input("slipFeeInput", form.hocPhi, "", ' inputmode="numeric"'))}
     ${row("Sách", renderBookChoices("slipBookMenu", form.sach))}
-    ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "gõ tiền sách" : "0", ' inputmode="numeric"'))}
+    ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "" : "0", ' inputmode="numeric"'))}
     ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b>`)}
     ${row("Nhận tiền", `<select id="slipBankSelect"><option value="">— chọn —</option>${banks.map((bank) => `<option${form.nganHang === bank ? " selected" : ""}>${escapeHtml(bank)}</option>`).join("")}</select>`)}
     ${row("Ghi chú", `<textarea id="slipNoteInput" rows="2" placeholder="vd người nhận là Dung, khách khó tính">${escapeHtml(form.ghiChu || "")}</textarea>`)}
@@ -210,9 +212,10 @@ function renderSlipForm(form, proposal, closed) {
   </div>`;
 }
 
-// The customer sent no number this round ⇒ the old numbers Pancake knows are only buttons under the box.
+
+// 15/12 thầy "không cắt phần quan trọng": abroad ⇒ the number is not required; no number this round ⇒ pick an old one or type.
 const phonePlaceholder = (form, proposal) =>
-  proposal.sdtTuTin === false ? "bấm số cũ bên dưới hoặc gõ số mới" : form.nuocNgoai ? "không bắt buộc" : "số điện thoại";
+  form.nuocNgoai ? "không bắt buộc" : proposal.sdtTuTin === false && (proposal.sdt || []).length ? "bấm số cũ bên dưới hoặc gõ số mới" : "";
 
 export function renderClosingSlip(panelEl, conversationId) {
   const state = getSalesState(conversationId);
@@ -318,13 +321,15 @@ function bindSlip(state, form, conversationId) {
     form.cuonThieu = false;
     scrollToField(missingRow);
   }
-  on("#slipAbroadSeg [data-abroad]", (button) => {
-    readInputs();
-    form.nuocNgoai = button.dataset.abroad === "1";
-    // 21:34: no longer turns "Sách" into "PDF"; the book line just notes "gửi bản PDF".
-    if (form.nuocNgoai) form.khuVuc = "Nước ngoài";
-    else if (form.khuVuc === "Nước ngoài") form.khuVuc = "";
-  });
+  // "Nước ngoài" chosen ⇒ no address box (21:34: the book line just notes "gửi bản PDF").
+  const regionSelect = queryPanel("#slipRegionSelect");
+  if (regionSelect) {
+    regionSelect.onchange = () => {
+      readInputs();
+      form.nuocNgoai = form.khuVuc === ABROAD;
+      requestRender();
+    };
+  }
   on("#slipBookMenu [data-book-toggle]", () => {
     readInputs();
     toggleBookMenu("slipBookMenu");
@@ -336,7 +341,7 @@ function bindSlip(state, form, conversationId) {
     // every chosen book has a price ⇒ the machine adds them up; a missing price keeps the typed amount
     const sum = bookPriceTotal(form.sach, createCatalog.prices?.sach || {});
     if (!bookList(form.sach).length) form.tienSach = "";
-    else if (sum != null) form.tienSach = formatMoney(sum) || "0 đ";
+    else if (sum != null) form.tienSach = formatMoney(sum) || "0đ";
     // 14/12: unticking every book cleared the amount Sales quoted in the chat and it never came back ⇒ the total was short.
     else if (!parseMoney(form.tienSach)) form.tienSach = formatMoney(state.slip?.data?.deXuat?.tienSach || 0);
   });

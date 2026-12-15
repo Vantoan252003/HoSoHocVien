@@ -4,7 +4,7 @@ import type { Mang } from './types'
 const vn = (n: number, le = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: le })
 
 export const so = (n: number) => vn(n)
-export const tienDu = (n: number) => vn(n) + ' đồng'
+export const tienDu = (n: number) => vn(n) + 'đ' // thầy 15/12: 1.700.000đ
 /** 1,41 tỷ · 316 triệu · 2,5 triệu · 490 nghìn */
 export function tien(n: number): string {
   const a = Math.abs(n)
@@ -14,12 +14,14 @@ export function tien(n: number): string {
 }
 export const phanTram = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0)
 
-/** "1–13/12/2025", "01/01–13/12/2025", "Tháng 11/2026" khi trọn tháng thì để nơi gọi tự ghi */
+/** "01–13/12/2025", "01/01–13/12/2025" (dd/mm, Uỷ ban 15/12); "Tháng 11/2026" khi trọn tháng thì để nơi gọi tự ghi */
 export function khoang(tu: string, den: string): string {
   const [y, m, d] = tu.split('-').map(Number)
   const [y2, m2, d2] = den.split('-').map(Number)
-  if (y === y2 && m === m2) return `${d}–${d2}/${m}/${y}`
-  return y === y2 ? `${d}/${m}–${d2}/${m2}/${y}` : `${d}/${m}/${y}–${d2}/${m2}/${y2}`
+  const p = (n: number) => String(n).padStart(2, '0')
+  const nam = y === y2 && y === new Date().getFullYear() ? '' : `/${y}` // thầy 15/12: năm nay không ghi năm
+  if (y === y2 && m === m2) return `${p(d)}–${p(d2)}/${p(m)}${nam}`
+  return y === y2 ? `${p(d)}/${p(m)}–${p(d2)}/${p(m2)}${nam}` : `${p(d)}/${p(m)}/${y}–${p(d2)}/${p(m2)}/${y2}`
 }
 
 export const MANG: { k: Mang; ten: string; mau: string }[] = [

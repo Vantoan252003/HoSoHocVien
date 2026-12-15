@@ -40,7 +40,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
   } else if (lessonTitle) {
     html = `<div class="lesson-title">${escapeHtml(lessonTitle)}</div>`;
   } else {
-    html = `<span class="card-sub">Chat không ghi rõ tên bài</span>`;
+    html = `<span class="card-sub">Chưa rõ tên bài</span>`;
   }
 
   if (lessonSubtitle) {
@@ -68,7 +68,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
   const rowParts = tags.map((tag) => `<span class="curriculum-tag">${escapeHtml(tag)}</span>`);
 
   if (exactMatches.some((item) => item.tuThay) || position.ngoai) {
-    rowParts.push(`<span class="curriculum-manual">thầy chọn</span>`);
+    rowParts.push(`<span class="curriculum-manual">chọn tay</span>`);
   }
   if (position.ngoai) {
     rowParts.unshift(`<span>Ngoài giáo trình ${escapeHtml(position.tenBan.replace(/ tái bản.*/, ""))}</span>`);
@@ -79,7 +79,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
     rowParts.push(`<span title="${escapeHtml(tooltip)}">${namePrefix}${item.lua.length} vị trí có thể</span>`);
   }
   if (!exactMatches.length && !ambiguousMatches.length && !position.ngoai) {
-    rowParts.push(`<span class="curriculum-muted">Vị trí giáo trình: chưa xác định</span>`);
+    rowParts.push(`<span class="curriculum-muted">Giáo trình: chưa rõ</span>`);
   }
 
   html += `<div class="curriculum-row">${rowParts.join("")}${editButton}</div>`;
@@ -107,7 +107,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
           .join("")}
         <optgroup label="Khác">
           <option value="ngoai">Không thuộc giáo trình này</option>
-          ${position.tuThay ? `<option value="bo">Bỏ lựa chọn của thầy</option>` : ""}
+          ${position.tuThay ? `<option value="bo">Bỏ chọn tay</option>` : ""}
         </optgroup>
       </select>
       ${session.curriculumError ? `<div class="error-text">${escapeHtml(session.curriculumError)}</div>` : ""}

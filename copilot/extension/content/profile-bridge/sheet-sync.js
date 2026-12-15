@@ -71,7 +71,7 @@ export async function runSheetSync() {
 
 export function renderSheetSyncButton() {
   if (!isManager()) return "";
-  return `<button class="link-btn" id="sheetSyncBtn" title="Tải lại sheet Hồ sơ và sheet Đăng ký ca thật rồi dựng lại dữ liệu (tự chạy mỗi sáng sau 7:00)"${sheetSyncState.running ? " disabled" : ""}>${sheetSyncState.running ? "Đang cập nhật…" : "Cập nhật từ sheet"}</button>`;
+  return `<button class="link-btn" id="sheetSyncBtn" title="Tải lại sheet Hồ sơ và sheet Đăng ký ca thật rồi dựng lại dữ liệu (tự chạy mỗi sáng sau 7:00)"${sheetSyncState.running ? " disabled" : ""}>Cập nhật từ sheet</button>`;
 }
 
 export function renderSheetSyncMessage() {

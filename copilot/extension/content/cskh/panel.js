@@ -8,6 +8,7 @@ import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-ca
 import { bindReservationPanel, renderReservationPanel } from "../reservation/reservation-panel.js";
 import { appState, onPanelClick, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
+import { loadDailyTasks } from "./daily-tasks.js";
 import { bindDailyTasksTab, countOpenTasks, isTaskListFresh, renderDailyTasksTab } from "./daily-tasks-view.js";
 import { bindReminderTab, renderReminderTab } from "./reminder-list.js";
 import { loadQuickReplyTexts, loadReminders, reminderState } from "./reminder-store.js";
@@ -24,17 +25,18 @@ function renderTabs() {
   )}${tab("hv", "Học viên")}</div>`;
 }
 
+// 15/12: CẦN LƯU Ý (tang, bệnh) always sits above the Bảo lưu block, so opening Bảo lưu never pushes it out of view.
+// `notes` = CẦN LƯU Ý + Bảo lưu of the open person; each tab puts it right under the person being worked on.
 function renderBody() {
   const conversationId = appState.activeConvId;
-  if (reminderState.tab === "viec") return renderDailyTasksTab() + (conversationId ? renderStaffAttention() : "");
+  const notes = conversationId ? renderStaffAttention() + renderReservationPanel({ quiet: true }) : "";
+  if (reminderState.tab === "viec") return renderDailyTasksTab(notes);
   if (reminderState.tab === "hv") {
-    return conversationId
-      ? renderStudentCard() + renderStaffAttention()
-      : `<p class="note-text">Bấm vào hội thoại của học viên.</p>`;
+    return conversationId ? renderStudentCard() + notes : `<p class="note-text">Bấm vào hội thoại của học viên.</p>`;
   }
-  if (reminderState.loi && !reminderState.ds) return `<p class="note-text error-text">${escapeHtml(reminderState.loi)}</p>`;
-  if (!reminderState.ds) return `<p class="note-text">Đang tải danh sách…</p>`;
-  return renderReminderTab();
+  if (reminderState.loi && !reminderState.ds) return `<p class="note-text error-text">${escapeHtml(reminderState.loi)}</p>${notes}`;
+  if (!reminderState.ds) return `<p class="note-text">Đang tải danh sách…</p>${notes}`;
+  return renderReminderTab(notes);
 }
 
 export function renderCskhPanel(panelEl) {
@@ -47,7 +49,7 @@ export function renderCskhPanel(panelEl) {
     actionsHtml: `<button class="icon-btn" id="reloadRemindersBtn" title="Tải lại danh sách" aria-label="Tải lại">↻</button>`,
     tabsHtml: renderTabs(),
   });
-  panelEl.innerHTML = header + renderAskGv() + renderReservationPanel({ quiet: true }) + renderBody();
+  panelEl.innerHTML = header + renderAskGv() + renderBody();
 
   bindPanelHeader();
   bindAskGv();
@@ -56,6 +58,7 @@ export function renderCskhPanel(panelEl) {
     reminderState.luc = 0;
     reminderState.mau = null;
     loadReminders();
+    loadDailyTasks(); // 15/12: ↻ also reloads Việc hôm nay
   });
   onPanelClick("[data-cskh-tab]", (button) => {
     reminderState.tab = button.dataset.cskhTab;

@@ -21,14 +21,14 @@ export function getActiveZaloConversationId() {
 export function insertIntoReplyComposer(text) {
   const textarea = document.querySelector(PANCAKE_SELECTORS.replyComposer);
   if (!textarea) {
-    return "Không thấy ô soạn tin trên trang";
+    return "Không thấy ô soạn trên trang";
   }
 
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
   nativeSetter.call(textarea, textarea.value ? `${textarea.value}\n${text}` : text);
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
   textarea.focus();
-  return "Đã chèn vào ô chat.";
+  return "Đã điền vào ô soạn";
 }
 
 export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
@@ -183,7 +183,7 @@ export function isReplyComposerEmpty() {
 export function fillEmptyReplyComposer(text, conversationId) {
   if (!isFrameShowingConversation(conversationId)) return { loi: FRAME_MISMATCH_MESSAGE };
   const textarea = getReplyComposer();
-  if (!textarea) return { loi: "Không thấy ô soạn tin trên trang" };
+  if (!textarea) return { loi: "Không thấy ô soạn trên trang" };
   if (textarea.value.trim()) return { loi: "Ô soạn còn chữ. Gửi hoặc xoá tin đó trước." };
   writeAndVerify(textarea, text, conversationId);
   return {};

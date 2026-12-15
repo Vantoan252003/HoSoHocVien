@@ -113,8 +113,8 @@ def test_quan_ly_chon_cach_tinh_ngay_gia_va_tag_co_nhat_ky(db):
     luu(db, id=i, kind="mon", name=TEN["DONG_HANH"], package="20W", price=3000, tagDH=True)
     luu(db, id=i, kind="mon", name=TEN["DONG_HANH"], package="20W", price=3000, tagDH=False)
     nk = [x.detail for x in db.scalars(select(AuditLog).where(AuditLog.actor == QL.label))]
-    assert nk == [f"Món {TEN['DONG_HANH']}: chưa chọn cách tính ngày → tính ngày theo 20W, giá chưa có giá → 3,000 đ",
-                  f"Món {TEN['DONG_HANH']}: bỏ gắn tag Đồng hành"]
+    assert nk == [f"Gói {TEN['DONG_HANH']}: chưa chọn cách tính ngày → tính ngày theo 20W, giá chưa có giá → 3.000đ",
+                  f"Gói {TEN['DONG_HANH']}: bỏ gắn tag Đồng hành"]
     with pytest.raises(HTTPException) as e:
         luu(db, id=i, kind="mon", name=TEN["DONG_HANH"], package="99W")
     assert "luật gói" in e.value.detail
@@ -149,16 +149,16 @@ def test_ho_so_moi_khong_chon_duoc_goi_nghi_huu(db):
 def test_chon_mon_thi_ghi_goi_mon_do_tinh_ngay_va_ghi_ten_mon(db):
     nghi_huu_ca_ba(db)
     mon = sp(db, TEN["DONG_HANH"])
-    assert write.check_new(write.NewIn(**form(mon=mon.id)), db, SALES, World(db, 1), T)["errors"]["goi"] == "Món này chưa chọn cách tính ngày."
+    assert write.check_new(write.NewIn(**form(mon=mon.id)), db, SALES, World(db, 1), T)["errors"]["goi"] == "Gói này chưa chọn cách tính ngày."
     luu(db, id=mon.id, kind="mon", name=mon.name, package="20W", tagDH=True)
     r = tao(db, 1, mon=mon.id)
     h = World(db, 2).by_code[r["code"]]
     assert h.goi == "20W" and h.end() == plain_end("20W", T + 1)
-    assert any(f"món {mon.name}" in x.detail for x in db.scalars(select(AuditLog).where(AuditLog.action == "create")))
+    assert any(f"gói {mon.name}" in x.detail for x in db.scalars(select(AuditLog).where(AuditLog.action == "create")))
     with pytest.raises(HTTPException):  # gửi mã gói khác với món
         tao(db, 2, mon=mon.id, goi="8W", gmail="khac@gmail.com")
     luu(db, id=mon.id, kind="mon", name=mon.name, package="20W", tagDH=True, active=False)
-    assert write.check_new(write.NewIn(**form(mon=mon.id, gmail="x@gmail.com")), db, SALES, World(db, 3), T)["errors"]["goi"] == "Món này không còn bán."
+    assert write.check_new(write.NewIn(**form(mon=mon.id, gmail="x@gmail.com")), db, SALES, World(db, 3), T)["errors"]["goi"] == "Gói này không còn bán."
 
 
 def test_chua_ai_cho_nghi_huu_thi_tao_ho_so_nhu_cu(db):
@@ -193,8 +193,23 @@ def test_lenh_nap_mon_ghi_gia_tinh_ngay_nghi_huu_co_nhat_ky(db):
         (TEN["TU_HOC"], "TH", 800, False), (TEN["SUA_BAI"], "20W", 2800, False), (TEN["DONG_HANH"], "DH", 4900, True)]
     assert b["goi"] == [] and set(b["goiMoi"]) == {"20W", "DH", "TH"}  # gói bán qua món thì không hiện riêng
     nk = [x for x in db.scalars(select(AuditLog).where(AuditLog.action == "san-pham", AuditLog.actor == "máy · lời thầy 15/12"))]
-    assert len(nk) == 6 and "giá chưa có giá → 4,900 đ" in nk[2].detail and "khoá cũ vẫn chạy như cũ" in nk[-1].detail
-    assert set(nap_mon.lam(db, CFG, T, nghi_huu=True)) == {f"Món {m['ten']}: không đổi" for m in CFG["mon"]} | {f"Gói {g}: đã nghỉ hưu từ trước" for g in CU}
+    assert len(nk) == 6 and "giá chưa có giá → 4.900đ" in nk[2].detail and "khoá cũ vẫn chạy như cũ" in nk[-1].detail
+    assert set(nap_mon.lam(db, CFG, T, nghi_huu=True)) == {f"Gói {m['ten']}: không đổi" for m in CFG["mon"]} | {f"Gói {g}: đã nghỉ hưu từ trước" for g in CU}
+
+
+def test_lenh_nap_mon_doi_ten_goi_theo_ten_cu_co_nhat_ky(db):
+    """15/12 thầy: "đừng gọi chương trình, gọi là Gói"; "khoá" chỉ cho khoá có mã ⇒ đổi tên ba gói, giữ id, giá, tag."""
+    from scripts import nap_mon
+
+    nap_mon.lam(db, CFG, T)
+    id_cu = {m["ten"]: m["id"] for m in ban(db)["mon"]}
+    moi = {"ghi": "lời thầy 15/12 (Gói)", "mon": [dict(m, ten="Mới " + m["ten"], ten_cu=m["ten"]) for m in CFG["mon"]]}
+    assert nap_mon.lam(db, moi, T) == [f"Gói Mới {m['ten']}: đã ghi" for m in CFG["mon"]]
+    b = ban(db)["mon"]
+    assert [(m["id"], m["ten"], m["tagDH"]) for m in b] == [(id_cu[m["ten"]], "Mới " + m["ten"], m["ten"] == TEN["DONG_HANH"]) for m in CFG["mon"]]
+    nk = [x.detail for x in db.scalars(select(AuditLog).where(AuditLog.actor == "máy · lời thầy 15/12 (Gói)"))]
+    assert len(nk) == 3 and all("đổi tên từ" in x for x in nk)
+    assert nap_mon.lam(db, moi, T) == [f"Gói Mới {m['ten']}: không đổi" for m in CFG["mon"]]  # chạy lại: tìm theo tên mới
 
 
 def test_lenh_nap_mon_thieu_mon_hay_goi_thi_khong_ghi_gi(db):

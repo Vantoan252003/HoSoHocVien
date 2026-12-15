@@ -14,6 +14,7 @@ import { checklist, closeChecklist, startChecklistPolling } from "./checklist/ch
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
 import { restoreSession, restoreViewAs } from "./auth/session.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./context/calibration.js";
+import { renderAttentionNotes } from "./context/attention-notes.js";
 import { bindContextTabEvents, renderContextTab } from "./context/tab.js";
 import { startDailyTasks } from "./cskh/daily-tasks.js";
 import { renderCskhPanel } from "./cskh/panel.js";
@@ -73,16 +74,16 @@ function renderStatusBar(session) {
 
   const tooltipDetails = [
     data.tinCuoi
-      ? `Tin cuối ${data.tinCuoi.t} (${data.tinCuoi.vai === "gv" ? "thầy" : "học viên"})`
+      ? `Tin cuối ${data.tinCuoi.t} (${data.tinCuoi.vai === "gv" ? "GV" : "học viên"})`
       : "",
     `Đọc ${data.soTin} tin${data.tuNgay ? `, từ ${String(data.tuNgay).split(" ")[0]}` : ""}`,
-    data.ai ? `AI: ${data.ai.model}` : "",
+    data.ai ? `Máy dùng ${data.ai.model}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
 
   const scopeSuffix = scope
-    ? ` · AI xem chi tiết ${scope.soChiTiet} tin từ ${scope.chiTietTu}${scope.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}`
+    ? ` · Máy xem chi tiết ${scope.soChiTiet} tin từ ${scope.chiTietTu}${scope.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}`
     : "";
 
   // 15/12 thầy "minimal": a full read says nothing on the panel (hover shows it); only reading, or a partial read, shows.
@@ -102,7 +103,7 @@ function renderStatusBar(session) {
     !String(data.ai.modelThat)
       .replace(/^.*\//, "")
       .startsWith(String(data.ai.model).replace(/^.*\//, ""));
-  const modelNote = hasModelMismatch ? ` · Nơi bán AI báo đã chạy ${data.ai.modelThat} (yêu cầu ${data.ai.model})` : "";
+  const modelNote = hasModelMismatch ? ` · Bên cung cấp báo máy đã chạy ${data.ai.modelThat} (yêu cầu ${data.ai.model})` : "";
 
   const incompleteScopeStyle =
     scope && !scope.daXemHet && !session.loading ? ' style="color:#854F0B;font-weight:600"' : "";
@@ -111,7 +112,7 @@ function renderStatusBar(session) {
   return `<div class="status-bar" title="${escapeHtml(`${readText}\n${tooltipDetails}${scopeSuffix}${modelNote}`)}">
       <span class="status-dot${session.loading ? " is-busy" : ""}"${incompleteDotStyle}></span>
       <span${incompleteScopeStyle}>${escapeHtml(statusText)}</span>
-      <select id="sessionTaskSelect" title="Loại phiên này (Trợ lý đoán, thầy đổi được)">
+      <select id="sessionTaskSelect" title="Loại phiên này (máy đoán, đổi được)">
         ${SESSION_TASKS.map(
           (task) =>
             `<option value="${escapeHtml(task)}" ${task === form.tacVu ? "selected" : ""}>Phiên này: ${escapeHtml(task)}</option>`,
@@ -202,7 +203,9 @@ function bootstrap() {
     if (conversationId === appState.activeConvId) render();
   }
 
-  function renderTeacherHeader(session, activeTab) {
+  // 15/12 Uỷ ban mục 8: "Phiên này" right under the header (it opens the Bảo lưu block); CẦN LƯU Ý (tang, bệnh) above the
+  // Bảo lưu block, so opening that block never pushes the warning out of sight.
+  function renderTeacherHeader(session, activeTab, statusHtml = "") {
     const tabsHtml = renderTeacherTabs(Boolean(session?.data), activeTab);
     const header = renderPanelHeader({
       mode: "gv",
@@ -215,8 +218,9 @@ function bootstrap() {
     // 28/11: the drafting tab does not need the student card.
     if (activeTab === "list") return header;
     const notice = renderHolderNotice();
-    if (activeTab !== "ctx") return header + notice;
-    return header + notice + renderStudentCard() + renderReservationPanel({ suggested: isReservationSession(session) });
+    if (activeTab !== "ctx") return header + notice + statusHtml;
+    const attention = session?.data ? renderAttentionNotes(session) : "";
+    return header + notice + statusHtml + renderStudentCard() + attention + renderReservationPanel({ suggested: isReservationSession(session) });
   }
 
   function bindTeacherHeader(activeTab) {
@@ -241,7 +245,11 @@ function bootstrap() {
     const activeConvId = appState.activeConvId;
     const session = activeConvId ? sessions.get(activeConvId) : null;
     const activeTab = checklist.open ? "list" : session?.tab || "ctx";
-    const headerHtml = renderTeacherHeader(session, activeTab);
+    if (session?.data) {
+      session.form ??= createInitialForm(session);
+      session.expanded ??= {};
+    }
+    const headerHtml = renderTeacherHeader(session, activeTab, session?.data && activeTab !== "list" ? renderStatusBar(session) : "");
 
     // 15/12: the checklist is about the shift, not about the open conversation.
     if (activeTab === "list") {
@@ -252,7 +260,7 @@ function bootstrap() {
     }
 
     if (!activeConvId) {
-      panelEl.innerHTML = `${headerHtml}<p class="note-text">Chọn một hội thoại học viên.</p>`;
+      panelEl.innerHTML = `${headerHtml}<p class="note-text">Bấm vào hội thoại của học viên.</p>`;
       bindTeacherHeader(activeTab);
       return;
     }
@@ -278,9 +286,6 @@ function bootstrap() {
       return;
     }
 
-    session.form ??= createInitialForm(session);
-    session.expanded ??= {};
-
     const practiceTitle = session.data.card?.dang_tap?.bai
       ? String(session.data.card.dang_tap.bai).split(/:\s*/)[0]
       : "";
@@ -290,7 +295,7 @@ function bootstrap() {
         ? renderContextTab(session, practiceTitle) + renderTeacherReminderBlock()
         : renderDraftingTab(session, practiceTitle, render);
 
-    panelEl.innerHTML = headerHtml + renderStatusBar(session) + bodyHtml;
+    panelEl.innerHTML = headerHtml + bodyHtml;
     bindTeacherHeader(activeTab);
 
     const taskSelect = root.querySelector("#sessionTaskSelect");

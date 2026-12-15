@@ -60,7 +60,7 @@ test("countdown: minutes far from the deadline, seconds in the last 10 minutes, 
 test("a row past its deadline went to someone else: the old GV sees to whom", () => {
   checklist.data.chuyenDi = [{ conv: "111_9", ten: "HV quá hạn", ma: null, loai: "Sửa bài", luc: now, den: "GV khác" }, { conv: "111_8", ten: "HV chờ", ma: null, loai: "Giải đáp", luc: now, den: null }];
   const html = view.renderChecklist();
-  assert.match(html, /Đã chuyển · 2/); assert.match(html, /quá hạn, đã chuyển cho GV khác/); assert.match(html, /quá hạn, đang chờ người nhận/);
+  assert.match(html, /Đã chuyển · 2/); assert.match(html, /Sửa bài · quá hạn · GV khác/); assert.match(html, /quá hạn · chờ người nhận/);
   checklist.data.ca.tre = 22;
   assert.match(view.renderChecklist(), /Vào ca trễ 22 phút/);
 });
@@ -84,8 +84,9 @@ test("GV: a request taken back leaves the list with who took it back; overdue wi
   checklist.data.rut = [{ conv: "111_9", ten: "Khách rút", loai: "Check trình độ", luc: now, ai: "Sales 1" }];
   checklist.data.giu = [row({ qua: true, han: now - 60e3, nho: { ai: "Sales 1", luc: now, viec: "gap" }, ghi: "Sales 1 nhờ lúc 14:51" })];
   const html = view.renderChecklist();
-  assert.match(html, /Đã rút lời nhờ · 1/); assert.match(html, /Khách rút<\/b><span>Check trình độ · Sales 1 đã rút lời nhờ/);
-  assert.match(html, /Sales 1 nhờ lúc 14:51/); assert.match(html, /quá hạn, chưa có người khác trong ca/);
+  assert.match(html, /Đã rút lời nhờ · 1/); assert.match(html, /Khách rút<\/b><span>Check trình độ · Sales 1<\/span>/);
+  assert.match(html, /Sales 1 nhờ lúc 14:51/); assert.match(html, /title="Quá hạn, chưa có người khác trong ca">quá hạn</);
+  assert.equal((html.match(/quá hạn/g) || []).length, 1, "dòng ca chỉ còn một chữ quá hạn (cột giờ)");
   Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" } }); checklist.exit = { conv: "111_1", kind: null, note: "" };
   assert.match(view.renderChecklist(), /data-undo="111_1"[^>]*>Rút lời nhờ của Sales 1/);
 });
@@ -121,4 +122,24 @@ test("Sales on a personal Zalo chat: the ask block works on that chat (activeCon
   checklist.data = { thu: false, moi: null, chuyen: [] };
   assert.match(view.renderAskGv(), /id="checkNow"/);
   Object.assign(appState, { zaloConvId: null });
+});
+
+test("Uỷ ban 15/12: Kế tiếp ngay dưới Đang giữ; nút Hỏi ý giữ đủ 'vẫn giữ ca' (bản 2); số ca đang đọc vào dòng gợi ý", () => {
+  Object.assign(appState, { user: { id: "G", ten: "GV giả", vai: "gv" } });
+  checklist.data = { ...checklist.data, rut: [{ conv: "111_9", ten: "Khách rút", loai: "Check trình độ", luc: now, ai: "Sales 1" }], giu: [row()], ke: [row({ conv: "111_5", ten: "HV kế" })], xong: [] };
+  const html = view.renderChecklist();
+  assert.ok(html.indexOf("Đang giữ") < html.indexOf("Kế tiếp") && html.indexOf("Kế tiếp") < html.indexOf("Đã rút lời nhờ"));
+  checklist.exit = { conv: "111_1", kind: null, note: "" };
+  assert.match(view.renderChecklist(), /data-exit-kind="hoi" aria-pressed="false">Hỏi ý, vẫn giữ ca</);
+  checklist.exit = null;
+  Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" } }); Object.assign(checklist.data, { gvs: [{ id: "G", ten: "GV giả" }], cho: 4, doc: 3 });
+  const ql = view.renderChecklist();
+  assert.match(ql, /title="3 ca đang đọc">4 ca chờ giao</); assert.doesNotMatch(ql, /· 3 ca đang đọc/);
+});
+
+test("Uỷ ban bản 2: lời nhắc tự rà trước khi gửi nằm trên mặt khung, không chỉ ở dòng rê chuột", async () => {
+  const { renderValidationReport } = await import("../extension/content/drafting/validator.js");
+  const html = renderValidationReport([[true, "a"], [false, "b"]]);
+  assert.match(html, /<span class="muted">Tự rà cảm xúc, bệnh – thuốc trước khi gửi\.<\/span>$/);
+  assert.doesNotMatch(html, /title="[^"]*Tự rà/);
 });

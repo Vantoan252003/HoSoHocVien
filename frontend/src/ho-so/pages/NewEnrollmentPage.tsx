@@ -8,7 +8,6 @@ import { OXungHo } from '../features/ChonXungHo'
 import { useDangBan, useMissingCodes, usePreview, useRecent, useSearch, useWrite, useMeta } from '../api'
 import type { CheckNew, DangBan, EnrollmentSummary, PersonDetail } from '../types'
 import { bao, GoiY } from '../../core/components/GocUi'
-import { NutPK } from '../pancake'
 import { OngNgay } from '../../core/components/OngNgay'
 import { Pill } from '../../core/components/Pill'
 import { copyText, fmtS, pancakeUrl } from '../../core/lib/format'
@@ -116,7 +115,7 @@ function TimCu({ chon, sangMoi }: { chon: (sid: number, eid: number) => void; sa
   const r = useSearch(dq)
   return (
     <>
-      <input id="ghTim" placeholder="Tìm mã khoá, tên Facebook hoặc Gmail" autoComplete="off" value={q} onChange={(e) => datQ(e.currentTarget.value)} />
+      <input id="ghTim" placeholder="Tên, mã khoá, Gmail, SĐT" autoComplete="off" value={q} onChange={(e) => datQ(e.currentTarget.value)} />
       <div className="kq" id="ghKq">
         {dq.trim().length >= 2 && r.data && (
           <div className="list">{r.data.length ? r.data.slice(0, 6).map((h) => (
@@ -124,7 +123,7 @@ function TimCu({ chon, sangMoi }: { chon: (sid: number, eid: number) => void; sa
               <b>{h.fb}</b><span className="meta">{h.code} · {h.goi}</span><span style={{ marginLeft: 'auto' }}><Pill tone={h.tone}>{h.status}</Pill></span>
             </button>
           )) : (
-            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Thử mã khoá, Gmail hoặc SĐT. Chưa có hồ sơ thì <button className="lk" onClick={sangMoi}>đăng ký lần đầu →</button></div>
+            <div className="trong">Không thấy "{dq.trim().slice(0, 40)}". Chưa có hồ sơ thì <button className="lk" onClick={sangMoi}>đăng ký lần đầu →</button></div>
           )}</div>
         )}
       </div>
@@ -139,7 +138,7 @@ function BangTuPK({ d, f, dien, bo }: { d: TuPKHien; f: Form; dien: (k: 'gmail' 
   return (
     <div className="dx-nc" style={{ margin: '0 0 14px' }}>
       <span className="meta">Điền từ Pancake</span><span className="pill p-moi">{d.ma0 ? 'Gia hạn · hồ sơ cũ ' + d.ma0 : 'Chưa có hồ sơ · Đăng ký lần đầu'}</span>
-      <div className="dx-cau">{d.ma0 ? `Tìm thấy theo ${d.cach}${d.hs.length > 1 ? ` (${d.hs.length} hồ sơ, đã chọn hồ sơ mới nhất)` : ''}.` : 'Không thấy hồ sơ nào khớp hội thoại, mã khoá hay Gmail.'} Kiểm tra lại từng ô trước khi lưu.</div>
+      <div className="dx-cau">{d.ma0 ? (d.hs.length > 1 ? `Điền từ hồ sơ mới nhất (${d.hs.length} hồ sơ khớp ${d.cach})` : `Điền theo ${d.cach}`) : 'Không thấy hồ sơ nào khớp hội thoại, mã khoá hay Gmail'} · kiểm lại từng ô trước khi lưu.</div>
       {(g.length > 0 || p.length > 0) && (
         <div className="nhanh" style={{ flexBasis: '100%' }}>
           {g.length > 0 && <><span className="meta">Gmail khác trong chat:</span>{g.map((v) => <button key={v} onClick={() => dien('gmail', v)}>{v}</button>)}</>}
@@ -153,7 +152,6 @@ function BangTuPK({ d, f, dien, bo }: { d: TuPKHien; f: Form; dien: (k: 'gmail' 
 
 export function NewEnrollmentPage() {
   const meta = useMeta()
-  const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
   const T = meta?.today || ''
   const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', mon: null, course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null, salutation: null, xungCu: null })
@@ -244,7 +242,7 @@ export function NewEnrollmentPage() {
           baoTuLuu(d, true, '')
           return
         }
-        bao(h ? `Đã điền gia hạn cho ${h.fb} (hồ sơ cũ ${h.code}). Kiểm tra rồi bấm Lưu.` : 'Chưa có hồ sơ: đã điền Đăng ký lần đầu. Kiểm tra rồi bấm Lưu.')
+        bao(h ? `Đã điền gia hạn cho ${h.fb} (hồ sơ cũ ${h.code}). Kiểm lại rồi bấm Lưu.` : 'Chưa có hồ sơ: đã điền Đăng ký lần đầu. Kiểm lại rồi bấm Lưu.')
       })
     }
     ap()
@@ -257,7 +255,7 @@ export function NewEnrollmentPage() {
       let veKhung = false
       if (pk?.conv) { gui('ve-pancake', { conv: pk.conv, ma: r.code, ghiChu: r.pancakeNote }); veKhung = true }
       datF(trang()); datCu(null); datCham({}); datThuLuu(false); datTuPK(null); ve((n) => n + 1)
-      bao(`Đã thêm ${r.code} vào tab ${x.goi}.` + (veKhung ? ' Dòng ghi chú đã gửi về khung Trợ lý trên Pancake.' : ''))
+      bao(`Đã lưu ${r.code}.` + (veKhung ? ' Dòng ghi chú đã gửi về khung Trợ lý trên Pancake.' : ''))
     },
   })
   // Chọn xưng hô xong mới đổi sang người khác đã có xưng hô riêng thì bỏ chữ vừa chọn, không ghi đè nhầm người
@@ -303,9 +301,9 @@ export function NewEnrollmentPage() {
             )}
           </div>
           <div className="cap">
-            <div className="fld"><label htmlFor="f-ten">Họ &amp; Tên đầy đủ <span className="meta">(không bắt buộc)</span><GoiY t="Dùng trong lộ trình cá nhân, phiếu theo dõi tiến độ, chứng nhận tốt nghiệp." /></label>
+            <div className="fld"><label htmlFor="f-ten" title="Không bắt buộc">Họ &amp; Tên đầy đủ<GoiY t="Dùng trong lộ trình cá nhân, phiếu theo dõi tiến độ, chứng nhận tốt nghiệp." /></label>
               <input id="f-ten" value={f.fullName} onChange={(e) => set({ fullName: e.currentTarget.value })} /></div>
-            <div className="fld"><label htmlFor="f-sdt">Số điện thoại <span className="meta">(không bắt buộc)</span></label>
+            <div className="fld"><label htmlFor="f-sdt" title="Không bắt buộc">Số điện thoại</label>
               <input id="f-sdt" value={f.phone} inputMode="tel" autoComplete="off" onChange={(e) => set({ phone: e.currentTarget.value }, 'sdt')} /><div className="err">{loi('sdt')}</div></div>
           </div>
           <div className="xh" style={{ margin: '-2px 0 14px' }}>Xưng hô: <OXungHo key={`${cu?.id ?? ''}|${xungLuu ?? ''}`} value={xungChon ?? xungLuu} trong={!xungLuu} ghi={(x, xong) => { set({ salutation: x || null, xungCu: xungLuu }); xong() }} /></div>
@@ -313,10 +311,10 @@ export function NewEnrollmentPage() {
             <div><span className="lbl">Gói</span>
               <div className="seg sm">{chonGoi.map((x) => (
                 <button key={x.key} className={dangChon(x) ? 'on' : ''} disabled={!x.goi}
-                  title={x.goi ? `Tính ngày theo ${x.goi}` : 'Quản lý chưa chọn cách tính ngày cho món này'} onClick={() => x.goi && set({ goi: x.goi, mon: x.mon })}>{x.ten}</button>
+                  title={x.goi ? `Tính ngày theo ${x.goi}` : 'Quản lý chưa chọn cách tính ngày cho gói này'} onClick={() => x.goi && set({ goi: x.goi, mon: x.mon })}>{x.ten}</button>
               ))}</div>
               {chonGoi.find((x) => x.mon && x.mon === f.mon)?.tag && <div className="meta">Cần tag Đồng hành trên Pancake</div>}
-              <div className="err">{chonGoi.some(dangChon) ? k?.errors.goi || '' : 'Chọn một món đang bán.'}</div>
+              <div className="err">{chonGoi.some(dangChon) ? k?.errors.goi || '' : 'Chọn một gói đang bán.'}</div>
             </div>
             <div><label htmlFor="f-khoa">Khoá học</label>
               <select id="f-khoa" value={f.course || ''} onChange={(e) => set({ course: e.currentTarget.value })}>
@@ -324,21 +322,21 @@ export function NewEnrollmentPage() {
               </select></div>
           </div>
           <div className="cap">
-            <div className="fld"><label htmlFor="f-lt">Lộ trình cá nhân <span className="meta">(không bắt buộc)</span></label>
+            <div className="fld"><label htmlFor="f-lt" title="Không bắt buộc">Lộ trình cá nhân</label>
               <select id="f-lt" value={f.studyPath} onChange={(e) => set({ studyPath: e.currentTarget.value })}>
                 <option value="">— Chưa chọn —</option>
                 {(f.studyPath && !meta.studyPaths.includes(f.studyPath) ? [f.studyPath, ...meta.studyPaths] : meta.studyPaths).map((x) => <option key={x}>{x}</option>)}
               </select></div>
             <div className="fld"><span className="lbl">Mã khoá học</span>
-              <div className="chon xam"><b>{k?.code || ''}</b><span className="meta">Máy tự cấp, không trùng mã cũ</span></div><div className="err">{k?.errors.code || ''}</div></div>
+              <div className="chon xam"><b>{k?.code || ''}</b></div><div className="err">{k?.errors.code || ''}</div></div>
           </div>
           <div className="fld two">
             <div><label htmlFor="f-rd">Ngày đăng ký<GoiY t="Ngày học viên đóng đủ học phí." /></label>
               <OngNgay id="f-rd" value={f.rd || ''} onChange={(v) => set({ rd: v || null }, 'rd')} nhanh={[['Hôm nay', T], ['Hôm qua', congNgay(T, -1)]]} />
               <div className="err">{loi('rd')}</div></div>
-            <div><label htmlFor="f-sd">Ngày bắt đầu học</label>
+            <div><label htmlFor="f-sd" title="Để trống nếu chưa hẹn">Ngày bắt đầu học</label>
               <OngNgay id="f-sd" value={f.sd || ''} onChange={(v) => set({ sd: v || null }, 'sd')} nhanh={[['Ngày mai', ngayMai], ['Hôm nay', T], ['Thứ Hai tới', thuHaiToi(T)]]} />
-              <small>Để trống nếu chưa hẹn.</small><div className="err">{loi('sd')}</div></div>
+              <div className="err">{loi('sd')}</div></div>
           </div>
           <div className="luu-dinh"><button className="btn lon" id="luu" disabled={luu.isPending} onClick={bamLuu}>Lưu hồ sơ</button></div>
         </div>
@@ -368,16 +366,6 @@ export function NewEnrollmentPage() {
           <HopThieuMa />
         </div>
       </div>
-      {nho.vua.length > 0 && (
-        <section className="nhom vua"><h2>Đã nhập lúc này <span className="n">{nho.vua.length}</span></h2>
-          <div className="list">{nho.vua.map((h) => (
-            <div className="row" key={h.id}>
-              <div><button className="ten" onClick={() => nav(`/hoc-vien/${h.studentId}`)}>{h.fb}</button><NutPK e={h} /><div className="meta">{h.code} · {h.goi} · {h.regType === 'renewal' ? 'Gia hạn' : 'Đăng ký lần đầu'}</div></div>
-              <div className="viec" /><div />
-            </div>
-          ))}</div>
-        </section>
-      )}
     </>
   )
 }

@@ -133,7 +133,7 @@ function autoFillOnArrival() {
   if (work.dien || textarea.value.trim() || (work.rieng && !runItem && !row.cr)) return;
 
   if (work.rieng && !work.txt) {
-    // Custom sentence by the machine: fill only after the draft arrives; on error CSKH types or presses Máy soạn.
+    // Custom sentence by the machine: fill only after the draft arrives; on error CSKH types or presses Soạn.
     const machineDrafts = runItem ? runItem.may : row.cr;
     if (machineDrafts && activeId === row.conv) {
       draftCustomSentence(row).then((ok) => {
@@ -150,7 +150,7 @@ function autoFillOnArrival() {
         requestRender();
       });
     } else {
-      work.msg = "Chưa có câu riêng: bấm Máy soạn hoặc tự gõ.";
+      work.msg = "Chưa có câu riêng.";
       requestRender();
     }
     return;

@@ -10,7 +10,6 @@ import { getStudentPronoun, isPronounFromProfile } from "../shared/student-prono
 import { bindOpenProfileButton, renderOpenProfileButton } from "../profile-bridge/open-profile.js";
 import { getStudentCourses } from "../profile-bridge/student-card.js";
 import { pickMainCourse } from "../profile-bridge/student-status.js";
-import { renderAttentionNotes } from "./attention-notes.js";
 import { bindCalibrationEvents, renderCalibrationWidget } from "./calibration.js";
 import { bindCurriculumEvents, renderCurrentLesson } from "./curriculum.js";
 
@@ -26,7 +25,7 @@ function renderQuickAskAnswer(askState) {
     ? `<div class="quotes">${sourceEntries
         .map(
           (entry) =>
-            `<div><span class="muted">${escapeHtml(entry.t)} · ${entry.vai === "gv" ? "Thầy" : "HV"}:</span> ${escapeHtml(entry.text)}</div>`,
+            `<div><span class="muted">${escapeHtml(entry.t)} · ${entry.vai === "gv" ? "GV" : "Học viên"}:</span> ${escapeHtml(entry.text)}</div>`,
         )
         .join("")}</div>`
     : "";
@@ -87,7 +86,7 @@ export function renderContextTab(session, lessonTitle) {
 
   // 27/11: hand the student data over to web Hồ sơ when the AI thinks this is a material hand-over.
   html += renderOpenProfileButton(session);
-  html += renderAttentionNotes(session);
+  // 15/12 Uỷ ban mục 8: CẦN LƯU Ý is drawn by index.js above the Bảo lưu block (always visible without scrolling).
 
   if (!data.phamVi && legacyNote && !legacyNote.da_qua) {
     html += `<div class="card-block tone-amber" data-expand="legacy-note">
@@ -151,7 +150,7 @@ export function renderContextTab(session, lessonTitle) {
     html += `<div class="note-text" data-expand="legacy-note" style="cursor:pointer;padding-top:0">Chuyện đã qua: ${escapeHtml(legacyNote.noi_dung)}${renderExpandableQuotes("legacy-note", legacyNote.nguon)}</div>`;
   }
 
-  if (/Sửa bài/.test(form.tacVu)) {
+  if (/Sửa bài/.test(form.tacVu) && card.phien_moi?.tac_vu !== "Chưa có yêu cầu mới") {
     html += `<div class="cta-wrap"><button class="primary-btn" data-tab="draft">Soạn trả lời →</button></div>`;
   }
 

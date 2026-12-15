@@ -4,7 +4,7 @@
 // Máy chủ (backend/app/ho_so/kich_hoat.py) xét có khoá mới không và chọn sẵn A/B; ở đây chỉ có chữ.
 // Giống server/viec-cskh.mjs (kieuCoKhoaMoi) của Trợ lý: đổi bên nào đổi cả hai.
 import type { Task } from './types'
-import { cap, fmt } from '../core/lib/format'
+import { cap, fmtDu as fmt } from '../core/lib/format' // câu gửi khách: giữ cách ghi ngày cũ
 
 type KhoaMoi = NonNullable<Task['msg']['newCourse']>
 export interface KieuKM { k: string; ten: string; sc: Record<string, string>; doan: (m: KhoaMoi, x: string) => string }

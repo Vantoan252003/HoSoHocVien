@@ -89,7 +89,7 @@ export function HoiNhanh() {
       </button>
       <section id="bot" className="bot" role="dialog" aria-label="Hỏi nhanh" hidden={!mo} onKeyDown={(ev) => { if (ev.key === 'Escape') moKhung(false) }} onClick={bam}>
         <div className="bot-dau">
-          <div><b>Hỏi nhanh</b><div className="meta">Chạy trên máy này, không gửi dữ liệu đi đâu</div></div>
+          <div><b>Hỏi nhanh</b></div>
           <button className="bot-x" type="button" aria-label="Đóng" onClick={() => moKhung(false)}>×</button>
         </div>
         <div ref={lsRef} className="bot-ls" aria-live="polite">

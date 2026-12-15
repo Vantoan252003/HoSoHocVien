@@ -7,7 +7,7 @@ import { appState, isManager, onPanelClick } from "./shared/app-state.js";
 import { escapeHtml } from "./shared/dom.js";
 
 const VIEW_AS_BUTTON = {
-  gv: ["Xem như Sales", "Xem khung Trợ lý như Sales thấy"],
+  gv: ["Xem như Sales", "Xem khung như Sales thấy"],
   sales: ["Xem như CSKH", "Đang xem như Sales. Bấm để xem khung CSKH"],
   cskh: ["Xem như GV", "Đang xem như CSKH. Bấm để về khung GV"],
 };
@@ -28,10 +28,11 @@ export function renderPanelHeader(options = {}) {
     : "";
   const dockControls = overlay?.isDocked
     ? options.showOrdersToggle
-      ? `<button class="icon-btn" id="toggleOrdersBtn" title="${overlay.shouldHideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${overlay.shouldHideOrders ? "Đơn hàng" : "Ẩn đơn"}</button>`
+      ? `<button class="icon-btn" id="toggleOrdersBtn" title="${overlay.shouldHideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${overlay.shouldHideOrders ? "Hiện đơn" : "Ẩn đơn"}</button>`
       : ""
     : `<button class="icon-btn" id="closeFloatingBtn" title="Thu gọn" aria-label="Thu gọn">✕</button>`;
-  const badge = options.badge ? `<span class="pill pill-blue">${escapeHtml(options.badge)}</span>` : "";
+  // 15/12 Uỷ ban mục 18: the role badge only tells a manager which panel they are previewing.
+  const badge = options.badge && isManager() ? `<span class="pill pill-blue">${escapeHtml(options.badge)}</span>` : "";
   const middle = options.inlineTabsHtml || `<span class="ml-auto"></span>`;
 
   return `<div class="header">${title}${badge}${middle}

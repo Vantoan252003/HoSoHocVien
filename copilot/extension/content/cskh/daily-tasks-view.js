@@ -3,7 +3,7 @@
 
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { copyImageFromProfileSite } from "../shared/clipboard.js";
-import { formatDayNumberShort, todayVietnamDayNumber } from "../shared/dates.js";
+import { todayVietnamDayNumber } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
 import { isFrameShowingConversation } from "../shared/pancake-dom.js";
 import {
@@ -29,8 +29,9 @@ import {
   TASK_KIND_LABELS,
   taskRun,
 } from "./daily-tasks.js";
+import { formatDayText } from "./day-text.js";
 import { getStepLabel } from "./quick-reply-text.js";
-import { goToConversation, reminderState } from "./reminder-store.js";
+import { goToConversation } from "./reminder-store.js";
 
 export { countOpenTasks, isTaskListFresh };
 
@@ -101,10 +102,14 @@ function renderRunBanner() {
     dailyTasks.boLy != null
       ? `<div class="student-warning is-block is-red">Chưa thấy tin nhắc được gửi.
           <input id="leaveReasonInput" placeholder="Lý do" value="${escapeHtml(dailyTasks.boLy)}" class="full-width mt-6">
-          <div class="reminder-actions"><button class="primary-btn" data-task-run="leave-confirm" title="Người này vẫn nằm trong Còn tồn">Để lại</button><button data-task-run="back">Quay lại</button></div></div>`
+          <div class="reminder-actions"><button class="primary-btn" data-task-run="leave-confirm" title="Người này vẫn nằm trong Còn tồn">Bỏ qua</button><button data-task-run="back">Quay lại</button></div></div>`
       : "";
-  const buttons = `<div class="reminder-actions">${
-    isTaskDone(task) ? `<button class="primary-btn" data-task-run="next">Người tiếp theo</button>` : `<button data-task-run="leave">Để lại người này</button>`
+  // 15/12: the composer had text (or A/B was switched) ⇒ the automatic fill is over; this button fills the current step.
+  const step = getTaskVariant(task)?.buoc?.[work.b];
+  const canFill = step && !isTaskDone(task) && !work.dien && !task.trong && !dailyTasks.cho && (check?.tt === "ok" || check?.tt === "dien");
+  const fillButton = canFill ? `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">Điền ${escapeHtml(getStepLabel(step))}</button>` : "";
+  const buttons = `<div class="reminder-actions">${fillButton}${
+    isTaskDone(task) ? `<button class="primary-btn" data-task-run="next">Người tiếp theo</button>` : `<button data-task-run="leave">Bỏ qua người này</button>`
   }<button class="link-btn" data-task-run="stop">Dừng</button></div>`;
 
   return `<div class="run-banner"><b>ĐANG LÀM · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))} · người ${Math.min(taskRun.i + 1, total)}/${total}</b>
@@ -125,18 +130,15 @@ function renderOpenPersonTasks() {
     .map((task) => {
       const work = getTaskWork(task);
       const multiStep = (getTaskVariant(task)?.buoc?.length || 0) > 1 || work.dien || work.b;
-      return `<div class="mt-6"><div>${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)}${task.ton ? ` · từ ${formatDayNumberShort(task.D)}` : ""}</div>
+      const step = getTaskVariant(task)?.buoc?.[work.b];
+      return `<div class="mt-6"><div>${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)}${task.ton ? ` · từ ${formatDayText(task.D)}` : ""}</div>
         ${task.txt && task.txt !== TASK_KIND_LABELS[task.loai] ? `<div class="muted">${escapeHtml(task.txt)}</div>` : ""}
         ${renderNoSentence(task)}${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderNotRewritten(task, work)}${renderSheetImages(task)}
         ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
         <div class="reminder-actions">${
-          work.dien
-            ? work.chuaDoi
-              ? ""
-              : `<span class="muted">Đã điền</span>`
-            : task.trong
-              ? ""
-              : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">${runTask ? "Làm luôn" : "Điền sẵn"}</button>`
+          work.dien || task.trong
+            ? ""
+            : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">Điền${step ? ` ${escapeHtml(getStepLabel(step))}` : ""}</button>`
         }</div></div>`;
     })
     .join("")}</div>`;
@@ -146,23 +148,27 @@ function renderOpenPersonTasks() {
 // (a failed sheet sync looked fresh). Data from the day before is normal until the morning sync.
 function renderDataDay() {
   if (!Number.isFinite(dailyTasks.nguon)) return `<div class="mt-8 muted">Chưa rõ ngày dữ liệu hồ sơ</div>`;
-  const day = formatDayNumberShort(dailyTasks.nguon);
+  const day = formatDayText(dailyTasks.nguon);
   return todayVietnamDayNumber() - dailyTasks.nguon > 1
     ? `<div class="mt-8 error-text"><b>Dữ liệu hồ sơ đang dừng ở ngày ${day}.</b> Báo quản lý.</div>`
     : `<div class="mt-8 muted">Dữ liệu hồ sơ ngày ${day}</div>`;
 }
 
-export function renderDailyTasksTab() {
+// `attention`: the CẦN LƯU Ý block of the open person, drawn right under the running person (15/12).
+export function renderDailyTasksTab(attention = "") {
   if (!isTaskListFresh()) {
     if (!dailyTasks.loi && dailyTasks.ds) loadDailyTasks();
-    return dailyTasks.loi
+    return attention + (dailyTasks.loi
       ? `<div class="reminder-panel"><div class="my-8 muted">${escapeHtml(dailyTasks.loi)}</div><div class="reminder-actions"><button data-task-run="reload">Thử lại</button></div></div>`
-      : `<div class="reminder-panel"><div class="my-8 muted">Đang lấy việc hôm nay…</div></div>`;
+      : `<div class="reminder-panel"><div class="my-8 muted">Đang lấy việc hôm nay…</div></div>`);
   }
-  const total = dailyTasks.ds.length;
-  const done = dailyTasks.ds.filter(isTaskDone).length;
+  // 15/12 Uỷ ban bản 2: empty groups go to the bottom with "· 0", never hidden ("no task" ≠ "not loaded").
+  const empty = TASK_GROUPS.filter(([key]) => !getTasksOfGroup(key).length)
+    .map(([key, label]) => `<div class="task-group"><button class="task-name" data-task-group="${key}" disabled><b>${label}</b> · 0</button></div>`)
+    .join("");
   const groups = TASK_GROUPS.map(([key, label]) => {
     const tasks = getTasksOfGroup(key);
+    if (!tasks.length) return "";
     const open = tasks.filter((task) => !isTaskDone(task));
     const doable = open.filter((task) => task.conv);
     const expanded = dailyTasks.mo[key];
@@ -178,15 +184,13 @@ export function renderDailyTasksTab() {
                 : dailyTasks.de[task.id] || task.bo
                   ? ` · để lại: ${escapeHtml(dailyTasks.de[task.id] || task.bo)}`
                   : "";
-            return `<div class="task-row ${isTaskDone(task) ? "is-done" : ""}"><button class="task-name" data-task-open="${escapeHtml(task.id)}"${task.conv ? "" : " disabled"}>${escapeHtml(task.ten || task.ma)}</button><span class="muted">${escapeHtml(task.ma)}${key === "ton" ? ` · ${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)} ${formatDayNumberShort(task.D)}` : ""}${status}</span></div>`;
+            return `<div class="task-row ${isTaskDone(task) ? "is-done" : ""}"><button class="task-name" data-task-open="${escapeHtml(task.id)}"${task.conv ? "" : " disabled"}>${escapeHtml(task.ten || task.ma)}</button><span class="muted">${escapeHtml(task.ma)}${key === "ton" ? ` · ${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)} ${formatDayText(task.D)}` : ""}${status}</span></div>`;
           })
           .join("")
       : "";
-    return `<div class="task-group"><button class="task-name" data-task-group="${key}"${tasks.length ? "" : " disabled"}><b>${label}</b>${tasks.length ? ` · còn ${open.length}/${tasks.length} <small>${expanded ? "▾" : "▸"}</small>` : ""}</button>${action}</div>${rows}`;
+    return `<div class="task-group"><button class="task-name" data-task-group="${key}"><b>${label}</b> · còn ${open.length}/${tasks.length} <small>${expanded ? "▾" : "▸"}</small></button>${action}</div>${rows}`;
   }).join("");
 
-  const counts = reminderState.ds?.dem;
-  const reminderDue = counts ? counts.ton + counts.nay : null;
   const pausedLeft =
     taskRun.dung && !taskRun.chay && taskRun.ngay === todayVietnamDayNumber()
       ? taskRun.ids.slice(taskRun.i).map(findTask).filter((task) => task && task.conv && !isTaskDone(task)).length
@@ -195,10 +199,11 @@ export function renderDailyTasksTab() {
     ? `<div class="run-banner"><b>ĐÃ DỪNG LƯỢT · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))}</b><div class="muted">Còn ${pausedLeft} người</div><div class="reminder-actions"><button class="primary-btn" data-task-run="resume">Làm tiếp</button><button class="link-btn" data-task-run="drop">Thôi lượt này</button></div></div>`
     : "";
 
-  return `<div class="reminder-panel">${renderRunBanner()}${paused}${renderOpenPersonTasks()}
-    ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">Đã đi hết lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}.</div>` : ""}
-    <div class="group-heading">VIỆC HÔM NAY · còn ${total - done}/${total}</div>${groups}
-    <div class="task-group"><span class="task-name"><b>Nhắc trả bài</b>${counts ? ` · còn ${reminderDue}/${reminderDue + (counts.da || 0)}` : " …"}</span><button data-cskh-tab="nhac">Mở</button></div>
+  const total = dailyTasks.ds.length;
+  const open = dailyTasks.ds.filter((task) => !isTaskDone(task)).length;
+  return `<div class="reminder-panel">${renderRunBanner()}${paused}${renderOpenPersonTasks()}${attention}
+    ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">✓ Xong lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}</div>` : ""}
+    <div class="mt-8 muted">còn ${open}/${total}</div>${groups}${empty}
     ${renderDataDay()}</div>`;
 }
 

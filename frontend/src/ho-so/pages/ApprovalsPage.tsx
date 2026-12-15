@@ -106,7 +106,7 @@ function HangXin({ x, mo, datMo }: { x: Approvals['requests'][number]; mo: boole
         <button className="btn" disabled={duyet.isPending} onClick={() => duyet.mutate()}>Duyệt</button>
         <button className="btn phu" onClick={() => datMo(true)}>Không duyệt</button>
       </div>
-      {mo && <TuChoi placeholder="VD: chỉ duyệt 7 ngày, xin lại" nut="Không duyệt đề nghị này" ghi="Người đề nghị sẽ thấy lý do trong hồ sơ."
+      {mo && <TuChoi placeholder="VD: chỉ duyệt 7 ngày, xin lại (người đề nghị thấy lý do này)" nut="Không duyệt đề nghị này" ghi=""
         dang={khong.isPending} gui={(ly) => khong.mutate(ly, { onSuccess: () => datMo(false) })} huy={() => datMo(false)} />}
     </div>
   )
@@ -157,7 +157,7 @@ export function ApprovalsPage() {
       {d.deletions.length > 0 && (
         <section className="nhom" style={{ marginTop: 0 }}>
           <h2>Đề nghị xoá hồ sơ <span className="n">{d.deletions.length}</span></h2>
-          <p className="sub">Hồ sơ chỉ bị xoá sau khi duyệt. Mã khoá sẽ được cấp lại cho hồ sơ mới.</p>
+          <p className="sub" title="Mã khoá sẽ được cấp lại cho hồ sơ mới.">Hồ sơ chỉ bị xoá sau khi duyệt.</p>
           <div className="list">{d.deletions.map((x) => <HangXoa key={x.id} x={x} />)}</div>
         </section>
       )}
@@ -167,30 +167,25 @@ export function ApprovalsPage() {
           <div className="list">{vua.map((x, j) => <HangVua key={x.e.id + x.s} x={x} doi={doi} an={() => { vua.splice(j, 1); doi() }} />)}</div>
         </section>
       )}
-      <section className="nhom" style={vua.length ? undefined : { marginTop: 0 }}>
-        <h2>Đề nghị cộng ngày <span className="n">{d.requests.length}</span></h2>
-        <p className="sub">Ngày cộng thêm chỉ áp dụng vào hồ sơ sau khi duyệt.</p>
-        <div className="list">{d.requests.length
-          ? d.requests.map((x) => <HangXin key={x.id} x={x} mo={tuChoi === 'x' + x.id} datMo={moi('x' + x.id)} />)
-          : <div className="trong-list">Không có đề nghị nào.</div>}</div>
-      </section>
-      <section className="nhom">
-        <h2>Xin bảo lưu quá {BL_MAX} ngày <span className="n">{d.reservations.length}</span></h2>
-        <p className="sub">GV hoặc CSKH xin cho học viên bảo lưu quá {BL_MAX} ngày. Chưa duyệt thì chưa cộng ngày cho học viên.</p>
-        <div className="list">{d.reservations.length
-          ? d.reservations.map((x) => <HangCho key={x.id} x={x} mo={tuChoi === 'b' + x.id} datMo={moi('b' + x.id)} vua={(v) => { vua.unshift(v); doi() }} />)
-          : <div className="trong-list">Không có đợt nào chờ duyệt. Bảo lưu quá 90 ngày thì đợt đó hiện ở đây.</div>}</div>
-      </section>
-      <section className="nhom">
+      {!d.deletions.length && !vua.length && !d.requests.length && !d.reservations.length && !d.over.length && <p className="meta">Không có việc chờ duyệt.</p>}
+      {d.requests.length > 0 && <section className="nhom" style={vua.length || d.deletions.length ? undefined : { marginTop: 0 }}>
+        <h2 title="Ngày cộng thêm chỉ áp dụng vào hồ sơ sau khi duyệt.">Đề nghị cộng ngày <span className="n">{d.requests.length}</span></h2>
+        <div className="list">{d.requests.map((x) => <HangXin key={x.id} x={x} mo={tuChoi === 'x' + x.id} datMo={moi('x' + x.id)} />)}</div>
+      </section>}
+      {d.reservations.length > 0 && <section className="nhom">
+        <h2 title={`GV hoặc CSKH xin cho học viên bảo lưu quá ${BL_MAX} ngày. Chưa duyệt thì chưa cộng ngày cho học viên.`}>Xin bảo lưu quá {BL_MAX} ngày <span className="n">{d.reservations.length}</span></h2>
+        <div className="list">{d.reservations.map((x) => <HangCho key={x.id} x={x} mo={tuChoi === 'b' + x.id} datMo={moi('b' + x.id)} vua={(v) => { vua.unshift(v); doi() }} />)}</div>
+      </section>}
+      {d.over.length > 0 && <section className="nhom">
         <h2>Đã bảo lưu quá {BL_MAX} ngày <span className="n">{d.over.length}</span></h2>
-        <div className="list">{d.over.length ? d.over.map((o) => (
+        <div className="list">{d.over.map((o) => (
           <div key={o.enrollment.id} className="row">
             <Ten e={o.enrollment}>{o.enrollment.code} · {o.enrollment.goi}</Ten>
             <div className="viec"><b>{o.used}/{BL_MAX} ngày</b> · {o.count} đợt<div className="meta">{o.note || 'Chưa ghi lý do'}</div></div>
             <div><Pill tone={o.enrollment.tone}>{o.enrollment.status}</Pill></div>
           </div>
-        )) : <div className="trong-list">Chưa có ai.</div>}</div>
-      </section>
+        ))}</div>
+      </section>}
     </>
   )
 }

@@ -1,6 +1,6 @@
 // Soạn tin nhắn mẫu cho CSKH, dựa trên phím tắt thật trên Pancake (giữ đúng luật của bản HTML cũ).
 import type { Task, Template } from './types'
-import { cap, fmt, fmtS } from '../core/lib/format'
+import { cap, fmtDu as fmt, fmtNgan as fmtS } from '../core/lib/format' // câu gửi khách: giữ cách ghi ngày cũ
 import { coKhoaMoi, doanDau, KIEU_KM, type KieuKM } from './khoaMoi'
 
 // 13/12 thầy chốt trình đơn xưng hô: đúng các mục này, đúng thứ tự, rồi tới "khác" = gõ tay ("Bom"). Giống khung Tạo hồ sơ của Sales.

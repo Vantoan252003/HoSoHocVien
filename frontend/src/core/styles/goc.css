@@ -253,7 +253,7 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .bang .r.hd:hover{background:var(--surface)}
 .c-mob{display:none}
 .ph h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.tk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .tk .card{padding:10px 12px;background:var(--sunk);border-color:transparent;border-radius:10px}
 .tk .meta{color:var(--fg-2);font-size:12px}
 .tk b{display:block;font-size:18px;font-weight:700;margin:2px 0;letter-spacing:-.01em}

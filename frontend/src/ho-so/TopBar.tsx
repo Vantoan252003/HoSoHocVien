@@ -2,6 +2,7 @@
 import { useMeta } from './api'
 import dayjs from 'dayjs'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { fmt } from '../core/lib/format'
 import { useSession } from '../core/session'
 import { Ava } from '../core/shell/Ava'
 import { Brand, TopFrame } from '../core/shell/Khung'
@@ -42,7 +43,7 @@ function Ngay() {
   return (
     <div className="ngay" title="Đổi ngày để thử xem danh sách nhắc thay đổi thế nào">
       {meta.allowDateTravel && <button type="button" onClick={() => move(-1)} aria-label="Hôm trước">‹</button>}
-      <b>{THU[d.day()]} {d.format('DD/MM/YYYY')}</b>
+      <b>{THU[d.day()]} {fmt(d.format('YYYY-MM-DD'))}</b>
       {meta.allowDateTravel && <button type="button" onClick={() => move(1)} aria-label="Hôm sau">›</button>}
       {day && <a onClick={() => setDay(null)}>về hôm nay</a>}
     </div>

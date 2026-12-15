@@ -6,7 +6,7 @@ import { escapeHtml } from "../shared/dom.js";
 import { getStudentCourses } from "../profile-bridge/student-card.js";
 import { renderAttentionNotes } from "./attention-notes.js";
 
-const loadingHtml = `<div class="is-static card-block tone-gray"><div class="card-label">CẦN LƯU Ý</div><div class="muted">Đang đọc lịch sử chat… <b id="loadingTimer">0 giây</b></div></div>`;
+const loadingHtml = `<div class="is-static card-block tone-gray"><div class="card-label">CẦN LƯU Ý</div><div class="muted">Đang đọc chat… <b id="loadingTimer">0 giây</b></div></div>`;
 
 export function renderStaffAttention() {
   const conversationId = appState.activeConvId;

@@ -38,5 +38,5 @@ export async function fillAndRewriteShortcut(shortcut, conversationId, rewrite, 
     // Pancake may redraw its own text over ours ⇒ go round again until the rewritten text stays.
     if (page.isRightFrame(conversationId) && page.read() === wanted) return result;
   }
-  return { chuaDoi: `Máy chưa đổi được chữ trong câu /${shortcut}.` };
+  return { chuaDoi: `Chưa đổi được chữ trong /${shortcut}.` };
 }

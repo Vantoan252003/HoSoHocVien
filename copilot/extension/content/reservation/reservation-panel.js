@@ -8,7 +8,9 @@ import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { bindDateField, renderDateField, writeDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
-import { buildHomeworkQuestion, buildProposal, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
+import { buildHomeworkQuestion, buildProposal, listOpenPeriods, updateForm } from "./reservation-form.js";
+// 15/12 thầy chốt: ngày năm nay ghi dd/mm, năm khác dd/mm/yyyy (câu gửi khách vẫn dùng formatShort của reservation-form.js).
+import { formatDisplayDmy, formatDisplayIso as formatShort } from "../shared/dates.js";
 import {
   UNDO_SECONDS,
   askConfirm,
@@ -30,7 +32,7 @@ import {
 
 const PREVIEW_DELAY_MS = 250;
 const QUICK_DAYS = [7, 10, 14, 30];
-const CANCEL_REASON = "Học viên gửi bài khi đang bảo lưu, đồng ý huỷ kỳ";
+const CANCEL_REASON = "Học viên gửi bài khi đang bảo lưu, đồng ý huỷ đợt";
 const END_REASON = "Học viên gửi bài, đồng ý kết thúc bảo lưu hôm nay";
 const INPUT_IDS = ["resvDays", "resvStart", "resvEnd", "resvReason", "resvConfirmReason"];
 
@@ -42,16 +44,16 @@ const errorLine = (text) => (text ? `<p class="error-text resv-line" role="alert
 function renderHomeworkNotice(item) {
   const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
   if (item.giu) {
-    return `<div class="resv-kept muted">Giữ kỳ bảo lưu ${period}. <button class="link-btn" data-resv-unkeep="${escapeHtml(item.k)}">Báo lại</button></div>`;
+    return `<div class="resv-kept muted">Giữ đợt bảo lưu ${period}. <button class="link-btn" data-resv-unkeep="${escapeHtml(item.k)}" title="Bỏ giữ, hiện lại lời báo học viên gửi bài khi đang bảo lưu">Bỏ giữ</button></div>`;
   }
   // 15/12 thầy "minimal": the buttons say what to do; the advice moves to hover.
-  const advice = item.huy ? `Mới nghỉ ${item.sau} ngày: hỏi học viên có muốn huỷ kỳ không.` : "Đề nghị học viên kết thúc bảo lưu hôm nay.";
+  const advice = item.huy ? `Mới nghỉ ${item.sau} ngày: hỏi học viên có muốn huỷ đợt không.` : "Đề nghị học viên kết thúc bảo lưu hôm nay.";
   return `<div class="resv-notice">
     <b>Đang bảo lưu ${period} mà đã gửi bài ${formatShort(item.gui)}</b>
     <div class="resv-actions">
       <button data-resv-ask="${escapeHtml(item.k)}" title="Câu nháp, đọc lại trước khi gửi">Điền câu hỏi (nháp)</button>
-      <button class="resv-strong" data-resv-agree="${escapeHtml(item.k)}" title="${escapeHtml(advice)}">${item.huy ? "Huỷ kỳ bảo lưu" : "Kết thúc hôm nay"}</button>
-      <button data-resv-keep="${escapeHtml(item.k)}">Giữ kỳ</button>
+      <button class="resv-strong" data-resv-agree="${escapeHtml(item.k)}" title="${escapeHtml(advice)}">${item.huy ? "Huỷ đợt bảo lưu" : "Kết thúc hôm nay"}</button>
+      <button data-resv-keep="${escapeHtml(item.k)}">Giữ đợt</button>
     </div>
   </div>`;
 }
@@ -63,7 +65,7 @@ function renderConfirm(state) {
   const effect = ending
     ? preview?.loi
       ? errorLine(preview.loi)
-      : `<div>Hạn khoá: ${preview ? `${escapeHtml(preview.hetCu)} → <b>${escapeHtml(preview.hetMoi)}</b>` : "đang tính…"}</div>`
+      : `<div>Hạn khoá: ${preview ? `${escapeHtml(formatDisplayDmy(preview.hetCu))} → <b>${escapeHtml(formatDisplayDmy(preview.hetMoi))}</b>` : "đang tính…"}</div>`
     : `<div>Đợt này sẽ xoá khỏi hồ sơ.</div>`;
   const blocked = state.saving || !reason.trim() || (ending && (!preview || preview.loi));
   return `<div class="resv-confirm">
@@ -72,7 +74,7 @@ function renderConfirm(state) {
     <input id="resvConfirmReason" maxlength="300" placeholder="Lý do" aria-label="Lý do" value="${escapeHtml(reason)}">
     ${errorLine(state.saveError)}
     <div class="resv-actions">
-      <button class="resv-strong" id="resvConfirmBtn"${blocked ? " disabled" : ""}>${state.saving ? "Đang lưu…" : ending ? "Kết thúc hôm nay" : "Huỷ kỳ bảo lưu"}</button>
+      <button class="resv-strong" id="resvConfirmBtn"${blocked ? " disabled" : ""}>${state.saving ? "Đang lưu…" : ending ? "Kết thúc hôm nay" : "Huỷ đợt bảo lưu"}</button>
       <button id="resvConfirmCancelBtn"${state.saving ? " disabled" : ""}>Thôi</button>
     </div>
   </div>`;
@@ -81,7 +83,7 @@ function renderConfirm(state) {
 const DONE_TITLES = {
   chot: "Đã cập nhật bảo lưu",
   sua: "Đã cập nhật ngày bảo lưu",
-  huy: "Đã huỷ kỳ bảo lưu",
+  huy: "Đã huỷ đợt bảo lưu",
   ketThuc: "Đã kết thúc bảo lưu",
 };
 
@@ -96,19 +98,19 @@ function renderDone(state) {
   const { done } = state;
   if (done.undone) {
     return `<div class="resv-done" role="status"><b>Đã hoàn tác</b>${
-      done.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô trả lời. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""
+      done.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô soạn. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""
     }${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
   }
   if (done.pending) {
     return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày. Duyệt xong mới báo học viên.</div>${renderUndo(state)}</div>`;
   }
-  const endLine = done.courseEnd ? `<div>Hạn khoá mới: <b>${escapeHtml(done.courseEnd)}</b></div>` : "";
+  const endLine = done.courseEnd ? `<div>Hạn khoá mới: <b>${escapeHtml(formatDisplayDmy(done.courseEnd))}</b></div>` : "";
   const messageHtml = !done.message
     ? ""
     : done.filled
-      ? `<div>Đã điền câu báo vào ô trả lời.</div>`
+      ? `<div>Đã điền câu báo</div>`
       : `<div class="error-text">${escapeHtml(done.fill)}</div><pre class="resv-message">${escapeHtml(done.message)}</pre>
-        <div class="resv-actions"><button id="resvFillBtn">Điền vào ô trả lời</button><button id="resvCopyBtn">${done.copied ? "Đã chép" : "Chép câu"}</button></div>`;
+        <div class="resv-actions"><button id="resvFillBtn">Điền vào ô soạn</button><button id="resvCopyBtn">${done.copied ? "Đã chép" : "Chép câu"}</button></div>`;
   return `<div class="resv-done" role="status"><b>✓ ${DONE_TITLES[done.kind]}${done.kind === "chot" ? ` ${done.days} ngày` : ""}</b>${endLine}${messageHtml}${renderUndo(state)}${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
 }
 
@@ -126,11 +128,12 @@ function renderPreview(state) {
   if (!preview || preview.start !== form.start || preview.end !== form.end) return `<span class="muted">Đang tính…</span>`;
   if (preview.loi) return errorLine(preview.loi);
   const limit = getCourse(state)?.toiDa;
-  return `<div>Hạn khoá: ${escapeHtml(preview.hetCu)} → <b>${escapeHtml(preview.hetMoi)}</b></div>
+  // 15/12 Uỷ ban bản 2 mục 5: keep the read-back line of the dates before "Chốt bảo lưu" (safety step).
+  return `<div>Hạn khoá: ${escapeHtml(formatDisplayDmy(preview.hetCu))} → <b>${escapeHtml(formatDisplayDmy(preview.hetMoi))}</b></div>
     <div>Nghỉ ${formatShort(form.start)}, học lại ${formatShort(form.end)} · ${preview.ngay} ngày</div>
     <div>${preview.dung != null ? `Đã dùng ${preview.dung} → ` : "Tổng "}<b>${preview.sau}/${limit}</b> ngày</div>
-    ${preview.tre && !state.editing ? `<div class="resv-warn">Ngày bắt đầu đã qua. Kiểm lại đúng ngày học viên nghỉ.</div>` : ""}
-    ${preview.vuot ? `<div class="resv-warn">Vượt ${limit} ngày: ghi lý do, quản lý duyệt mới có hiệu lực.</div>` : ""}`;
+    ${preview.tre && !state.editing ? `<div class="resv-warn">Ngày nghỉ đã qua, kiểm lại.</div>` : ""}
+    ${preview.vuot ? `<div class="resv-warn">Vượt ${limit} ngày</div>` : ""}`;
 }
 
 function getSubmitState(state) {
@@ -138,7 +141,8 @@ function getSubmitState(state) {
   const ready = preview && preview.start === form.start && preview.end === form.end && !preview.loi && preview.ngay != null;
   const needsReason = Boolean(editing) || Boolean(ready && preview.vuot);
   const label = saving ? "Đang lưu…" : editing ? "Lưu ngày mới" : ready && preview.vuot ? "Gửi quản lý duyệt" : "Chốt bảo lưu";
-  return { label, needsReason, disabled: Boolean(saving) || !ready || (needsReason && !form.reason.trim()) };
+  const title = ready && preview.vuot && !editing ? "Ghi lý do; quản lý duyệt mới có hiệu lực" : "";
+  return { label, title, needsReason, disabled: Boolean(saving) || !ready || (needsReason && !form.reason.trim()) };
 }
 
 function renderForm(state) {
@@ -156,10 +160,10 @@ function renderForm(state) {
     <div class="resv-preview" id="resvPreview" aria-live="polite">${renderPreview(state)}</div>
     <input id="resvReason" maxlength="300" placeholder="${editing ? "Lý do sửa" : `Lý do vượt ${getCourse(state)?.toiDa} ngày`}" aria-label="Lý do" value="${escapeHtml(form.reason)}"${submit.needsReason ? "" : " hidden"}>
     ${state.confirm ? "" : errorLine(state.saveError)}
-    <button class="primary-btn" id="resvSubmitBtn"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
+    <button class="primary-btn" id="resvSubmitBtn" title="${escapeHtml(submit.title)}"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
     ${editing ? `<button class="link-btn" id="resvStopEditBtn">Thôi sửa</button>` : ""}
     ${state.addingPeriod && !editing ? `<button class="link-btn" id="resvStopAddBtn">Thôi</button>` : ""}
-    ${editing || state.addingPeriod || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô trả lời, chưa lưu gì">Hỏi học viên trước</button>`}
+    ${editing || state.addingPeriod || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô soạn, chưa lưu gì">Hỏi học viên trước</button>`}
   </div>`;
 }
 
@@ -223,21 +227,26 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
 
   const course = getCourse(state);
   const isOpen = state.open ?? (!quiet && Boolean(suggested || state.data.deXuat));
-  const summary = course
+  // 15/12 Uỷ ban mục 2, 4: nothing used ⇒ no "0/90"; the course end only for CSKH (on the GV panel the card just above has it).
+  // Bản 2 mục 1: the card no longer has the purple bar on GV/CSKH ⇒ the number here turns amber/red near or over the limit
+  // (same 80% mark as the card: 72/90).
+  const usageTone = course && course.dung > course.toiDa ? "is-over" : course && course.dung >= course.toiDa * 0.8 ? "is-near" : "";
+  const summaryParts = course
     ? !course.chan
-      ? `đã dùng <b>${course.dung}/${course.toiDa}</b> ngày${course.het ? ` · hạn <b>${formatFull(course.het)}</b>` : ""}`
-      : escapeHtml(course.chan.split(". ")[0].replace(/\.$/, ""))
-    : "chọn khoá";
+      ? [course.dung ? `đã dùng <b${usageTone ? ` class="${usageTone}"` : ""}>${course.dung}/${course.toiDa}</b> ngày` : "", quiet && course.het ? `hạn <b>${formatShort(course.het)}</b>` : ""]
+      : [escapeHtml(course.chan.split(". ")[0].replace(/\.$/, ""))]
+    : ["chọn khoá"];
+  const summary = summaryParts.filter(Boolean).join(" · ");
   // Collapsed CSKH line still tells the person there is something to handle.
   const waiting = !quiet || isOpen ? "" : state.data.guiBai.some((item) => !item.giu) ? "đã gửi bài khi đang bảo lưu" : state.data.deXuat ? "vừa xin bảo lưu" : "";
   const serious = !isOpen && !course?.chan && !course?.dot.some((period) => period.e > state.data.ngay) && getSeriousEvent(state);
-  const seriousHint = serious ? ` · <span class="resv-warn">${{ tang: "nhà có tang", benh: "đang bệnh", benhNha: "người nhà đang bệnh" }[serious]}, cân nhắc bảo lưu</span>` : "";
+  const seriousHint = serious ? `<span class="resv-warn">${{ tang: "nhà có tang", benh: "đang bệnh", benhNha: "người nhà đang bệnh" }[serious]}, cân nhắc bảo lưu</span>` : "";
   const notices = state.confirm || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
   return `<section class="resv${isOpen || state.confirm ? " is-open" : ""}" aria-label="Bảo lưu">
     <div class="resv-head">
       <button class="resv-toggle" id="resvToggleBtn" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"} Bảo lưu</button>
-      <span class="muted">${summary}${waiting ? ` · <span class="resv-warn">${waiting}</span>` : seriousHint}</span>
-      <button class="link-btn" id="resvReloadBtn" title="Đọc lại hồ sơ trên web">Tải lại</button>
+      <span class="muted">${[summary, waiting ? `<span class="resv-warn">${waiting}</span>` : seriousHint].filter(Boolean).join(" · ")}</span>
+      <button class="icon-btn" id="resvReloadBtn" title="Đọc lại hồ sơ trên web" aria-label="Đọc lại hồ sơ">↻</button>
     </div>
     ${state.error ? errorLine(state.error) : ""}${notices}
     ${!isOpen && !state.confirm ? errorLine(state.saveError) : ""}
@@ -254,6 +263,7 @@ function refreshFormResult(state) {
   const submit = getSubmitState(state);
   const button = queryPanel("#resvSubmitBtn");
   button.textContent = submit.label;
+  button.title = submit.title;
   button.disabled = submit.disabled;
   queryPanel("#resvReason").hidden = !submit.needsReason;
   queryPanelAll("[data-resv-days]").forEach((chip) =>

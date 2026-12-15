@@ -23,7 +23,9 @@ const ngayVN = (ms) => Math.floor((ms + 7 * 3600e3) / DAY);
 const dn = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / DAY);
 const D_ = (n) => new Date(n * DAY), f2 = (x) => String(x).padStart(2, "0");
 const fmt = (n) => (n == null ? "—" : f2(D_(n).getUTCDate()) + "/" + f2(D_(n).getUTCMonth() + 1) + "/" + D_(n).getUTCFullYear());
-const fmtS = (n) => f2(D_(n).getUTCDate()) + "/" + f2(D_(n).getUTCMonth() + 1);
+// 15/12 thầy: chữ cho nhân viên đọc ghi dd/mm khi cùng năm nay, khác năm thì đủ dd/mm/yyyy. Câu gửi khách dùng fmt (đủ năm).
+const fmtS = (n) => f2(D_(n).getUTCDate()) + "/" + f2(D_(n).getUTCMonth() + 1) + (D_(n).getUTCFullYear() === namNay ? "" : "/" + D_(n).getUTCFullYear());
+let namNay = D_(ngayVN(Date.now())).getUTCFullYear(); // năm của ngày đang tính danh sách (viecCSKH đặt lại)
 const tuIso = (s) => { if (!s) return null; const [y, m, d] = String(s).split("-").map(Number); return dn(y, m, d); };
 const hoa = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const maGoc = (h) => h.ma.split(" ")[0];
@@ -232,6 +234,7 @@ export const xungCua = (h) => xungHoSo(h.ma) || boDem(h.n?.page === "LON" ? h.n.
 /** Danh sách Việc hôm nay của CSKH: cùng dạng web gửi sang Trợ lý ({ngay, luc, ai, ds}). */
 export function viecCSKH(luc = Date.now()) {
   const T = ngayVN(luc), d = dungHV(T);
+  namNay = D_(T).getUTCFullYear();
   if (!d) return { loi: "Chưa có dữ liệu hồ sơ (the-hoc-vien.json)." };
   const { HV, th } = d;
   const XN = docJ("xac-nhan-nhac.json", { ds: {} }).ds || {}, nt = docJ("nhac-tay.json", { ds: {} }), NTAY = nt.ds || {}, NTAY_BO = nt.bo || {};

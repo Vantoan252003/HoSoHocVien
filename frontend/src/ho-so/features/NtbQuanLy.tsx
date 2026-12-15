@@ -24,7 +24,7 @@ export function NtbQuanLy({ ntb, sua, mo, doiMo, gui }: { ntb: Ntb; sua: boolean
             <span><b>{n.ten}</b> · {n.tu} – {n.den}{n.dang ? ' · đang nghỉ' : ''} <span className="meta">{n.ai || ''}</span></span>
             {sua && <button className="lk" onClick={() => gui({ conv: '', loai: 'nghi_xoa', ngay: iso(n.tuN) })}>Bỏ đợt này</button>}
           </div>
-        )) : <p className="meta">Chưa khai đợt nghỉ nào.</p>}
+        )) : null}
         {sua && (
           <div className="ntb-chot" style={{ margin: '4px 0', alignItems: 'flex-start' }}>
             <label style={{ width: 170 }}>Nghỉ từ ngày<OngNgay id="ntb-tu" value={tu} onChange={datTu} /></label>
@@ -43,7 +43,7 @@ export function NtbQuanLy({ ntb, sua, mo, doiMo, gui }: { ntb: Ntb; sua: boolean
               <span>Nhắc bù {r.bu}</span>
             </div>
           ))}</div>
-        ) : <p className="meta">Bảng bắt đầu ghi từ hôm nay, mai có dòng đầu tiên đủ số.</p>}
+        ) : null}
       </>}
     </>
   )

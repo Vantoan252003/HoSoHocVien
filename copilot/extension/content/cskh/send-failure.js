@@ -84,7 +84,7 @@ export function startSendFailureWatch() {
           return;
         }
         if (OTHER_SEND_FAILURE.test(text.trim())) {
-          handleSendFailure("Pancake báo gửi không thành công (chưa rõ do đâu)", false);
+          handleSendFailure("Pancake báo gửi không thành công", false);
           return;
         }
       }

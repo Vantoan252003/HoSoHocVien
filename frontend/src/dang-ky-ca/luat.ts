@@ -18,14 +18,13 @@ export const key = (d: number, s: number) => d * 100 + s
 export const ngayCua = (k: number) => Math.floor(k / 100)
 export const slotCua = (k: number) => k % 100
 
-const gioFmt = (h: number) => `${h % 24}:00`
-/** giờ bắt đầu theo thứ tự trong ngày → "16:00 – 22:00  ·  0:00 – 2:00" */
+/** giờ bắt đầu theo thứ tự trong ngày → "16–22h, 0–2h" (cùng kiểu tên ca; luat.py khoang_gio) */
 export function khoangGio(hs: number[]) {
   const out: [number, number][] = []
   let a: number | null = null, b = 0
   hs.forEach((h) => { if (a === null) { a = b = h } else if (h === (b + 1) % 24) { b = h } else { out.push([a, b]); a = b = h } })
   if (a !== null) out.push([a, b])
-  return out.map(([x, y]) => `${gioFmt(x)} – ${gioFmt(y + 1)}`).join('  ·  ')
+  return out.map(([x, y]) => `${x % 24}–${(y + 1) % 24 || 24}h`).join(', ')
 }
 
 export interface HeSo { f: number; vuot: boolean; rieng: boolean }

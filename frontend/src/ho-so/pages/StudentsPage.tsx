@@ -44,14 +44,14 @@ export function StudentsPage() {
         ))}
       </div>
       <div className="loc">
-        <input placeholder="Tìm tên, Gmail, SĐT, mã khoá hoặc chữ trong ghi chú" value={o.q} autoComplete="off" onChange={(e) => doi({ q: e.currentTarget.value, n: MOI_LAN })} />
+        <input placeholder="Tên, mã khoá, Gmail, SĐT, ghi chú" value={o.q} autoComplete="off" onChange={(e) => doi({ q: e.currentTarget.value, n: MOI_LAN })} />
         <div className="seg sm">
           {['all', ...d.packages].map((g) => (
             <button key={g} className={o.goi === g ? 'on' : ''} onClick={() => doi({ goi: g, n: MOI_LAN })}>{g === 'all' ? 'Mọi gói' : g}</button>
           ))}
           {/* 12/12: lọc người được lên Khoá Đồng Hành */}
           {d.dhCount > 0 && (
-            <button className={o.goi === 'dh' ? 'on' : ''} title="Học viên được lên Khoá Đồng Hành từ 01/01/2027" onClick={() => doi({ goi: 'dh', n: MOI_LAN })}>★ Đồng Hành <b>{d.dhCount}</b></button>
+            <button className={o.goi === 'dh' ? 'on' : ''} title="Học viên được lên gói Đồng hành từ 01/01/2027" onClick={() => doi({ goi: 'dh', n: MOI_LAN })}>★ Đồng Hành <b>{d.dhCount}</b></button>
           )}
         </div>
         <select aria-label="Khoá học" value={o.khoa} onChange={(e) => doi({ khoa: e.currentTarget.value, n: MOI_LAN })}>
@@ -63,8 +63,8 @@ export function StudentsPage() {
         </select>
       </div>
       <p className="meta" style={{ margin: '0 0 8px' }}
-        title={`Máy tự xác nhận: có hồ sơ mới hoặc thấy trên Pancake. Hết hạn quá ${GH_KHONG_SAU} ngày mà chưa thấy gì thì tính không gia hạn.`}>
-        Tỷ lệ gia hạn: <b>{pct}%</b> ({dg} gia hạn / {dg + kg} học viên đã hết hạn có kết quả)
+        title={`${dg} gia hạn / ${dg + kg} học viên đã hết hạn có kết quả. Máy tự xác nhận: có hồ sơ mới hoặc thấy trên Pancake. Hết hạn quá ${GH_KHONG_SAU} ngày mà chưa thấy gì thì tính không gia hạn.`}>
+        Gia hạn <b>{pct}%</b>
       </p>
       <div className="list bang" style={{ opacity: r.isFetching ? 0.7 : 1 }}>
         <div className="r hd"><div>Học viên</div><div className="c-goi">Gói</div><div>Trạng thái</div><div className="c-ed">Kết thúc</div><div className="c-con">Còn lại</div><div className="c-bl">Bảo lưu</div></div>

@@ -209,14 +209,23 @@ export function dropStaleChoice(form) {
   Object.assign(form, { goi: "", mon: null, monTen: "" });
   return true;
 }
-export const choiceText = (form) => (form.mon ? `${form.monTen || "Món"} (${form.goi})` : form.goi || "");
+export const choiceText = (form) => (form.mon ? form.monTen || form.goi : form.goi || ""); // 15/12 Uỷ ban: no package code in brackets
 
 export const parseMoney = (value) => Number(String(value || "").replace(/\D/g, "")) || 0;
-// 13/12 thầy: typing 3100000 shows "3,100,000 đ".
+// 15/12 thầy chốt cho cả hệ thống: typing 3100000 shows "3.100.000đ" (dots, "đ" attached).
 export const formatMoney = (value) => {
   const amount = parseMoney(value);
-  return amount ? `${amount.toLocaleString("en-US")} đ` : "";
+  return amount ? `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ` : "";
 };
+
+// 15/12 thầy chốt: on screen a date of this year is "dd/mm", another year "dd/mm/yyyy" (typing boxes stay dd/mm/yyyy).
+// Takes "dd/mm/yyyy" or an ISO date; anything else is returned as it is.
+export function displayDate(value, todayIso = todayIsoVN()) {
+  const text = String(value || "");
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : /^(\d{2})\/(\d{2})\/(\d{4})$/.test(text) ? text.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1") : "";
+  if (!iso) return text;
+  return iso.slice(0, 4) === todayIso.slice(0, 4) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+}
 export const isOtherBank = (bank) => /^KHÁC$/i.test(String(bank || "").trim());
 
 // 14/12 thầy: like a Google form — pressing "Tạo hồ sơ" with a required field empty marks that field in red with a reminder.
@@ -224,7 +233,7 @@ export const isOtherBank = (bank) => /^KHÁC$/i.test(String(bank || "").trim());
 export function missingFields(flow) {
   const fields = {
     gmail: !String(flow.gmail || "").trim() ? "Chưa điền Gmail" : !EMAIL_PATTERN.test(flow.gmail) && "Gmail chưa đúng dạng",
-    goi: !flow.goi && "Chưa chọn khoá",
+    goi: !flow.goi && "Chưa chọn gói", // 15/12 thầy: nhãn là "Gói" (không "món", không "Khoá")
     batDau: !flow.gh && !flow.chuaKH && (flow.sdGo != null ? (flow.sdGo ? "Ngày gõ kiểu 30/11/2026" : "Chưa điền ngày bắt đầu") : !flow.sd && "Chưa điền ngày bắt đầu"),
     bai: !flow.gh && !flow.chuaKH && !flow.bai && "Chưa chọn bài bắt đầu",
     // no messages are sent (customer has no start date yet) ⇒ the pronoun can wait
@@ -252,7 +261,7 @@ export const pronounReminder = (form) =>
     : isPronounInvalid(form.xung)
       ? "Chỉ gồm chữ, tối đa 20 ký tự"
       : pronounUnsure(form)
-        ? "Máy đang đoán: bấm “đúng” hoặc chọn lại"
+        ? "Bấm “đúng” hoặc chọn lại"
         : "";
 
 function buildCreateRequest(flow, profile, conversationId) {
@@ -491,12 +500,12 @@ export async function sendMessagesAutomatically(flow, conversationId) {
 }
 
 // ===== 13/12 thầy duyệt: closing slip (phiếu chốt) made on the small page / Zalo, picked up here on the main page.
-// "dd/mm hh:mm" in Vietnam time.
+// "dd/mm hh:mm" in Vietnam time; another year ⇒ "dd/mm/yyyy hh:mm" (15/12 thầy chốt).
 export function formatVnTime(iso) {
   const date = new Date(Date.parse(iso) + 7 * 3600e3);
   if (Number.isNaN(date.getTime())) return "";
   const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  return `${displayDate(date.toISOString())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
 // Fill the form from a slip. `how` = how it matched (shared FB id ⇒ Gmail ⇒ phone, or "Sales chọn").
@@ -600,7 +609,7 @@ export async function exportSimulatedOrders() {
     URL.revokeObjectURL(link.href);
     link.remove();
   }, 1000);
-  return `Đã xuất ${response.soDon} đơn (mở bằng Excel).`;
+  return `Đã xuất ${response.soDon} đơn.`;
 }
 
 // Hand the data to web Hồ sơ. `silent` = auto-save in the background tab (Chốt);

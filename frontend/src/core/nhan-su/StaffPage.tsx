@@ -20,7 +20,7 @@ export function StaffPage() {
   return (
     <div className="card">
       <div className="mhead" style={{ margin: 0 }}><h2>Nhân sự &amp; mã đăng nhập</h2></div>
-      <p className="meta">Mỗi người có một <b>mã nhân sự</b> cố định, ghi vào nhật ký, dùng chung cho Hồ sơ học viên và Đăng ký ca. <b>Mã đăng nhập</b> 6 số là bí mật, mỗi người tự giữ; cấp mã mới thì mã cũ hết dùng ở cả 2 công cụ.</p>
+      <p className="meta">Mã đăng nhập 6 số là bí mật, mỗi người tự giữ. Mã mới chỉ hiện một lần lúc cấp; cấp mới thì mã cũ hết dùng ở cả Hồ sơ lẫn Đăng ký ca.</p>
       <div style={{ overflowX: 'auto' }}>
         <table className="dot">
           <thead><tr><th>Mã NS</th><th>Tên</th><th>Hồ sơ học viên</th><th>Đăng ký ca</th><th>Mã đăng nhập</th><th /></tr></thead>
@@ -55,7 +55,6 @@ export function StaffPage() {
           })}</tbody>
         </table>
       </div>
-      <p className="meta" style={{ marginTop: 10 }}>Máy chỉ giữ mã đã mã hoá, nên không xem lại được mã cũ: ai quên mã thì cấp mã mới. Mã mới chỉ hiện một lần ở dòng vừa cấp, rời trang là không xem lại được.</p>
     </div>
   )
 }

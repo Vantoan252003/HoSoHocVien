@@ -10,13 +10,13 @@ import { fmtTime } from '../../core/lib/format'
 interface Nhap { id?: number; kind: ProductKind; name: string; package: string; price: string; bookPrice: string; books: number[]; active: boolean; tagDH: boolean }
 
 const so = (t: string) => Number(t.replace(/\D/g, '')) || 0
-const gon = (t: string) => (t.replace(/\D/g, '') ? so(t).toLocaleString('en-US') : '')
-const tien = (n: number | null) => (n === null ? <span className="meta">chưa có giá</span> : <b>{n.toLocaleString('en-US')} đ</b>)
+const gon = (t: string) => (t.replace(/\D/g, '') ? so(t).toLocaleString('vi-VN') : '') // thầy 15/12: 1.700.000đ
+const tien = (n: number | null) => (n === null ? <span className="meta">chưa có giá</span> : <b>{n.toLocaleString('vi-VN')}đ</b>)
 const hoaRa = (p: Product): Nhap => ({ id: p.id, kind: p.kind, name: p.name, package: p.package || '', price: p.price === null ? '' : gon(String(p.price)), bookPrice: p.bookPrice ? gon(String(p.bookPrice)) : '', books: p.books, active: p.active, tagDH: p.tagDH })
 const guiDi = (f: Nhap) => ({ id: f.id, kind: f.kind, name: f.name, package: f.package || null, price: f.price === '' ? null : so(f.price), bookPrice: f.kind === 'combo' ? so(f.bookPrice) : null, books: f.books, active: f.active, tagDH: f.tagDH })
 
 const OTien = ({ id, nhan, v, dat }: { id: string; nhan: string; v: string; dat: (v: string) => void }) => (
-  <div className="fld"><label htmlFor={id}>{nhan}</label><input id={id} inputMode="numeric" value={v} placeholder="VD: 1,000,000" onChange={(e) => dat(gon(e.currentTarget.value))} /></div>
+  <div className="fld"><label htmlFor={id}>{nhan}</label><input id={id} inputMode="numeric" value={v} placeholder="VD: 1.000.000" onChange={(e) => dat(gon(e.currentTarget.value))} /></div>
 )
 
 export function ProductsPage() {
@@ -58,7 +58,7 @@ export function ProductsPage() {
       {f.kind === 'combo' ? (
         <>
           <div className="two"><OTien id="sp-gia" nhan="Học phí" v={f.price} dat={(price) => sua({ price })} /><OTien id="sp-sach" nhan="Tiền sách" v={f.bookPrice} dat={(bookPrice) => sua({ bookPrice })} /></div>
-          <p style={{ margin: '0 0 12px' }}>Tổng: <b>{(so(f.price) + so(f.bookPrice)).toLocaleString('en-US')} đ</b></p>
+          <p style={{ margin: '0 0 12px' }}>Tổng: <b>{(so(f.price) + so(f.bookPrice)).toLocaleString('vi-VN')}đ</b></p>
         </>
       ) : <OTien id="sp-gia" nhan="Giá" v={f.price} dat={(price) => sua({ price })} />}
       <button className="btn" disabled={luu.isPending}>Lưu</button>{' '}
@@ -68,8 +68,7 @@ export function ProductsPage() {
 
   const bang = (kind: ProductKind, ten: string, dau: string[], o: (p: Product) => ReactNode[], nutThem?: string, tat = 'Ngừng bán', chu?: string) => (
     <section className="nhom">
-      <div className="mhead" style={{ marginBottom: 6 }}><h2>{ten}</h2>{nutThem && <button className="btn phu sm" onClick={() => them(kind)}>{nutThem}</button>}</div>
-      {chu && <p className="meta" style={{ margin: '0 0 6px' }}>{chu}</p>}
+      <div className="mhead" style={{ marginBottom: 6 }}><h2 title={chu}>{ten}</h2>{nutThem && <button className="btn phu sm" onClick={() => them(kind)}>{nutThem}</button>}</div>
       <div className="card" style={{ overflowX: 'auto' }}>
         {f?.kind === kind && !f.id && bieuMau}
         {loai(kind).length ? (
@@ -94,10 +93,10 @@ export function ProductsPage() {
 
   return (
     <>
-      {bang('mon', 'Món bán khi tạo hồ sơ', ['Món', 'Tính ngày theo', 'Giá'],
+      {bang('mon', 'Gói bán khi tạo hồ sơ', ['Gói', 'Tính ngày theo', 'Giá'],
         (p) => [<><b>{p.name}</b>{p.tagDH && <span className="meta"> · gắn tag Đồng hành</span>}</>, p.package ? `${p.package} · ${tuan(p.package) ?? '?'} tuần` : <span className="meta">chưa chọn</span>, tien(p.price)],
-        '+ Thêm món', 'Ngừng bán', 'Món chưa chọn cách tính ngày thì Sales chưa chọn được.')}
-      {bang('goi', 'Gói học', ['Gói', 'Thời lượng', 'Giá'], (p) => [<b>{p.name}</b>, `${tuan(p.package) ?? '?'} tuần`, tien(p.price)],
+        '+ Thêm gói', 'Ngừng bán', 'Gói chưa chọn cách tính ngày thì Sales chưa chọn được.')}
+      {bang('goi', 'Cách tính ngày (cả gói cũ)', ['Mã', 'Thời lượng', 'Giá'], (p) => [<b>{p.name}</b>, `${tuan(p.package) ?? '?'} tuần`, tien(p.price)],
         undefined, 'Cho nghỉ hưu', 'Gói nghỉ hưu không bán mới, khoá cũ vẫn chạy như cũ.')}
       {bang('sach', 'Sách & học liệu', ['Tên', 'Giá'], (p) => [<b>{p.name}</b>, tien(p.price)], '+ Thêm sách')}
       {bang('combo', 'Combo', ['Tên', 'Gồm', 'Học phí', 'Tiền sách', 'Tổng'], (p) => [<b>{p.name}</b>, `${p.package} + ${tenSach(p.books)}`, tien(p.price), tien(p.bookPrice ?? 0), tien((p.price || 0) + (p.bookPrice || 0))], '+ Thêm combo')}

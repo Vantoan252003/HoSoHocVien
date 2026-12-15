@@ -21,15 +21,15 @@ function Hang({ r, giu }: { r: GuiBaiKhiBL; giu?: boolean }) {
         <div className="meta">{h.code} · {h.goi} · <Pill tone={h.tone}>{h.status}</Pill></div>
       </div>
       <div className="viec">
-        <div className="dx-dau"><span className={`pill ${r.cancel ? 'p-warn' : 'p-bl'}`}>{r.cancel ? 'Hỏi huỷ kỳ' : 'Đề nghị kết thúc hôm nay'}</span><span className="meta">gửi bài {fmtS(r.sent)}</span></div>
-        <div className="dx-cau">Bảo lưu {fmtS(r.s)}–{fmtS(r.e)} ({r.days} ngày), gửi bài sau {r.after} ngày. {r.cancel ? 'Hỏi học viên có muốn huỷ kỳ bảo lưu để học tiếp không.' : 'Đề nghị học viên kết thúc bảo lưu hôm nay để học tiếp.'}</div>
+        <div className="dx-dau"><span className={`pill ${r.cancel ? 'p-warn' : 'p-bl'}`}>{r.cancel ? 'Hỏi huỷ đợt' : 'Đề nghị kết thúc hôm nay'}</span><span className="meta">gửi bài {fmtS(r.sent)}</span></div>
+        <div className="dx-cau">Bảo lưu {fmtS(r.s)}–{fmtS(r.e)} ({r.days} ngày), gửi bài sau {r.after} ngày.</div>
       </div>
       <div className="nut2">
         {giu ? <button className="lk" onClick={() => datGiu(r.key, false)}>Hiện lại</button> : (
           <>
-            <button className="btn" disabled={!homNay} onClick={moForm}>{r.cancel ? 'Huỷ kỳ' : 'Kết thúc hôm nay'}</button>
+            <button className="btn" disabled={!homNay} onClick={moForm}>{r.cancel ? 'Huỷ đợt' : 'Kết thúc hôm nay'}</button>
             {h.pancake && <button className="btn phu" onClick={() => moPancakeChepTen(h)}>Mở Pancake</button>}
-            <button className="lk" title="Học viên muốn giữ kỳ bảo lưu" onClick={() => { datGiu(r.key, true); bao('Đã ghi học viên giữ kỳ. Xem lại ở mục "Học viên giữ kỳ".') }}>Giữ kỳ</button>
+            <button className="lk" title="Học viên muốn giữ đợt bảo lưu" onClick={() => { datGiu(r.key, true); bao('Đã ghi học viên giữ đợt. Xem lại ở mục "Học viên giữ đợt".') }}>Giữ đợt</button>
           </>
         )}
       </div>
@@ -46,12 +46,12 @@ export function DangGuiBai() {
   return (
     <section className="card dx" id="gbBox" style={{ marginTop: 14 }}>
       <div className="dx-h">
-        <div><h3 style={{ margin: 0 }}>Đang bảo lưu mà đã gửi bài<GoiY t={`Kỳ bảo lưu tối thiểu ${n} ngày. Gửi bài khi chưa đủ ${n} ngày: hỏi huỷ kỳ. Đủ ${n} ngày trở lên: đề nghị kết thúc hôm nay. Học viên đồng ý thì sửa hồ sơ, gỡ tag Bảo lưu. Không đồng ý thì bấm Giữ kỳ, tới ngày CSKH nhắc như thường.`} /></h3></div>
+        <div><h3 style={{ margin: 0 }}>Đang bảo lưu mà đã gửi bài<GoiY t={`Đợt bảo lưu tối thiểu ${n} ngày. Gửi bài khi chưa đủ ${n} ngày: hỏi huỷ đợt. Đủ ${n} ngày trở lên: đề nghị kết thúc hôm nay. Học viên đồng ý thì sửa hồ sơ, gỡ tag Bảo lưu. Không đồng ý thì bấm Giữ đợt, tới ngày CSKH nhắc như thường.`} /></h3></div>
         {mo.length > 0 && <span className="pill p-warn">{mo.length} cần hỏi</span>}
       </div>
       {mo.length > 0 && <div className="list" style={{ marginTop: 10 }}>{mo.map((r) => <Hang key={r.resId} r={r} />)}</div>}
       {da.length > 0 && (
-        <details className="dx-gap"><summary>Học viên giữ kỳ <span className="n">{da.length}</span></summary>
+        <details className="dx-gap"><summary>Học viên giữ đợt <span className="n">{da.length}</span></summary>
           <div className="list">{da.map((r) => <Hang key={r.resId} r={r} giu />)}</div></details>
       )}
     </section>

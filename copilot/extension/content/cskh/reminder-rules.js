@@ -89,12 +89,12 @@ export function highlightRanges(text, ranges) {
   return html + escapeHtml(text.slice(cursor));
 }
 
-// "3 bài/ảnh của học viên, 2 tin học viên nhắn, 1 tin GV/CSKH" from a live new-message check.
+// "3 bài/ảnh của học viên, 2 tin học viên nhắn, 1 tin nhân viên" from a live new-message check.
 export function describeNewMessages(check) {
   return [
     check.bai ? `${check.bai} bài/ảnh của học viên` : "",
     check.hv - check.bai > 0 ? `${check.hv - check.bai} tin học viên nhắn` : "",
-    check.nv ? `${check.nv} tin GV/CSKH` : "",
+    check.nv ? `${check.nv} tin nhân viên` : "",
   ]
     .filter(Boolean)
     .join(", ");

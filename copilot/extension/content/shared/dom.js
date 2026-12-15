@@ -28,9 +28,10 @@ export function truncateWords(text, maxLength = 120) {
 }
 
 export function getSpeakerLabel(role) {
-  if (role === "gv") return "Thầy";
+  // 15/12 thầy chốt: không xưng hô với nhân viên; "học viên" viết đủ.
+  if (role === "gv") return "GV";
   if (role === "note") return "Ghi chú";
-  return "HV";
+  return "Học viên";
 }
 
 export function renderWeakSourcePill(item) {
@@ -44,6 +45,7 @@ export function renderQuoteList(items) {
       `<div><span class="muted">${escapeHtml(entry.t)} · ${getSpeakerLabel(entry.vai)}:</span> ${escapeHtml(entry.text)}</div>`,
   );
   if (!rows.length) {
+    // 15/12 Uỷ ban bản 2: keep the line, an empty box looks broken.
     return `<div class="quotes">Không có câu gốc kèm theo.</div>`;
   }
   return `<div class="quotes">${rows.join("")}</div>`;

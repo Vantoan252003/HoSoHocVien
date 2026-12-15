@@ -43,8 +43,7 @@ export function QuyTrinhPage() {
       <p className="dan">Cả ngày làm trong Pancake, theo khung Trợ lý. Không mở sheet, không ghi sổ. Trang này để đọc lại khi quên một bước.</p>
 
       <section className="qt-k"><h2>Mở ca <small>khoảng 1 phút</small></h2>{buoc([
-        ['Mở trang web này và đăng nhập, rồi cứ để đó.', 'Trợ lý lấy danh sách việc hôm nay từ trang này. Đóng trang thì danh sách trên Pancake đứng yên, không cập nhật.'],
-        ['Mở Pancake page lớn, đăng nhập Trợ lý bằng mã 6 số của mình.', 'Mọi việc trong ca được ghi theo tên của mã này, nên đừng dùng chung mã.'],
+        ['Mở Pancake Page lớn, đăng nhập Trợ lý bằng mã 6 số của mình.', 'Mọi việc trong ca được ghi theo tên của mã này, nên đừng dùng chung mã.'],
         [<>Trong khung Trợ lý, mở <K>Việc hôm nay</K>.</>, 'Mỗi ngăn ghi “còn 3/10”: 10 người có việc, còn 3 người chưa làm.'],
       ])}</section>
 
@@ -85,7 +84,7 @@ export function QuyTrinhPage() {
         ['Ghi Đã gia hạn / Không gia hạn', 'Máy tự xác nhận từ hồ sơ mới và tin trên Pancake.'],
         ['Viết phiếu đánh giá cuối khoá', 'Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2. Người trả bài quá thưa thì không có phiếu, máy chọn sẵn câu nhắc không kèm phiếu.'],
         ['Lọc người cần nhắc trả bài', 'Máy lọc trong số học viên đang học, đúng người im lặng đủ 5 ngày.'],
-        ['Gỡ và cấp quyền xem video', 'Máy gỡ khi học viên bắt đầu bảo lưu hoặc hết hạn khoá, và cấp lại khi hết bảo lưu hoặc vào khoá mới. Ngăn Video ở Việc hôm nay cho biết hôm nay máy gỡ và cấp cho ai.'],
+        ['Gỡ và cấp quyền xem video', 'Máy tính sẵn mỗi ngày ai cần gỡ (bắt đầu bảo lưu, hết hạn khoá), ai cần cấp (hết bảo lưu, vào khoá mới), ở ngăn Video của Việc hôm nay. Chưa nối Drive nên còn làm tay.'],
       ], true)}</section>
 
       <section className="qt-k"><h2>Hết ca</h2>{buoc([

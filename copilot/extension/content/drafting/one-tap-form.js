@@ -69,7 +69,7 @@ export function getQuickPresets(form) {
 function renderGalleryClipButton(clip, selectedIds) {
   const tooltip = [clip.van_de, clip.khi].filter(Boolean).join(" · ");
   const pressed = (selectedIds || []).includes(clip.id);
-  return `<button type="button" data-gallery-clip="${escapeHtml(clip.id)}" title="${escapeHtml(tooltip)}" aria-pressed="${pressed}">Clip: ${escapeHtml(clip.nhan)}</button>`;
+  return `<button type="button" data-gallery-clip="${escapeHtml(clip.id)}" title="${escapeHtml(tooltip)}" aria-pressed="${pressed}">${escapeHtml(clip.nhan)}</button>`;
 }
 
 export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
@@ -88,7 +88,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   const oldErrors = form.loiCu || [];
   const presets = getQuickPresets(form);
 
-  let html = `<div class="previous-box">
+  let html = !previousTurn && !oldErrors.length ? "" : `<div class="previous-box">
       <div class="card-label">TỪ LẦN TRƯỚC${previousTurn?.ngay ? ` · ${escapeHtml(previousTurn.ngay)}` : ""}</div>
       ${
         previousTurn
@@ -113,9 +113,8 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
           </div>`,
         )
         .join("")}
-
-    </div>
-    <div class="group-heading">Phương án nhanh</div>
+    </div>`;
+  html += `<div class="group-heading">Phương án nhanh</div>
     <div class="preset-grid">
       ${presets
         .map(
@@ -147,7 +146,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
     const isFailed = form.kq === "con_loi";
     const locationSuggestions = suggestLocationsFromCard(card);
 
-    html += `<div class="group-heading">${isFailed ? "Lỗi thầy thấy trong clip" : "Lưu ý thầy thấy trong clip"}</div>
+    html += `<div class="group-heading">${isFailed ? "Lỗi thấy trong clip" : "Lưu ý thấy trong clip"}</div>
       <div class="chip-grid">${catalog.dsLoi
         .map(
           (item) =>
@@ -184,7 +183,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
             <b>${isFailed ? `${idx + 1}.` : `${String.fromCharCode(97 + idx)})`} ${escapeHtml(meta.ten)}</b>
             ${primaryBadgeOrBtn}
           </div>
-          <input data-error-location="${escapeHtml(meta.ma)}" value="${escapeHtml(entry.viTri || "")}" placeholder="Ở đâu, bị sao (vd ô 9–12, chỗ chuyển tay trái)">
+          <input data-error-location="${escapeHtml(meta.ma)}" value="${escapeHtml(entry.viTri || "")}" placeholder="Ở đâu, bị sao" title="vd ô 9–12, chỗ chuyển tay trái">
           ${
             locationSuggestions.length
               ? `<div class="chip-grid">${locationSuggestions
@@ -197,7 +196,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
           }
           ${
             errorClips.length
-              ? `<div class="muted">Clip Gallery (tối đa 2 clip):</div>
+              ? `<div class="muted" title="Cả lượt tối đa 2 clip">Clip Gallery:</div>
                  <div class="chip-grid">${errorClips.map((c) => renderGalleryClipButton(c, form.clipGallery)).join("")}</div>`
               : ""
           }
@@ -227,7 +226,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   const clipCount = Math.min(6, Number(session.data.luotClip) || 0);
   if (clipCount >= 2) {
     form.clipGhi = Array.from({ length: clipCount }, (_, i) => (form.clipGhi || [])[i] || "");
-    html += `<div class="group-heading">Học viên gửi ${clipCount} clip lượt này </div>
+    html += `<div class="group-heading">${clipCount} clip lượt này</div>
       ${form.clipGhi
         .map(
           (note, idx) => `<div class="field-row">
@@ -241,7 +240,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   }
 
   // Praise chips (max 4)
-  html += `<div class="group-heading">Điểm tốt thầy thấy trong clip (tối đa 4)</div>
+  html += `<div class="group-heading">Điểm tốt thấy trong clip (tối đa 4)</div>
     <div class="chip-grid">${(catalog.diemTot || [])
       .map(
         (item) =>
@@ -280,7 +279,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
         ${TONE_OPTIONS.map(
           ([value, label]) =>
             `<button type="button" data-tone="${value}" aria-pressed="${(form.giong || "") === value}"${
-              value ? "" : ' title="Tool tự chọn theo mức thân của học viên; thầy bấm mức khác nếu thấy chưa hợp"'
+              value ? "" : ' title="Máy tự chọn theo mức thân của học viên; bấm mức khác nếu chưa hợp"'
             }>${label}</button>`,
         ).join("")}
       </div>

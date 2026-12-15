@@ -104,7 +104,7 @@ export async function fillTaskStep(task) {
   if (!step) return;
   const composer = getReplyComposer();
   if (composer && composer.value.trim()) {
-    work.msg = "Ô soạn đang có chữ. Xoá đi rồi bấm Điền lại.";
+    work.msg = "Ô soạn đang có chữ. Xoá đi rồi bấm Điền.";
     requestRender();
     return;
   }

@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react'
 import { useTasks, useMeta } from '../api'
 import type { Meta, Task, Template } from '../types'
-import { cap, fmt } from '../../core/lib/format'
+import { cap, fmtDu as fmt } from '../../core/lib/format' // câu gửi khách: giữ cách ghi ngày cũ
 import { defaultKieu, dsKieu, KIEU_CHON } from '../messages'
 import { coKhoaMoi } from '../khoaMoi'
 import { tuIso } from '../../core/lib/ngay'
