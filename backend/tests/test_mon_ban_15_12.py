@@ -66,8 +66,11 @@ def ban(db):
     return S.dang_ban(db, QL)
 
 
+CU = ("20W", "12W", "8W")
+
+
 def nghi_huu_ca_ba(db):
-    for g in ("20W", "12W", "8W"):
+    for g in CU:
         luu(db, id=sp(db, g).id, kind="goi", active=False)
 
 
@@ -122,11 +125,12 @@ def test_quan_ly_chon_cach_tinh_ngay_gia_va_tag_co_nhat_ky(db):
 def test_nghi_huu_an_khoi_bang_gia_sales_nhung_luat_goi_giu_nguyen(db):
     truoc = copy.deepcopy(PACKAGES)
     nghi_huu_ca_ba(db)
-    assert ban(db)["goi"] == [] and ban(db)["goiMoi"] == []
+    moi = [g for g in PACKAGES if g not in CU]  # DH, TH (15/12): chưa món nào bán thì vẫn hiện như gói
+    assert [g["ma"] for g in ban(db)["goi"]] == moi and ban(db)["goiMoi"] == moi
     assert PACKAGES == truoc  # luật tính ngày của khoá cũ không đổi
-    assert [x["name"] for x in S.xem(db, QL)["items"] if x["kind"] == "goi"] == ["20W", "12W", "8W"]  # Quản lý vẫn thấy để bán lại
+    assert [x["name"] for x in S.xem(db, QL)["items"] if x["kind"] == "goi"][:3] == list(CU)  # Quản lý vẫn thấy để bán lại
     luu(db, id=sp(db, TEN["SUA_BAI"]).id, kind="mon", name=TEN["SUA_BAI"], package="20W")
-    assert ban(db)["goiMoi"] == ["20W"] and ban(db)["goi"] == []
+    assert ban(db)["goiMoi"] == ["20W", *moi] and [g["ma"] for g in ban(db)["goi"]] == moi
 
 
 # ---- tạo hồ sơ
@@ -166,10 +170,55 @@ def test_chua_ai_cho_nghi_huu_thi_tao_ho_so_nhu_cu(db):
 def test_khoa_cu_goi_nghi_huu_van_tinh_ngay_tra_cuu_loc_nhu_cu(db):
     w = World(db, 1)
     truoc = {h.code: (h.goi, h.end(), h.status(T)) for h in w.E.values()}
-    loc = {g: [r["code"] for r in views.people_list(w, T, {"goi": g})["rows"]] for g in PACKAGES}
+    loc = {g: [r["code"] for r in views.people_list(w, T, {"goi": g})["rows"]] for g in CU}
     nghi_huu_ca_ba(db)
     w = World(db, 2)
     assert {h.code: (h.goi, h.end(), h.status(T)) for h in w.E.values()} == truoc
-    assert {g: [r["code"] for r in views.people_list(w, T, {"goi": g})["rows"]] for g in PACKAGES} == loc
+    assert {g: [r["code"] for r in views.people_list(w, T, {"goi": g})["rows"]] for g in CU} == loc
     assert loc == {"20W": ["A00001"], "12W": ["A00002"], "8W": ["A00003"]}
     assert [h.code for h in w.search("A00003")] == ["A00003"]
+
+
+# ---- lời thầy 15/12: giá, mã DH, TH, nghỉ hưu (lệnh nạp một lần scripts/nap_mon.py)
+CFG = {"ghi": "lời thầy 15/12", "nghi_huu": list(CU),
+       "mon": [{"ten": TEN["TU_HOC"], "goi": "TH", "gia": 800}, {"ten": TEN["SUA_BAI"], "goi": "20W", "gia": 2800}, {"ten": TEN["DONG_HANH"], "goi": "DH", "gia": 4900}]}
+
+
+def test_lenh_nap_mon_ghi_gia_tinh_ngay_nghi_huu_co_nhat_ky(db):
+    from scripts import nap_mon
+
+    assert nap_mon.lam(db, CFG, T, nghi_huu=True)[-1] == "Gói 8W: cho nghỉ hưu"
+    b = ban(db)
+    assert [(m["ten"], m["goi"], m["gia"], m["tagDH"]) for m in b["mon"]] == [
+        (TEN["TU_HOC"], "TH", 800, False), (TEN["SUA_BAI"], "20W", 2800, False), (TEN["DONG_HANH"], "DH", 4900, True)]
+    assert b["goi"] == [] and set(b["goiMoi"]) == {"20W", "DH", "TH"}  # gói bán qua món thì không hiện riêng
+    nk = [x for x in db.scalars(select(AuditLog).where(AuditLog.action == "san-pham", AuditLog.actor == "máy · lời thầy 15/12"))]
+    assert len(nk) == 6 and "giá chưa có giá → 4,900 đ" in nk[2].detail and "khoá cũ vẫn chạy như cũ" in nk[-1].detail
+    assert set(nap_mon.lam(db, CFG, T, nghi_huu=True)) == {f"Món {m['ten']}: không đổi" for m in CFG["mon"]} | {f"Gói {g}: đã nghỉ hưu từ trước" for g in CU}
+
+
+def test_lenh_nap_mon_thieu_mon_hay_goi_thi_khong_ghi_gi(db):
+    from scripts import nap_mon
+
+    truoc = ban(db)
+    for x in ({"ten": "Món không có", "goi": "DH", "gia": 1}, {"ten": TEN["TU_HOC"], "goi": "99W", "gia": 1}):
+        with pytest.raises(SystemExit):
+            nap_mon.lam(db, {**CFG, "mon": [*CFG["mon"], x]}, T, nghi_huu=True)
+        assert ban(db) == truoc
+
+
+def test_ho_so_dong_hanh_tu_hoc_tinh_ngay_bao_luu_loc_theo_ma_moi(db):
+    from scripts import nap_mon
+    from app.ho_so.checks import res_block
+
+    nap_mon.lam(db, CFG, T, nghi_huu=True)
+    assert {"DH", "TH"} <= set(db.scalars(select(M.Package.code)))  # khoá ngoại của hồ sơ
+    dh, th = sp(db, TEN["DONG_HANH"]), sp(db, TEN["TU_HOC"])
+    a = tao(db, 1, mon=dh.id, goi="DH", gmail="dh@gmail.com", sd=iso(T))
+    b = tao(db, 2, mon=th.id, goi="TH", gmail="th@gmail.com", sd=iso(T))
+    w = World(db, 3)
+    ha, hb = w.by_code[a["code"]], w.by_code[b["code"]]
+    assert (ha.goi, ha.end(), hb.goi, hb.end()) == ("DH", T + 168, "TH", T + 168)
+    assert res_block(ha, T) is None and "Chỉ gói 20W, DH được bảo lưu" in res_block(hb, T)
+    assert [r["code"] for r in views.people_list(w, T, {"goi": "DH"})["rows"]] == [a["code"]]
+    assert "TH" in views.people_list(w, T, {})["packages"]

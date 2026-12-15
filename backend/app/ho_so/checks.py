@@ -243,7 +243,8 @@ def check_edit(w: World, h: Enr, f: dict, T: int) -> dict:
 # ---------------------------------------------------------------- bảo lưu
 def res_block(h: Enr, T: int) -> str | None:
     if not h.pkg["res"]:
-        return f"Gói {h.goi} không có quyền bảo lưu. Theo sheet hiện tại, chỉ gói 20W được bảo lưu."
+        co = ", ".join(k for k, v in PACKAGES.items() if v["res"])  # 15/12: DH cũng được, không viết cứng 20W
+        return f"Gói {h.goi} không có quyền bảo lưu. Chỉ gói {co} được bảo lưu."
     if h.sd is None:
         return "Học viên chưa kích hoạt khoá học."
     if h.sd > T:

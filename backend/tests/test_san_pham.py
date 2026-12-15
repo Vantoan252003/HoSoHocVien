@@ -52,15 +52,15 @@ def ban(db):
 
 
 def test_gia_ban_dau_chi_nap_mot_lan(db, f_gia):
-    assert ban(db)["goi"] == [{"ma": "20W", "gia": 3000}, {"ma": "12W", "gia": 2000}, {"ma": "8W", "gia": 1000}]
+    assert ban(db)["goi"][:3] == [{"ma": "20W", "gia": 3000}, {"ma": "12W", "gia": 2000}, {"ma": "8W", "gia": 1000}]
     assert list(PACKAGES) == [g["ma"] for g in ban(db)["goi"]]
     assert ban(db)["sach"] == [{"ten": "Sách Một", "gia": None}, {"ten": "Sách Hai", "gia": None}]
     luu(db, id=ma(db, "20W"), kind="goi", price=3500)
     S.nap_ban_dau(db, f_gia)  # bật lại máy
-    assert ban(db)["goi"][0] == {"ma": "20W", "gia": 3500} and len(S.tat_ca(db)) == 8
+    assert ban(db)["goi"][0] == {"ma": "20W", "gia": 3500} and len(S.tat_ca(db)) == 5 + len(PACKAGES)
     db.execute(delete(S.Product))  # xoá hết bảng cũng không nạp lại giá
     S.nap_ban_dau(db, f_gia)
-    assert [g["gia"] for g in ban(db)["goi"]] == [None] * 3 and ban(db)["sach"] == []
+    assert [g["gia"] for g in ban(db)["goi"]] == [None] * len(PACKAGES) and ban(db)["sach"] == []
 
 
 def test_bang_da_co_san_ma_nhat_ky_trong_thi_khong_nap_lai(db, f_gia):
@@ -71,11 +71,11 @@ def test_bang_da_co_san_ma_nhat_ky_trong_thi_khong_nap_lai(db, f_gia):
     truoc = ban(db)
     for _ in range(2):  # bật lại hai lần
         S.nap_ban_dau(db, f_gia)
-        assert ban(db) == truoc and len(S.tat_ca(db)) == 8
+        assert ban(db) == truoc and len(S.tat_ca(db)) == 5 + len(PACKAGES)
     assert [x["text"] for x in S.xem(db, QL)["history"]] == ["Bảng giá đã có sẵn, không nạp lại giá ban đầu"]
     db.execute(delete(S.Product))  # sau đó xoá hết cũng không nạp lại
     S.nap_ban_dau(db, f_gia)
-    assert [g["gia"] for g in ban(db)["goi"]] == [None] * 3 and ban(db)["sach"] == []
+    assert [g["gia"] for g in ban(db)["goi"]] == [None] * len(PACKAGES) and ban(db)["sach"] == []
 
 
 def test_khong_co_file_gia_thi_goi_chua_co_gia(tmp_path):
@@ -83,15 +83,15 @@ def test_khong_co_file_gia_thi_goi_chua_co_gia(tmp_path):
     Base.metadata.create_all(eng)
     s = sessionmaker(bind=eng, autoflush=False)()
     S.nap_ban_dau(s, tmp_path / "khong-co.json")
-    assert [g["gia"] for g in ban(s)["goi"]] == [None] * 3
+    assert [g["gia"] for g in ban(s)["goi"]] == [None] * len(PACKAGES)
     assert [x["text"][:15] for x in S.xem(s, QL)["history"]] == ["Tạo sẵn các món"]  # 15/12: chỉ có dòng tạo món, không nạp giá
     s.close()
 
 
 def test_goi_moi_trong_luat_goi_co_dong_chua_gia(db, f_gia, monkeypatch):
-    monkeypatch.setitem(PACKAGES, "TH24", {"days": 168})
+    monkeypatch.setitem(PACKAGES, "TH24", {"days": 168, "bonus": 0, "res": False, "weeks": 24, "name": "giả"})
     S.nap_ban_dau(db, f_gia)
-    assert ban(db)["goi"][-1]["gia"] is None and len(ban(db)["goi"]) == 4
+    assert ban(db)["goi"][-1]["gia"] is None and len(ban(db)["goi"]) == len(PACKAGES)
 
 
 def test_them_sach_combo_va_doi_ten_sach_thi_combo_theo(db):

@@ -69,6 +69,18 @@ def them_cot(db: Session) -> None:
         db.commit()
 
 
+def dong_bo_goi(db: Session) -> None:
+    """Bảng packages (khoá ngoại của hồ sơ) thiếu gói nào của luật gói thì thêm, như nap_lai. Gói mới (DH, TH 15/12) có ngay khi bật máy,
+    không phải đợi lượt nạp sheet. Chỉ thêm, không sửa, không xoá."""
+    from . import models as HM
+
+    co = set(db.scalars(select(HM.Package.code)))
+    for i, (k, v) in enumerate(PACKAGES.items()):
+        if k not in co:
+            db.add(HM.Package(code=k, days=v["days"], bonus_days=v["bonus"], allow_reservation=v["res"], weeks_label=v["weeks"], sort=i))
+    db.flush()
+
+
 def file_ban_dau() -> Path | None:
     d = get_settings().tro_ly_dir.strip()
     return Path(d).parent / "tao-ho-so" / "gia-ban-dau.json" if d else None
@@ -79,6 +91,7 @@ def nap_ban_dau(db: Session, f: Path | None = None) -> None:
     nhật ký chưa có việc san-pham nào, và bảng chưa có sách, combo hay giá nào. Bảng đã có sẵn mà nhật ký trống (bản 12:06 ngày 14/12)
     thì chỉ ghi dấu, không nạp. Nhờ dấu đó, sau này xoá hết bảng cũng không nạp lại."""
     them_cot(db)
+    dong_bo_goi(db)
     ghi = lambda cau: db.add(AuditLog(day=_now().date(), actor="máy", enrollment_code="", action=VIEC, detail=cau))  # noqa: E731
     co_dau = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == VIEC))
     co_san = db.scalar(select(func.count()).select_from(Product).where((Product.kind != "goi") | Product.price.is_not(None)))
@@ -125,6 +138,11 @@ def vi_sao_khong_ban(p: Product, theo_id: dict[int, Product]) -> str:
     return f"Sales chưa thấy combo này: {', '.join(tat)} đã ngừng bán" if tat else ""
 
 
+def qua_mon(ds: list[Product]) -> set[str]:
+    """Gói đang được bán qua một món đang bán."""
+    return {p.package_code for p in ds if p.kind == "mon" and p.active and p.package_code in PACKAGES}
+
+
 def goi_tao_moi(db: Session) -> set[str]:
     """Gói được ghi vào hồ sơ MỚI (tạo mới hay gia hạn): gói đang bán + gói mà món đang bán tính ngày theo.
     Bảng chưa có dòng gói nào (máy mới, bài kiểm cũ) thì mọi gói của luật gói, như trước 15/12."""
@@ -166,7 +184,8 @@ def dang_ban(db: Session = Depends(get_db), me: Me = Depends(current_user)):
     ds = tat_ca(db)
     theo_id = {p.id: p for p in ds}
     return {
-        "goi": [{"ma": p.package_code, "gia": p.price} for p in ds if p.kind == "goi" and p.active],
+        # gói đã có món bán thay (Sửa bài tính theo 20W, Đồng hành theo DH…) thì không hiện riêng: Sales chọn món
+        "goi": [{"ma": p.package_code, "gia": p.price} for p in ds if p.kind == "goi" and p.active and p.package_code not in qua_mon(ds)],
         "sach": [{"ten": p.name, "gia": p.price} for p in ds if p.kind == "sach" and p.active],
         "combo": [{"ten": p.name, "goi": p.package_code, "hocPhi": p.price, "tienSach": p.book_price or 0, "sach": [theo_id[i].name for i in p.books or [] if i in theo_id]}
                   for p in ds if p.kind == "combo" and p.active and not vi_sao_khong_ban(p, theo_id)],

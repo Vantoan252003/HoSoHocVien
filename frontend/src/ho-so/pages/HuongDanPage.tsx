@@ -4,7 +4,7 @@
 // hay trang học viên thì sửa ở đây cùng lúc.
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useSuggestions } from '../api'
+import { useMeta, useSuggestions } from '../api'
 import { useSession } from '../../core/session'
 import { TABS, type TabKey } from '../tabs'
 
@@ -14,6 +14,9 @@ export function HuongDanPage() {
   const nav = useNavigate()
   const { user } = useSession()
   const dx = useSuggestions().data
+  const goiLuat = useMeta()?.packages || []
+  /** 15/12: gói có / không có bảo lưu đọc từ luật gói (DH, TH mới), không viết cứng */
+  const goiBL = (co: boolean) => goiLuat.filter((g) => g.res === co).map((g) => g.code).join(', ')
   const mo = (tab: TabKey, them?: ReactNode) => <span className="ben">{them}<button className="lk" onClick={() => nav(TABS[tab].path)}>Mở</button></span>
   const buoc = (ds: [ReactNode, ReactNode][]) => (
     <div className="qt-b">{ds.map(([t, vs], i) => <div className="qt-d" key={i}><span className="qt-so">{i + 1}</span><span><b>{t}</b>{vs ? <span className="vs">{vs}</span> : null}</span><span /></div>)}</div>
@@ -39,7 +42,7 @@ export function HuongDanPage() {
       ]))}
 
       {khoi('Khi máy không cho chốt', '', neu([
-        ['Gói 12W hoặc 8W', 'Hai gói này không có bảo lưu. Chỉ gói 20W được.'],
+        [`Gói ${goiBL(false)}`, `Các gói này không có bảo lưu. Chỉ gói ${goiBL(true)} được.`],
         ['Học viên đã hẹn ngày học nhưng chưa bắt đầu', <>Không cần bảo lưu. Mở trang học viên, bấm <K>Sửa hồ sơ</K> và dời ngày bắt đầu.</>],
         ['Tổng số ngày vượt 90', <>Ghi lý do rồi bấm <K>Gửi quản lý duyệt</K>. Đợt này chỉ có hiệu lực khi quản lý đã duyệt.</>],
         ['Trùng ngày với đợt cũ, hoặc khoá đã hết hạn', 'Máy ghi lý do ngay dưới ô ngày. Kiểm lại ngày với học viên.'],

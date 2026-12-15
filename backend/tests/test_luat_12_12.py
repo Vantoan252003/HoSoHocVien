@@ -21,7 +21,7 @@ def test_so_ngay_moi_goi_khop_file_chung():
     p = get_settings().luat_goi_path
     goc = json.loads(p.read_text(encoding="utf-8"))
     tong = {k: g["ngay"] + g["fp"] for k, g in goc["goi"].items()}
-    assert tong == {"20W": 168, "12W": 98, "8W": 56}
+    assert tong == {"20W": 168, "12W": 98, "8W": 56, "DH": 168, "TH": 168}  # DH, TH tạm 15/12 (thầy: "mốt sửa sau")
     for k, g in luat_goi.PACKAGES.items():
         assert g["days"] + g["bonus"] == tong[k]
         assert g["weeks"] * 7 == tong[k]
