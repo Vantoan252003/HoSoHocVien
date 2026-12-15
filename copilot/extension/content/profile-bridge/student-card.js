@@ -32,6 +32,12 @@ const SAVED_CARD_MAX_AGE_MS = 45 * DAY_MS;
 const PENDING_CODE_MAX_AGE_MS = 30 * 60e3;
 const COURSE_CODE_PATTERN = /^[A-Z]\d{5}$/;
 
+// 15/12 Uỷ ban đợt 2 mục 15: the Bảo lưu block follows the course chosen on the card (set by reservation-store.js).
+let courseChosenListener = () => {};
+export function setCourseChosenListener(listener) {
+  courseChosenListener = listener;
+}
+
 const cards = new Map(); // conversation id -> { loading, loi, data, chosenKey, msg, showAllPeriods, noteFilled }
 const savedCards = {}; // storage the:<key> — card the Hồ sơ web just saved
 const conversationCodes = {}; // storage thc:<conv> — codes Hồ sơ attached to this conversation
@@ -359,6 +365,7 @@ export function bindStudentCard() {
     }
     card.chosenKey = button.dataset.courseKey;
     card.showAllPeriods = false;
+    courseChosenListener(appState.activeConvId, card.chosenKey);
     requestRender();
   });
 }

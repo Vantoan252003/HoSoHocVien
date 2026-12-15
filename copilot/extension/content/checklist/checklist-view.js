@@ -122,13 +122,13 @@ export function renderTeacherTabs(hasCard, activeTab) {
 
 function renderExit(task) {
   if (checklist.exit?.conv !== task.conv) return "";
-  const { kind, note } = checklist.exit;
+  const { kind, note, err } = checklist.exit;
   const undo = isManager() && task.nho ? `<button data-undo="${escapeHtml(task.conv)}">Rút yêu cầu của ${escapeHtml(task.nho.ai)}</button>` : "";
   return `<div class="cl-exit">${undo}${EXITS.map(([key, label, hint]) => `<button data-exit-kind="${key}" aria-pressed="${kind === key}"${hint ? ` title="${hint}"` : ""}>${label}</button>`).join("")}${
     kind
       ? `<input id="exitNote" maxlength="300" placeholder="${kind === "hoi" ? "Cần hỏi gì" : "Lý do"}" value="${escapeHtml(note)}"><button class="primary-btn" id="exitSend"${checklist.busy ? " disabled" : ""}>Gửi</button>`
       : ""
-  }</div>`;
+  }</div>${err ? `<p class="cl-note">${escapeHtml(err)}</p>` : ""}`;
 }
 
 function renderTask(task, kind) {
@@ -191,7 +191,7 @@ function renderOldRows() {
   const rows = checklist.data.lau || [];
   if (!rows.length) return "";
   const list = checklist.showOld
-    ? rows.map((row) => `<div class="cl-row"><button class="cl-name" data-open-task="${escapeHtml(row.conv)}"><b>${escapeHtml(row.ten)}</b><span>chờ ${formatWait(Date.now() - row.tu)}</span></button></div>`).join("")
+    ? rows.map((row) => `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}chờ ${formatWait(Date.now() - row.tu)}</span>`)}</div>`).join("")
     : "";
   return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
 }
@@ -199,8 +199,10 @@ function renderOldRows() {
 function renderManagerBar() {
   const data = checklist.data;
   if (!isManager()) return "";
+  const gone = checklist.viewGv && !(data.gvs || []).some((gv) => gv.id === checklist.viewGv);
+  const goneOption = gone ? `<option value="" selected>${escapeHtml(checklist.viewGvName || "GV")} đã hết ca</option>` : "";
   const options = data.gvs?.length
-    ? `<select id="checklistGv" aria-label="Xem checklist của">${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
+    ? `<select id="checklistGv" aria-label="Xem checklist của">${goneOption}${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
     : `<span class="muted">Chưa có GV trong ca</span>`;
   const reading = data.doc ? ` title="${data.doc} ca đang đọc"` : "";
   return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}`;
@@ -236,6 +238,7 @@ export function renderChecklist() {
 export function renderHolderNotice() {
   const open = checklist.data?.moi;
   if (!hasChecklist() || checklist.data.thu || open?.tt !== "giu" || open.id === appState.user?.id) return "";
+  if (open.conv && open.conv !== openConv()) return ""; // a notice for the conversation that was open before
   return `<p class="cl-note" id="holderNotice"><b>${escapeHtml(open.ten)}</b> đang giữ ca này, hạn ${clock(open.han)}.</p>`;
 }
 
@@ -258,7 +261,7 @@ function bindRows() {
   });
   onPanelClick("[data-answer-send]", (button) => submitAnswer(button.dataset.answerSend));
   const note = queryPanel("#answerNote");
-  if (note) note.oninput = () => (checklist.answer.note = note.value);
+  if (note) note.oninput = () => checklist.answer && (checklist.answer.note = note.value);
 }
 
 export function bindChecklist() {
@@ -275,7 +278,7 @@ export function bindChecklist() {
   });
   const note = queryPanel("#exitNote");
   if (note) {
-    note.oninput = () => (checklist.exit.note = note.value);
+    note.oninput = () => checklist.exit && (checklist.exit.note = note.value);
     note.onkeydown = (event) => event.key === "Enter" && !event.isComposing && submitExit();
   }
   onPanelClick("#exitSend", () => submitExit());
@@ -285,7 +288,7 @@ export function bindChecklist() {
     requestRender();
   });
   const select = queryPanel("#checklistGv");
-  if (select) select.onchange = () => viewGv(select.value);
+  if (select) select.onchange = () => viewGv(select.value, select.selectedOptions?.[0]?.textContent || "");
 }
 
 // Tab clicks of the teacher panel. `showTab` switches the conversation's own tab.
@@ -302,24 +305,27 @@ export const renderAskGv = () => `<div id="askGv">${askGvHtml()}</div>`;
 
 /** 15/12 thầy: "có lưu lại ai gửi request ko? … cần có nút hoàn tác … nêu rõ cái này đc phân bổ cho GV nào". */
 export function renderAskStatus(open = checklist.data?.moi) {
-  if (!open?.nho) return "";
+  if (!open?.nho || !open.conv || open.conv !== openConv()) return "";
   const what = open.nho.viec === "check" ? "check trình độ" : "trả lời gấp";
   const where =
     open.tt === "giu"
       ? `đã giao cho <b>${escapeHtml(open.ten)}</b> · hạn ${clock(open.han)}${open.qua ? ` · <span title="Chưa có người khác trong ca">quá hạn</span>` : ""}`
       : `chờ GV nhận${open.ly ? `: ${escapeHtml(open.ly)}` : ""}`;
-  const undo = open.coRut ? ` <button class="link-btn" id="askUndo"${checklist.busy ? " disabled" : ""}>Hoàn tác</button>` : "";
+  const undo = open.coRut ? ` <button class="link-btn" id="askUndo" data-conv="${escapeHtml(open.conv)}"${checklist.busy ? " disabled" : ""}>Hoàn tác</button>` : "";
   return `<p class="cl-asked">${escapeHtml(open.nho.ai)} yêu cầu ${what} lúc ${clock(open.nho.luc)} · ${where}${undo}</p>`;
 }
 
 function askGvHtml() {
   if (!hasChecklist() || !["sales", "cskh"].includes(getPanelMode())) return "";
   const conv = openConv();
-  const status = conv ? renderAskStatus() : "";
-  const holder = !status && checklist.data.moi?.tt === "giu" ? `<span class="muted">${escapeHtml(checklist.data.moi.ten)} đang giữ</span>` : "";
+  // 4: a form opened for another conversation closes on the first draw after the switch
+  if (checklist.ask && checklist.ask.conv !== conv) checklist.ask = null;
+  const moi = conv && checklist.data.moi?.conv === conv ? checklist.data.moi : null; // 1: never a line of the previous customer
+  const status = moi ? renderAskStatus(moi) : "";
+  const holder = !status && moi?.tt === "giu" ? `<span class="muted">${escapeHtml(moi.ten)} đang giữ</span>` : "";
   const ask = checklist.ask;
   // 15/12 thầy: "nút bấm Request Check trình độ để bấm một phát là lệnh đi thẳng qua phân công GV".
-  const asked = checklist.data.moi?.nhoCheck;
+  const asked = moi?.nhoCheck;
   const check = asked ? "" : `<button id="checkNow"${checklist.busy ? " disabled" : ""}>Request Check trình độ</button>`;
   // Sales: one-press level check + urgent form (15/12). CSKH keeps the earlier form: thầy asked the button for Sales only.
   const sales = getPanelMode() === "sales";
@@ -329,7 +335,7 @@ function askGvHtml() {
   const form = !conv
     ? ""
     : ask
-      ? `<div class="cl-exit">${kinds}<input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(ask.note)}"><button class="primary-btn" id="askSend"${ask.kind && !checklist.busy ? "" : " disabled"}>Gửi yêu cầu</button><button class="link-btn" id="askCancel">Thôi</button></div>`
+      ? `<div class="cl-exit">${kinds}<input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(ask.note)}"><button class="primary-btn" id="askSend"${ask.kind && !checklist.busy ? "" : " disabled"}>Gửi yêu cầu</button><button class="link-btn" id="askCancel">Thôi</button></div>${ask.kind ? "" : `<p class="muted">Chọn loại yêu cầu</p>`}`
       : sales
         ? `<div class="cl-ask">${check}<button id="askOpen">Yêu cầu trả lời gấp</button>${asked ? "" : holder}</div>`
         : `<div class="cl-ask"><button id="askOpen">Gửi yêu cầu</button>${holder}</div>`;
@@ -350,7 +356,7 @@ export function bindAskGv(getStudentName = () => "") {
   getName = getStudentName;
   bindRows();
   onPanelClick("#checkNow", () => submitCheck(getStudentName()));
-  onPanelClick("#askUndo", () => submitUndo());
+  onPanelClick("#askUndo", (button) => submitUndo(button.dataset.conv));
   onPanelClick("#askOpen", () => {
     checklist.ask = { conv: openConv(), kind: getPanelMode() === "sales" ? "gap" : null, note: "" };
     checklist.msg = "";
@@ -367,6 +373,6 @@ export function bindAskGv(getStudentName = () => "") {
     checklist.redraw();
   });
   const note = queryPanel("#askNote");
-  if (note) note.oninput = () => (checklist.ask.note = note.value);
+  if (note) note.oninput = () => checklist.ask && (checklist.ask.note = note.value);
   onPanelClick("#askSend", () => submitAsk(getStudentName()));
 }

@@ -26,9 +26,14 @@ export const checklist = {
 
 export const hasChecklist = () => Boolean(checklist.data && !checklist.data.an);
 
+export const RELOAD = "Tiện ích vừa được cập nhật, tải lại trang Pancake (F5)";
 async function post(action, body = {}) {
-  const { phien } = await chrome.storage.local.get("phien");
-  return callCopilotApi(`/api/checklist/${action}`, "POST", { ...body, phien: phien || "" });
+  try {
+    const { phien } = await chrome.storage.local.get("phien");
+    return (await callCopilotApi(`/api/checklist/${action}`, "POST", { ...body, phien: phien || "" })) || { loi: RELOAD };
+  } catch {
+    return { loi: RELOAD }; // the extension was reloaded under an open Pancake page
+  }
 }
 
 let sequence = 0;
@@ -38,7 +43,22 @@ let lastAsked = 0;
 
 // What the panel would draw; minutes are drawn from timestamps, so the minute itself is part of it.
 const fingerprint = (data) => JSON.stringify([data, Math.floor(Date.now() / 60e3)]);
-const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask);
+const FIELD = /^(INPUT|SELECT|TEXTAREA)$/;
+let heldSince = 0;
+function fieldInFocus() {
+  if (!FIELD.test(appState.root?.activeElement?.tagName || "")) return (heldSince = 0), false;
+  heldSince ||= Date.now();
+  return Date.now() - heldSince < 60e3;
+}
+const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask) || fieldInFocus();
+
+/** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
+ *  so the list never stands still behind a form that points at nothing. */
+export function dropStale(data = checklist.data || {}) {
+  if (checklist.exit && !(data.giu || []).some((row) => row.conv === checklist.exit.conv)) checklist.exit = null;
+  if (checklist.answer && !(data.chuyen || []).some((row) => row.conv === checklist.answer.conv)) checklist.answer = null;
+  if (checklist.ask && checklist.ask.conv !== openConv()) checklist.ask = null;
+}
 
 /** The conversation open now: Facebook (Page lớn / Page nhỏ), else the personal Zalo one Sales has open (15/12: Request Check on Zalo too). */
 export const openConv = () => appState.activeConvId || appState.zaloConvId || null;
@@ -58,6 +78,7 @@ export async function loadChecklist() {
     checklist.error = "";
   }
   if (!hasChecklist()) checklist.open = false;
+  dropStale();
   const shown = fingerprint([checklist.data, checklist.error]);
   if (shown === lastShown) return;
   if (isTyping()) return; // never redraw under the person's hands; the next poll catches up
@@ -80,8 +101,11 @@ export function closeChecklist() {
 }
 
 // 15/12 thầy: a row from another page (Page nhỏ / Zalo / Page lớn) is never handled here; it opens in a new tab beside this one.
+let lastAway = { conv: null, at: 0 };
 export function openAway(task) {
   if (!task?.link) return;
+  if (lastAway.conv === task.conv && Date.now() - lastAway.at < 2000) return; // a double click opens one tab
+  lastAway = { conv: task.conv, at: Date.now() };
   post("mo", { conv: task.conv });
   window.open(task.link, "_blank");
 }
@@ -100,36 +124,50 @@ export function openTask(task) {
 async function send(action, body) {
   if (checklist.busy) return null;
   checklist.busy = true;
-  checklist.redraw();
-  const answer = await post(action, body);
-  checklist.busy = false;
+  let answer = { loi: RELOAD };
+  try {
+    checklist.redraw();
+    answer = await post(action, body);
+  } finally {
+    checklist.busy = false; // 6: always, even when something failed half way
+  }
   checklist.msg = answer.loi || "";
   return answer;
 }
 
 export async function submitExit() {
+  if (!checklist.exit) return;
   const { conv, kind, note } = checklist.exit;
   const answer = await send("thoat", { conv, kieu: kind, ghi: note });
-  if (answer && !answer.loi) checklist.exit = null;
+  if (!answer) return;
+  if (checklist.exit?.conv === conv) {
+    if (answer.loi) Object.assign(checklist.exit, { err: answer.loi });
+    else checklist.exit = null;
+  }
+  if (answer.loi) checklist.msg = "";
   lastShown = "";
-  if (answer && !answer.loi) await loadChecklist();
+  await loadChecklist();
   checklist.redraw();
 }
 
 export async function submitAnswer(result) {
+  if (!checklist.answer) return;
   const { conv, note } = checklist.answer;
   const answer = await send("nhan", { conv, kq: result, ghi: note });
-  if (answer && !answer.loi) checklist.answer = null;
+  if (!answer) return;
+  if (!answer.loi && checklist.answer?.conv === conv) checklist.answer = null;
   lastShown = "";
-  if (answer && !answer.loi) await loadChecklist();
+  await loadChecklist();
   checklist.redraw();
 }
 
 // 15/12 thầy: "cần có nút hoàn tác". The person who asked (or a manager) takes the request back.
-export async function submitUndo(conv = openConv()) {
+export async function submitUndo(conv) {
   if (!conv) return;
   const answer = await send("rut", { conv });
-  if (answer && !answer.loi) checklist.msg = "Đã rút yêu cầu.";
+  if (!answer) return;
+  if (checklist.exit?.conv === conv) checklist.exit = null;
+  if (!answer.loi) checklist.msg = "Đã rút yêu cầu.";
   else if (answer?.loi) checklist.msg = answer.loi;
   lastShown = "";
   await loadChecklist();
@@ -137,6 +175,10 @@ export async function submitUndo(conv = openConv()) {
 }
 
 export async function submitAsk(studentName) {
+  if (!checklist.ask || checklist.ask.conv !== openConv()) {
+    checklist.ask = null;
+    return checklist.redraw();
+  }
   const { conv, kind, note } = checklist.ask;
   const answer = await send("nho", { conv, viec: kind, ghi: note, ten: studentName });
   if (answer && !answer.loi) {
@@ -166,9 +208,10 @@ export async function setPaused(paused) {
   checklist.redraw();
 }
 
-export function viewGv(id) {
-  checklist.viewGv = id;
+export function viewGv(id, name = "") {
+  Object.assign(checklist, { viewGv: id || null, viewGvName: name, exit: null, answer: null });
   lastShown = "";
+  requestRender();
   loadChecklist();
 }
 
@@ -188,6 +231,7 @@ export function startChecklistPolling() {
       lastConversation = openConv();
       checklist.msg = "";
       if (checklist.ask && checklist.ask.conv !== lastConversation) checklist.ask = null;
+      checklist.answer = null; // 2c: a "Trả lời" form never follows into another conversation
       if (hasChecklist()) loadChecklist();
     }
   }, 500);

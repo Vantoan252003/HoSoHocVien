@@ -349,7 +349,7 @@ export function xem(b, ai) {
   if (ai.vai === "gv" && !che.gv.includes(ai.id)) return { an: true };
   const ra = { thu: !that, dung: che.dung, cu: !!hong, loi: truc.loi, trangId: NGUON_TRANG.maCacTrang() };
   const moi = CONV.test(b.conv || "") ? S.viec[b.conv] : null;
-  if (moi) ra.moi = { tt: moi.tt, id: moi.giu?.id || null, ten: moi.giu?.ten || null, han: moi.giu?.han || null, loai: moi.loai, nhoCheck: moi.loai === "check" && !ketThuc(moi),
+  if (moi) ra.moi = { conv: moi.conv, tt: moi.tt, id: moi.giu?.id || null, ten: moi.giu?.ten || null, han: moi.giu?.han || null, loai: moi.loai, nhoCheck: moi.loai === "check" && !ketThuc(moi),
     nho: ketThuc(moi) ? null : nhoCua(moi), coRut: duocRut(moi, ai), ly: lyDoCho(S, moi, now), qua: !!moi.giu?.qua };
   if (ai.vai === "sales" || ai.vai === "cskh") { ra.chuyen = ai.vai === "sales" ? Object.values(S.viec).filter((v) => v.tt === "sales").map(gonChuyen) : []; return ra; }
   const gvs = dangTruc(S, now);
@@ -359,7 +359,7 @@ export function xem(b, ai) {
     ra.cho = choGiao(S).length;
     ra.doc = Object.values(S.viec).filter((v) => v.tt === "doc").length;
     ra.ai = che.ai ? { usd: Math.round((S.ai.usd || 0) * 100) / 100, luot: S.ai.luot || 0 } : null;
-    ra.lau = [...lau].sort((a, c) => c.tu - a.tu);
+    ra.lau = [...lau].sort((a, c) => c.tu - a.tu).map((x) => ({ ...x, ...trangVa(x) }));
   }
   const g = gvs[ql ? b.gv || ra.gvs[0]?.id : ai.id];
   if (!g) return { ...ra, ca: null };
@@ -386,7 +386,7 @@ export function thoat(b, ai) {
   if (!CHUYEN[b.kieu]) return { loi: "Chưa chọn cách xử lý" };
   if (!v || v.tt !== "giu" || (ai.vai !== "ql" && v.giu.id !== ai.id)) return { loi: "Ca này không còn trong danh sách của bạn" };
   if (ghiChu.length < 3) return { loi: "Ghi lý do ngắn" };
-  const x = { ai: v.giu.ten, id: v.giu.id, luc: Date.now(), ghi: ghiChu };
+  const x = { ai: ai.ten, id: v.giu.id, luc: Date.now(), ghi: ghiChu };
   ls(v, ai.ten, CHUYEN[b.kieu], ghiChu);
   if (b.kieu === "hoi") v.giu.hoi = x;
   else if (b.kieu === "khong") { v.tt = "khong"; v.khong = x; delete v.giu; delete v.tay; }
@@ -418,7 +418,7 @@ export function nho(b, ai, d) {
   if (!v || ketThuc(v)) tay.moi = true;
   else if (v.tay) Object.assign(tay, { moi: v.tay.moi, truoc: v.tay.truoc });
   else tay.truoc = { loai: v.loai, cac: v.cac || null, gap: !!v.gap, tt: v.tt, chuyen: v.chuyen || null };
-  if (!v || ketThuc(v)) v = S.viec[b.conv] = { conv: b.conv, ...(trang !== "LON" ? { trang } : {}), ten: chuoi(b.ten, 80) || "Học viên", ma: v?.ma || null, loai: b.viec === "check" ? "check" : "xu-ly", tu: now, nguoiCu: v?.nguoiCu || null, tt: "cho", ls: v?.ls || [] };
+  if (!v || ketThuc(v)) v = S.viec[b.conv] = { conv: b.conv, ...(trang !== "LON" ? { trang } : {}), ten: chuoi(b.ten, 80) || chuoi(doc(F_DEM, {}).hoi?.[b.conv]?.ten, 80) || "Học viên", ma: v?.ma || null, loai: b.viec === "check" ? "check" : "xu-ly", tu: now, nguoiCu: v?.nguoiCu || null, tt: "cho", ls: v?.ls || [] };
   else if (["ql", "sales"].includes(v.tt)) { v.tt = "cho"; delete v.chuyen; }
   else if (v.tt === "doc") v.tt = "cho";
   if (b.viec === "check" && v.tt === "cho") { v.loai = "check"; delete v.cac; }

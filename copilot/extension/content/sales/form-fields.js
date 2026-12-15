@@ -86,6 +86,9 @@ export function bindPronounField(form, readInputs) {
   });
 }
 
+// 15/12 Uỷ ban đợt 2: keepTyped / rememberTyping were made here first; they now live in shared/typing-guard.js for every panel.
+export { keepTyped, rememberTyping } from "../shared/typing-guard.js";
+
 export const isTypingPronoun = () => appState.root?.activeElement?.id === "pronounCustomInput";
 export function focusPronounInput() {
   const input = queryPanel("#pronounCustomInput");

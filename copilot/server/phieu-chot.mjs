@@ -188,7 +188,7 @@ export async function deXuat(b, ai) {
   const xt = tong ? bo(tong.text) : "";
   // 15/12: gói đoán theo luật gói chung (tên khoá, số tuần / tháng), không liệt kê gói ở đây. Khung đổi mã gói ra món bằng bảng giá.
   const goiDoan = !xt || /videocall|video ?call|truc tiep|offline/.test(xt) ? "" : motGoi(xt);
-  const goi = GOI_BAN.includes(goiDoan) ? goiDoan : "";
+  const goi = GOI_BAN().includes(goiDoan) ? goiDoan : "";
   const mPhi = xt ? /khoa[^+]*?(\d[\d.,]{2,6}) ?k?\s*(?:\+|va)\s*sach/.exec(xt) : null;
   const hocPhi = mPhi ? ((n) => (n && n < 100000 ? n * 1e3 : n))(Number(mPhi[1].replace(/[.,]/g, ""))) : 0;
   const khacNlcb = !!xt && /videocall|video ?call|truc tiep|offline/.test(xt); // lớp videocall / trực tiếp không thuộc Tạo hồ sơ NLCB
@@ -219,9 +219,9 @@ export async function chot(b, ai) {
   if (trang !== "NHO" && trang !== "ZALO") return { loi: "Phiếu chốt chỉ lập ở Page nhỏ hoặc Zalo." };
   const p = b?.phieu || {}, s = (x, n = 200) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const phieu = { sdt: s(p.sdt, 20), gmail: s(p.gmail, 120).toLowerCase(), xung: s(p.xung).normalize("NFC"), diaChi: s(p.diaChi, 400), khuVuc: s(p.khuVuc, 20), nuocNgoai: !!p.nuocNgoai,
-    goi: GOI_BAN.includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
+    goi: GOI_BAN().includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
     // 15/12: món trong bảng Sản phẩm & giá (Tự học, Sửa bài, Đồng hành…). Page lớn lấy lại để Tạo hồ sơ đúng món.
-    mon: Number.isInteger(Number(p.mon)) && Number(p.mon) > 0 && GOI_BAN.includes(p.goi) ? Number(p.mon) : null, monTen: "",
+    mon: Number.isInteger(Number(p.mon)) && Number(p.mon) > 0 && GOI_BAN().includes(p.goi) ? Number(p.mon) : null, monTen: "",
     combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
   if (phieu.mon) phieu.monTen = s(p.monTen, 60);
   // Cùng luật chữ với web Hồ sơ (write.chuan_xung_ho). Khung bắt buộc chọn; máy chủ vẫn nhận phiếu trống xưng hô vì khung bản cũ chưa có ô này.

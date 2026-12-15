@@ -3,6 +3,7 @@
 // teacher (Context & Drafting tabs), Sales (hand-over) or CSKH (daily tasks & homework reminders).
 /* global chrome */
 
+import { createGuardedRender, installTypingGuard } from "./shared/typing-guard.js";
 import {
   bindChecklist,
   bindTeacherTabs,
@@ -126,6 +127,9 @@ function bootstrap() {
   const { host, root, panelEl, fabEl } = mountShadowPanel();
   const sessions = appState.sessions;
 
+  // 15/12 Uỷ ban đợt 2 (chung): every redraw goes through the typing guard (shared/typing-guard.js).
+  const guardedRender = createGuardedRender(() => root, () => drawPanel());
+  installTypingGuard(root, guardedRender);
   const overlay = createOverlayController(host, panelEl, fabEl, () => render());
   fabEl.onclick = () => overlay.openFloating();
 
@@ -320,6 +324,10 @@ function bootstrap() {
   }
 
   function render() {
+    guardedRender();
+  }
+
+  function drawPanel() {
     if (!appState.user) {
       panelEl.innerHTML = renderSignedOutPanel(renderPanelHeader());
       bindPanelHeader();

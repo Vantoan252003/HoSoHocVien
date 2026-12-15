@@ -3,7 +3,7 @@ import fs from "node:fs";
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, cancelCreateCountdown, startCreateCountdown, CATALOG_MAX_AGE_MS, onMainPage, tagNewProfile, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
 // 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
@@ -330,4 +330,191 @@ test("15/12 Uỷ ban: money boxes keep the caret before đ — typing, deleting,
   assert.match(read("panel.js"), /formatMoneyInput\(amountInput\.value, amountInput\.selectionStart/);
   assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"\]\)[\s\S]{0,200}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
   for (const file of ["panel.js", "closing-slip.js"]) assert.equal(/pretty\.length - 2/.test(read(file)), false, file);
+});
+
+// 15/12 UỶ BAN đợt 2 (luồng bấm), mục Sales 2: a closing slip found late (Sales already filling in the form) used to
+// overwrite the package Sales pressed and empty the address Sales typed. Now it only fills the boxes still empty.
+test("15/12 Uỷ ban đợt 2: a late slip keeps the pressed package and typed boxes, fills only the empty ones", () => {
+  const saved = { ...createCatalog };
+  Object.assign(createCatalog, { prices: { goi: {}, sach: {} }, priceListMissing: false, items: [
+    { id: 1, ten: "Tự học", gia: 800000, goi: "TH", tagDH: false }, { id: 2, ten: "Sửa bài", gia: null, goi: "20W", tagDH: false }] });
+  try {
+    const flow = createHandoverFlow({ ma: [], gmail: ["khach.gia@example.com"], goi: "", ten: "Khách Giả" });
+    flow.buoc = "xem";
+    pickChoice(flow, "m1");
+    flow.goiNguoi = true; // what the Gói button does
+    flow.diaChi = "Số 1 Đường Giả"; // typed by Sales
+    const slip = { id: "p1", nguon: "Page nhỏ", luc: "2026-12-15T09:00:00Z", phieu: { goi: "20W", mon: 2, monTen: "Sửa bài", diaChi: "", khuVuc: "Miền Bắc", sach: "Sách A", tienSach: 50000, ghiChu: "giao giờ hành chính", thanhTien: 3100000 } };
+    applySlip(flow, slip, undefined, true);
+    assert.deepEqual([flow.goi, flow.mon], ["TH", 1], "the pressed package stays");
+    assert.equal(flow.diaChi, "Số 1 Đường Giả", "the typed address is not emptied");
+    assert.deepEqual([flow.khuVuc, flow.sach, flow.tienSach, flow.ghiChu], ["Miền Bắc", "Sách A", "50.000đ", "giao giờ hành chính"], "empty boxes filled");
+    assert.equal(flow.msg, "Đã nhận phiếu chốt, đã điền các ô còn trống.");
+    dropSlip(flow); // "không phải khách này": only what the slip filled goes
+    assert.equal(flow.diaChi, "Số 1 Đường Giả");
+    assert.deepEqual([flow.khuVuc, flow.sach, flow.tienSach, flow.ghiChu], ["", "", "", ""]);
+    assert.deepEqual([flow.goi, flow.mon], ["TH", 1]);
+    // nothing pressed yet ⇒ the package closed on the small page still wins, as before
+    const fresh = createHandoverFlow({ ma: [], gmail: [], goi: "", ten: "Khách Giả" });
+    applySlip(fresh, slip);
+    assert.deepEqual([fresh.goi, fresh.mon, fresh.diaChi || ""], ["20W", 2, ""]);
+    assert.equal(fresh.msg, "", "Sales picked or the form not open yet ⇒ no extra line");
+    // abroad on the slip ⇒ region "Nước ngoài" on the main-page form, no address
+    const abroad = createHandoverFlow({ ma: [], gmail: [], goi: "", ten: "Khách Giả" });
+    applySlip(abroad, { ...slip, phieu: { nuocNgoai: true, diaChi: "123 Fake St" } });
+    assert.deepEqual([abroad.khuVuc, abroad.diaChi || ""], ["Nước ngoài", ""]);
+  } finally {
+    Object.assign(createCatalog, saved);
+  }
+});
+
+// Mục Sales 3: a server answer redraws the form; what was being typed used to vanish. A tiny fake panel stands in for the page.
+test("15/12 Uỷ ban đợt 2: typed text is kept on each key press and the caret comes back after a redraw", async () => {
+  const { appState } = await import("../extension/content/shared/app-state.js");
+  const { keepTyped, rememberTyping } = await import("../extension/content/sales/form-fields.js");
+  const makeBox = (id) => {
+    const box = { id, tagName: "INPUT", value: "", selectionStart: 0, selectionEnd: 0, listeners: [],
+      addEventListener: (type, fn) => type === "input" && box.listeners.push(fn),
+      focus: () => (root.activeElement = box), setSelectionRange: (a, b) => Object.assign(box, { selectionStart: a, selectionEnd: b }) };
+    return box;
+  };
+  let boxes = {};
+  const root = { activeElement: null, querySelector: (selector) => boxes[selector.slice(1)] || null, querySelectorAll: () => [] };
+  const savedRoot = appState.root;
+  appState.root = root;
+  try {
+    const form = { diaChi: "" };
+    boxes = { handoverAddressInput: makeBox("handoverAddressInput") };
+    keepTyped(form, [["#handoverAddressInput", "diaChi"]]);
+    const box = boxes.handoverAddressInput;
+    box.focus();
+    for (const key of "Số 1 Đường ") { box.value += key; box.selectionStart = box.selectionEnd = box.value.length; box.listeners.forEach((fn) => fn()); }
+    assert.equal(form.diaChi, "Số 1 Đường ", "kept on each key press, the space being typed included");
+    const restore = rememberTyping();
+    boxes = { handoverAddressInput: Object.assign(makeBox("handoverAddressInput"), { value: form.diaChi }) }; // the redraw
+    root.activeElement = null;
+    restore();
+    assert.equal(root.activeElement, boxes.handoverAddressInput, "focus back in the same box");
+    assert.equal(boxes.handoverAddressInput.selectionStart, "Số 1 Đường ".length, "caret where it was");
+  } finally {
+    appState.root = savedRoot;
+  }
+  // every text box of both forms is kept this way
+  const read = (file) => fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
+  for (const id of ["handoverGmailInput", "handoverStartInput", "handoverPhoneInput", "handoverOtherBankInput", "handoverBookPriceInput", "handoverAddressInput", "handoverOrderNoteInput"])
+    assert.match(read("panel.js"), new RegExp(`\\["#${id}", "\\w+"`), id);
+  for (const id of ["slipPhoneInput", "slipGmailInput", "slipAddressInput", "slipNoteInput"]) assert.match(read("closing-slip.js"), new RegExp(`\\["#${id}", "\\w+"\\]`), id);
+  for (const file of ["panel.js", "closing-slip.js"]) assert.match(read(file), /const restoreTyping = rememberTyping\(\);[\s\S]{0,300}restoreTyping\(\);/, file);
+});
+
+// Mục Sales 4–6 + đề nghị chung: a greyed button says why in a short line; "Nước ngoài" works the same on both forms.
+test("15/12 Uỷ ban đợt 2: greyed Gói / Gia hạn say why; Nước ngoài hides the address on the Tạo hồ sơ form too", () => {
+  const saved = { ...createCatalog };
+  Object.assign(createCatalog, { prices: { goi: {}, sach: {} }, priceListMissing: false, items: [
+    { id: 1, ten: "Tự học", gia: 800000, goi: "TH" }, { id: 3, ten: "Đồng hành", gia: null, goi: null }] });
+  try {
+    assert.match(renderSaleChoices("packageSeg", {}), /<\/div><div class="muted">Đồng hành: quản lý chưa chọn cách tính ngày<\/div>$/);
+  } finally {
+    Object.assign(createCatalog, saved);
+  }
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.ok(panel.includes("Gia hạn: ghi chú chưa có mã khoá cũ"));
+  assert.match(panel, /flow\.khuVuc === "Nước ngoài" \? "" : row\("Địa chỉ"/);
+  assert.match(panel, /regionSelect\.onchange/);
+  const flowSource = fs.readFileSync(new URL("../extension/content/sales/handover-flow.js", import.meta.url), "utf8");
+  assert.match(flowSource, /diaChi: flow\.khuVuc === "Nước ngoài" \? "" : flow\.diaChi/);
+});
+
+// 15/12 thầy: "đừng quên việc đá tag chỉ đá page lớn, sau khi sales tạo hồ sơ đồng hành bên page lớn, ko làm bên page nhỏ
+// hay zalo nhé". Small page / Zalo ⇒ the extension never asks for tags and shows no tag line (no "gắn tay" either).
+test("15/12 thầy: tags only on the main page — small page and Zalo never ask, never show a tag line", async () => {
+  const savedPages = createCatalog.pages;
+  const calls = [];
+  const reply = { "/api/tao-ho-so/gan-tag": { ok: true, da: ["HỌC VIÊN", "Đồng hành"], coSan: [] } };
+  globalThis.chrome = { runtime: { sendMessage: (message, done) => { calls.push(message.path); done(reply[message.path] || {}); } }, storage: { local: { get: async () => ({}) } } };
+  try {
+    createCatalog.pages = { lon: "111", nho: "222" };
+    assert.equal(onMainPage("111_9"), true);
+    assert.equal(onMainPage("222_9"), false);
+    assert.equal(onMainPage("pzl_u_9"), false);
+    // main page, a Đồng hành course: asks once; the server adds HỌC VIÊN (144) and Đồng hành (189)
+    const main = { maMoi: "A90001" };
+    await tagNewProfile(main, "111_9");
+    assert.deepEqual(calls, ["/api/tao-ho-so/gan-tag"]);
+    assert.deepEqual([main.tagTT, main.tagDa], ["ok", ["HỌC VIÊN", "Đồng hành"]]);
+    // small page and Zalo: nothing asked, nothing to do by hand
+    for (const conv of ["222_9", "pzl_u_9"]) {
+      const other = { maMoi: "A90002" };
+      await tagNewProfile(other, conv);
+      assert.equal(other.tagTT, "bo", conv);
+      assert.equal(other.tagLy, undefined, `${conv}: no "Gắn tay"`);
+    }
+    assert.equal(calls.length, 1, "no tag call off the main page");
+    // page list not loaded yet ⇒ the server decides; its "not the main page" answer is not shown as an error
+    createCatalog.pages = null;
+    reply["/api/tao-ho-so/gan-tag"] = { loi: "Hội thoại không thuộc Page lớn, máy không gắn tag", ngoaiPageLon: true };
+    const unknown = { maMoi: "A90003" };
+    await tagNewProfile(unknown, "333_9");
+    assert.deepEqual([unknown.tagTT, unknown.tagLy], ["bo", ""]);
+    // the task list leaves the tag line out when there is nothing to tag
+    const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+    assert.match(panel, /\.\.\.\(flow\.tagTT === "bo" \? \[\] : \[tagTask\]\)/);
+  } finally {
+    createCatalog.pages = savedPages;
+    delete globalThis.chrome;
+  }
+});
+
+// 15/12 thầy: "tôi từng test thấy nút hoàn tác rất lag, ko nhận lệnh, nhất là khi sales tạo hồ sơ". Uỷ ban đợt 3: the 10-second
+// countdown redrew the whole panel every 250 ms, so the Hoàn tác button was a new element 40 times; a press held 0.1–0.4 s
+// went down on one button and up on another ⇒ no click, and the profile was created. Here a press is held across clock ticks.
+test("15/12 Uỷ ban đợt 3: during the countdown only the ring changes, the Hoàn tác button survives a held press", async () => {
+  const { appState } = await import("../extension/content/shared/app-state.js");
+  const saved = { root: appState.root, render: appState.render, conv: appState.activeConvId };
+  let redraws = 0;
+  const ring = { innerHTML: "" };
+  const undoButton = { id: "undoCreateBtn" }; // the element a press goes down on
+  let buttonOnScreen = undoButton;
+  appState.render = () => { redraws += 1; buttonOnScreen = { id: "undoCreateBtn" }; }; // a full redraw puts a NEW button in its place
+  appState.root = { querySelector: (selector) => (selector === "#createCountdownRing" ? ring : selector === "#undoCreateBtn" ? buttonOnScreen : null), querySelectorAll: () => [] };
+  appState.activeConvId = "111_1";
+  const flow = { xacNhan: true };
+  try {
+    startCreateCountdown(flow, {}, false);
+    const afterStart = redraws; // one redraw to show the confirm step with the ring
+    const pressedOn = buttonOnScreen; // press down…
+    await new Promise((resolve) => setTimeout(resolve, 700)); // …held across two clock ticks…
+    const releasedOn = buttonOnScreen; // …then released
+    assert.equal(redraws, afterStart, "no full redraw while counting down");
+    assert.match(ring.innerHTML, /countdown-ring-number[^>]*>(9|10)</, "the ring and number keep moving");
+    assert.equal(releasedOn, pressedOn, "press and release on the same Hoàn tác button ⇒ the click counts");
+    assert.equal(cancelCreateCountdown(flow), true, "Hoàn tác stops the countdown");
+    assert.equal(flow.dem, null);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(redraws, afterStart, "nothing ticks after Hoàn tác (no profile is created)");
+  } finally {
+    cancelCreateCountdown(flow);
+    Object.assign(appState, { root: saved.root, render: saved.render, activeConvId: saved.conv });
+  }
+  // and the press itself already undoes (pointerdown), so even a redraw from elsewhere cannot swallow it
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.match(panel, /undoButton\.onpointerdown = [\s\S]{0,160}cancelCreateCountdown\(flow\)/);
+});
+
+test("15/12 Uỷ ban đợt 3: a package list older than 5 minutes is asked for again; the manual Tạo hồ sơ button asks too", async () => {
+  const saved = { banks: createCatalog.banks, loadedAt: createCatalog.loadedAt, errorAt: createCatalog.errorAt };
+  const calls = [];
+  globalThis.chrome = { runtime: { sendMessage: (message, done) => { calls.push(message.path); done({ loi: "giả" }); } }, storage: { local: { get: async () => ({}) } } };
+  try {
+    Object.assign(createCatalog, { banks: ["ACB GIẢ"], loadedAt: Date.now() - 60 * 1000, errorAt: 0 });
+    assert.equal(loadCreateCatalog(), null, "fresh list ⇒ not asked again");
+    createCatalog.loadedAt = Date.now() - CATALOG_MAX_AGE_MS - 1000;
+    await loadCreateCatalog();
+    assert.deepEqual(calls, ["/api/tao-ho-so/danh-muc"], "older than 5 minutes ⇒ asked again");
+  } finally {
+    Object.assign(createCatalog, saved);
+    delete globalThis.chrome;
+  }
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.match(panel, /onPanelClick\("#manualHandoverBtn", \(\) => \{\s*loadCreateCatalog\(\{ fresh: true \}\)/);
 });

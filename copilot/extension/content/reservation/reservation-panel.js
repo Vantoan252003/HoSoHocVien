@@ -15,6 +15,7 @@ import {
   UNDO_SECONDS,
   askConfirm,
   canUndo,
+  dropTodo,
   getCourse,
   getPronoun,
   getReservationState,
@@ -24,6 +25,7 @@ import {
   previewReservation,
   isFormHidden,
   resetForm,
+  setAsideDone,
   startAnotherPeriod,
   submitConfirmed,
   submitReservation,
@@ -96,6 +98,9 @@ function renderUndo(state) {
 
 function renderDone(state) {
   const { done } = state;
+  if (done.kind === "daCo") {
+    return `<div class="resv-done" role="status"><b>Hồ sơ đã có đợt này${done.who ? ` (do ${escapeHtml(done.who)} lưu)` : ""}</b><div class="muted">Không lưu thêm, không điền câu báo.</div></div>`;
+  }
   if (done.undone) {
     return `<div class="resv-done" role="status"><b>Đã hoàn tác</b>${
       done.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô soạn. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""
@@ -112,6 +117,21 @@ function renderDone(state) {
       : `<div class="error-text">${escapeHtml(done.fill)}</div><pre class="resv-message">${escapeHtml(done.message)}</pre>
         <div class="resv-actions"><button id="resvFillBtn">Điền vào ô soạn</button><button id="resvCopyBtn">${done.copied ? "Đã chép" : "Chép câu"}</button></div>`;
   return `<div class="resv-done" role="status"><b>✓ ${DONE_TITLES[done.kind]}${done.kind === "chot" ? ` ${done.days} ngày` : ""}</b>${endLine}${messageHtml}${renderUndo(state)}${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
+}
+
+// Uỷ ban đợt 2 mục 8: hand work left from a result the person moved on from; kept until done or "Đã xong".
+function renderTodo(state) {
+  return (state.todo || [])
+    .map((item, index) => {
+      const message = item.message
+        ? `<div class="error-text">${escapeHtml(item.fill)}</div><pre class="resv-message">${escapeHtml(item.message)}</pre>
+        <div class="resv-actions"><button data-resv-todo-fill="${index}">Điền vào ô soạn</button><button data-resv-todo-copy="${index}">${item.copied ? "Đã chép" : "Chép câu"}</button></div>`
+        : "";
+      return `<div class="resv-done" role="status">${item.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô soạn. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""}${message}${
+        item.tag ? `<div class="muted">${escapeHtml(item.tag)}</div>` : ""
+      }<button class="link-btn" data-resv-todo-done="${index}">Đã xong</button></div>`;
+    })
+    .join("");
 }
 
 function renderSuggestion(state, course) {
@@ -142,7 +162,16 @@ function getSubmitState(state) {
   const needsReason = Boolean(editing) || Boolean(ready && preview.vuot);
   const label = saving ? "Đang lưu…" : editing ? "Lưu ngày mới" : ready && preview.vuot ? "Gửi quản lý duyệt" : "Chốt bảo lưu";
   const title = ready && preview.vuot && !editing ? "Ghi lý do; quản lý duyệt mới có hiệu lực" : "";
-  return { label, title, needsReason, disabled: Boolean(saving) || !ready || (needsReason && !form.reason.trim()) };
+  const disabled = Boolean(saving) || !ready || (needsReason && !form.reason.trim());
+  // Uỷ ban đợt 2 mục 13 + mục chung: a greyed button says why (a wrong day count, a missing day, a missing reason).
+  const why = !disabled || saving || (preview && !preview.loi && !ready && form.start && form.end)
+    ? ""
+    : !form.start
+      ? "Chưa có ngày Nghỉ từ."
+      : !form.end
+        ? form.days.trim() ? "Số ngày từ 1 đến 365." : "Chưa có ngày Học lại."
+        : ready && needsReason ? "Cần lý do." : "";
+  return { label, title, needsReason, disabled, why };
 }
 
 function renderForm(state) {
@@ -159,8 +188,9 @@ function renderForm(state) {
     <div class="chip-grid">${QUICK_DAYS.map((days) => `<button data-resv-days="${days}" aria-pressed="${form.days === String(days)}">${days} ngày</button>`).join("")}</div>
     <div class="resv-preview" id="resvPreview" aria-live="polite">${renderPreview(state)}</div>
     <input id="resvReason" maxlength="300" placeholder="${editing ? "Lý do sửa" : `Lý do vượt ${getCourse(state)?.toiDa} ngày`}" aria-label="Lý do" value="${escapeHtml(form.reason)}"${submit.needsReason ? "" : " hidden"}>
-    ${state.confirm ? "" : errorLine(state.saveError)}
+    ${errorLine(state.saveError)}
     <button class="primary-btn" id="resvSubmitBtn" title="${escapeHtml(submit.title)}"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
+    <span class="muted" id="resvSubmitWhy">${submit.why}</span>
     ${editing ? `<button class="link-btn" id="resvStopEditBtn">Thôi sửa</button>` : ""}
     ${state.addingPeriod && !editing ? `<button class="link-btn" id="resvStopAddBtn">Thôi</button>` : ""}
     ${editing || state.addingPeriod || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô soạn, chưa lưu gì">Hỏi học viên trước</button>`}
@@ -188,22 +218,19 @@ function renderCourseChoice(state, course) {
 
 const renderAddPeriodButton = () => `<button class="link-btn" id="resvAgainBtn">Bảo lưu thêm đợt</button>`;
 
+// Uỷ ban đợt 2 mục 7: the error of any button ("Điền câu hỏi", "Giữ đợt"…) shows whatever state the block is in.
 function renderBody(state, course) {
   if (state.confirm) return renderConfirm(state);
   const parts = [state.done ? renderDone(state) : "", renderCourseChoice(state, course)];
+  const formShown = course && !course.chan && !(state.done && !state.done.undone) && !isFormHidden(state, course) && state.form;
   if (course) {
     parts.push(renderSuggestion(state, course));
-    if (state.done && !state.done.undone) {
-      parts.push(errorLine(state.saveError), renderPeriods(state, course));
-      if (!course.chan) parts.push(`${renderAddPeriodButton()}`);
-    } else if (course.chan) {
-      parts.push(errorLine(course.chan), renderPeriods(state, course));
-    } else if (isFormHidden(state, course)) {
-      parts.push(errorLine(state.saveError), renderPeriods(state, course), renderAddPeriodButton());
-    } else {
-      parts.push(renderPeriods(state, course), state.form ? renderForm(state) : ""); // no form for a moment right after an undo
-    }
+    if (course.chan) parts.push(errorLine(course.chan));
+    parts.push(renderPeriods(state, course));
+    if (formShown) parts.push(renderForm(state));
+    else if (!course.chan && !state.loading) parts.push(renderAddPeriodButton()); // also when the form is missing after an undo
   }
+  if (!formShown) parts.push(errorLine(state.saveError));
   return `<div class="resv-body">${parts.join("")}</div>`;
 }
 
@@ -241,16 +268,17 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
   const waiting = !quiet || isOpen ? "" : state.data.guiBai.some((item) => !item.giu) ? "đã gửi bài khi đang bảo lưu" : state.data.deXuat ? "vừa xin bảo lưu" : "";
   const serious = !isOpen && !course?.chan && !course?.dot.some((period) => period.e > state.data.ngay) && getSeriousEvent(state);
   const seriousHint = serious ? `<span class="resv-warn">${{ tang: "nhà có tang", benh: "đang bệnh", benhNha: "người nhà đang bệnh" }[serious]}, cân nhắc bảo lưu</span>` : "";
-  const notices = state.confirm || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
-  return `<section class="resv${isOpen || state.confirm ? " is-open" : ""}" aria-label="Bảo lưu">
+  const notices = (state.confirm && isOpen) || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
+  const todo = quiet && !isOpen ? "" : renderTodo(state);
+  return `<section class="resv${isOpen ? " is-open" : ""}" aria-label="Bảo lưu">
     <div class="resv-head">
       <button class="resv-toggle" id="resvToggleBtn" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"} Bảo lưu</button>
       <span class="muted">${[summary, waiting ? `<span class="resv-warn">${waiting}</span>` : seriousHint].filter(Boolean).join(" · ")}</span>
       <button class="icon-btn" id="resvReloadBtn" title="Đọc lại hồ sơ trên web" aria-label="Đọc lại hồ sơ">↻</button>
     </div>
-    ${state.error ? errorLine(state.error) : ""}${notices}
-    ${!isOpen && !state.confirm ? errorLine(state.saveError) : ""}
-    ${isOpen || state.confirm ? renderBody(state, course) : ""}
+    ${state.error ? errorLine(state.error) : ""}${notices}${todo}
+    ${!isOpen ? errorLine(state.saveError) : ""}
+    ${isOpen ? renderBody(state, course) : ""}
   </section>`;
 }
 
@@ -265,6 +293,8 @@ function refreshFormResult(state) {
   button.textContent = submit.label;
   button.title = submit.title;
   button.disabled = submit.disabled;
+  const why = queryPanel("#resvSubmitWhy");
+  if (why) why.textContent = submit.why;
   queryPanel("#resvReason").hidden = !submit.needsReason;
   queryPanelAll("[data-resv-days]").forEach((chip) =>
     chip.setAttribute("aria-pressed", String(chip.dataset.resvDays === state.form.days)),
@@ -285,7 +315,7 @@ function schedulePreview(state, delayMs = PREVIEW_DELAY_MS) {
 function changeForm(state, field, value) {
   state.form = updateForm(state.form, field, value);
   state.touched = true;
-  state.done = null;
+  setAsideDone(state);
   state.saveError = "";
   const daysInput = queryPanel("#resvDays");
   if (daysInput && field !== "days") daysInput.value = state.form.days;
@@ -337,7 +367,8 @@ function bindPeriods(state) {
     const period = findPeriod(button.dataset.resvEdit);
     if (!period) return;
     resetForm(state);
-    Object.assign(state, { editing: period, done: null, touched: true });
+    setAsideDone(state);
+    Object.assign(state, { editing: period, touched: true });
     state.form = { ...state.form, start: period.s, end: period.e, days: String(period.ngay), lastEdited: "end" };
     requestRender();
   });
@@ -400,7 +431,8 @@ export function bindReservationPanel() {
   if (!appState.activeConvId) return;
   const state = activeState();
   onPanelClick("#resvReloadBtn", () => {
-    Object.assign(state, { form: null, editing: null, confirm: null, done: null, preview: null, saveError: "", touched: false });
+    setAsideDone(state);
+    Object.assign(state, { form: null, editing: null, confirm: null, preview: null, saveError: "", touched: false });
     if (state.data) resetForm(state);
     loadReservation(state.conv, { force: true });
     requestRender();
@@ -417,7 +449,7 @@ export function bindReservationPanel() {
   onPanelClick("[data-resv-course]", (button) => {
     state.courseId = Number(button.dataset.resvCourse);
     resetForm(state);
-    state.done = null;
+    setAsideDone(state);
     requestRender();
   });
   onPanelClick("#resvAgainBtn", () => {
@@ -437,6 +469,33 @@ export function bindReservationPanel() {
     state.done.copied = await copyText(state.done.message);
     requestRender();
   });
+  const todoAt = (button, key) => state.todo?.[Number(button.dataset[key])];
+  onPanelClick("[data-resv-todo-fill]", (button) => {
+    const item = todoAt(button, "resvTodoFill");
+    if (!item) return;
+    item.fill = fillEmptyReplyComposer(item.message, state.conv).loi || "";
+    if (!item.fill) item.message = ""; // filled: that part is done; the note stays while a tag job is left
+    if (!item.fill && !item.tag && !item.maybeSent) dropTodo(state, Number(button.dataset.resvTodoFill));
+    requestRender();
+  });
+  onPanelClick("[data-resv-todo-copy]", async (button) => {
+    const item = todoAt(button, "resvTodoCopy");
+    if (item) item.copied = await copyText(item.message);
+    requestRender();
+  });
+  onPanelClick("[data-resv-todo-done]", (button) => {
+    dropTodo(state, Number(button.dataset.resvTodoDone));
+    requestRender();
+  });
+  // Uỷ ban đợt 2 mục 5: once the person typed or pressed inside the block, it stays open whatever the machine guesses next.
+  const section = queryPanel(".resv");
+  if (section && state.open == null) {
+    const keepOpen = (event) => {
+      if (event.target?.id !== "resvToggleBtn" && section.classList.contains("is-open")) state.open = true;
+    };
+    section.addEventListener("input", keepOpen, true);
+    section.addEventListener("pointerdown", keepOpen, true);
+  }
   bindUndo(state);
   bindHomeworkNotices(state);
   bindPeriods(state);

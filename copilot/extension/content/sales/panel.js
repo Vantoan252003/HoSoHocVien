@@ -19,7 +19,7 @@ import {
 import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
 import { renderBookChoices, renderClosingSlip, renderSaleChoices, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
-import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
+import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import {
   applySlip,
   cancelCreateCountdown,
@@ -158,7 +158,7 @@ function renderReviewForm(profile, flow) {
       ${row("SĐT", input("handoverPhoneInput", flow.sdt ?? (profile.sdt?.[0] || ""), "", ' inputmode="tel"'))}
       ${row("Sách", renderBookChoices("handoverBookMenu", flow.sach))}
       ${row("Tiền sách", input("handoverBookPriceInput", flow.tienSach, "0", ' inputmode="numeric"'))}
-      ${row("Địa chỉ", input("handoverAddressInput", flow.diaChi, ""))}
+      ${flow.khuVuc === "Nước ngoài" ? "" : row("Địa chỉ", input("handoverAddressInput", flow.diaChi, ""))}
       ${row("Khu vực", regionSelect)}
       ${row("Ghi chú", `<textarea id="handoverOrderNoteInput" rows="2">${escapeHtml(flow.ghiChu || "")}</textarea>`)}
     </div></details>`;
@@ -179,7 +179,9 @@ function renderReviewForm(profile, flow) {
 
   return `<div class="draft-form">
     ${slipLine}
-    ${row("Loại", `<div class="segmented" id="handoverKindSeg"><button data-renewal="0" aria-pressed="${!flow.gh}">Học viên mới</button><button data-renewal="1" aria-pressed="${flow.gh}"${flow.cu ? "" : " disabled"}>Gia hạn</button></div>${oldProfile}`)}
+    ${row("Loại", `<div class="segmented" id="handoverKindSeg"><button data-renewal="0" aria-pressed="${!flow.gh}">Học viên mới</button><button data-renewal="1" aria-pressed="${flow.gh}"${flow.cu ? "" : " disabled"}>Gia hạn</button></div>${oldProfile}${
+      flow.cu ? "" : `<div class="muted">Gia hạn: ghi chú chưa có mã khoá cũ</div>` // 15/12 Uỷ ban đợt 2: a greyed button says why
+    }`)}
     ${gmailRow}
     ${row("Gói", packageButtons, "goi")}
     ${startRows}
@@ -190,7 +192,7 @@ function renderReviewForm(profile, flow) {
     ${checkLine}
     ${appErrors.map((text) => `<div class="error-text">${escapeHtml(text)}</div>`).join("")}
     ${appWarnings.map((text) => `<div class="error-text">⚠ ${escapeHtml(text)}</div>`).join("")}
-    ${flow.msg ? `<div class="error-text">${escapeHtml(flow.msg)}</div>` : ""}
+    ${flow.msg ? `<div class="${/^Đã/.test(flow.msg) ? "muted" : "error-text"}">${escapeHtml(flow.msg)}</div>` : ""}
     ${actions}
   </div>`;
 }
@@ -202,7 +204,7 @@ const lessonOption = (number) => {
 };
 
 function renderCreateCountdown(endsAt) {
-  return `<div class="countdown-ring-row" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}</div>`;
+  return `<div class="countdown-ring-row" id="createCountdownRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}</div>`;
 }
 
 // Step 2 of 2 (13/12 thầy): summary to confirm, then a 10-second countdown that can still be undone.
@@ -334,7 +336,8 @@ function buildTaskList(flow) {
       xong: flow.guiBuoc === "xong" && !missingImages.length,
     };
   }
-  return [profileTask, noteTask, tagTask, orderTask, accountTask, messageTask];
+  // 15/12 thầy: tags only on the main page ⇒ small page / Zalo show no tag line at all (nothing to tag by hand)
+  return [profileTask, noteTask, ...(flow.tagTT === "bo" ? [] : [tagTask]), orderTask, accountTask, messageTask];
 }
 
 // 13/12 thầy: the drafted messages, step 1 editable ("Xác nhận"), step 2 read-only ("Gửi tự động").
@@ -466,6 +469,7 @@ export function renderSalesPanel(panelEl) {
     panelEl.innerHTML = header + renderNoHandover(profile, flow) + askGv;
     finish();
     onPanelClick("#manualHandoverBtn", () => {
+      loadCreateCatalog({ fresh: true }); // 15/12 Uỷ ban đợt 3: today's packages and books, as the other Tạo hồ sơ button
       flow.buoc = "xem";
       requestRender();
     });
@@ -509,10 +513,12 @@ export function renderSalesPanel(panelEl) {
     body = renderTaskList(flow);
   }
   const typingPronoun = isTypingPronoun(); // a check finished while typing ⇒ keep the caret
+  const restoreTyping = rememberTyping(); // any other box: focus and caret come back after the redraw
   panelEl.innerHTML = header + summary + body + askGv;
   finish();
   bindHandover(state, profile, conversationId);
   if (typingPronoun) focusPronounInput();
+  restoreTyping();
 }
 
 function bindHandover(state, profile, conversationId) {
@@ -633,6 +639,23 @@ function bindHandover(state, profile, conversationId) {
       readInputs();
       recheck();
       requestRender();
+    };
+  }
+  // 15/12 Uỷ ban đợt 2: what is typed is kept on every key press, so a redraw from a server answer never loses it
+  keepTyped(flow, [
+    ["#handoverGmailInput", "gmail", (value) => (flow.gmailNguoi = Boolean(value.trim()))],
+    ["#handoverStartInput", "sdGo"], // parsed when the box is left (onchange), as before
+    ["#handoverPhoneInput", "sdt"],
+    ["#handoverOtherBankInput", "nhKhac"],
+    ["#handoverBookPriceInput", "tienSach"],
+    ["#handoverAddressInput", "diaChi"],
+    ["#handoverOrderNoteInput", "ghiChu"],
+  ]);
+  const regionSelect = queryPanel("#handoverRegionSelect");
+  if (regionSelect) {
+    regionSelect.onchange = () => {
+      readInputs();
+      requestRender(); // "Nước ngoài" ⇒ no address box, as on the closing slip
     };
   }
   const lessonSelect = queryPanel("#handoverLessonSelect");
@@ -759,6 +782,16 @@ function bindHandover(state, profile, conversationId) {
   on("#undoCreateBtn", () => {
     if (cancelCreateCountdown(flow)) flow.msg = "Đã hoàn tác. Chưa tạo gì.";
   });
+  // 15/12 Uỷ ban đợt 3: undo already on press-down (undo is the safe side). Even if something else redraws the panel before
+  // the release, the countdown is stopped; the click that may follow finds nothing running and does nothing.
+  const undoButton = queryPanel("#undoCreateBtn");
+  if (undoButton) {
+    undoButton.onpointerdown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (cancelCreateCountdown(flow)) flow.msg = "Đã hoàn tác. Chưa tạo gì.";
+      requestRender();
+    };
+  }
 
   queryPanelAll("[data-handover-task]").forEach((button) => {
     button.onclick = async () => {

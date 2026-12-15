@@ -370,3 +370,14 @@ test("lời nhờ ghi bằng bản cũ (chưa có dấu ca do nhờ tạo ra): n
   assert.ok((await W.lam("rut", { conv: "111_50" }, SA)).ok);
   assert.equal(W.so()["111_50"].tt, "khong"); W.H.don();
 });
+
+test("đợt 2: dòng yêu cầu ghi kèm hội thoại; CSKH không gửi tên thì lấy tên Pancake; Quản lý ghi ⋯ trên dòng GV thì hiện tên Quản lý, trả lại vẫn đúng GV", async () => {
+  const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[30, "hv", "clip"]]); await W.chay();
+  await W.lam("nho", { conv: "111_1", viec: "gap" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
+  assert.equal(W.xem(SA, { conv: "111_1" }).moi.conv, "111_1");
+  await W.lam("nho", { conv: "111_60", viec: "check" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
+  assert.notEqual(W.so()["111_60"].ten, "", "không bao giờ rỗng");
+  const r = await W.lam("thoat", { conv: "111_1", kieu: "hoi", ghi: "hỏi thầy giúp" }, QL);
+  assert.ok(r.ok); assert.equal(W.xem(QL).chuyen.find((x) => x.conv === "111_1").ai, QL.ten);
+  W.H.don();
+});

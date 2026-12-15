@@ -72,12 +72,12 @@ test("Sales: one button sends a level check; once asked it says so instead", () 
   checklist.data = { thu: false, moi: null, chuyen: [] };
   assert.match(view.renderAskGv(), /id="checkNow"[^>]*>Request Check trình độ/);
   const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
-  checklist.data.moi = { tt: "giu", ten: "Đức Giả", han: at(15, 21), nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
+  checklist.data.moi = { conv: "111_1", tt: "giu", ten: "Đức Giả", han: at(15, 21), nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
   Object.assign(appState, { activeConvId: "111_1" });
   const html = view.renderAskGv();
   assert.doesNotMatch(html, /checkNow/);
   assert.match(html, /Sales 1 yêu cầu check trình độ lúc 14:51 · đã giao cho <b>Đức Giả<\/b> · hạn 15:21/); assert.match(html, /id="askUndo"[^>]*>Hoàn tác/);
-  checklist.data.moi = { tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "trong ca chưa có GV được check trình độ" };
+  checklist.data.moi = { conv: "111_1", tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "trong ca chưa có GV được check trình độ" };
   const waiting = view.renderAskGv();
   assert.match(waiting, /chờ GV nhận: trong ca chưa có GV được check trình độ/); assert.doesNotMatch(waiting, /askUndo/, "người khác nhờ: không có nút hoàn tác");
 });
@@ -179,4 +179,110 @@ test("15/12 thầy: chữ \"nhờ\" đổi hết thành \"yêu cầu\" ở mọi
   checklist.exit = null;
   assert.doesNotMatch(seen.join(" "), /nhờ/i);
   assert.match(seen.join(" "), /Gửi yêu cầu/); assert.match(seen.join(" "), /Đã rút yêu cầu/);
+});
+
+// ---- Uỷ ban đợt 2 (luồng bấm), mỗi ca mô phỏng đúng tình huống
+const sent = [];
+const fakeChrome = (reply = () => ({ ok: true })) => {
+  sent.length = 0;
+  globalThis.chrome = {
+    storage: { local: { get: async () => ({ phien: "p" }) } },
+    runtime: { sendMessage: (m, cb) => { sent.push({ path: m.path, body: m.body }); setTimeout(() => cb(reply(m)), 0); } },
+  };
+};
+const store = await import("../extension/content/checklist/checklist-store.js");
+const xemTra = (data) => (m) => (m.path.endsWith("/xem") ? data : { ok: true });
+
+test("đợt 2 · 1: đổi hội thoại thì dòng yêu cầu của khách cũ không hiện; Hoàn tác rút đúng ca nó được vẽ cho", async () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_2" });
+  const moiA = { conv: "111_1", tt: "cho", nho: { ai: "Sales 1", luc: now, viec: "gap" }, coRut: true, ly: "đang chờ vòng giao sau" };
+  checklist.data = { thu: false, moi: moiA, chuyen: [] };
+  const html = view.renderAskGv();
+  assert.doesNotMatch(html, /Hoàn tác|Sales 1 yêu cầu/, "đang ở khách B: không có dòng của khách A");
+  Object.assign(appState, { activeConvId: "111_1" });
+  assert.match(view.renderAskGv(), /id="askUndo" data-conv="111_1"/);
+  fakeChrome(xemTra({ thu: false, moi: null, chuyen: [] }));
+  Object.assign(appState, { activeConvId: "111_2" }); // khách đổi trước khi bấm
+  await store.submitUndo("111_1");
+  assert.deepEqual(sent.find((x) => x.path.endsWith("/rut")).body.conv, "111_1");
+});
+
+test("đợt 2 · 2: rút xong thì ⋯ đóng; dòng ⋯ / Trả lời không còn thì tự đóng; đổi hội thoại đóng Trả lời", async () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  checklist.exit = { conv: "111_1", kind: null, note: "" };
+  fakeChrome(xemTra({ ...checklist.data, giu: [], rut: [{ conv: "111_1", ten: "HV giả", loai: "Sửa bài", luc: now, ai: "QL" }] }));
+  await store.submitUndo("111_1");
+  assert.equal(checklist.exit, null, "(a) ⋯ đóng sau khi rút");
+  checklist.exit = { conv: "111_7", kind: "khong", note: "abc" }; checklist.answer = { conv: "111_8", note: "" };
+  store.dropStale({ giu: [row()], chuyen: [] });
+  assert.deepEqual([checklist.exit, checklist.answer], [null, null], "(b) dòng đã mất thì phần đang mở tự đóng");
+  checklist.answer = { conv: "111_1", note: "" }; store.dropStale({ giu: [], chuyen: [{ conv: "111_1" }] });
+  assert.ok(checklist.answer, "dòng còn thì giữ nguyên chữ đang gõ");
+});
+
+test("đợt 2 · 3: CSKH gửi yêu cầu không kèm tên thì máy lấy tên hội thoại Pancake, GV không thấy chữ 'Học viên'", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../server/checklist.mjs", import.meta.url), "utf8");
+  assert.match(src, /ten: chuoi\(b\.ten, 80\) \|\| chuoi\(doc\(F_DEM, \{\}\)\.hoi\?\.\[b\.conv\]\?\.ten, 80\) \|\| "Học viên"/);
+});
+
+test("đợt 2 · 4: đổi hội thoại ngay sau khi mở 'Gửi yêu cầu' thì phiếu đóng ở lần vẽ đầu, bấm gửi không đi sai khách", async () => {
+  Object.assign(appState, { user: { id: "C", ten: "CSKH", vai: "cskh" }, activeConvId: "111_2" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  checklist.ask = { conv: "111_1", kind: "gap", note: "gấp" };
+  assert.doesNotMatch(view.renderAskGv(), /askNote/); assert.equal(checklist.ask, null);
+  fakeChrome();
+  checklist.ask = { conv: "111_1", kind: "gap", note: "gấp" };
+  await store.submitAsk("Khách B");
+  assert.equal(sent.length, 0, "không gửi gì cho hội thoại cũ");
+  checklist.ask = { conv: "111_2", kind: null, note: "" };
+  assert.match(view.renderAskGv(), /id="askSend" disabled>Gửi yêu cầu<\/button>.*<p class="muted">Chọn loại yêu cầu<\/p>/, "nút mờ nói vì sao ngay dưới");
+});
+
+test("đợt 2 · 5: Quản lý xem một GV vừa hết ca: ô chọn ghi 'X đã hết ca', chọn GV đầu danh sách là đổi được", () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  Object.assign(checklist, { viewGv: "G9", viewGvName: "Giả Chín" });
+  Object.assign(checklist.data, { gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, ca: null });
+  const html = view.renderChecklist();
+  assert.match(html, /<option value="" selected>Giả Chín đã hết ca<\/option><option value="G1">/);
+  Object.assign(checklist, { viewGv: null, viewGvName: "" });
+});
+
+test("đợt 2 · 6: nạp lại tiện ích khi Pancake đang mở: không kẹt 'đang gửi', báo tải lại trang (F5)", async () => {
+  globalThis.chrome = { storage: { local: { get: async () => { throw new Error("Extension context invalidated."); } } }, runtime: {} };
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  await store.submitCheck("Khách");
+  assert.equal(checklist.busy, false);
+  assert.equal(checklist.msg, store.RELOAD); assert.match(view.renderAskGv(), /tải lại trang Pancake \(F5\)/);
+});
+
+test("đợt 2 · 9: lý do quá ngắn báo ngay dưới ô; ⋯ mở ở dòng khác trong lúc gửi vẫn mở; bấm đúp 'Mở Page nhỏ' chỉ mở một tab; Quản lý ghi thì hiện tên Quản lý", async () => {
+  fakeChrome((m) => (m.path.endsWith("/thoat") ? { loi: "Ghi lý do ngắn" } : checklist.data));
+  checklist.exit = { conv: "111_1", kind: "khong", note: "ab" };
+  await store.submitExit();
+  assert.match(view.renderChecklist(), /<p class="cl-note">Ghi lý do ngắn<\/p>/); assert.equal(checklist.msg, "");
+  checklist.data.giu = [row(), row({ conv: "111_5" })];
+  fakeChrome(xemTra(checklist.data));
+  checklist.exit = { conv: "111_1", kind: "khong", note: "abcd" };
+  const p = store.submitExit(); checklist.exit = { conv: "111_5", kind: null, note: "" }; await p;
+  assert.equal(checklist.exit?.conv, "111_5");
+  let opened = 0; globalThis.window = { open: () => opened++ };
+  store.openAway({ conv: "222_1", link: "x" }); store.openAway({ conv: "222_1", link: "x" });
+  assert.equal(opened, 1);
+  const src = (await import("node:fs")).readFileSync(new URL("../server/checklist.mjs", import.meta.url), "utf8");
+  assert.match(src, /const x = \{ ai: ai\.ten, id: v\.giu\.id,/);
+});
+
+test("đợt 2 · 8: Quản lý đang mở ô 'Xem checklist của' thì lần vẽ lại theo phút chờ, tối đa một phút", async () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" }, root: { activeElement: { tagName: "SELECT" }, querySelector: () => null, querySelectorAll: () => [] } });
+  let drawn = 0; const keep = checklist.redraw; checklist.redraw = () => drawn++;
+  Object.assign(checklist, { open: true });
+  fakeChrome(xemTra({ ...checklist.data, cho: 99 }));
+  await store.loadChecklist();
+  assert.equal(drawn, 0, "đang chọn GV: không vẽ lại dưới tay");
+  appState.root.activeElement = { tagName: "BUTTON" };
+  fakeChrome(xemTra({ ...checklist.data, cho: 98 }));
+  await store.loadChecklist();
+  assert.equal(drawn, 1, "rời ô chọn: vẽ lại ngay");
+  checklist.redraw = keep; appState.root = null;
 });

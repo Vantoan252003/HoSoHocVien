@@ -9,7 +9,8 @@
 /* global chrome */
 
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
-import { appState, requestRender } from "../shared/app-state.js";
+import { appState, queryPanel, requestRender } from "../shared/app-state.js";
+import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { addDaysIso, isoToDmy, todayIsoVN } from "../shared/dates.js";
 import {
   countPageMessages,
@@ -148,9 +149,12 @@ export const createCatalog = { banks: null, lessons: null, books: null, prices: 
 // fresh = ask again although it is already loaded (a slip is opened ⇒ today's prices).
 // priceListMissing: the Hồ sơ web did not answer ⇒ no prices at all, the form says so and Sales types them. Never an old price.
 let catalogRequest = null;
+// 15/12 Uỷ ban đợt 3: a Pancake tab opened long ago kept an old list (a new package stayed greyed) ⇒ older than 5 min ⇒ ask again.
+export const CATALOG_MAX_AGE_MS = 5 * 60 * 1000;
 export function loadCreateCatalog({ fresh = false } = {}) {
   if (catalogRequest) return catalogRequest;
-  if (!fresh && (createCatalog.banks || Date.now() - createCatalog.errorAt < 30000)) return null; // error ⇒ ask again after 30 s
+  const stale = createCatalog.banks && Date.now() - (createCatalog.loadedAt || 0) > CATALOG_MAX_AGE_MS;
+  if (!fresh && !stale && (createCatalog.banks || Date.now() - createCatalog.errorAt < 30000)) return null; // error ⇒ ask again after 30 s
   catalogRequest = fetchCreateCatalog().finally(() => {
     catalogRequest = null;
   });
@@ -169,6 +173,7 @@ async function fetchCreateCatalog() {
     createCatalog.banks = response.nganHang || [];
     createCatalog.lessons = response.baiHoc || [];
     createCatalog.hasImages = response.coAnh || {};
+    createCatalog.loadedAt = Date.now();
   }
   requestRender();
 }
@@ -305,7 +310,7 @@ function buildCreateRequest(flow, profile, conversationId) {
       nganHangKhac: flow.nhKhac || "", // the server derives cash/transfer from the bank (13/12: "Trả bằng" removed)
       sach: flow.sach || "Không",
       tienSach: parseMoney(flow.tienSach),
-      diaChi: flow.diaChi || "",
+      diaChi: flow.khuVuc === "Nước ngoài" ? "" : flow.diaChi || "", // abroad: no address box (as on the closing slip)
       khuVuc: flow.khuVuc || "",
       ghiChu: flow.ghiChu || "",
       gioiTinh: profile.gioiTinh || "",
@@ -424,10 +429,21 @@ export async function createProfile(flow, profile, acceptWarnings, conversationI
 // 13/12 20:20 thầy ("Có, gắn giùm"), 20:27 ("chỉ cần gắn tag HỌC VIÊN thôi"): after the profile is created the server
 // ADDS the HỌC VIÊN tag on the main page (never removes a tag; the tag id is fixed on the server and checked against
 // its name on Pancake first). BÍ THƯ: already tagged ⇒ nothing sent; on error the machine does not retry, Sales tags by hand.
-// tagTT: "dang" | "ok" | "loi" (tagLy = reason); tagCoSan = the conversation already had the tag.
+// tagTT: "dang" | "ok" | "loi" (tagLy = reason) | "bo" (not the main page: no tag, nothing shown); tagCoSan = already tagged.
+// 15/12 thầy: "đá tag chỉ đá page lớn, sau khi sales tạo hồ sơ đồng hành bên page lớn, ko làm bên page nhỏ hay zalo nhé".
+// Small page / Zalo ⇒ the extension does not ask at all; the server keeps its own check (conversation not on the main page ⇒ no tag).
+export function onMainPage(conversationId) {
+  const main = createCatalog.pages?.lon;
+  if (!conversationId || /^pzl_/.test(conversationId)) return false; // personal Zalo
+  return main ? String(conversationId).startsWith(`${main}_`) : null; // null = page list not loaded yet ⇒ the server decides
+}
 // 15/12 thầy: a Đồng hành course also gets the Đồng hành tag (decided on the server from the creation record).
 export async function tagNewProfile(flow, conversationId) {
-  if (flow.tagTT === "dang" || flow.tagTT === "ok") return;
+  if (flow.tagTT === "dang" || flow.tagTT === "ok" || flow.tagTT === "bo") return;
+  if (onMainPage(conversationId) === false) {
+    flow.tagTT = "bo";
+    return;
+  }
   flow.tagTT = "dang";
   flow.tagLy = "";
   const response = await callCopilotApi("/api/tao-ho-so/gan-tag", "POST", {
@@ -435,6 +451,11 @@ export async function tagNewProfile(flow, conversationId) {
     ma: flow.maMoi,
     phien: await readSession(),
   });
+  if (response.ngoaiPageLon) {
+    flow.tagTT = "bo"; // the server says: not the main page ⇒ no tag, nothing for Sales to do
+    if (conversationId === appState.activeConvId) requestRender();
+    return;
+  }
   flow.tagTT = response.ok ? "ok" : "loi";
   flow.tagCoSan = Boolean(response.ok && response.coSan?.length && !response.da?.length);
   flow.tagDa = response.ok ? response.da || [] : [];
@@ -460,10 +481,18 @@ export function startCreateCountdown(flow, profile, acceptWarnings) {
       createProfile(flow, profile, countdown.acceptWarnings, countdown.conversationId);
       return;
     }
-    if (conversationId === appState.activeConvId) requestRender();
+    // 15/12 thầy "nút hoàn tác rất lag, ko nhận lệnh": redrawing the whole panel every 250 ms replaced the Hoàn tác button
+    // 40 times, so a press and its release landed on two different buttons and the profile was created anyway.
+    // Now only the ring and its number change; the Hoàn tác button stays the same element for all 10 seconds.
+    if (conversationId === appState.activeConvId) tickCreateRing(countdown.endsAt);
   }, 250);
   flow.dem = countdown;
   requestRender();
+}
+
+export function tickCreateRing(endsAt) {
+  const ring = queryPanel("#createCountdownRing");
+  if (ring) ring.innerHTML = renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS);
 }
 
 // Stop a running countdown. Returns true when one was running.
@@ -527,25 +556,34 @@ export function formatVnTime(iso) {
 }
 
 // Fill the form from a slip. `how` = how it matched (shared FB id ⇒ Gmail ⇒ phone, or "Sales chọn").
-export function applySlip(flow, slip, how) {
+// `late` = found by itself while Sales is already on the form ⇒ one line says so.
+export function applySlip(flow, slip, how, late = false) {
   const data = slip.phieu || {};
   flow.phieu = { id: slip.id, nguon: slip.nguon, nguoi: slip.nguoi, luc: slip.luc, cach: how || slip.cach, ten: slip.ten, goc: slip };
-  if (data.sdt) flow.sdt = data.sdt;
+  // 15/12 Uỷ ban đợt 2: a slip found late (Sales already filling in) only fills the boxes still empty; what was typed or
+  // picked on this form stays. phieuDien = the boxes the slip filled, so "không phải khách này" empties only those.
+  const filled = [];
+  const fill = (key, value, isEmpty = !String(flow[key] ?? "").trim()) => {
+    if (!value || !isEmpty) return;
+    flow[key] = value;
+    filled.push(key);
+  };
+  fill("sdt", data.sdt);
   // 14/12 thầy: the Gmail guessed from old main-page messages used to win over the slip. The slip was checked and closed by
   // Sales ⇒ it wins; only a Gmail the person typed or picked on this form (gmailNguoi) stays.
   if (data.gmail && !flow.gmailNguoi) {
     flow.gmailDoan ??= flow.gmail || "";
     flow.gmail = data.gmail;
   }
-  flow.diaChi = data.diaChi || "";
-  flow.khuVuc = data.khuVuc || "";
-  flow.sach = data.sach || "";
-  flow.tienSach = data.tienSach ? formatMoney(data.tienSach) : "";
-  flow.ghiChu = data.ghiChu || "";
-  if (data.goi && PACKAGE_DAYS[data.goi]) {
+  fill("diaChi", data.nuocNgoai ? "" : data.diaChi);
+  fill("khuVuc", data.nuocNgoai ? "Nước ngoài" : data.khuVuc);
+  fill("sach", data.sach);
+  fill("tienSach", data.tienSach ? formatMoney(data.tienSach) : "", !parseMoney(flow.tienSach));
+  fill("ghiChu", data.ghiChu);
+  // a package Sales pressed on this form (goiNguoi) stays; otherwise the item closed on the small page / Zalo wins
+  if (data.goi && PACKAGE_DAYS[data.goi] && !flow.goiNguoi) {
     flow.goiDoan ??= { goi: flow.goi, mon: flow.mon || null, monTen: flow.monTen || "" };
-    Object.assign(flow, { goi: data.goi, mon: data.mon || null, monTen: data.mon ? data.monTen || "" : "" }); // item closed on the small page / Zalo
-    flow.goiNguoi = false;
+    Object.assign(flow, { goi: data.goi, mon: data.mon || null, monTen: data.mon ? data.monTen || "" : "" });
   }
   // 14/12 12:37 thầy: the pronoun is chosen once, on the slip ⇒ counts as picked by a person. Only one already picked on this form stays.
   if (data.xung && (!flow.xungNguoi || flow.xungPhieu)) {
@@ -554,6 +592,8 @@ export function applySlip(flow, slip, how) {
   }
   if (data.thanhTien && !parseMoney(flow.tien)) flow.tien = formatMoney(data.thanhTien);
   if (data.nganHang && !flow.nh) flow.nh = data.nganHang;
+  flow.phieuDien = filled;
+  if (late) flow.msg = "Đã nhận phiếu chốt, đã điền các ô còn trống.";
   flow.moThem = true;
   resetProfileCheck(flow);
 }
@@ -574,12 +614,9 @@ export function dropSlip(flow) {
   if (data.thanhTien && parseMoney(flow.tien) === data.thanhTien) flow.tien = "";
   if (data.nganHang && flow.nh === data.nganHang) flow.nh = "";
   flow.phieu = null;
-  flow.sdt = undefined;
-  flow.diaChi = "";
-  flow.khuVuc = "";
-  flow.sach = "";
-  flow.tienSach = "";
-  flow.ghiChu = "";
+  // only what the slip filled goes; a box Sales typed stays
+  for (const key of flow.phieuDien || []) flow[key] = key === "sdt" ? undefined : "";
+  flow.phieuDien = [];
   flow.phCho ??= [];
   resetProfileCheck(flow); // code, warnings and end date on the form were for the wrong customer's Gmail / package
 }
@@ -609,7 +646,7 @@ export async function findSlip(flow, profile) {
   });
   flow.phTim = "xong";
   flow.phLuc = Date.now();
-  if (response.khop && !flow.phieu) applySlip(flow, response.khop);
+  if (response.khop && !flow.phieu) applySlip(flow, response.khop, undefined, flow.buoc === "xem");
   else flow.phCho = response.cho || [];
   if (conversationId === appState.activeConvId) requestRender();
 }

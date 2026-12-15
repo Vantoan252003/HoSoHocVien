@@ -60,7 +60,10 @@ test("không bao giờ gỡ tag, không nhận mã tag từ ngoài", async () =>
 
 test("chặn: CSKH, ngoài Page lớn, hội thoại chưa tạo hồ sơ bằng nút Tạo hồ sơ", async () => {
   assert.match((await M.ganTag(VAO(), { ...AI, vai: "cskh" })).loi, /Chỉ Sales/);
-  assert.match((await M.ganTag(VAO({ conv: "111_1" }), AI)).loi, /không thuộc Page lớn/);
+  const ngoai = await M.ganTag(VAO({ conv: "111_1" }), AI);
+  assert.match(ngoai.loi, /không thuộc Page lớn/);
+  assert.equal(ngoai.ngoaiPageLon, true, "15/12 thầy: chỉ Page lớn ⇒ tiện ích không bảo Sales gắn tay");
+  assert.equal((await M.ganTag(VAO({ conv: "pzl_u_1" }), AI)).ngoaiPageLon, true, "Zalo cá nhân");
   assert.match((await M.ganTag(VAO({ conv: PAGE + "_2" }), AI)).loi, /Không thấy hồ sơ vừa tạo/);
   assert.match((await M.ganTag(VAO({ ma: "A00001" }), AI)).loi, /Không thấy hồ sơ vừa tạo/);
   assert.equal(goi.length, 0);

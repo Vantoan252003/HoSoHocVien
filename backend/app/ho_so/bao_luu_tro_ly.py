@@ -51,7 +51,8 @@ def mot_khoa(h, w: World, T: int, gui_bai: list[dict]) -> dict:
         "id": h.id, "ma": h.code, "studentId": h.sid, "ten": h.fb, "goi": h.goi, "khoa": h.course, "trangThai": h.status(T)[0], "xungHo": w.salutation.get(h.sid),
         "batDau": iso(h.sd), "ketThuc": iso(h.end()), "ketThucChu": fmt(h.end()), "chan": checks.res_block(h, T), "homNay": iso(T),
         "daDung": h.tla(), "toiDa": RES_MAX, "toiThieu": RES_MIN,
-        "dot": [{"id": b.id, "so": i + 1, "s": iso(b.s), "e": iso(b.e), "ngay": b.days, "trangThai": views.res_state(b, T)[0], "choDuyet": b.pending}
+        "dot": [{"id": b.id, "so": i + 1, "s": iso(b.s), "e": iso(b.e), "ngay": b.days, "trangThai": views.res_state(b, T)[0], "choDuyet": b.pending,
+                 "nguoi": b.requested_by or ""}  # 15/12 TRUNG ƯƠNG: khung báo "Hồ sơ đã có đợt này (do X lưu)"
                 for i, b in enumerate(rs)],
         "guiBai": gb and {"dotId": gb["resId"], "ngayGui": gb["sent"], "sau": gb["after"], "nen": "huy" if gb["cancel"] else "ket-thuc"},
     }

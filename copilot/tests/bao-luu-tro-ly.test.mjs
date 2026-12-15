@@ -40,12 +40,16 @@ async function dung(batTag = false) {
       const ks = A.khoa.filter((k) => k.conv === b.conv || b.ma.includes(k.ma));
       const cua = (ds) => ds.filter((x) => ks.some((k) => k.id === x.enrollment.id));
       return tra(200, { khoa: ks.map((k) => ({ id: k.id, ma: k.ma, studentId: k.sid, ten: "HV giả", goi: "20W", trangThai: "Đang học", xungHo: "em", batDau: iso(T - 30), ketThuc: iso(k.het), homNay: iso(T), daDung: k.dot.filter((x) => !x.cho).reduce((t, x) => t + x.e - x.s, 0), toiDa: 90, chan: null,
-        dot: k.dot.map((x, i) => ({ id: x.id, so: i + 1, s: iso(x.s), e: iso(x.e), ngay: x.e - x.s, choDuyet: x.cho, trangThai: "Đang bảo lưu" })) })), xin: cua(A.xin), xong: [], dangGui: cua(A.dangGui) });
+        dot: k.dot.map((x, i) => ({ id: x.id, so: i + 1, s: iso(x.s), e: iso(x.e), ngay: x.e - x.s, choDuyet: x.cho, trangThai: "Đang bảo lưu", nguoi: x.nguoi ?? "" })) })), xin: cua(A.xin), xong: [], dangGui: cua(A.dangGui) });
     }
     let m;
     if ((m = /^ho-so\/(\d+)\/(kiem|chot)$/.exec(d))) {
-      const k = A.khoa.find((x) => x.id === +m[1]), r = b.s && b.e ? kiem(k, b.s, b.e) : { error: null, days: null };
+      const k = A.khoa.find((x) => x.id === +m[1]), r0 = b.s && b.e ? kiem(k, b.s, b.e) : { error: null, days: null };
+      const r = m[2] === "chot" && k.dot.some((x) => x.s === so(b.s) && x.e === so(b.e)) ? { ...r0, error: null } : r0;
       if (m[2] === "kiem") return tra(200, r);
+      A.chenTruocGhi?.(k); A.chenTruocGhi = null;
+      const cu = k.dot.find((x) => x.s === so(b.s) && x.e === so(b.e));
+      if (cu) return ket(200, { ok: true, id: cu.id, pending: cu.cho, days: cu.e - cu.s, endNew: dmy(k.het), daCo: true, nhacTag: null });
       if (r.error) return ket(422, { detail: r.error });
       if (r.over && !b.reason) return ket(422, { detail: "Cần lý do (app giả)." });
       k.dot.push({ id: ++rid, s: so(b.s), e: so(b.e), cho: r.over }); return ket(200, { ok: true, id: rid, pending: r.over, days: r.days, endNew: r.endNewText, nhacTag: null });
@@ -68,7 +72,7 @@ const thu = (ten, f, batTag) => test(ten, async () => { const x = await dung(bat
 thu("chốt: đúng khoá, đúng người, dùng khoá chung chứ không dùng phiên; trả hạn mới của app và kết quả tag", async ({ A, goi, T, iso, ghi }) => {
   const [ma, r] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) });
   assert.equal(ma, 200);
-  assert.deepEqual(r, { ok: true, cho: false, ngay: 14, hetMoi: dmy(T + 74), tag: "dinhGan" });
+  assert.deepEqual(r, { ok: true, dot: 101, cho: false, ngay: 14, hetMoi: dmy(T + 74), tag: "dinhGan" });
   assert.equal(A.khoa[0].dot.length, 1);
   assert.ok(A.goi.every((x) => x.nguoi === "NS01" && x.khoa.length === 64 && !x.phien));
   assert.equal(ghi().length, 1);
@@ -177,4 +181,61 @@ thu("xem: chỉ đề nghị của đúng hội thoại; 'giữ kỳ' ghi nhớ 
 
 thu("số ngày trong câu xin: chỉ lấy khi rõ", async ({ M }) => {
   for (const [cau, n] of [["em xin bảo lưu 10 ngày ạ", 10], ["cho mình nghỉ một tháng nha", 30], ["bảo lưu từ 20/12 giúp em", null], ["bảo lưu 1 tuần hay nghỉ 2 tuần đều được", null], ["Trước em bảo lưu 1 tháng rồi", null], ["em muốn bảo lưu", null]]) assert.equal(M.soNgayTrongCau(cau), n, cau);
+});
+
+// ---- 15/12 Uỷ ban đợt 2 mục 1: Hoàn tác chỉ đảo đúng việc của chính lần bấm, không huỷ đợt người khác đã lưu.
+const CSKH = { id: "NS02", ten: "CSKH giả", vai: "cskh" };
+
+thu("đợt trùng ngày đã có từ trước (GV vừa chốt, CSKH chốt lại): không ghi, báo 'đã có sẵn', không cho đảo", async ({ A, goi, T, iso, ghi }) => {
+  const b = { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) };
+  const [, gv] = await goi("chot", b);
+  A.khoa[0].dot[0].nguoi = "GV giả · NS01"; // app (SỞ XÂY DỰNG 15/12): requested_by "Tên · NSxx"
+  const [ma, r] = await goi("chot", b, CSKH);
+  assert.equal(r.nguoi, "GV giả", "khung chỉ nhận tên, không nhận mã nhân sự");
+  assert.equal(ma, 200);
+  assert.equal(r.coTruoc, true); assert.equal(r.daCo, true); assert.equal(r.dot, gv.dot);
+  assert.equal(ghi().length, 1, "CSKH không ghi thêm lần nào");
+  // CSKH cố Hoàn tác (lệnh huỷ kèm hoanTac): máy chủ từ chối, đợt GV còn nguyên
+  const [, u] = await goi("huy", { conv: "111_1", khoa: 1, dot: gv.dot, lyDo: "Hoàn tác", hoanTac: true }, CSKH);
+  assert.match(u.loi, /Không hoàn tác được/);
+  assert.equal(A.khoa[0].dot.length, 1);
+});
+
+thu("người khác lưu đúng đợt đó ngay giữa lúc đọc và ghi: app trả daCo ⇒ máy chủ báo 'đã có sẵn', không cho đảo", async ({ A, goi, T, iso }) => {
+  A.chenTruocGhi = (k) => k.dot.push({ id: 555, s: T, e: T + 14, cho: false });
+  const [, r] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) }, CSKH);
+  assert.equal(r.coTruoc, true); assert.equal(r.dot, 555);
+  const [, u] = await goi("huy", { conv: "111_1", khoa: 1, dot: 555, lyDo: "Hoàn tác", hoanTac: true }, CSKH);
+  assert.match(u.loi, /Không hoàn tác được/);
+  assert.equal(A.khoa[0].dot.length, 1);
+});
+
+thu("Hoàn tác đúng việc của mình thì được; người khác (hay quá lượt) thì không", async ({ A, goi, T, iso }) => {
+  const [, r] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) });
+  const huy = { conv: "111_1", khoa: 1, dot: r.dot, lyDo: "Hoàn tác", hoanTac: true };
+  assert.match((await goi("huy", huy, CSKH))[1].loi, /Không hoàn tác được/, "người khác không đảo được");
+  assert.equal((await goi("huy", huy))[1].ok, true);
+  assert.equal(A.khoa[0].dot.length, 0);
+  assert.match((await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14), lyDo: "Hoàn tác", hoanTac: true }))[1].loi, /Không hoàn tác được/, "đảo của việc đảo: không có");
+});
+
+thu("Hoàn tác sửa ngày: người khác đã đổi ngày sau đó thì không đè; huỷ đợt rồi người khác tạo lại thì không tạo thêm", async ({ A, goi, T, iso }) => {
+  const [, c] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) });
+  await goi("sua", { conv: "111_1", khoa: 1, dot: c.dot, s: iso(T), e: iso(T + 20), lyDo: "sửa" });
+  A.khoa[0].dot[0].e = T + 25; // CSKH đổi tiếp trên web
+  const [, u] = await goi("sua", { conv: "111_1", khoa: 1, dot: c.dot, s: iso(T), e: iso(T + 14), lyDo: "Hoàn tác", hoanTac: true });
+  assert.match(u.loi, /Không hoàn tác được/); assert.equal(A.khoa[0].dot[0].e, T + 25);
+  // huỷ rồi Hoàn tác, nhưng người khác đã tạo lại đúng đợt đó: không tạo thêm
+  await goi("huy", { conv: "111_1", khoa: 1, dot: c.dot, lyDo: "huỷ" });
+  A.khoa[0].dot.push({ id: 777, s: T, e: T + 25, cho: false });
+  const [, v] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 25), lyDo: "Hoàn tác", hoanTac: true });
+  assert.equal(v.coTruoc, true); assert.equal(A.khoa[0].dot.length, 1);
+});
+
+thu("mất mạng sau khi app đã ghi: đọc lại thấy đợt (trước lần bấm chưa có) ⇒ là của lần bấm này, Hoàn tác được", async ({ A, goi, T, iso }) => {
+  A.mat = "sau";
+  const [, r] = await goi("chot", { conv: "111_1", khoa: 1, s: iso(T), e: iso(T + 14) });
+  A.mat = null;
+  assert.equal(r.ok, true); assert.ok(!r.coTruoc); assert.equal(r.dot, A.khoa[0].dot[0].id);
+  assert.equal((await goi("huy", { conv: "111_1", khoa: 1, dot: r.dot, lyDo: "Hoàn tác", hoanTac: true }))[1].ok, true);
 });

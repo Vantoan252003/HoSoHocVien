@@ -9,7 +9,7 @@ import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
-import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
+import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
@@ -61,7 +61,10 @@ export function renderSaleChoices(id, form) {
       ? `<button disabled title="Quản lý chưa chọn cách tính ngày cho gói này">${escapeHtml(choice.ten)}</button>`
       : `<button data-choice="${escapeHtml(choice.key)}" aria-pressed="${current?.key === choice.key}"${choice.mon ? ` title="${escapeHtml(choice.goi)}"` : ""}>${escapeHtml(choice.ten)}</button>`,
   );
-  return buttons.length ? `<div class="segmented" id="${id}">${buttons.join("")}</div>` : `<div class="muted">Chưa có gói nào đang bán</div>`;
+  // 15/12 Uỷ ban đợt 2: a greyed package says why under the buttons, not only on hover
+  const greyed = saleChoices().filter((choice) => choice.off).map((choice) => choice.ten);
+  const why = greyed.length ? `<div class="muted">${escapeHtml(greyed.join(", "))}: quản lý chưa chọn cách tính ngày</div>` : "";
+  return buttons.length ? `<div class="segmented" id="${id}">${buttons.join("")}</div>${why}` : `<div class="muted">Chưa có gói nào đang bán</div>`;
 }
 
 // 14/12 thầy: a combo fills package, fee, books and book money at once; "" only forgets the combo, the amounts stay.
@@ -268,11 +271,13 @@ export function renderClosingSlip(panelEl, conversationId) {
     body = renderSlipForm(form, proposal, closed);
   }
   const typingPronoun = isTypingPronoun(); // a re-render while typing ⇒ keep the caret
+  const restoreTyping = rememberTyping();
   panelEl.innerHTML = header + summary + body;
   finish();
   bindAskGv(() => data.ten || "");
   bindSlip(state, form, conversationId);
   if (typingPronoun) focusPronounInput();
+  restoreTyping();
 }
 
 function bindSlip(state, form, conversationId) {
@@ -298,6 +303,13 @@ function bindSlip(state, form, conversationId) {
       handler(element);
       requestRender();
     });
+  // 15/12 Uỷ ban đợt 2: typed text is kept on every key press (a redraw from a server answer never loses it)
+  keepTyped(form, [
+    ["#slipPhoneInput", "sdt"],
+    ["#slipGmailInput", "gmail"],
+    ["#slipAddressInput", "diaChi"],
+    ["#slipNoteInput", "ghiChu"],
+  ]);
 
   on("#openSlipBtn", () => {
     form.buoc = "sua";

@@ -57,7 +57,7 @@ async function hoiThoai(conv, ai, maCua) {
 
 const khoaRa = (k) => ({
   id: k.id, sid: k.studentId, ma: k.ma, ten: k.ten, goi: k.goi, trangThai: k.trangThai, bd: k.batDau, het: k.ketThuc, dung: k.daDung, toiDa: k.toiDa, chan: k.chan || null, xung: k.xungHo || "",
-  dot: (k.dot || []).map((b) => ({ id: b.id, so: b.so, s: b.s, e: b.e, ngay: b.ngay, cho: !!b.choDuyet, tt: b.trangThai })),
+  dot: (k.dot || []).map((b) => ({ id: b.id, so: b.so, s: b.s, e: b.e, ngay: b.ngay, cho: !!b.choDuyet, tt: b.trangThai, nguoi: String(b.nguoi || "").split(" · ")[0].trim() })), // app: "Tên · NSxx"; chỉ đưa tên ra khung
 });
 
 export async function xem(b, ai, maCua = async () => []) {
@@ -93,6 +93,23 @@ function motLan(eid, dau, f) {
 }
 /** Đọc lại hồ sơ sau khi ghi mà không rõ kết quả. null = cũng không đọc được. */
 const dotHienCo = (b, eid, ai, maCua) => hoiThoai(String(b.conv), ai, maCua).then((a) => (a.khoa || []).map(khoaRa).find((k) => k.id === eid)?.dot || null, () => null);
+// 15/12 Uỷ ban đợt 2 mục 1: Hoàn tác chỉ được đảo đúng việc lần bấm vừa rồi của chính người này làm ra.
+// Ghi lại việc vừa làm (đợt nào, ngày nào) 2 phút; lệnh Hoàn tác (`hoanTac`) không khớp ⇒ từ chối, không đụng đợt của người khác.
+const VUA_LAM_MS = 2 * 60e3;
+const vuaLam = new Map();
+const khoaVuaLam = (ai, viec, eid, cai) => `${ai.id}|${viec}|${eid}|${cai}`;
+function ghiVuaLam(ai, viec, eid, cai, ngay = {}) {
+  for (const [k, v] of vuaLam) if (Date.now() - v.luc > VUA_LAM_MS) vuaLam.delete(k);
+  vuaLam.set(khoaVuaLam(ai, viec, eid, cai), { luc: Date.now(), ...ngay });
+}
+function layVuaLam(ai, viec, eid, cai) {
+  const k = khoaVuaLam(ai, viec, eid, cai), v = vuaLam.get(k);
+  if (!v || Date.now() - v.luc > VUA_LAM_MS) return null;
+  vuaLam.delete(k); // một lần
+  return v;
+}
+const KHONG_HOAN_TAC = "Không hoàn tác được: đợt này không còn như lúc vừa lưu (có thể người khác vừa đổi). Chưa đổi gì. Bấm ↻ xem lại.";
+const daCoTruoc = (x) => ({ ok: true, daCo: true, coTruoc: true, cho: !!x.cho, ngay: x.ngay ?? null, nguoi: x.nguoi || "", dot: x.id ?? null, hetMoi: null, tag: null });
 const CHUA_RO = "Web Hồ sơ chưa trả lời nên chưa biết đã lưu chưa. Bấm Tải lại để xem rồi hãy làm tiếp.";
 const KHAC_NGUOI = "Khoá này không phải của hội thoại đang mở. Chưa lưu gì. Bấm Tải lại.";
 
@@ -126,11 +143,24 @@ export function chot(b, ai, maCua = async () => [], log = () => {}) {
   return motLan(eid, `chot|${b?.conv}|${s}|${e}`, async () => {
     const h = await dungNguoi(b, ai, maCua);
     const trung = (ds) => (ds || []).find((x) => x.s === s && x.e === e);
+    // Hồ sơ đã có đúng đợt này từ trước lần bấm (người khác vừa chốt, hoặc bấm lại): không ghi, báo "đã có sẵn".
+    const truoc = trung(h.dot);
+    if (truoc) return daCoTruoc(truoc);
+    if (b.hoanTac && !layVuaLam(ai, "huy", eid, `${s}|${e}`)) return { loi: KHONG_HOAN_TAC };
     const r = await goiGhi(ai, `ho-so/${eid}/chot`, { s, e, reason: lyDo });
-    if (r?.ok) { log(`bảo lưu trong Trợ lý: ${ai.ten} ${r.b.pending ? "gửi duyệt" : "chốt"} ${r.b.days} ngày, ${h.ma}`); return { ok: true, cho: !!r.b.pending, ngay: r.b.days, hetMoi: r.b.endNew || null, tag: r.b.pending ? null : await xetTag(h.ma, "them", log) }; }
-    // Mất kết nối, hoặc bấm lại sau khi lần trước đã lưu (app báo trùng đợt): đọc lại hồ sơ.
+    if (r?.ok && r.b.daCo) return daCoTruoc({ id: r.b.id, cho: r.b.pending, ngay: r.b.days }); // người khác lưu đúng lúc này
+    if (r?.ok) {
+      log(`bảo lưu trong Trợ lý: ${ai.ten} ${r.b.pending ? "gửi duyệt" : "chốt"} ${r.b.days} ngày, ${h.ma}`);
+      if (r.b.id != null) ghiVuaLam(ai, "chot", eid, r.b.id, { s, e });
+      return { ok: true, dot: r.b.id ?? null, cho: !!r.b.pending, ngay: r.b.days, hetMoi: r.b.endNew || null, tag: r.b.pending ? null : await xetTag(h.ma, "them", log) };
+    }
+    // Mất kết nối giữa chừng: đọc lại hồ sơ. Trước lần bấm chưa có đợt này ⇒ đợt vừa thấy là do lần bấm này.
     const co = trung(await dotHienCo(b, eid, ai, maCua));
-    if (co) return { ok: true, daCo: true, cho: !!co.cho, ngay: co.ngay, hetMoi: null, tag: co.cho ? null : await xetTag(h.ma, "them", log) };
+    if (co && !r) {
+      ghiVuaLam(ai, "chot", eid, co.id, { s, e });
+      return { ok: true, daCo: true, dot: co.id, cho: !!co.cho, ngay: co.ngay, hetMoi: null, tag: co.cho ? null : await xetTag(h.ma, "them", log) };
+    }
+    if (co) return daCoTruoc(co);
     return { loi: r ? cauLoi(r, "Web Hồ sơ không lưu được") : CHUA_RO };
   });
 }
@@ -148,12 +178,22 @@ export function sua(b, ai, maCua = async () => [], log = () => {}) {
   if (!NGAY.test(s) || !NGAY.test(e)) return Promise.resolve({ loi: "Chọn đủ hai ngày." });
   if (!lyDo) return Promise.resolve({ loi: "Cần lý do sửa." });
   return motLan(Number(b?.khoa), `sua|${b?.conv}|${b?.dot}|${s}|${e}`, () => doiDot(b, ai, maCua, async ({ eid, rid, h, dot }) => {
-    if (dot.s === s && dot.e === e) return { ok: true, daCo: true, hetMoi: null, tag: null };
+    if (dot.s === s && dot.e === e) return daCoTruoc(dot); // đã đúng ngày này từ trước: lần bấm này không đổi gì
+    if (b.hoanTac) {
+      const v = layVuaLam(ai, "sua", eid, rid);
+      if (!v || v.s !== dot.s || v.e !== dot.e) return { loi: KHONG_HOAN_TAC };
+    }
     const r = await goiGhi(ai, `dot/${rid}/sua`, { s, e, reason: lyDo });
-    if (r?.ok) { log(`bảo lưu trong Trợ lý: ${ai.ten} sửa đợt, ${h.ma}`); return { ok: true, hetMoi: r.b.endNew || null, tag: dot.cho ? null : await xetTag(h.ma, "sua", log) }; }
+    if (r?.ok) {
+      log(`bảo lưu trong Trợ lý: ${ai.ten} sửa đợt, ${h.ma}`);
+      if (!b.hoanTac) ghiVuaLam(ai, "sua", eid, rid, { s, e });
+      return { ok: true, dot: rid, hetMoi: r.b.endNew || null, tag: dot.cho ? null : await xetTag(h.ma, "sua", log) };
+    }
     if (r) return { loi: cauLoi(r, "Web Hồ sơ không lưu được") };
     const x = (await dotHienCo(b, eid, ai, maCua))?.find((y) => y.id === rid);
-    return x && x.s === s && x.e === e ? { ok: true, daCo: true, hetMoi: null, tag: dot.cho ? null : await xetTag(h.ma, "sua", log) } : { loi: CHUA_RO };
+    if (!(x && x.s === s && x.e === e)) return { loi: CHUA_RO };
+    if (!b.hoanTac) ghiVuaLam(ai, "sua", eid, rid, { s, e });
+    return { ok: true, daCo: true, dot: rid, hetMoi: null, tag: dot.cho ? null : await xetTag(h.ma, "sua", log) };
   }));
 }
 
@@ -161,11 +201,16 @@ export function huy(b, ai, maCua = async () => [], log = () => {}) {
   const lyDo = String(b?.lyDo || "").trim().slice(0, 500);
   if (!lyDo) return Promise.resolve({ loi: "Cần lý do huỷ." });
   return motLan(Number(b?.khoa), `huy|${b?.conv}|${b?.dot}`, () => doiDot(b, ai, maCua, async ({ eid, rid, h, dot }) => {
+    if (b.hoanTac) {
+      const v = layVuaLam(ai, "chot", eid, rid); // chỉ huỷ được đợt chính lần bấm vừa rồi tạo ra, ngày còn y nguyên
+      if (!v || v.s !== dot.s || v.e !== dot.e) return { loi: KHONG_HOAN_TAC };
+    }
     const r = await goiGhi(ai, `dot/${rid}/xoa`, { reason: lyDo });
-    if (r?.ok) { log(`bảo lưu trong Trợ lý: ${ai.ten} huỷ đợt, ${h.ma}`); return { ok: true, hetMoi: r.b.endNew || null, tag: dot.cho ? null : await xetTag(h.ma, "xoa", log) }; }
+    const xong = (them) => { if (!b.hoanTac) ghiVuaLam(ai, "huy", eid, `${dot.s}|${dot.e}`); return { ok: true, ...them }; };
+    if (r?.ok) { log(`bảo lưu trong Trợ lý: ${ai.ten} huỷ đợt, ${h.ma}`); return xong({ hetMoi: r.b.endNew || null, tag: dot.cho ? null : await xetTag(h.ma, "xoa", log) }); }
     if (r) return { loi: cauLoi(r, "Web Hồ sơ không huỷ được") };
     const ds = await dotHienCo(b, eid, ai, maCua);
-    return ds && !ds.some((x) => x.id === rid) ? { ok: true, daCo: true, hetMoi: null, tag: dot.cho ? null : await xetTag(h.ma, "xoa", log) } : { loi: CHUA_RO };
+    return ds && !ds.some((x) => x.id === rid) ? xong({ daCo: true, hetMoi: null, tag: dot.cho ? null : await xetTag(h.ma, "xoa", log) }) : { loi: CHUA_RO };
   }));
 }
 

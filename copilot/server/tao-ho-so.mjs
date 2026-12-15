@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { env } from "../lib/ai.mjs";
-import { GOI } from "../lib/luat-goi.mjs";
+import { luatGoi } from "../lib/luat-goi.mjs";
 import { ghiChuPancake } from "./ghi-chu-pancake.mjs";
 
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
@@ -91,16 +91,18 @@ function thieuBatBuoc(b) {
 // 14/12 thầy: giá, sách, combo KHÔNG viết cứng trong mã. Quản lý sửa trên web Hồ sơ (tab Sản phẩm & giá, backend/app/ho_so/san_pham.py).
 // Mỗi lần khung mở phiếu, máy hỏi app Hồ sơ. KHÔNG giữ bản cũ: không đọc được bảng giá thì coBangGia = false, không có giá nào,
 // khung báo rõ và Sales gõ tay. Gói không có trong luật gói thì bỏ.
-export const GOI_BAN = Object.keys(GOI);
+// 15/12: đọc lại mỗi lần dùng (luatGoi), mã gói mới Quản lý vừa thêm được nhận ngay, không chờ khởi động lại máy chủ.
+export const GOI_BAN = () => Object.keys(luatGoi().goi);
 export function danhMuc(sp = null) {
   const nh = docJ("ngan-hang.json", null);
   const gia = (ds, ten) => Object.fromEntries(ds.map((x) => [x[ten], x.gia ?? null]));
+  const goiBan = GOI_BAN(); // luật gói lúc này (mã gói mới nhận ngay)
   return { nganHang: Array.isArray(nh) && nh.length ? nh : NH_MAC_DINH, baiHoc: baiHoc(), coBangGia: !!sp, sach: (sp?.sach || []).map((x) => x.ten),
-    gia: { goi: sp ? gia(sp.goi.filter((x) => GOI_BAN.includes(x.ma)), "ma") : Object.fromEntries(GOI_BAN.map((g) => [g, null])), sach: gia(sp?.sach || [], "ten") },
-    combo: (sp?.combo || []).filter((x) => GOI_BAN.includes(x.goi)),
+    gia: { goi: sp ? gia(sp.goi.filter((x) => goiBan.includes(x.ma)), "ma") : Object.fromEntries(goiBan.map((g) => [g, null])), sach: gia(sp?.sach || [], "ten") },
+    combo: (sp?.combo || []).filter((x) => goiBan.includes(x.goi)),
     // 15/12 thầy: "module tạo hồ sơ giờ đây chỉ còn cho phép Tự học - Sửa bài - Đồng hành". Món = { id, ten, gia, goi, tagDH }; goi null = Quản lý
     // chưa chọn cách tính ngày ⇒ khung hiện mờ. Gói cũ Quản lý cho nghỉ hưu thì biến khỏi gia.goi. goiMoi = mã gói hồ sơ mới được ghi.
-    mon: (sp?.mon || []).map((x) => ({ id: x.id, ten: x.ten, gia: x.gia ?? null, goi: GOI_BAN.includes(x.goi) ? x.goi : null, tagDH: x.tagDH === true })),
+    mon: (sp?.mon || []).map((x) => ({ id: x.id, ten: x.ten, gia: x.gia ?? null, goi: goiBan.includes(x.goi) ? x.goi : null, tagDH: x.tagDH === true })),
     goiMoi: Array.isArray(sp?.goiMoi) ? sp.goiMoi : null };
 }
 export async function layDanhMuc(ai) {
@@ -147,7 +149,7 @@ export async function tao(b, ai, log = () => {}) {
   // 15/12 thầy: "Sales chọn món đó thì máy gắn tag" ⇒ khoá Đồng hành = món mang cờ Đồng hành trong bảng (không theo tên, không nhận từ khung).
   // Không đọc được bảng ⇒ null: bước gắn tag báo Sales xem lại, không tự gắn.
   // Không có món (khung lúc chưa đọc được bảng giá) mà gói thuộc dòng mới ⇒ xét các món bán gói đó: toàn Đồng hành = có, lẫn = chưa rõ.
-  const dongHanh = hs.mon || GOI[hs.goi]?.dong === "moi"
+  const dongHanh = hs.mon || luatGoi().goi[hs.goi]?.dong === "moi"
     ? await app(ai, "/api/san-pham/dang-ban").then((r) => {
         if (!r.ok || !Array.isArray(r.b?.mon)) return null;
         if (hs.mon) return r.b.mon.some((x) => x.id === hs.mon && x.tagDH === true);

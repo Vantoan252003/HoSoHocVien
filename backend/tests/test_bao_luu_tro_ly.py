@@ -118,3 +118,16 @@ def test_chot_sua_xoa_dung_nguoi_dung_luat(may):
     assert c.post(f"/api/tro-ly/bao-luu/dot/{r['id']}/xoa", headers=h("NS02"), json={"reason": "lý do giả"}).json()["ok"]
     a = [(x.actor, x.action) for x in db.scalars(select(CM.AuditLog).where(CM.AuditLog.enrollment_code == "A00002").order_by(CM.AuditLog.id))]
     assert a == [("Giả NS01 · NS01", "reservation"), ("Giả NS02 · NS02", "reservation-edit"), ("Giả NS02 · NS02", "reservation-delete")]
+
+
+def test_moi_dot_co_ten_nguoi_luu(may, monkeypatch):
+    """15/12 TRUNG ƯƠNG: Hoàn tác không huỷ nhầm đợt người khác; khung cần biết đợt do ai lưu (requested_by)."""
+    c, db = may
+    eid = c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["id"]
+    r = c.post(f"/api/tro-ly/bao-luu/ho-so/{eid}/chot", headers=h(), json={"s": iso(T + 30), "e": iso(T + 40)}).json()
+    dot = {x["id"]: x for x in c.get("/api/tro-ly/bao-luu/A00002", headers=h("NS02")).json()["dot"]}
+    assert dot[r["id"]]["nguoi"] == db.get(M.Reservation, r["id"]).requested_by and "NS01" in dot[r["id"]]["nguoi"]
+    assert all(isinstance(x["nguoi"], str) for x in dot.values())  # đợt nạp từ sheet không có người thì là chuỗi rỗng
+    monkeypatch.setattr(views, "suggestions", lambda db, w, T: {"xin": [], "xong": [], "dangGui": []})
+    hoi = c.post("/api/tro-ly/bao-luu/hoi-thoai", headers=h(), json={"conv": "", "ma": ["A00002"]}).json()
+    assert {x["id"]: x["nguoi"] for k in hoi["khoa"] for x in k["dot"]} == {i: x["nguoi"] for i, x in dot.items()}

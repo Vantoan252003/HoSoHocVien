@@ -14,7 +14,10 @@ const toText = (iso) => (iso ? isoToDmy(iso) : "");
 export function renderDateField({ id, value = "", min = "" }) {
   const focused = appState.root?.activeElement;
   // The panel can redraw while someone is halfway through typing a day: keep those characters.
-  const text = toText(value) || (focused?.id === id ? focused.value : "");
+  // 15/12 Uỷ ban đợt 2 mục 12: "20/12" being typed already means 20/12 of this year; do not turn it into "20/12/2026"
+  // under the person's hand (they may still type another year).
+  const typing = focused?.id === id ? focused.value : null;
+  const text = typing != null && (!value || [parseTypedDate(typing), parseTypedDate(typing, { leaving: true })].includes(value)) ? typing : toText(value);
   return `<span class="date-field"><input id="${id}" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/yyyy" value="${escapeHtml(text)}"><button type="button" tabindex="-1" data-date-open="${id}" data-date-min="${min}" aria-label="Chọn trên lịch" title="Chọn trên lịch">📅</button></span>`;
 }
 
@@ -36,11 +39,18 @@ export function bindDateField(id, onChange = () => {}) {
     input.removeAttribute("aria-invalid");
     onChange(parseTypedDate(input.value) || "");
   };
+  let readText = null; // the text last read on leaving the field
   input.onchange = () => {
     const iso = parseTypedDate(input.value, { leaving: true });
     if (iso === null) input.setAttribute("aria-invalid", "true");
     else input.value = toText(iso);
+    readText = input.value;
     onChange(iso || "");
+  };
+  // 15/12 Uỷ ban đợt 2 mục 4: after a redraw the field is new; leaving it with "5/1" fires no "change" (the text did not
+  // change since it was focused), so the short day was never read. Leaving always reads it.
+  input.onblur = () => {
+    if (input.value !== readText && input.value.trim() && parseTypedDate(input.value) !== parseTypedDate(input.value, { leaving: true })) input.onchange();
   };
   const button = queryPanel(`[data-date-open="${id}"]`);
   button.onclick = (event) => {

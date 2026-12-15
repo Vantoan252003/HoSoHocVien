@@ -6,9 +6,10 @@ import { bindStaffAttention, renderStaffAttention } from "../context/staff-atten
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
 import { bindReservationPanel, renderReservationPanel } from "../reservation/reservation-panel.js";
+import { getReservationState } from "../reservation/reservation-store.js";
 import { appState, onPanelClick, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
-import { loadDailyTasks } from "./daily-tasks.js";
+import { dailyTasks, loadDailyTasks } from "./daily-tasks.js";
 import { bindDailyTasksTab, countOpenTasks, isTaskListFresh, renderDailyTasksTab } from "./daily-tasks-view.js";
 import { bindReminderTab, renderReminderTab } from "./reminder-list.js";
 import { loadQuickReplyTexts, loadReminders, reminderState } from "./reminder-store.js";
@@ -39,6 +40,16 @@ function renderBody() {
   return renderReminderTab(notes);
 }
 
+// 15/12 SỞ GIÁO DỤC: a request to GV must carry the student's name (on Page nhỏ and Zalo the GV saw only "Học viên").
+// Profile first (the Bảo lưu block reads it for every open conversation), then the reminder and task lists.
+export function getOpenStudentName(conversationId = appState.activeConvId) {
+  if (!conversationId) return "";
+  const names = [...new Set((getReservationState(conversationId).data?.khoa || []).map((course) => course.ten).filter(Boolean))];
+  if (names.length) return names.join(", "); // two children of one parent: both names
+  const row = reminderState.ds?.ds?.find((item) => item.conv === conversationId) || dailyTasks.ds?.find((task) => task.conv === conversationId);
+  return row?.ten || "";
+}
+
 export function renderCskhPanel(panelEl) {
   if (!reminderState.ds && !reminderState.dang && !reminderState.loi) loadReminders();
   if (reminderState.ds && !reminderState.mau) loadQuickReplyTexts();
@@ -52,7 +63,7 @@ export function renderCskhPanel(panelEl) {
   panelEl.innerHTML = header + renderAskGv() + renderBody();
 
   bindPanelHeader();
-  bindAskGv();
+  bindAskGv(() => getOpenStudentName());
   bindReservationPanel();
   onPanelClick("#reloadRemindersBtn", () => {
     reminderState.luc = 0;

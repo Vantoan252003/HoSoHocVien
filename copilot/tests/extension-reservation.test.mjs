@@ -384,3 +384,288 @@ test("already reserving ⇒ the empty form is hidden, one press brings it back s
   store.resetForm(state);
   assert.equal(hidden(), true);
 });
+
+// ---- 15/12 Uỷ ban đợt 2 mục 1: the server answers "already there" (coTruoc) when the profile already had this period.
+test("already saved by someone else ⇒ 'Hồ sơ đã có đợt này', no second student message, no undo", async () => {
+  const periods = liveServer([{ id: 9, so: 1, s: "2026-12-14", e: "2026-12-28", ngay: 14, cho: false, tt: "Đang" }]);
+  page.answers.chot = { ok: true, daCo: true, coTruoc: true, cho: false, ngay: 14, nguoi: "GV giả", dot: 9, hetMoi: null, tag: null };
+  const state = await ready();
+  state.addingPeriod = true;
+  await store.submitReservation(state);
+  assert.equal(state.done.kind, "daCo");
+  assert.equal(state.done.who, "GV giả");
+  assert.equal(page.box.value, "", "no student message filled again");
+  assert.equal(store.canUndo(state), false, "no undo: it would remove the period someone else saved");
+  await store.undoLastChange(state);
+  assert.deepEqual(writes().map((call) => call.action), ["chot"]);
+  assert.equal(periods.length, 1);
+  const { renderReservationPanel } = await import("../extension/content/reservation/reservation-panel.js");
+  const html = renderReservationPanel({});
+  assert.match(html, /Hồ sơ đã có đợt này \(do GV giả lưu\)/);
+  assert.doesNotMatch(html, /Hoàn tác|Đã cập nhật/);
+});
+
+test("undo carries the period id the save created and asks the server to reverse only that press", async () => {
+  liveServer();
+  page.answers.chot = (b) => ({ ok: true, dot: 71, cho: false, ngay: 14, hetMoi: "15/02/2027", tag: null });
+  page.answers.huy = { loi: "Không hoàn tác được: đợt này không còn như lúc vừa lưu (có thể người khác vừa đổi). Chưa đổi gì. Bấm ↻ xem lại." };
+  const state = await ready();
+  await store.submitReservation(state);
+  await store.undoLastChange(state);
+  const undo = writes()[1];
+  assert.deepEqual([undo.action, undo.dot, undo.hoanTac], ["huy", 71, true]);
+  assert.match(state.saveError, /Không hoàn tác được/);
+  assert.equal(store.canUndo(state), true, "a failed undo can be pressed again while the ring runs");
+});
+
+test("undo while Pancake shows another conversation ⇒ the panel is redrawn to say why (Uỷ ban đợt 2 mục 6)", async () => {
+  liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  let drawn = 0;
+  appState.render = () => drawn++;
+  page.open = "111_998";
+  await store.undoLastChange(state);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(state.saveError, store.CONVERSATION_CHANGED);
+  assert.ok(drawn > 0);
+  page.open = state.conv;
+});
+
+// ---- 15/12 Uỷ ban đợt 2, mục Vừa 2–9 và Thấp (SỞ Y TẾ làm tiếp phần TRUNG ƯƠNG). Mỗi bài mô phỏng đúng ca Uỷ ban tả.
+const panel = await import("../extension/content/reservation/reservation-panel.js");
+const { bindDateField, renderDateField } = await import("../extension/content/shared/date-field.js");
+const { todayIsoVN } = await import("../extension/content/shared/dates.js");
+const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 2)); };
+// Fake shadow root: only what a test lists is found.
+function fakeRoot(elements = {}) {
+  return { activeElement: elements.active || null, querySelector: (selector) => elements[selector] || null, querySelectorAll: (selector) => (elements[selector] ? [].concat(elements[selector]) : []) };
+}
+const fakeInput = (id, value = "") => ({ id, value, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, getBoundingClientRect: () => ({}) });
+
+test("mục 2: mở Pancake qua đêm, bấm 'Kết thúc hôm nay' ⇒ đọc lại hồ sơ, chưa ghi; bấm lần nữa mới lưu, theo ngày mới", async () => {
+  const old = { id: 7, so: 1, s: "2026-12-05", e: "2026-12-30", ngay: 25, cho: false, tt: "Đang" };
+  liveServer([{ ...old }]);
+  const state = await ready();
+  state.loadedDay = "2026-12-13"; // khung đọc hồ sơ từ hôm qua
+  await store.askConfirm(state, "ketThuc", 1, { ...old }, "giả");
+  const reads = page.calls.filter((call) => call.action === "xem").length;
+  await store.submitConfirmed(state);
+  assert.equal(writes().length, 0, "chưa ghi gì: ngày 'hôm nay' trong khung đã cũ");
+  assert.ok(page.calls.filter((call) => call.action === "xem").length > reads, "đã đọc lại hồ sơ");
+  assert.match(state.saveError, /Đã sang ngày mới/);
+  assert.equal(state.loadedDay, todayIsoVN());
+  assert.ok(state.confirm?.preview, "bước xác nhận tính lại hạn khoá theo ngày mới");
+  await store.submitConfirmed(state);
+  assert.deepEqual([writes().length, writes()[0].action, writes()[0].e], [1, "sua", TODAY]);
+});
+
+test("mục 2: qua đêm mà đợt đã tự hết ⇒ bỏ bước xác nhận, không ghi", async () => {
+  const old = { id: 8, so: 1, s: "2026-12-01", e: "2026-12-15", ngay: 14, cho: false, tt: "Đang" };
+  liveServer([{ ...old }]);
+  const state = await ready();
+  page.answers.xem = () => ({ ngay: "2026-12-15", khoa: [course({ dot: [{ ...old }] })], deXuat: null, guiBai: [] });
+  state.loadedDay = "2026-12-13";
+  await store.askConfirm(state, "ketThuc", 1, { ...old }, "giả");
+  await store.submitConfirmed(state);
+  assert.equal(state.confirm, null);
+  assert.equal(writes().length, 0);
+});
+
+test("mục 2: qua đêm, bấm Chốt ⇒ đọc lại, tính lại, chưa ghi", async () => {
+  liveServer();
+  const state = await ready();
+  state.loadedDay = "2026-12-13";
+  await store.submitReservation(state);
+  assert.equal(writes().length, 0);
+  assert.match(state.saveError, /Đã sang ngày mới/);
+  assert.equal(state.preview, null, "xem trước cũ bỏ đi, khung hỏi lại web");
+});
+
+test("mục 3: học viên xin số ngày mới, form chưa ai sửa ⇒ điền lại; đã sửa thì giữ", async () => {
+  const ask = (soNgay) => (page.answers.xem = () => ({ ngay: TODAY, khoa: [course()], deXuat: { khoa: 1, soNgay, cau: `em xin ${soNgay} ngày`, t: "HV", gvDaBao: false }, guiBai: [] }));
+  ask(14);
+  const conversation = `111_${++nextConversation}`;
+  page.open = appState.activeConvId = conversation;
+  await store.loadReservation(conversation);
+  const state = store.getReservationState(conversation);
+  assert.equal(state.form.days, "14");
+  ask(30);
+  await store.loadReservation(conversation, { force: true });
+  assert.equal(state.form.days, "30", "form chưa ai sửa ⇒ theo lời xin mới");
+  state.form = form.updateForm(state.form, "days", "20");
+  state.touched = true;
+  ask(45);
+  await store.loadReservation(conversation, { force: true });
+  assert.equal(state.form.days, "20", "người đã gõ ⇒ không đè");
+});
+
+test("mục 4: khung vẽ lại khi ô ngày đang có '5/1' ⇒ rời ô vẫn đọc ngày (Chrome không báo 'đã đổi')", () => {
+  const input = fakeInput("resvEnd", "5/1");
+  appState.root = fakeRoot({ "#resvEnd": input, '[data-date-open="resvEnd"]': { dataset: {} } });
+  const seen = [];
+  bindDateField("resvEnd", (iso) => seen.push(iso));
+  input.onblur(); // rời ô, không có sự kiện change
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /^\d{4}-01-05$/);
+  assert.match(input.value, /^05\/01\/\d{4}$/);
+  input.onblur(); // rời ô lần nữa: không đọc lại
+  assert.equal(seen.length, 1);
+  appState.root = null;
+});
+
+test("mục 12: đang gõ '20/12' mà khung vẽ lại ⇒ ô giữ nguyên chữ đang gõ, không tự thêm năm", () => {
+  const typing = fakeInput("resvEnd", "20/12");
+  appState.root = fakeRoot({ active: typing });
+  const iso = `${todayIsoVN().slice(0, 4)}-12-20`;
+  assert.match(renderDateField({ id: "resvEnd", value: iso }), /value="20\/12"/);
+  appState.root = fakeRoot({});
+  assert.match(renderDateField({ id: "resvEnd", value: iso }), /value="20\/12\/\d{4}"/, "không gõ nữa thì ghi đủ");
+  appState.root = null;
+});
+
+test("mục 5: GV đã gõ hay bấm trong khối Bảo lưu ⇒ máy đoán khác đi, khối vẫn mở", async () => {
+  const state = await ready();
+  const handlers = {};
+  const section = { classList: { contains: (name) => name === "is-open" }, addEventListener: (type, fn) => (handlers[type] = fn), scrollIntoView() {} };
+  appState.root = fakeRoot({ ".resv": section });
+  assert.match(panel.renderReservationPanel({ suggested: true }), /aria-expanded="true"/);
+  panel.bindReservationPanel();
+  handlers.input({ target: { id: "resvDays" } });
+  assert.equal(state.open, true);
+  assert.match(panel.renderReservationPanel({ suggested: false }), /aria-expanded="true"/, "máy đoán không còn là bảo lưu, khối vẫn mở");
+  appState.root = null;
+});
+
+test("mục 6 + 7: Hoàn tác lỗi ⇒ câu lỗi hiện trên khung, bấm lại được; lỗi 'Điền câu hỏi' hiện cả khi khoá bị chặn hay chưa chọn khoá", async () => {
+  liveServer();
+  page.answers.huy = { loi: "Web Hồ sơ không huỷ được (giả)" };
+  const state = await ready();
+  await store.submitReservation(state);
+  await store.undoLastChange(state);
+  let html = panel.renderReservationPanel({});
+  assert.match(html, /Web Hồ sơ không huỷ được \(giả\)/);
+  assert.match(html, /resvUndoBtn/, "bấm lại được trong 10 giây");
+  // khoá bị chặn
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ chan: "Khoá đã hết hạn. Không bảo lưu được." })], deXuat: null, guiBai: [] });
+  const blocked = await ready();
+  blocked.open = true;
+  blocked.saveError = "Ô soạn đang có chữ.";
+  html = panel.renderReservationPanel({});
+  assert.match(html, /Khoá đã hết hạn/);
+  assert.match(html, /Ô soạn đang có chữ\./);
+  // chưa chọn khoá (hai người trong một hội thoại)
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course(), course({ id: 2, sid: 12, ma: "A99002" })], deXuat: null, guiBai: [] });
+  const choose = await ready();
+  choose.open = true;
+  choose.saveError = "Ô soạn đang có chữ.";
+  assert.match(panel.renderReservationPanel({}), /Chọn khoá:[\s\S]*Ô soạn đang có chữ\./);
+});
+
+test("mục 8: câu báo chưa điền được và việc gắn tag tay ⇒ sửa ô khác vẫn còn, tới khi bấm 'Đã xong'", async () => {
+  liveServer();
+  page.answers.chot = (b) => ({ ok: true, dot: 71, cho: false, ngay: 14, hetMoi: "15/02/2027", tag: "dinhGan" });
+  const state = await ready();
+  page.box.value = "chữ đang soạn dở"; // ô soạn có chữ ⇒ câu báo không điền được
+  await store.submitReservation(state);
+  assert.equal(state.done.filled, false);
+  store.startAnotherPeriod(state); // bấm "Bảo lưu thêm đợt" (như sửa ô, chip khoá, ↻)
+  assert.equal(state.done, null);
+  let html = panel.renderReservationPanel({});
+  assert.match(html, /thầy bảo lưu cho mình/, "câu báo chưa gửi vẫn còn");
+  assert.match(html, /Gắn tag Bảo lưu tay\./);
+  assert.match(html, /data-resv-todo-done="0">Đã xong/);
+  store.dropTodo(state, 0);
+  html = panel.renderReservationPanel({});
+  assert.doesNotMatch(html, /Gắn tag Bảo lưu tay|data-resv-todo/);
+  page.box.value = "";
+});
+
+test("mục 8: hoàn tác xong rồi gõ lại ngày ⇒ lời dặn 'Nếu đã gửi thì nhắn lại' không mất", async () => {
+  liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  page.box.value = "câu đã sửa";
+  await store.undoLastChange(state);
+  assert.equal(state.done.maybeSent, true);
+  store.setAsideDone(state); // lần gõ đầu tiên vào form
+  assert.match(panel.renderReservationPanel({}), /Nếu đã gửi thì nhắn lại cho học viên/);
+  page.box.value = "";
+});
+
+test("mục 9: gõ lý do lúc vượt hạn, rồi rút ngắn ngày ⇒ lý do không gửi kèm đợt thường", async () => {
+  liveServer();
+  const state = await ready();
+  state.form.reason = "lý do vượt hạn cũ";
+  await store.submitReservation(state);
+  assert.equal(writes()[0].lyDo, "");
+});
+
+test("mục 10: bấm ↻ đúng lúc đang đọc hồ sơ ⇒ đọc thêm một lần, không đợi 10 phút", async () => {
+  const state = await ready();
+  page.delay = 5;
+  const before = page.calls.filter((call) => call.action === "xem").length;
+  const first = store.loadReservation(state.conv, { force: true });
+  const second = store.loadReservation(state.conv, { force: true });
+  await Promise.all([first, second]);
+  assert.equal(page.calls.filter((call) => call.action === "xem").length - before, 2);
+  page.delay = 0;
+});
+
+test("mục 11: hoàn tác xong mà đọc lại hồ sơ lỗi ⇒ vẫn còn form với ngày đã gõ", async () => {
+  liveServer();
+  const state = await ready();
+  await store.submitReservation(state);
+  page.answers.xem = { loi: "mất mạng (giả)" };
+  await store.undoLastChange(state);
+  assert.equal(state.form?.end, "2026-12-28");
+  assert.match(panel.renderReservationPanel({}), /resvSubmitBtn/);
+});
+
+test("mục 13: nút Chốt mờ thì nói vì sao", async () => {
+  const state = await ready();
+  state.open = true;
+  state.form = form.updateForm(state.form, "days", "400");
+  assert.match(panel.renderReservationPanel({}), /id="resvSubmitWhy">Số ngày từ 1 đến 365\./);
+  state.form = form.updateForm(state.form, "start", "");
+  assert.match(panel.renderReservationPanel({}), /id="resvSubmitWhy">Chưa có ngày Nghỉ từ\./);
+});
+
+test("mục 14: đang ở bước xác nhận, bấm ▾ thì khối gập thật (mũi tên khớp)", async () => {
+  const old = { id: 7, so: 1, s: "2026-12-05", e: "2026-12-30", ngay: 25, cho: false, tt: "Đang" };
+  liveServer([{ ...old }]);
+  const state = await ready();
+  await store.askConfirm(state, "huy", 1, { ...old }, "giả");
+  assert.match(panel.renderReservationPanel({ quiet: true }), /aria-expanded="true"[\s\S]*Học viên đã đồng ý\?/);
+  state.open = false;
+  const html = panel.renderReservationPanel({ quiet: true });
+  assert.match(html, /aria-expanded="false"/);
+  assert.doesNotMatch(html, /Học viên đã đồng ý\?/);
+});
+
+test("mục 16: người khác đăng nhập trên cùng Chrome ⇒ không thấy form gõ dở của người trước", async () => {
+  appState.user = { id: 1, ten: "Người A" };
+  const conversation = `111_${++nextConversation}`;
+  const state = store.getReservationState(conversation);
+  state.form = { reason: "chữ của A" };
+  appState.user = { id: 2, ten: "Người B" };
+  assert.notEqual(store.getReservationState(conversation).form?.reason, "chữ của A");
+  appState.user = null;
+});
+
+// 15/12 Uỷ ban đợt 2 mục 15: one course choice for the card and the Bảo lưu block.
+test("choosing a course on the student card also chooses it in the Bảo lưu block, never under typed dates", async () => {
+  const two = () => ({ ngay: TODAY, khoa: [course(), course({ id: 2, ma: "A99002" })], deXuat: null, guiBai: [] });
+  page.answers.xem = two;
+  const conversation = `111_${++nextConversation}`;
+  page.open = conversation;
+  appState.activeConvId = conversation;
+  await store.loadReservation(conversation);
+  const state = store.getReservationState(conversation);
+  assert.equal(store.getCourse(state), null, "two courses: no guess");
+  store.followCardCourse(conversation, "A99002");
+  assert.equal(store.getCourse(state).id, 2);
+  state.touched = true;
+  store.followCardCourse(conversation, "A99001");
+  assert.equal(store.getCourse(state).id, 2, "dates being typed are not thrown away");
+});

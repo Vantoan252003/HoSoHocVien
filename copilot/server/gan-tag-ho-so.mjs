@@ -71,7 +71,8 @@ export async function ganTag(b, ai) {
   const conv = String(b?.conv || ""), ma = String(b?.ma || "");
   if (!ai || !["sales", "ql"].includes(ai.vai)) return { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được gắn tag" };
   if (!PAGE || !TK) return { loi: "Máy chủ chưa có khoá Page lớn" };
-  if (!conv.startsWith(PAGE + "_")) return { loi: "Hội thoại không thuộc Page lớn, máy không gắn tag" };
+  // 15/12 thầy: chỉ Page lớn. ngoaiPageLon ⇒ tiện ích không hiện dòng tag, không bảo Sales gắn tay.
+  if (!conv.startsWith(PAGE + "_")) return { loi: "Hội thoại không thuộc Page lớn, máy không gắn tag", ngoaiPageLon: true };
   if (!/^[A-Z]\d{5}$/.test(ma)) return { loi: "Thiếu mã khoá" };
   const taoLuc = docJsonl(P_TAO).filter((x) => x.ma === ma && String(x.khoaTrung || "").startsWith(conv + "|")).pop();
   if (!taoLuc) return { loi: "Không thấy hồ sơ vừa tạo cho hội thoại này. Máy không gắn tag." };
