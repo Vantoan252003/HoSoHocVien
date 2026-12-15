@@ -270,3 +270,20 @@ test("Hai bên ghi lệch ngày một đợt: người nhập trên web thì the
 test("Nhắc Hết bảo lưu tính từ hồ sơ, không đọc tag: gỡ tag không làm mất việc nhắc", () => {
   for (const f of ["server/viec-cskh.mjs", "server/nhac-tra-bai.mjs", "server/xac-nhan-nhac.mjs"]) assert.doesNotMatch(fs.readFileSync(new URL("../" + f, import.meta.url), "utf8"), /mang\.json|tag-bao-luu\.mjs/);
 });
+
+// ---- 14–15/12 thầy: trả bài kém thì không có phiếu, Nhắc 2 chọn sẵn câu B; Nhắc 1 tới mốc mà trả bài kém cũng chọn sẵn câu B.
+// Cờ do máy viết phiếu ghi vào phieu/ds.json (kem; kem1 theo đúng ngày hết hạn). Ở đây chỉ kiểm cờ đi tới câu chọn sẵn.
+test("Trả bài kém: Nhắc 2 không có phiếu, chọn sẵn B; Nhắc 1 chọn sẵn B khi cờ đúng ngày hết hạn, kể cả khoá gia hạn", async () => {
+  const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs"); after(() => H2.don());
+  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
+    K1: hs({ ed: T + 7 }), K2: hs({ ed: T + 7 }), K3: hs({ loai: "Gia hạn", ed: T + 7 }), K4: hs({ ed: T }), K5: hs({ ed: T }) } });
+  H2.ghi("ho-so-hoc-vien/phieu/ds.json", { K1: { kem1: { ed: T + 7, kem: 1 } }, K2: { kem1: { ed: T, kem: 1 } }, K3: { kem1: { ed: T + 7, kem: 1 } }, K4: { kem: 1 } });
+  H2.ghi("ho-so-hoc-vien/phieu/moi.json", { K4: { trang: 1, luc: "v1" }, K5: { trang: 1, luc: "v1" } });
+  const v = Object.fromEntries(M2.viecCSKH(LUC).ds.map((x) => [x.ma, x]));
+  assert.deepEqual(["K1", "K2", "K3", "K4", "K5"].map((m) => v[m]?.loai), ["l1", "l1", "l1", "l2", "l2"]);
+  assert.equal(v.K1.kmd, "B");
+  assert.notEqual(v.K2.kmd, "B"); // cờ của kỳ hết hạn khác ⇒ không tính
+  assert.equal(v.K3.kmd, "B"); // khoá gia hạn bình thường chọn C, trả bài kém thì B
+  assert.deepEqual([v.K4.kmd, v.K4.phieu], ["B", null]);
+  assert.notEqual(v.K5.kmd, "B"); assert.equal(v.K5.phieu.length, 1);
+});
