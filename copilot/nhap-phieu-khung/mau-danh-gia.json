@@ -1,0 +1,42 @@
+{
+ "_": "Chữ chép nguyên từ mẫu cuoi-khoa-1a/1b/1c của thầy. Mỗi mục: cột trái rồi cột phải. 1A ghi 5 kỹ thuật nhưng liệt kê 4, 1B và 1C ghi 7 nhưng liệt kê 6 ô: giữ nguyên, không tự thêm.",
+ "1a": [
+  {"vi": "HV khắc phục được tối thiểu 2 trong 5 lỗi kỹ thuật sau đây:", "en": "The student has successfully overcome at least 2 out of the 5 following technical issues:", "kieu": "nhieu",
+   "trai": [["co_tay_thap", "Cổ tay thấp", "Low wrist positioning"], ["gong", "Gồng cứng ngón", "Tense or stiff fingers"], ["dinh", "Dính ngón", "Lack of finger independence"]],
+   "phai": [["chia", "Chĩa ngón khi chuyển nốt", "Finger flaring"], ["gay", "Gãy ngón", "Collapsed finger curvature"]]},
+  {"vi": "HV ứng dụng được 5 kỹ thuật sau đây ở mức độ cơ bản:", "en": "The student demonstrates basic application of the following 5 techniques:", "kieu": "nhieu",
+   "trai": [["chuyen_ngon", "Chuyển ngón", "Finger crossing"], ["thu_gian", "Thu & giãn ngón", "Finger contraction & extension"]],
+   "phai": [["chum", "Xử lý chùm 2-3 nốt", "Handling 2-3 note groups"], ["nhay", "Nhảy quãng", "Jumping intervals"]]},
+  {"vi": "HV đáp ứng các tiêu chí diễn tấu sau:", "en": "The student meets the following performance requirements:", "kieu": "nhieu",
+   "trai": [["cao_do", "Đúng cao độ", "Accurate pitch/melodies"], ["nhip", "Đúng nhịp & tiết tấu", "Accurate rhythm & timing"]],
+   "phai": [["toc_do", "Tốc độ phù hợp", "Appropriate tempo"], ["bieu_cam", "Biểu cảm phù hợp", "Expressive interpretation"]]}
+ ],
+ "1b": [
+  {"vi": "HV khắc phục được các lỗi kỹ thuật sau đây:", "en": "The student has successfully overcome the following technical issues:", "kieu": "nhieu",
+   "trai": [["co_tay_thap", "Cổ tay thấp", "Low wrist positioning"], ["gong", "Gồng cứng ngón", "Tense or stiff fingers"], ["dinh", "Dính ngón", "Lack of finger independence"]],
+   "phai": [["chia", "Chĩa ngón khi chuyển nốt", "Finger flaring"], ["gay", "Gãy ngón", "Collapsed finger curvature"]]},
+  {"vi": "HV ứng dụng Pedal vang âm:", "en": "Student’s sustain Pedal usage proficiency level:", "kieu": "mot", "ma": "pedal", "xuong_dong": true,
+   "trai": [["tinh_te", "Tinh tế, khéo léo", "Subtle and skillful control"], ["sach", "Sạch sẽ, chuẩn mực", "Clean and well-disciplined"]],
+   "phai": [["nhieu_am", "Tương đối ổn, vẫn còn nhiễu âm", "Fairly well-controlled pedal, with minor overlapping noise"], ["chua_tot", "Chưa kiểm soát tốt", "Poor control; excessive resonance or unclear dampening"]]},
+  {"vi": "HV ứng dụng được 7 kỹ thuật sau đây ở mức độ cơ bản:", "en": "The student demonstrates basic application of the following 7 techniques:", "kieu": "nhieu",
+   "trai": [["chuyen_ngon", "Chuyển ngón", "Finger crossing"], ["thu_gian", "Thu & giãn ngón", "Finger contraction & extension"], ["staccato", "Kỹ thuật ngắt âm", "Staccato"]],
+   "phai": [["chum", "Xử lý chùm 2-3 nốt", "Handling 2-3 note groups"], ["nhay", "Nhảy quãng", "Jumping intervals"], ["accent", "Kỹ thuật nhấn âm", "Accent"]]},
+  {"vi": "HV đáp ứng các tiêu chí diễn tấu sau:", "en": "The student meets the following performance requirements:", "kieu": "nhieu",
+   "trai": [["cao_do", "Đúng cao độ", "Accurate pitch/melodies"], ["nhip", "Đúng nhịp & tiết tấu", "Accurate rhythm & timing"]],
+   "phai": [["toc_do", "Tốc độ phù hợp", "Appropriate tempo"], ["bieu_cam", "Biểu cảm phù hợp", "Expressive interpretation"]]}
+ ],
+ "1c": [
+  {"vi": "HV ứng dụng kỹ thuật xoay cổ tay (Rotation) ở cả hai tay:", "en": "Student’s level of proficiency in the application of the Rotation technique:", "kieu": "mot", "ma": "rotation",
+   "trai": [["hai_tay", "Mượt mà ở cả hai tay", "Smooth in both hands"], ["tay_phai", "Mượt mà ở tay phải", "Smooth in right hand only"], ["tay_trai", "Mượt mà ở tay trái", "Smooth in left hand only"]],
+   "phai": [["chuan", "Tương đối chuẩn mực", "Fairly controlled"], ["chua_troi", "Chưa trôi chảy", "Lacks fluency"], ["thua", "Còn động tác thừa", "Presence of extraneous motion"]]},
+  {"vi": "HV ứng dụng kỹ thuật di chuyển cặp nốt quãng 8 ở cả hai tay:", "en": "Student’s level of proficiency in executing octave leaps using both hands:", "kieu": "mot", "ma": "quang8",
+   "trai": [["hai_tay", "Mượt mà ở cả hai tay", "Smooth in both hands"], ["tay_phai", "Mượt mà ở tay phải", "Smooth in right hand only"], ["tay_trai", "Mượt mà ở tay trái", "Smooth in left hand only"]],
+   "phai": [["chuan", "Tương đối chuẩn mực", "Fairly controlled"], ["chua_troi", "Chưa trôi chảy", "Lacks fluency"], ["thua", "Còn động tác thừa", "Presence of extraneous motion"]]},
+  {"vi": "HV ứng dụng được 7 kỹ thuật sau đây ở mức độ cơ bản:", "en": "The student demonstrates basic application of the following 7 techniques:", "kieu": "nhieu",
+   "trai": [["chuyen_ngon", "Chuyển ngón", "Finger crossing"], ["thu_gian", "Thu & giãn ngón", "Finger contraction & extension"], ["staccato", "Kỹ thuật ngắt âm", "Staccato"]],
+   "phai": [["chum", "Xử lý chùm 2-3 nốt", "Handling 2-3 note groups"], ["nhay", "Nhảy quãng", "Jumping intervals"], ["accent", "Kỹ thuật nhấn âm", "Accent"]]},
+  {"vi": "HV đáp ứng các tiêu chí diễn tấu sau:", "en": "The student meets the following performance requirements:", "kieu": "nhieu",
+   "trai": [["cao_do", "Đúng cao độ", "Accurate pitch/melodies"], ["nhip", "Đúng nhịp & tiết tấu", "Accurate rhythm & timing"]],
+   "phai": [["toc_do", "Tốc độ phù hợp", "Appropriate tempo"], ["bieu_cam", "Biểu cảm phù hợp", "Expressive interpretation"]]}
+ ]
+}

@@ -13,6 +13,8 @@ import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { layTinNhan } from "./pancake.mjs";
+import { vietKhungMoi } from "../nhap-phieu-khung/phieu-khung-may.mjs"; // 14/12 thầy: phiếu theo khung hiện tại + Assessment details y mẫu
+import { nhipKhoa } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
 import { goiAI } from "../lib/ai.mjs";
 
 const D = new URL("../data-private/phieu-danh-gia/", import.meta.url);
@@ -95,22 +97,31 @@ export async function xuatAnh(ma) {
 }
 // Dựng lại trang từ phiếu ĐÃ LƯU (cùng nội dung AI, chỉ đổi cách hiển thị). Không gọi AI.
 export function dungLaiTrang(ma) { const p = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); if (!p) return false; ghi(new URL(encodeURIComponent(ma) + ".html", D_WEB), trangPhieu(p)); return true; }
-export function phieuCo(ma) { const x = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); return x ? { luc: x.luc, usd: x.usd } : null; }
+export function phieuCo(ma) { const x = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); return x?.khung === 3 ? { luc: x.luc, usd: x.usd } : null; } // 14/12: phiếu khung cũ không còn dùng ⇒ coi như chưa có, máy viết lại theo khung mới
 
 export async function taoPhieu(b, log = () => {}) {
   const ma = String(b?.ma || "").trim();
   if (!/^[A-Z]\d{5}( \(\w+\))?$/.test(ma)) return { loi: "Mã khoá không đúng." };
   const cu = docJ(new URL(encodeURIComponent(ma) + ".json", D), null);
-  if (cu) return { ok: true, file: `phieu/${encodeURIComponent(ma)}.html`, cu: true, luc: cu.luc };
+  if (cu?.khung === 3) return { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, cu: true, luc: cu.luc };
   if (dangViet.has(ma)) return b.cho ? dangViet.get(ma) : { ok: true, dang: true };
   // 30/11: viết mất 1–4 phút (đọc hết chat + AI) ⇒ chạy ngầm, web xem phieu/ds.json để biết lúc xong.
   danhDau(ma, { dang: Date.now(), loi: null });
-  const p = viet(ma, b, log).then((r) => { if (r.loi) danhDau(ma, { loi: r.loi, dang: null }); return r; },
+  const p = vietMoi(ma, b, log).then((r) => { if (r.loi) danhDau(ma, { loi: r.loi, dang: null }); return r; },
     (e) => { const loi = String(e?.message || e).slice(0, 160); danhDau(ma, { loi, dang: null }); return { loi }; }).finally(() => dangViet.delete(ma));
   dangViet.set(ma, p); return b.cho ? p : { ok: true, dang: true };
 }
 function danhDau(ma, v) { const ds = docJ(new URL("ds.json", D_WEB), {}); const o = { ...(ds[ma] || {}) }; for (const [k, x] of Object.entries(v)) { if (x == null) delete o[k]; else o[k] = x; } ds[ma] = o; ghi(new URL("ds.json", D_WEB), JSON.stringify(ds)); }
 
+// 14/12: không viết được (chưa có bài, từ bài học 13 chưa có mẫu) thì ghi lý do, không gọi AI lại cho mã đó.
+async function vietMoi(ma, b, log) {
+  const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {}), x = the[ma];
+  if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
+  const n = noi[ma.split(" ")[0]] || noi[ma]; if (!n || n.page !== "LON") return { loi: "Chưa nối được hội thoại Pancake của mã này." };
+  const r = await vietKhungMoi({ ma, x, conv: n.conv, ten: b.ten, hom: hom() }, { D: fileURLToPath(D), D_WEB: fileURLToPath(D_WEB), ghi: (p, t) => ghi(pathToFileURL(p), t), log });
+  if (r.luc) danhDau(ma, { luc: r.luc, xong: true, khung: 3, dang: null, loi: null, kem: r.kem ? 1 : null, ...(r.trang ? { trang: r.trang } : {}) }); // kem ⇒ Nhắc 2 chọn câu không phiếu (viec-cskh.mjs, web engine.py)
+  return r.loi ? { loi: r.loi } : { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, luc: r.luc, usd: r.usd };
+}
 async function viet(ma, b, log) {
   const the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
   const x = the[ma]; if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
@@ -128,8 +139,8 @@ async function viet(ma, b, log) {
   if (gv.length > 70) { const cuoi = gv.slice(-15), dau = gv.slice(0, -15), buoc = dau.length / 55; gv = [...Array.from({ length: 55 }, (_, i) => dau[Math.floor(i * buoc)]), ...cuoi]; }
   const tin = gv.map((m, i) => ({ id: "m" + (i + 1), d: ngayTin(m.utc), chuong: chuongLuc(ngayTin(m.utc)), text: m.text.replace(/\s+/g, " ").slice(0, 420) }));
   const info = { ma, khoa: x.khoa || "NLCB", goi: x.goi, sd: x.sd, ed: x.ed, bl: x.bl || [], ten: String(b.ten || meta?.name || "").slice(0, 60) };
-  const xung = xungTheoMa(ma); // 13/12: xưng hô theo hồ sơ
   let ai = null, usd = 0, model = null;
+  const xung = xungTheoMa(ma); // 13/12: xưng hô theo hồ sơ
   if (tin.length >= 3) {
     const r = await goiAI("vietNhap", promptPhieu(info, bai, tin, soClip, soTuan, xung), { maxTokens: 3500, choGiay: 240 });
     usd = r.usd; model = r.modelThat || r.model;
@@ -231,12 +242,25 @@ const P_N1 = new URL("nhac1.json", D);
 const docN1 = () => docJ(P_N1, {});
 const lanDoc = new Map(), thu = new Map();
 let dangChay = false;
+/** 15/12 thầy duyệt: Nhắc 1 của người trả bài kém chọn sẵn câu "không nhận được clip". Máy đọc hội thoại từ hôm trước mốc Nhắc 1, mỗi khoá một lần, ghi kem1 vào ds.json. Chỉ đọc, không AI. */
+export async function soatKem1(the, noi, T, log = () => {}) {
+  let n = 0, kem = 0;
+  for (const [ma, x] of Object.entries(the)) {
+    const con = x.sd != null && x.sd <= T ? x.ed - T : -1; if (con < 0 || con > 8) continue;
+    const conv = noi[ma.split(" ")[0]]; if (conv?.page !== "LON" || docJ(new URL("ds.json", D_WEB), {})[ma]?.kem1?.ed === x.ed) continue;
+    try { const r = nhipKhoa(x, (await layTinNhan(conv.conv, 1500)).list, T); danhDau(ma, { kem1: { ed: x.ed, kem: r.kem ? 1 : 0, clip: r.clip, im: r.im } }); n++; kem += r.kem ? 1 : 0; }
+    catch (e) { log("nhắc 1: chưa tính được nhịp trả bài " + String(e.message || e).slice(0, 80)); }
+  }
+  if (n) log(`nhắc 1: tính nhịp trả bài ${n} khoá, ${kem} khoá trả bài kém`);
+  return { n, kem };
+}
 export function batVietSan(log) {
   const chay = async () => {
     const gio = new Date(Date.now() + 7 * 3600e3).getUTCHours(); if (gio < 7 || gio >= 22 || dangChay) return;
     dangChay = true;
     try {
       const T = hom(), the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
+      await soatKem1(the, noi, T, log);
       const n1 = docN1(); let moi = 0, viet = 0;
       const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7
         && !(x.bl || []).some(([s, e]) => s <= T && T < e) && noi[ma.split(" ")[0]]?.page === "LON");
@@ -255,7 +279,7 @@ export function batVietSan(log) {
         const k = ma + "@" + T, n = thu.get(k) || 0; if (n >= 3) continue; thu.set(k, n + 1);
         try { const r = await taoPhieu({ ma, ai: "máy", cho: true }, log); if (r?.ok) viet++; } catch (e) { log("phiếu đánh giá: lỗi " + String(e.message || e).slice(0, 80)); }
       }
-      for (const [ma, x] of Object.entries(docJ(new URL("ds.json", D_WEB), {}))) if (x.xong && (!x.trang || (x.ban || 1) < BAN_TRANG)) { try { if ((x.ban || 1) < BAN_TRANG) dungLaiTrang(ma); await xuatAnh(ma); } catch {} }
+      for (const [ma, x] of Object.entries(docJ(new URL("ds.json", D_WEB), {}))) if (x.xong && !x.khung && (!x.trang || (x.ban || 1) < BAN_TRANG)) { try { if ((x.ban || 1) < BAN_TRANG) dungLaiTrang(ma); await xuatAnh(ma); } catch {} }
       if (moi || viet) log(`phiếu đánh giá: thấy Nhắc 1 thêm ${moi} khoá · viết ${viet} phiếu`);
     } finally { dangChay = false; }
   };

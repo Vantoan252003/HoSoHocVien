@@ -74,7 +74,8 @@ test("Câu lệnh viết nháp: có hồ sơ thì không bảo gọi mẹ/ba the
   }
 });
 
-test("Phiếu đánh giá: đưa chữ hồ sơ vào câu lệnh và dòng 'Thầy gửi …'; trống thì AI theo cách GV gọi", async () => {
+// 14/12 thầy: phiếu theo khung hiện tại không có thư, không xưng hô
+test("Phiếu đánh giá: đưa chữ hồ sơ vào câu lệnh và dòng 'Thầy gửi …'; trống thì AI theo cách GV gọi", { skip: "khung phiếu 14/12 không có thư" }, async () => {
   const T = homNay(), H = hopCat(["server/giong-sua-bai.txt", "server/xung-ho-the.mjs", "data/giao-trinh/nlcb-7.json"], {
     // bỏ đường Chrome thật: bài kiểm không in PDF, không mở trình duyệt
     "server/phieu-danh-gia.mjs": fs.readFileSync(new URL("../server/phieu-danh-gia.mjs", import.meta.url), "utf8").replace(/const CHROME = "[^"]+"/, 'const CHROME = "/khong/co"'),
