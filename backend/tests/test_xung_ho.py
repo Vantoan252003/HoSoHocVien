@@ -110,7 +110,7 @@ def test_gia_han_lay_lai_chu_cu_va_khong_gui_thi_giu_nguyen(db):
     e = e_of(db, "A00001")
     doi(db, e.student_id, "Sr")
     b = moi(regType="renewal", previousId=e.id, gmail="mot@gmail.com", sd=None)
-    assert write.check_new(b, ME, World(db, 1), T)["salutation"] == "Sr"
+    assert write.check_new(b, db, ME, World(db, 1), T)["salutation"] == "Sr"
     r = write.create(b, db, ME, World(db, 1), T)
     assert r["studentId"] == e.student_id and db.get(M.Student, e.student_id).salutation == "Sr"
     assert len(lich_su(db)) == 1
@@ -118,8 +118,8 @@ def test_gia_han_lay_lai_chu_cu_va_khong_gui_thi_giu_nguyen(db):
 
 def test_kiem_theo_gmail_cu_va_khach_moi(db):
     doi(db, e_of(db, "A00002").student_id, "cô")
-    assert write.check_new(moi(gmail="hai@gmail.com"), ME, World(db, 1), T)["salutation"] == "cô"
-    assert write.check_new(moi(), ME, World(db, 1), T)["salutation"] is None
+    assert write.check_new(moi(gmail="hai@gmail.com"), db, ME, World(db, 1), T)["salutation"] == "cô"
+    assert write.check_new(moi(), db, ME, World(db, 1), T)["salutation"] is None
 
 
 def test_nap_lai_sheet_khong_mat_xung_ho(db):
@@ -141,7 +141,7 @@ def test_cot_du_rong(db):
 # ------------------------------------------------------------------ 13/12 tối: ghi chú chỉ còn mã ⇒ khoá cũ chọn theo hồ sơ
 def test_ghi_chu_pancake_chi_con_ma(db):
     for b in (moi(), moi(sd=None), moi(regType="renewal", previousId=e_of(db, "A00001").id, gmail="mot@gmail.com", sd=None)):
-        k = write.check_new(b, ME, World(db, 1), T)
+        k = write.check_new(b, db, ME, World(db, 1), T)
         assert k["preview"]["pancakeNote"] == k["code"]
 
 

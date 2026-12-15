@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../core/api/client'
 import { useSession } from '../core/session'
-import type { HopTag, HopTagThat, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products } from './types'
+import type { HopTag, HopTagThat, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products, DangBan } from './types'
 
 export const useTabs = (o: { enabled?: boolean } = {}) =>
   useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
@@ -26,6 +26,8 @@ export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () 
 export const useSuggestions = (enabled = true) => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000, enabled })
 /** 14/12: Sản phẩm & giá (chỉ quản lý) */
 export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: () => api<Products>('/san-pham') })
+/** 15/12: món và gói đang bán, cho form Hồ sơ mới */
+export const useDangBan = () => useQuery({ queryKey: ['dang-ban'], queryFn: () => api<DangBan>('/san-pham/dang-ban'), staleTime: 60_000 })
 export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api<Approvals>('/approvals') })
 export const useBatches = () =>
   useQuery({ queryKey: ['batches'], queryFn: () => api<{ id: number; kind: string; days: number; reason: string; by: string; on: string; count: number }[]>('/bulk-batches') })

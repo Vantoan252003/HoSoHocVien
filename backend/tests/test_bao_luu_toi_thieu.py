@@ -210,7 +210,7 @@ def test_de_trong_van_luu_va_giu_chu_cu_doi_thi_moi_ghi(db):
     cu = e_of(db, "A00003")
     write.set_salutation(cu.student_id, write.SalutIn(value="chị"), db, GV, T)
     f = {**form(regType="renewal", previousId=cu.id, gmail="ba@example.com"), "xungCu": None}
-    assert write.check_new(write.NewIn(**f), SALES, World(db, 1), T)["salutation"] == "chị"
+    assert write.check_new(write.NewIn(**f), db, SALES, World(db, 1), T)["salutation"] == "chị"
     write.create(write.NewIn(**f, salutation=None), db, SALES, World(db, 1), T)
     assert db.get(M.Student, cu.student_id).salutation == "chị"
     write.create(write.NewIn(**f, salutation="Bom"), db, SALES, World(db, 2), T)

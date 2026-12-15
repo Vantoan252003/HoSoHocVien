@@ -57,7 +57,7 @@ def test_gia_ban_dau_chi_nap_mot_lan(db, f_gia):
     assert ban(db)["sach"] == [{"ten": "Sách Một", "gia": None}, {"ten": "Sách Hai", "gia": None}]
     luu(db, id=ma(db, "20W"), kind="goi", price=3500)
     S.nap_ban_dau(db, f_gia)  # bật lại máy
-    assert ban(db)["goi"][0] == {"ma": "20W", "gia": 3500} and len(S.tat_ca(db)) == 5
+    assert ban(db)["goi"][0] == {"ma": "20W", "gia": 3500} and len(S.tat_ca(db)) == 8
     db.execute(delete(S.Product))  # xoá hết bảng cũng không nạp lại giá
     S.nap_ban_dau(db, f_gia)
     assert [g["gia"] for g in ban(db)["goi"]] == [None] * 3 and ban(db)["sach"] == []
@@ -71,7 +71,7 @@ def test_bang_da_co_san_ma_nhat_ky_trong_thi_khong_nap_lai(db, f_gia):
     truoc = ban(db)
     for _ in range(2):  # bật lại hai lần
         S.nap_ban_dau(db, f_gia)
-        assert ban(db) == truoc and len(S.tat_ca(db)) == 5
+        assert ban(db) == truoc and len(S.tat_ca(db)) == 8
     assert [x["text"] for x in S.xem(db, QL)["history"]] == ["Bảng giá đã có sẵn, không nạp lại giá ban đầu"]
     db.execute(delete(S.Product))  # sau đó xoá hết cũng không nạp lại
     S.nap_ban_dau(db, f_gia)
@@ -83,7 +83,8 @@ def test_khong_co_file_gia_thi_goi_chua_co_gia(tmp_path):
     Base.metadata.create_all(eng)
     s = sessionmaker(bind=eng, autoflush=False)()
     S.nap_ban_dau(s, tmp_path / "khong-co.json")
-    assert [g["gia"] for g in ban(s)["goi"]] == [None] * 3 and S.xem(s, QL)["history"] == []
+    assert [g["gia"] for g in ban(s)["goi"]] == [None] * 3
+    assert [x["text"][:15] for x in S.xem(s, QL)["history"]] == ["Tạo sẵn các món"]  # 15/12: chỉ có dòng tạo món, không nạp giá
     s.close()
 
 
@@ -114,7 +115,7 @@ def test_nhat_ky_ghi_gia_cu_gia_moi_va_khong_doi_thi_khong_ghi(db):
     i = ma(db, "8W")
     luu(db, id=i, kind="goi", price=1800)
     assert luu(db, id=i, kind="goi", price=1800)["changed"] is False
-    nk = list(db.scalars(select(AuditLog).where(AuditLog.action == "san-pham")))[1:]  # dòng đầu: máy nạp giá ban đầu
+    nk = list(db.scalars(select(AuditLog).where(AuditLog.action == "san-pham", AuditLog.actor != "máy")))  # bỏ dòng máy nạp giá, tạo món
     assert [(x.actor, x.detail) for x in nk] == [(QL.label, "Gói 8W: giá 1,000 đ → 1,800 đ")]
     assert S.xem(db, QL)["history"][0]["by"] == QL.label
 
@@ -134,7 +135,7 @@ def test_chan_nhap_sai(db, kw, cau):
     with pytest.raises(HTTPException) as e:
         luu(db, **kw)
     assert cau in e.value.detail
-    assert len(list(db.scalars(select(AuditLog)))) == 1  # chỉ có dòng máy nạp giá ban đầu
+    assert {x.actor for x in db.scalars(select(AuditLog))} == {"máy"}  # chỉ có dòng máy nạp giá ban đầu, tạo món
 
 
 def test_chi_quan_ly_duoc_sua():

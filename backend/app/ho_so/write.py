@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from ..core.db import get_db
 from .deps import Me, current_user, real_today, require, require_ql, today, world
-from . import checks, tro_ly
+from . import checks, san_pham, tro_ly
 from .engine import World, bump_rev
 from .rules import CODE_RE, DEFAULT_PACKAGE, EXTRA_KINDS, PACKAGES, REG_LABEL, RES_MAX, d2n, fmt, fmt_s, n2d, norm_phone
 
@@ -66,6 +66,17 @@ class NewIn(BaseModel):
     rd: str | None = None
     sd: str | None = None
     salutation: str | None = None  # 13/12: Sales chọn xưng hô lúc Tạo hồ sơ ⇒ ghi vào students.salutation (không gửi = giữ nguyên)
+    mon: int | None = None  # 15/12: món đã chọn trong bảng Sản phẩm & giá (goi = gói món đó tính ngày theo)
+
+
+def _kiem_moi(db: Session, w: World, body: NewIn, T: int) -> dict:
+    """check_new + luật 15/12: hồ sơ mới chỉ được gói chưa nghỉ hưu, hay món đang bán."""
+    k = checks.check_new(w, body.model_dump(), T)
+    if "goi" not in k["errors"]:
+        x = san_pham.loi_goi_moi(db, body.goi, body.mon)
+        if x:
+            k["errors"]["goi"] = x
+    return k
 
 
 def _check_new_out(k: dict) -> dict:
@@ -79,8 +90,8 @@ def _sid_cua_ho_so_moi(w: World, body: NewIn, k: dict) -> int | None:
 
 
 @router.post("/enrollments/check")
-def check_new(body: NewIn, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    k = checks.check_new(w, body.model_dump(), T)
+def check_new(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
+    k = _kiem_moi(db, w, body, T)
     sid = _sid_cua_ho_so_moi(w, body, k)
     # xưng hô đã có của người này (gia hạn / Gmail cũ) ⇒ khung Tạo hồ sơ điền sẵn, ưu tiên hơn máy đoán
     return {**_check_new_out(k), "salutation": (w.salutation.get(sid) if sid is not None else None) or None}
@@ -88,7 +99,7 @@ def check_new(body: NewIn, me: Me = Depends(current_user), w: World = Depends(wo
 
 @router.post("/enrollments")
 def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require("gv", "cskh", "sales")), w: World = Depends(world), T: int = Depends(today)):
-    k = checks.check_new(w, body.model_dump(), T)
+    k = _kiem_moi(db, w, body, T)
     if k["errors"]:
         raise HTTPException(422, {"message": "Còn ô chưa đúng.", "errors": k["errors"]})
     xung = chuan_xung_ho(body.salutation) if (body.salutation or "").strip() else None  # sai dạng ⇒ 422 TRƯỚC khi tạo gì
@@ -111,11 +122,16 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
     )
     db.add(e)
     db.execute(delete(M.ReleasedCode).where(M.ReleasedCode.code == code))
-    log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi})")
+    log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi}{_ten_mon(db, body.mon)})")
     if xung:
         dat_xung_ho(db, T, me, sid, xung, code)
     done(db)
     return {"id": e.id, "code": code, "studentId": sid, "pancakeNote": (k["preview"] or {}).get("pancakeNote", "")}
+
+
+def _ten_mon(db: Session, mon: int | None) -> str:
+    p = db.get(san_pham.Product, mon) if mon is not None else None
+    return f", món {p.name}" if p else ""
 
 
 # ================================================================ sửa hồ sơ

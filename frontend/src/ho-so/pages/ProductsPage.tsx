@@ -1,18 +1,19 @@
 // Tab Sản phẩm & giá (quản lý). Thầy 14/12: giá, sách, combo không viết cứng trong mã, quản lý tự sửa ở đây;
 // khi có giao diện giám đốc thì chuyển trang này sang đó. Máy chủ: backend/app/ho_so/san_pham.py. Phiếu chốt của Sales đọc từ đây.
+// 15/12 thầy: tạo hồ sơ chỉ còn các món (Tự học, Sửa bài, Đồng hành); gói ngừng bán = nghỉ hưu, khoá cũ vẫn chạy như cũ.
 import { useState, type ReactNode } from 'react'
 import { useMeta, useProducts, useWrite } from '../api'
 import type { Product, ProductKind } from '../types'
 import { bao } from '../../core/components/GocUi'
 import { fmtTime } from '../../core/lib/format'
 
-interface Nhap { id?: number; kind: ProductKind; name: string; package: string; price: string; bookPrice: string; books: number[]; active: boolean }
+interface Nhap { id?: number; kind: ProductKind; name: string; package: string; price: string; bookPrice: string; books: number[]; active: boolean; tagDH: boolean }
 
 const so = (t: string) => Number(t.replace(/\D/g, '')) || 0
 const gon = (t: string) => (t.replace(/\D/g, '') ? so(t).toLocaleString('en-US') : '')
 const tien = (n: number | null) => (n === null ? <span className="meta">chưa có giá</span> : <b>{n.toLocaleString('en-US')} đ</b>)
-const hoaRa = (p: Product): Nhap => ({ id: p.id, kind: p.kind, name: p.name, package: p.package || '', price: p.price === null ? '' : gon(String(p.price)), bookPrice: p.bookPrice ? gon(String(p.bookPrice)) : '', books: p.books, active: p.active })
-const guiDi = (f: Nhap) => ({ id: f.id, kind: f.kind, name: f.name, package: f.package || null, price: f.price === '' ? null : so(f.price), bookPrice: f.kind === 'combo' ? so(f.bookPrice) : null, books: f.books, active: f.active })
+const hoaRa = (p: Product): Nhap => ({ id: p.id, kind: p.kind, name: p.name, package: p.package || '', price: p.price === null ? '' : gon(String(p.price)), bookPrice: p.bookPrice ? gon(String(p.bookPrice)) : '', books: p.books, active: p.active, tagDH: p.tagDH })
+const guiDi = (f: Nhap) => ({ id: f.id, kind: f.kind, name: f.name, package: f.package || null, price: f.price === '' ? null : so(f.price), bookPrice: f.kind === 'combo' ? so(f.bookPrice) : null, books: f.books, active: f.active, tagDH: f.tagDH })
 
 const OTien = ({ id, nhan, v, dat }: { id: string; nhan: string; v: string; dat: (v: string) => void }) => (
   <div className="fld"><label htmlFor={id}>{nhan}</label><input id={id} inputMode="numeric" value={v} placeholder="VD: 1,000,000" onChange={(e) => dat(gon(e.currentTarget.value))} /></div>
@@ -32,7 +33,7 @@ export function ProductsPage() {
   const tuan = (g: string | null) => goiLuat.find((x) => x.code === g)?.weeks
   const sua = (p: Partial<Nhap>) => datF((o) => o && { ...o, ...p })
   const ghi = (x: Nhap, cau: string) => luu.mutate(x, { onSuccess: (r) => { if (r.changed) bao(cau); datF(null) } })
-  const them = (kind: ProductKind) => datF({ kind, name: '', package: goiLuat[0]?.code || '', price: '', bookPrice: '', books: [], active: true })
+  const them = (kind: ProductKind) => datF({ kind, name: '', package: kind === 'mon' ? '' : goiLuat[0]?.code || '', price: '', bookPrice: '', books: [], active: true, tagDH: false })
 
   const bieuMau = f && (
     <form onSubmit={(e) => { e.preventDefault(); ghi(f, 'Đã lưu. Phiếu chốt mở sau đây dùng giá mới.') }} style={{ maxWidth: 560, padding: '6px 0' }}>
@@ -46,6 +47,14 @@ export function ProductsPage() {
           })}</div></div>
         </>
       )}
+      {f.kind === 'mon' && (
+        <>
+          <div className="fld"><span className="lbl">Tính ngày theo</span><div className="xh">{[{ code: '' }, ...goiLuat].map((g) => (
+            <button key={g.code} type="button" className={f.package === g.code ? 'on' : ''} aria-pressed={f.package === g.code} onClick={() => sua({ package: g.code })}>{g.code ? `${g.code} · ${tuan(g.code)} tuần` : 'Chưa chọn'}</button>
+          ))}</div></div>
+          <label className="xh" style={{ marginBottom: 12 }}><input type="checkbox" checked={f.tagDH} onChange={(e) => sua({ tagDH: e.currentTarget.checked })} /> Gắn tag Đồng hành</label>
+        </>
+      )}
       {f.kind === 'combo' ? (
         <>
           <div className="two"><OTien id="sp-gia" nhan="Học phí" v={f.price} dat={(price) => sua({ price })} /><OTien id="sp-sach" nhan="Tiền sách" v={f.bookPrice} dat={(bookPrice) => sua({ bookPrice })} /></div>
@@ -57,9 +66,10 @@ export function ProductsPage() {
     </form>
   )
 
-  const bang = (kind: ProductKind, ten: string, dau: string[], o: (p: Product) => ReactNode[], nutThem?: string) => (
+  const bang = (kind: ProductKind, ten: string, dau: string[], o: (p: Product) => ReactNode[], nutThem?: string, tat = 'Ngừng bán', chu?: string) => (
     <section className="nhom">
       <div className="mhead" style={{ marginBottom: 6 }}><h2>{ten}</h2>{nutThem && <button className="btn phu sm" onClick={() => them(kind)}>{nutThem}</button>}</div>
+      {chu && <p className="meta" style={{ margin: '0 0 6px' }}>{chu}</p>}
       <div className="card" style={{ overflowX: 'auto' }}>
         {f?.kind === kind && !f.id && bieuMau}
         {loai(kind).length ? (
@@ -69,10 +79,10 @@ export function ProductsPage() {
               <tr key={p.id}><td colSpan={dau.length + 1}>{kind === 'goi' && <b>{p.name}</b>}{bieuMau}</td></tr>
             ) : (
               <tr key={p.id}>
-                {o(p).map((x, i) => <td key={i} style={p.active ? undefined : { opacity: 0.5 }}>{x}{i === 0 && !p.active && ' · ngừng bán'}{i === 0 && p.warning && <div className="canh" style={{ margin: '6px 0 0' }}>{p.warning}</div>}</td>)}
+                {o(p).map((x, i) => <td key={i} style={p.active ? undefined : { opacity: 0.5 }}>{x}{i === 0 && !p.active && (kind === 'goi' ? ' · nghỉ hưu' : ' · ngừng bán')}{i === 0 && p.warning && <div className="canh" style={{ margin: '6px 0 0' }}>{p.warning}</div>}</td>)}
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                  <button className="lk" aria-label={`Sửa ${p.name}`} onClick={() => datF(hoaRa(p))}>Sửa</button> · <button className="lk" disabled={luu.isPending} aria-label={`${p.active ? 'Ngừng bán' : 'Bán lại'} ${p.name}`}
-                    onClick={() => ghi({ ...hoaRa(p), active: !p.active }, p.active ? `Đã ngừng bán ${p.name}.` : `Đã bán lại ${p.name}.`)}>{p.active ? 'Ngừng bán' : 'Bán lại'}</button>
+                  <button className="lk" aria-label={`Sửa ${p.name}`} onClick={() => datF(hoaRa(p))}>Sửa</button> · <button className="lk" disabled={luu.isPending} aria-label={`${p.active ? tat : 'Bán lại'} ${p.name}`}
+                    onClick={() => ghi({ ...hoaRa(p), active: !p.active }, p.active ? `Đã ${tat.toLowerCase()} ${p.name}.` : `Đã bán lại ${p.name}.`)}>{p.active ? tat : 'Bán lại'}</button>
                 </td>
               </tr>
             ))}</tbody>
@@ -84,7 +94,11 @@ export function ProductsPage() {
 
   return (
     <>
-      {bang('goi', 'Gói học', ['Gói', 'Thời lượng', 'Giá'], (p) => [<b>{p.name}</b>, `${tuan(p.package) ?? '?'} tuần`, tien(p.price)])}
+      {bang('mon', 'Món bán khi tạo hồ sơ', ['Món', 'Tính ngày theo', 'Giá'],
+        (p) => [<><b>{p.name}</b>{p.tagDH && <span className="meta"> · gắn tag Đồng hành</span>}</>, p.package ? `${p.package} · ${tuan(p.package) ?? '?'} tuần` : <span className="meta">chưa chọn</span>, tien(p.price)],
+        '+ Thêm món', 'Ngừng bán', 'Món chưa chọn cách tính ngày thì Sales chưa chọn được.')}
+      {bang('goi', 'Gói học', ['Gói', 'Thời lượng', 'Giá'], (p) => [<b>{p.name}</b>, `${tuan(p.package) ?? '?'} tuần`, tien(p.price)],
+        undefined, 'Cho nghỉ hưu', 'Gói nghỉ hưu không bán mới, khoá cũ vẫn chạy như cũ.')}
       {bang('sach', 'Sách & học liệu', ['Tên', 'Giá'], (p) => [<b>{p.name}</b>, tien(p.price)], '+ Thêm sách')}
       {bang('combo', 'Combo', ['Tên', 'Gồm', 'Học phí', 'Tiền sách', 'Tổng'], (p) => [<b>{p.name}</b>, `${p.package} + ${tenSach(p.books)}`, tien(p.price), tien(p.bookPrice ?? 0), tien((p.price || 0) + (p.bookPrice || 0))], '+ Thêm combo')}
       {!!history.length && (

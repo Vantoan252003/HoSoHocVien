@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../core/api/client'
 import { OXungHo } from '../features/ChonXungHo'
-import { useMissingCodes, usePreview, useRecent, useSearch, useWrite, useMeta } from '../api'
-import type { CheckNew, EnrollmentSummary, PersonDetail } from '../types'
+import { useDangBan, useMissingCodes, usePreview, useRecent, useSearch, useWrite, useMeta } from '../api'
+import type { CheckNew, DangBan, EnrollmentSummary, PersonDetail } from '../types'
 import { bao, GoiY } from '../../core/components/GocUi'
 import { NutPK } from '../pancake'
 import { OngNgay } from '../../core/components/OngNgay'
@@ -25,6 +25,8 @@ interface Form {
   fullName: string
   phone: string
   goi: string
+  /** 15/12: món đã chọn trong bảng Sản phẩm & giá (null = chọn thẳng gói) */
+  mon: number | null
   course: string | null
   studyPath: string
   rd: string | null
@@ -51,7 +53,7 @@ async function tuHoSoCu(sid: number, eid: number): Promise<{ cu: Cu; f: Partial<
   if (!h) return null
   return {
     cu: { id: h.id, fb: h.fb, code: h.code, goi: h.goi, status: h.status },
-    f: { regType: 'renewal', previousId: h.id, fb: h.fb, phone: d.student.phones[0] || h.phone || '', fullName: h.fullName || '', studyPath: h.studyPath || '', gmail: h.gmail, course: h.course, goi: h.goi },
+    f: { regType: 'renewal', previousId: h.id, fb: h.fb, phone: d.student.phones[0] || h.phone || '', fullName: h.fullName || '', studyPath: h.studyPath || '', gmail: h.gmail, course: h.course, goi: h.goi, mon: null },
   }
 }
 
@@ -154,7 +156,7 @@ export function NewEnrollmentPage() {
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
   const T = meta?.today || ''
-  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null, salutation: null, xungCu: null })
+  const trang = (): Form => ({ regType: 'first', previousId: null, fb: '', gmail: '', fullName: '', phone: '', goi: meta?.defaultPackage ?? '', mon: null, course: meta?.courses[0] ?? null, studyPath: '', rd: T || null, sd: null, salutation: null, xungCu: null })
   const [f, datF0] = useState<Form>(() => nho.f || trang())
   const [cu, datCu0] = useState<Cu | null>(nho.cu)
   const [cham, datCham0] = useState(nho.cham)
@@ -169,6 +171,13 @@ export function NewEnrollmentPage() {
   const [df] = useDebouncedValue(f, 200)
   const pv = usePreview<CheckNew>(['new'], '/enrollments/check', df)
   const k = pv.data
+  // 15/12 thầy: hồ sơ mới chỉ chọn món đang bán (Tự học, Sửa bài, Đồng hành) và gói chưa nghỉ hưu. Chưa đọc được bảng giá thì như cũ.
+  const dangBan = useDangBan().data
+  const chonGoi: { key: string; ten: string; goi: string | null; mon: number | null; tag: boolean }[] = dangBan
+    ? [...dangBan.mon.map((m) => ({ key: 'm' + m.id, ten: m.ten, goi: m.goi, mon: m.id, tag: m.tagDH })),
+      ...dangBan.goi.map((g) => ({ key: g.ma, ten: g.ma, goi: g.ma, mon: null, tag: false }))]
+    : (meta?.packages || []).map((p) => ({ key: p.code, ten: p.code, goi: p.code, mon: null, tag: false }))
+  const dangChon = (x: (typeof chonGoi)[number]) => (x.mon ? f.mon === x.mon : (f.mon ?? null) === null && f.goi === x.goi)
   const luu = useWrite<Form, { id: number; code: string; studentId: number; pancakeNote: string }>((b) => ({ path: '/enrollments', body: b }))
 
   const set = (p: Partial<Form>, o?: string) => { datF({ ...f, ...p }); if (o && !cham[o]) datCham({ ...cham, [o]: true }) }
@@ -216,6 +225,10 @@ export function NewEnrollmentPage() {
         if (d.sales) {
           if (d.sales.gmail) x.gmail = d.sales.gmail
           if (d.sales.goi && meta?.packages.some((p) => p.code === d.sales!.goi)) x.goi = d.sales.goi
+          if (d.sales.mon) {
+            const m = (await api<DangBan>('/san-pham/dang-ban').catch(() => null))?.mon.find((y) => y.id === d.sales!.mon)
+            if (m?.goi) { x.goi = m.goi; x.mon = m.id }
+          }
           x.sd = h ? null : d.sales.sd || null
         }
         datCham({}); datThuLuu(false); datTuPK(hien); datCu(c); datF(x)
@@ -298,7 +311,12 @@ export function NewEnrollmentPage() {
           <div className="xh" style={{ margin: '-2px 0 14px' }}>Xưng hô: <OXungHo key={`${cu?.id ?? ''}|${xungLuu ?? ''}`} value={xungChon ?? xungLuu} trong={!xungLuu} ghi={(x, xong) => { set({ salutation: x || null, xungCu: xungLuu }); xong() }} /></div>
           <div className="fld two">
             <div><span className="lbl">Gói</span>
-              <div className="seg sm">{meta.packages.map((x) => <button key={x.code} className={f.goi === x.code ? 'on' : ''} onClick={() => set({ goi: x.code })}>{x.code}</button>)}</div>
+              <div className="seg sm">{chonGoi.map((x) => (
+                <button key={x.key} className={dangChon(x) ? 'on' : ''} disabled={!x.goi}
+                  title={x.goi ? `Tính ngày theo ${x.goi}` : 'Quản lý chưa chọn cách tính ngày cho món này'} onClick={() => x.goi && set({ goi: x.goi, mon: x.mon })}>{x.ten}</button>
+              ))}</div>
+              {chonGoi.find((x) => x.mon && x.mon === f.mon)?.tag && <div className="meta">Cần tag Đồng hành trên Pancake</div>}
+              <div className="err">{chonGoi.some(dangChon) ? k?.errors.goi || '' : 'Chọn một món đang bán.'}</div>
             </div>
             <div><label htmlFor="f-khoa">Khoá học</label>
               <select id="f-khoa" value={f.course || ''} onChange={(e) => set({ course: e.currentTarget.value })}>
