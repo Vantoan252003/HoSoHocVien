@@ -6,7 +6,7 @@ import { hopCat } from "./ho-tro/hop-cat.mjs";
 
 import { createHandoverFlow as moiTL, setPreviousCourse as datCu } from "../extension/content/sales/handover-flow.js";
 
-const H = hopCat(["server/ho-so-tu-pancake.mjs"], { "server/pancake.mjs": "export const layTinNhan = async () => globalThis.__HT;\n" });
+const H = hopCat(["server/ho-so-tu-pancake.mjs", "server/doan-goi.mjs"], { "server/pancake.mjs": "export const layTinNhan = async () => globalThis.__HT;\n" });
 const X = await H.nap("server/ho-so-tu-pancake.mjs");
 after(() => { delete globalThis.__HT; H.don(); });
 const doc = (...ghiChu) => { globalThis.__HT = { list: [], meta: { name: "Khách Giả", gender: null, ghiChu: ghiChu.map((text) => ({ text })) } }; return X.hoSoTuPancake("999_1"); };

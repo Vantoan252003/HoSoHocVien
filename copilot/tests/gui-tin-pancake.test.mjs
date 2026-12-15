@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
 const PAGE = "999", CONV = PAGE + "_1";
-const H = hopCat(["server/gui-tin-pancake.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "server/ho-so-tu-pancake.mjs", "data/giao-trinh/nlcb-7.json"], {
+const H = hopCat(["server/gui-tin-pancake.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "server/ho-so-tu-pancake.mjs", "server/doan-goi.mjs", "data/giao-trinh/nlcb-7.json"], {
   "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "${PAGE}", PANCAKE_PAGE_LON_TOKEN: "tk-gia", HO_SO_APP_URL: "http://app-gia" };\n`,
   "server/pancake.mjs": "export const layTinNhan = async () => ({ list: [], meta: {} });\n",
 });

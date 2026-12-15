@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { env } from "../lib/ai.mjs";
 import { danhMuc, GOI_BAN } from "./tao-ho-so.mjs";
+import { motGoi } from "./doan-goi.mjs";
 import { doanXungHo } from "./ho-so-tu-pancake.mjs";
 
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
@@ -183,8 +184,8 @@ export async function deXuat(b, ai) {
   const mSach = tong ? /sach (\d{2,3}) ?k?(?![\d])/.exec(bo(tong.text)) : null;
   // 13/12 21:40 thầy: phiếu phải có GÓI và tự ra tiền. Đọc gói + học phí từ chính câu Sales báo ("… bao gồm khoá đặc biệt 6 tháng 2800 + sách 260").
   const xt = tong ? bo(tong.text) : "";
-  // 15/12: khoá Đồng hành / Tự học (luật gói chung DH, TH) đọc trước; mã không có trong luật gói thì bỏ. Khung đổi mã gói ra món bằng bảng giá.
-  const goiDoan = !xt || /videocall|video ?call|truc tiep|offline/.test(xt) ? "" : /khoa dong hanh/.test(xt) ? "DH" : /khoa tu hoc/.test(xt) ? "TH" : /(?<!\d)8 ?(w|t|tuan)(?![a-z])/.test(xt) ? "8W" : /(?<!\d)12 ?(w|t|tuan)(?![a-z])/.test(xt) ? "12W" : /dac biet|6 thang|(?<!\d)2[04] ?(w|t|tuan)(?![a-z])/.test(xt) ? "20W" : "";
+  // 15/12: gói đoán theo luật gói chung (tên khoá, số tuần / tháng), không liệt kê gói ở đây. Khung đổi mã gói ra món bằng bảng giá.
+  const goiDoan = !xt || /videocall|video ?call|truc tiep|offline/.test(xt) ? "" : motGoi(xt);
   const goi = GOI_BAN.includes(goiDoan) ? goiDoan : "";
   const mPhi = xt ? /khoa[^+]*?(\d[\d.,]{2,6}) ?k?\s*(?:\+|va)\s*sach/.exec(xt) : null;
   const hocPhi = mPhi ? ((n) => (n && n < 100000 ? n * 1e3 : n))(Number(mPhi[1].replace(/[.,]/g, ""))) : 0;

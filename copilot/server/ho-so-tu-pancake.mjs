@@ -1,6 +1,7 @@
 // 27/11: nút "Điền vào Hồ sơ học viên" trên khung Trợ lý. Gom thông tin học viên từ một hội thoại để web Hồ sơ điền sẵn form.
 // CHỈ ĐỌC Pancake. Không dùng AI (chỉ dò chữ): tên Facebook, Gmail, SĐT, mã khoá trong ghi chú, gợi ý khoá/gói, câu xin bảo lưu.
 // Không ghi log nội dung.
+import { motGoi } from "./doan-goi.mjs";
 import { layTinNhan } from "./pancake.mjs";
 
 const KHOA = ["NLCB GRADE 1", "NLCB GRADE 2", "DCB GRADE 1", "DNC GRADE 2", "COVER GRADE 1", "COVER GRADE 2", "DTC GRADE 1"];
@@ -19,12 +20,13 @@ const NHOM_TL = /bao luu|tam (dung|ngung|nghi)|xin nghi|nghi (hoc )?(mot|1|vai|i
 
 // 14/12: gói khách chọn = tin MỚI NHẤT nhắc đúng MỘT gói, rồi mới tới ghi chú. Trước đây gộp 40 tin và ưu tiên 20W ⇒ nhầm vì câu chính sách
 // bảo lưu trong tin chào của mình ("chỉ áp dụng với học viên đăng ký khoá 20 tuần") và vì tin báo giá kể cả 3 gói. Tin kể nhiều gói ⇒ không đoán.
-const CAU_CHINH_SACH = /CHI AP DUNG (VOI|CHO) (CAC )?HOC VIEN DANG KY (KHOA|GOI) 20 ?(W|TUAN)/g;
+// 15/12: câu chính sách gỡ theo dạng câu, không theo số tuần; gói đoán theo luật gói chung (doan-goi.mjs), không liệt kê gói ở đây.
+const CAU_CHINH_SACH = /CHI AP DUNG (VOI|CHO) (CAC )?HOC VIEN DANG KY (KHOA|GOI)[^)\n.]*/g;
 export function docGoi(tinMoiTruoc, ghiChu = "") {
   for (const t of [...tinMoiTruoc, ghiChu]) {
     const x = bo(String(t || "")).toUpperCase().replace(/\s+/g, " ").replace(CAU_CHINH_SACH, " ");
-    const co = new Set([...x.matchAll(/\b(20|12|8) ?(?:W|TUAN)\b/g)].map((m) => m[1] + "W"));
-    if (co.size === 1) return [...co][0];
+    const goi = motGoi(x);
+    if (goi) return goi;
   }
   return null;
 }

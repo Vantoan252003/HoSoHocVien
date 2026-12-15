@@ -4,7 +4,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
-const H = hopCat(["server/ho-so-tu-pancake.mjs"], {
+const H = hopCat(["server/ho-so-tu-pancake.mjs", "server/doan-goi.mjs"], {
   "server/pancake.mjs": "export const layTinNhan = async () => globalThis.__TIN_GIA;\n",
 });
 const M = await H.nap("server/ho-so-tu-pancake.mjs");
@@ -41,4 +41,10 @@ test("tin không nhắc gói thì lấy ở ghi chú; không đâu nhắc thì �
   assert.equal(await doc([["hv", "dạ"]], ["khách chọn 8W"]), "8W");
   assert.equal(await doc([["hv", "em học 12 tuần"]], ["khách chọn 8W"]), "12W");
   assert.equal(await doc([["hv", "dạ"]]), null);
+});
+
+test("15/12: câu chính sách bảo lưu đổi chữ vẫn được gỡ; khoá theo tên trong luật gói chung (DH) đọc được", () => {
+  assert.equal(M.docGoi([CHAO.replace("20 tuần", "Đồng hành")]), null);
+  assert.equal(M.docGoi([CHAO, "em lấy khoá 8 tuần"]), "8W");
+  assert.equal(M.docGoi(["mình học khoá đồng hành nha"]), "DH");
 });
