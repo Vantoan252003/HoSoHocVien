@@ -186,3 +186,31 @@ def test_tro_ly_sai_khoa_hay_may_khac_thi_403(db, monkeypatch, khoa, host):
     with pytest.raises(HTTPException) as e:
         read.tro_ly_xung_ho(req_tl(khoa, host), db)
     assert e.value.status_code == 403
+
+
+# ---- cửa chỉ đọc huy hiệu Đồng Hành cho Trợ lý (15/12)
+def test_tro_ly_doc_dong_hanh_theo_nguoi(db, monkeypatch):
+    from app.core import auth
+    from app.ho_so import dong_hanh, engine, read
+
+    monkeypatch.setattr(auth, "khoa_tro_ly", lambda: "k" * 64)
+    monkeypatch.setattr(engine, "_cache", {"world": None})
+    monkeypatch.setattr(dong_hanh, "ma_duoc_len", lambda: frozenset())
+    assert read.tro_ly_dong_hanh(req_tl("k" * 64), db) == {"ok": True, "ds": []}  # chưa có danh sách duyệt ⇒ tắt êm
+    monkeypatch.setattr(dong_hanh, "ma_duoc_len", lambda: dong_hanh.chuan(["a00002", "B99999"]))
+    r = read.tro_ly_dong_hanh(req_tl("k" * 64), db)
+    assert r == {"ok": True, "ds": ["A00002"]}  # người kia không có mã trong danh sách
+    w = engine.get_world(db)
+    assert set(r["ds"]) == {h.code for ds in w.P.values() if dong_hanh.khoa_dh(ds) for h in ds}  # cùng tập người với nút lọc trên web
+    assert not any("@" in m or "giả" in m for m in r["ds"])  # chỉ mã khoá
+
+
+@pytest.mark.parametrize("khoa,host", [(None, "127.0.0.1"), ("sai", "127.0.0.1"), ("k" * 64, "192.168.1.5")])
+def test_tro_ly_dong_hanh_sai_khoa_thi_403(db, monkeypatch, khoa, host):
+    from app.core import auth
+    from app.ho_so import read
+
+    monkeypatch.setattr(auth, "khoa_tro_ly", lambda: "k" * 64)
+    with pytest.raises(HTTPException) as e:
+        read.tro_ly_dong_hanh(req_tl(khoa, host), db)
+    assert e.value.status_code == 403

@@ -249,6 +249,21 @@ def tro_ly_xung_ho(req: Request, db: Session = Depends(get_db)):
     return {"ok": True, "ds": {code: x for code, x in rows}}
 
 
+@router.get("/tro-ly/dong-hanh")
+def tro_ly_dong_hanh(req: Request, db: Session = Depends(get_db)):
+    """15/12: huy hiệu "★ Đồng Hành" cho Trợ lý, để Trợ lý đọc từ app chứ không tự tính lại.
+    Chỉ đọc: mọi mã khoá của mọi người đang có huy hiệu (cùng tập người với nút lọc "★ Đồng Hành" trên web, views.people_list).
+    Chưa có danh sách duyệt thì ds rỗng, huy hiệu tắt êm như web. Không tên, Gmail, SĐT. Cửa giữa hai máy chủ như trên."""
+    auth.kiem_khoa_tro_ly(req)
+    from . import dong_hanh
+    from .engine import get_world
+
+    ma = dong_hanh.ma_duoc_len()
+    if not ma:
+        return {"ok": True, "ds": []}
+    return {"ok": True, "ds": sorted(h.code for ds in get_world(db).P.values() if dong_hanh.khoa_dh(ds, ma) for h in ds)}
+
+
 @router.get("/tro-ly/bao-luu")
 def tro_ly_bao_luu(req: Request, db: Session = Depends(get_db)):
     """14/12: các đợt bảo lưu ĐÃ CHỐT trong hồ sơ, cho Trợ lý xét tag (gồm cả đợt chỉ nhập trên web, sheet không có).
