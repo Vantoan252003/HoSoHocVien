@@ -270,7 +270,8 @@ class Bot:
 
     @staticmethod
     def quy_dinh_bl() -> str:
-        return (f"Bảo lưu theo sheet hiện tại:<ul><li>Chỉ gói <b>20W</b> được bảo lưu.</li><li>Mỗi đợt tối thiểu <b>{RES_MIN} ngày</b>.</li><li>Tổng tối đa <b>{RES_MAX} ngày</b>, chia bao nhiêu đợt cũng được. Quá {RES_MAX} ngày thì cần Quản lý duyệt.</li>"
+        co = ", ".join(f"<b>{k}</b>" for k, v in PACKAGES.items() if v["res"])  # 15/12: đọc luật gói (DH cũng được)
+        return (f"Bảo lưu:<ul><li>Chỉ gói {co} được bảo lưu.</li><li>Mỗi đợt tối thiểu <b>{RES_MIN} ngày</b>.</li><li>Tổng tối đa <b>{RES_MAX} ngày</b>, chia bao nhiêu đợt cũng được. Quá {RES_MAX} ngày thì cần Quản lý duyệt.</li>"
                 "<li>Học viên chưa bắt đầu học hoặc đã hết hạn thì chưa bảo lưu được.</li></ul>Gõ mã khoá để xem học viên còn bao nhiêu ngày.")
 
     @staticmethod
