@@ -321,7 +321,7 @@ export function keTiep(S, gvs, now, moi = 3) {
 const tenLoai = (v) => (v.cac?.length > 1 ? v.cac : [v.loai]).map((x) => K.LOAI[x]?.ten || x).join(" + ");
 const trangVa = (x) => ({ trang: x.trang || "LON", link: NGUON_TRANG.duongMo(x.conv) });
 const gon = (v, gv, now) => ({ conv: v.conv, ...trangVa(v), ten: v.ten, ma: v.ma || null, loai: tenLoai(v), nhom: K.nhom(v, gv, now).ma, tu: v.tu, han: v.giu?.han || null, hoi: !!v.giu?.hoi,
-  ghi: v.tay ? `${v.tay.ai} nhờ lúc ${gioPhut(v.tay.luc)}${v.tay.ghi ? ": " + v.tay.ghi : ""}` : "", nho: nhoCua(v), qua: !!v.giu?.qua,
+  ghi: v.tay ? `${v.tay.ai} yêu cầu lúc ${gioPhut(v.tay.luc)}${v.tay.ghi ? ": " + v.tay.ghi : ""}` : "", nho: nhoCua(v), qua: !!v.giu?.qua,
   lydo: v.ai?.lydo || "", moiDong: v.dong != null && now - v.dong <= K.MOI_DONG });
 const gioPhut = (ms) => new Date(ms + 7 * GIO).toISOString().slice(11, 16);
 /** 15/12 thầy: "có lưu lại ai gửi request ko?" ⇒ ai nhờ, lúc nào, nhờ gì. */
@@ -410,8 +410,8 @@ export function nhan(b, ai) {
 export function nho(b, ai, d) {
   nhoTrang(d);
   const trang = !CONV.test(b.conv || "") ? null : d?.trang ? d.trang(b.conv) : d?.pageLon ? (d.pageLon(b.conv) ? "LON" : null) : "LON";
-  if (!trang) return { loi: "Chỉ nhờ được với hội thoại riêng ở Page lớn, Page nhỏ hoặc Zalo" };
-  if (!["check", "gap"].includes(b.viec)) return { loi: "Chưa chọn việc cần nhờ" };
+  if (!trang) return { loi: "Chỉ gửi yêu cầu được với hội thoại riêng ở Page lớn, Page nhỏ hoặc Zalo" };
+  if (!["check", "gap"].includes(b.viec)) return { loi: "Chưa chọn việc cần yêu cầu" };
   const S = moSo(), now = Date.now(), tay = { ai: ai.ten, id: ai.id, viec: b.viec, luc: now, ghi: chuoi(b.ghi) }; let v = S.viec[b.conv];
   if (b.viec === "check" && v?.loai === "check" && !ketThuc(v)) return { ok: true, daNho: true, dangGiu: v.giu?.ten || null }; // bấm lại: không tạo thêm
   // Để rút được: ca do lời nhờ tạo ra thì "moi"; ca có sẵn từ tin học viên thì nhớ nó trước lời nhờ đầu tiên ra sao.
@@ -424,23 +424,23 @@ export function nho(b, ai, d) {
   if (b.viec === "check" && v.tt === "cho") { v.loai = "check"; delete v.cac; }
   v.loai ||= "xu-ly";
   v.tay = tay; if (b.viec === "gap") v.gap = true;
-  ls(v, ai.ten, b.viec === "check" ? "nhờ check trình độ" : "nhờ gấp", tay.ghi);
+  ls(v, ai.ten, b.viec === "check" ? "yêu cầu check trình độ" : "yêu cầu trả lời gấp", tay.ghi);
   luu(); return { ok: true, dangGiu: v.giu?.ten || null };
 }
 /** 15/12 thầy: "cần có nút hoàn tác". Người nhờ (hay Quản lý) rút lời nhờ check / nhờ gấp. Không tính WU, lịch sử giữ nguyên.
  *  Ca do lời nhờ tạo ra: thôi giao (GV đang giữ thấy "X đã rút lời nhờ"). Ca có sẵn từ tin học viên: chỉ bỏ phần nhờ, ca vẫn còn. */
 export function rut(b, ai) {
   const S = moSo(), v = S.viec[b.conv], now = Date.now();
-  if (!v?.tay) return { loi: "Ca này không có lời nhờ nào để rút" };
+  if (!v?.tay) return { loi: "Ca này không có yêu cầu nào để rút" };
   if (ketThuc(v)) return { loi: "Ca này đã xong, không rút được nữa" };
-  if (!duocRut(v, ai)) return { loi: "Chỉ người nhờ hoặc Quản lý rút được lời nhờ" };
+  if (!duocRut(v, ai)) return { loi: "Chỉ người yêu cầu hoặc Quản lý rút được yêu cầu" };
   const tay = v.tay, giu = v.tt === "giu" ? v.giu : null;
-  ls(v, ai.ten, "rút lời nhờ", tay.viec === "check" ? "check trình độ" : "trả lời gấp");
+  ls(v, ai.ten, "rút yêu cầu", tay.viec === "check" ? "check trình độ" : "trả lời gấp");
   // Lời nhờ ghi bằng bản trước 15/12 15:00 chưa có dấu "moi"/"truoc": ca không đến từ tin học viên (không có khoá đọc) thì coi là do lời nhờ tạo ra.
   const doNho = tay.moi ?? (!tay.truoc && !v.khoa);
   if (doNho) {
     if (giu) S.rut.push({ conv: v.conv, trang: v.trang, ten: v.ten, ma: v.ma || null, loai: v.loai, cac: v.cac || null, id: giu.id, ai: ai.ten, luc: now });
-    Object.assign(v, { tt: "khong", khong: { ai: ai.ten, luc: now, ghi: `${ai.ten} đã rút lời nhờ` } });
+    Object.assign(v, { tt: "khong", khong: { ai: ai.ten, luc: now, ghi: `${ai.ten} đã rút yêu cầu` } });
     for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu"]) delete v[x];
   } else {
     const t = tay.truoc || {};

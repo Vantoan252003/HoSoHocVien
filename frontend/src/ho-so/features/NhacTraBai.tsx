@@ -251,7 +251,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       <span className="xh ntb-ch">
         {CACH.map(([k, t]) => (
           <button key={k} className={ch.kieu === k ? 'on' : ''}
-            title={k === 'bo' ? 'Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn' : k === 'may' ? 'Tới người này, Trợ lý nhờ máy soạn một câu riêng theo giọng thầy (đọc tin mới nhất), điền vào ô soạn. CSKH đọc, sửa rồi bấm gửi.' : undefined}
+            title={k === 'bo' ? 'Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn' : k === 'may' ? 'Tới người này, máy soạn một câu riêng theo giọng thầy (đọc tin mới nhất), điền vào ô soạn. CSKH đọc, sửa rồi bấm gửi.' : undefined}
             onClick={() => doiChon(x, (cc) => { cc.kieu = k })}>{t}</button>
         ))}
         {them}

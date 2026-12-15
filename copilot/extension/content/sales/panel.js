@@ -27,6 +27,7 @@ import {
   choiceText,
   CREATE_COUNTDOWN_SECONDS,
   dropStaleChoice,
+  pickChoice, // 15/12: was used by the Gói buttons but never imported ⇒ every press threw, the choice never changed
   createCatalog,
   createHandoverFlow,
   displayDate,
@@ -39,6 +40,7 @@ import {
   fillNoteLine,
   flowMessages,
   formatMoney,
+  formatMoneyInput,
   getSalesState,
   isOtherBank,
   findPreviousCourse,
@@ -413,7 +415,7 @@ export function renderSalesPanel(panelEl) {
     }) +
     renderStudentCard() +
     renderStaffAttention();
-  // 15/12 Uỷ ban: Nhờ GV under the main work (Tạo hồ sơ), as on the closing slip
+  // 15/12 Uỷ ban: the shared "Yêu cầu GV" block under the main work (Tạo hồ sơ), as on the closing slip
   const askGv = renderAskGv();
 
   const finish = () => {
@@ -644,10 +646,9 @@ function bindHandover(state, profile, conversationId) {
   const amountInput = queryPanel("#handoverAmountInput");
   if (amountInput) {
     amountInput.oninput = () => {
-      const pretty = formatMoney(amountInput.value);
+      const { value: pretty, caret } = formatMoneyInput(amountInput.value, amountInput.selectionStart ?? undefined);
       amountInput.value = pretty;
       flow.tien = pretty;
-      const caret = Math.max(0, pretty.length - 2); // keep the caret before " đ"
       try {
         amountInput.setSelectionRange(caret, caret);
       } catch {}

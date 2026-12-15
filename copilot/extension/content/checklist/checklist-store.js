@@ -129,7 +129,7 @@ export async function submitAnswer(result) {
 export async function submitUndo(conv = openConv()) {
   if (!conv) return;
   const answer = await send("rut", { conv });
-  if (answer && !answer.loi) checklist.msg = "Đã rút lời nhờ.";
+  if (answer && !answer.loi) checklist.msg = "Đã rút yêu cầu.";
   else if (answer?.loi) checklist.msg = answer.loi;
   lastShown = "";
   await loadChecklist();

@@ -55,7 +55,7 @@ test("thứ tự thầy 15/12: Đồng hành → học viên mình phụ trách 
   const x = W.xem(G1);
   assert.deepEqual(ten(x.giu), ["Học viên 5", "Học viên 2", "Đang bực", "Khách mới", "Học viên 3", "Học viên 4", "Học viên 1"]); // 4 chờ lâu hơn 1
   assert.deepEqual(x.giu.map((v) => v.nhom), ["dong-hanh", "cua", "gap", "check", "", "", ""]);
-  assert.match(x.giu[2].ghi, /Bán Hàng nhờ lúc \d\d:\d\d: chờ lâu/);
+  assert.match(x.giu[2].ghi, /Bán Hàng yêu cầu lúc \d\d:\d\d: chờ lâu/);
   W.H.don();
 });
 
@@ -121,7 +121,7 @@ test("lối ra: phải ghi lý do; hỏi ý vẫn giữ; chuyển đi thì có n
   await W.lam("thoat", { conv: c, kieu: "sales", ghi: "hỏi trả góp" }, chu);
   assert.equal(W.xem(chu).giu.length, 0); assert.deepEqual(W.xem(SA).chuyen.map((x) => x.conv), [c]);
   await W.lam("nhan", { conv: c, kq: "tra", ghi: "em sửa bài giúp" }, SA);
-  assert.match(W.xem(chu).giu[0].ghi, /Bán Hàng nhờ lúc \d\d:\d\d: em sửa bài giúp/);
+  assert.match(W.xem(chu).giu[0].ghi, /Bán Hàng yêu cầu lúc \d\d:\d\d: em sửa bài giúp/);
   await W.lam("thoat", { conv: c, kieu: "khong", ghi: "gửi nhầm" }, chu); await W.chay();
   assert.equal(W.so()[c].tt, "khong"); // không quay lại vì cùng một tin cũ
   W.hoi[c].ev.push({ ms: Date.now() + 1000, ai: "hv", k: "hoi" }); await W.chay(); assert.equal(W.so()[c].loai, "giai-dap"); W.H.don();
@@ -333,7 +333,7 @@ test("15/12 thầy: ai nhờ, lúc nào; giao cho ai, hạn; chưa giao thì nó
   await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap" }, SA);
   m = W.xem(SA, { conv: "111_41" }).moi;
   assert.deepEqual([m.tt, m.ten, typeof m.han, m.nho.viec], ["giu", "Giả Một", "number", "gap"]);
-  assert.match(W.xem(G1).giu.find((v) => v.conv === "111_41").ghi, /^Bán Hàng nhờ lúc \d\d:\d\d$/);
+  assert.match(W.xem(G1).giu.find((v) => v.conv === "111_41").ghi, /^Bán Hàng yêu cầu lúc \d\d:\d\d$/);
   W.H.don();
 });
 
@@ -342,14 +342,14 @@ test("15/12 thầy: rút lời nhờ (hoàn tác): ca do lời nhờ tạo ra th
   await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap" }, SA);
   await W.lam("nho", { conv: "111_1", viec: "gap", ghi: "khách bực" }, SA);
   assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.nhom]).sort(), [["111_1", "gap"], ["111_41", "gap"]]);
-  assert.match((await W.lam("rut", { conv: "111_41" }, { id: "S2", ten: "Sales Khác", vai: "sales" })).loi, /Chỉ người nhờ/);
+  assert.match((await W.lam("rut", { conv: "111_41" }, { id: "S2", ten: "Sales Khác", vai: "sales" })).loi, /Chỉ người yêu cầu/);
   const a = await W.lam("rut", { conv: "111_41" }, SA); assert.deepEqual([a.ok, a.gvGiu], [true, "Giả Một"]);
   await W.lam("rut", { conv: "111_1" }, QL);
   const x = W.xem(G1);
   assert.deepEqual(x.giu.map((v) => [v.conv, v.nhom, v.ghi]), [["111_1", "", ""]], "ca từ tin học viên còn, chỉ bỏ phần nhờ");
   assert.deepEqual(x.rut.map((r) => [r.conv, r.ai]), [["111_41", "Bán Hàng"]]); assert.equal(x.ca.wu, 0, "không tính WU");
-  const so = W.so()["111_41"]; assert.equal(so.tt, "khong"); assert.ok(so.ls.some((l) => /rút lời nhờ/.test(l.join?.(" ") ?? JSON.stringify(l))), "lịch sử giữ nguyên");
-  assert.match((await W.lam("rut", { conv: "111_41" }, SA)).loi, /không có lời nhờ|đã xong/);
+  const so = W.so()["111_41"]; assert.equal(so.tt, "khong"); assert.ok(so.ls.some((l) => /rút yêu cầu/.test(l.join?.(" ") ?? JSON.stringify(l))), "lịch sử giữ nguyên");
+  assert.match((await W.lam("rut", { conv: "111_41" }, SA)).loi, /không có yêu cầu|đã xong/);
   W.H.don();
 });
 

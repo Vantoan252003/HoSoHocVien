@@ -10,7 +10,7 @@ import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
-import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
+import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
 // 15/12 Uỷ ban: "Nước ngoài" is a region, as on the main-page form (no separate "Ở đâu" row).
@@ -378,9 +378,8 @@ function bindSlip(state, form, conversationId) {
     const moneyInput = queryPanel(selector);
     if (!moneyInput) continue;
     moneyInput.oninput = () => {
-      const pretty = formatMoney(moneyInput.value);
+      const { value: pretty, caret } = formatMoneyInput(moneyInput.value, moneyInput.selectionStart ?? undefined);
       moneyInput.value = pretty;
-      const caret = Math.max(0, pretty.length - 2); // keep the caret before " đ"
       try {
         moneyInput.setSelectionRange(caret, caret);
       } catch {}

@@ -147,7 +147,7 @@ export function QuyTrinh() {
           [<>Mở <K>Lịch làm</K> → <K>Của tôi</K> để xem hôm nay trực giờ nào.</>, 'Hôm nay và Ngày mai được đánh dấu sẵn. Mỗi đoạn giờ liền nhau là một viên, có ghi số giờ.', 'lich'],
           ['Dòng “Check trình độ” là những giờ được giao check trình độ học viên.', 'Viên viền đứt là giờ check trước khi vào ca: giờ đó không ai đang trực được giao check, nên máy mượn người của ca sau.'],
           [<>Muốn biết ai trực cùng: <K>Lịch làm</K> → <K>Cả đội</K>.</>, 'Ô vàng đậm là người check của giờ đó. Ô viền tím là tăng ca. Cột Có/cần cho biết giờ nào đang thiếu người.'],
-          ['Cần nhắn về một giờ cụ thể (vào trễ, nhờ trực hộ, bàn giao) thì bấm vào tên ở giờ đó và ghi chú.', 'Cả đội đọc được. Ghi chú đã xoá thì quản lý vẫn xem lại được.'],
+          ['Cần nhắn về một giờ cụ thể (vào trễ, yêu cầu trực hộ, bàn giao) thì bấm vào tên ở giờ đó và ghi chú.', 'Cả đội đọc được. Ghi chú đã xoá thì quản lý vẫn xem lại được.'],
         ]))}
         {khoi('Xem kết quả', '', buoc([
           [<>Mở <K>Kết quả</K>: giờ làm, WU và WU/giờ.</>, 'Chọn xem theo ngày, tuần, tháng hoặc khoảng tự chọn.', 'kq'],

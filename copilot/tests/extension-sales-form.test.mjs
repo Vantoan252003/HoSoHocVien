@@ -3,7 +3,7 @@ import fs from "node:fs";
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, displayDate, formatMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
 // 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
@@ -249,4 +249,85 @@ test("15/12 thầy: a warned create still needs a second press (Vẫn xác nhậ
   const slip = fs.readFileSync(new URL("../extension/content/sales/closing-slip.js", import.meta.url), "utf8");
   for (const kept of ["Web Sales (mô phỏng)", "Tài khoản nền tảng (mô phỏng)", "Nhấn Enter ở ô ghi chú.", "Dán vào ô ghi chú rồi Enter"]) assert.ok(panel.includes(kept), kept);
   for (const kept of ["Chưa có sách nào đang bán", "không bắt buộc", "bấm số cũ bên dưới hoặc gõ số mới"]) assert.ok(slip.includes(kept), kept);
+});
+
+// 15/12 thầy: "chữ nhờ đổi hết thành yêu cầu, kiểu "Gửi yêu cầu"" ⇒ no "nhờ" anywhere in the Sales files.
+test("15/12 thầy: the Sales panel never says \"nhờ\"", () => {
+  const dir = new URL("../extension/content/sales/", import.meta.url);
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".js"))) {
+    assert.equal(/nhờ/i.test(fs.readFileSync(new URL(file, dir), "utf8")), false, file);
+  }
+});
+
+// 15/12 thầy thử thật: "sao module của sales bấm đồng hành hay tự học đều ko dc?" ⇒ panel.js called pickChoice without
+// importing it: every press threw "pickChoice is not defined" and the form kept Sửa bài (20W, the old course's package).
+// The old tests only called pickChoice from handover-flow.js directly, never through the panel's own imports.
+test("15/12: every handover-flow helper the Sales panel and slip call is imported (Gói buttons threw before)", async () => {
+  const flowModule = await import("../extension/content/sales/handover-flow.js");
+  for (const file of ["panel.js", "closing-slip.js"]) {
+    const source = fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
+    const block = source.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/handover-flow\.js"/)?.[1] || "";
+    const imported = new Set(block.split(",").map((name) => name.replace(/\/\/[^\n]*/g, "").trim()).filter(Boolean));
+    for (const name of Object.keys(flowModule)) {
+      const called = new RegExp(`(?<![.\\w$])${name}\\(`).test(source);
+      const local = new RegExp(`(?:function|const|let)\\s+${name}\\b`).test(source);
+      if (called && !local) assert.ok(imported.has(name), `${file} calls ${name} without importing it`);
+    }
+  }
+});
+
+test("15/12: renewal from a 20W course ⇒ Tự học / Đồng hành / Sửa bài can each be picked and stay picked", () => {
+  const saved = { ...createCatalog };
+  Object.assign(createCatalog, { prices: { goi: {}, sach: {} }, priceListMissing: false, items: [
+    { id: 1, ten: "Tự học", gia: 800000, goi: "TH", tagDH: false }, { id: 2, ten: "Sửa bài", gia: null, goi: "20W", tagDH: false }, { id: 3, ten: "Đồng hành", gia: null, goi: "DH", tagDH: true }] });
+  try {
+    const flow = createHandoverFlow({ ma: ["A90001"], gmail: ["khach.gia@example.com"], goi: "20W", ten: "Khách Giả" });
+    assert.equal(flow.gh, true);
+    dropStaleChoice(flow); // what the form does on every render
+    assert.deepEqual([flow.goi, flow.mon], ["20W", 2], "the old course's 20W shows as Sửa bài");
+    for (const [key, goi, mon] of [["m1", "TH", 1], ["m3", "DH", 3], ["m2", "20W", 2]]) {
+      assert.ok(pickChoice(flow, key));
+      assert.equal(dropStaleChoice(flow), false, `${goi} kept after the next render`);
+      assert.deepEqual([flow.goi, flow.mon], [goi, mon]);
+      assert.match(renderSaleChoices("packageSeg", flow), new RegExp(`data-choice="${key}" aria-pressed="true"`));
+    }
+  } finally {
+    Object.assign(createCatalog, saved);
+  }
+});
+
+// 15/12 UỶ BAN chạy thử: typing 3100000 key by key gave 1.000.003đ. Since "đ" is attached (1.700.000đ) the caret was put at
+// "length − 2", one place left of the end, so each next digit landed inside. A browser money box is simulated key by key.
+function moneyBox() {
+  const box = { value: "", caret: 0 };
+  const settle = () => Object.assign(box, (({ value, caret }) => ({ value, caret }))(formatMoneyInput(box.value, box.caret)));
+  return Object.assign(box, {
+    type(text) { for (const key of text) { box.value = box.value.slice(0, box.caret) + key + box.value.slice(box.caret); box.caret += 1; settle(); } return box; },
+    paste(text) { box.value = box.value.slice(0, box.caret) + text + box.value.slice(box.caret); box.caret += text.length; settle(); return box; },
+    backspace(times = 1) { for (let i = 0; i < times; i += 1) { if (!box.caret) continue; box.value = box.value.slice(0, box.caret - 1) + box.value.slice(box.caret); box.caret -= 1; settle(); } return box; },
+    selectAll() { box.selection = true; return box; },
+    replaceAll(text) { box.value = text; box.caret = text.length; settle(); return box; },
+    at(caret) { box.caret = caret; return box; },
+  });
+}
+test("15/12 Uỷ ban: money boxes keep the caret before đ — typing, deleting, pasting give the right amount", () => {
+  assert.equal(moneyBox().type("3100000").value, "3.100.000đ", "typed key by key");
+  const typed = moneyBox().type("3100000");
+  assert.equal(typed.caret, "3.100.000".length, "caret right before đ");
+  assert.equal(typed.backspace().value, "310.000đ", "Backspace removes the last digit, not đ");
+  assert.equal(typed.backspace(6).value, "");
+  assert.equal(moneyBox().paste("2.300.000đ").value, "2.300.000đ", "pasting a formatted amount");
+  assert.equal(moneyBox().paste("1,700,000 đ").value, "1.700.000đ", "pasting the old way of writing it");
+  assert.equal(moneyBox().type("1700000").at(1).type("0").value, "10.700.000đ", "a digit typed in the middle stays where it was typed");
+  assert.equal(moneyBox().type("0050").value, "50đ", "leading zeros dropped");
+  assert.equal(moneyBox().type("1700000").replaceAll("2400000").value, "2.400.000đ");
+  // what reaches the server is the number, dots and đ removed
+  assert.equal(parseMoney("3.100.000đ"), 3100000);
+  assert.equal(parseMoney(moneyBox().type("3100000").value), 3100000);
+  assert.equal(missingFields({ ...FULL, tien: "3.100.000đ" }).tien, undefined);
+  // all three boxes use it: Thành tiền (Tạo hồ sơ), Học phí and Tiền sách (phiếu chốt); none counts from the end any more
+  const read = (file) => fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
+  assert.match(read("panel.js"), /formatMoneyInput\(amountInput\.value, amountInput\.selectionStart/);
+  assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"\]\)[\s\S]{0,200}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
+  for (const file of ["panel.js", "closing-slip.js"]) assert.equal(/pretty\.length - 2/.test(read(file)), false, file);
 });

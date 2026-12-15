@@ -218,6 +218,24 @@ export const formatMoney = (value) => {
   return amount ? `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ` : "";
 };
 
+// A money box after a key press, paste or delete: the formatted text and where the caret goes. The caret stays after the
+// same number of digits as before formatting (never counted from the end: "đ" is attached since 15/12, the old "length − 2"
+// put it one place too far left and 3100000 typed key by key became 1.000.003đ). Leading zeros are dropped, as formatMoney does.
+export function formatMoneyInput(value, caret = String(value ?? "").length) {
+  const text = String(value ?? "");
+  const pretty = formatMoney(text);
+  const leadingZeros = (text.replace(/\D/g, "").match(/^0*/) || [""])[0].length;
+  const digitsBefore = Math.max(0, text.slice(0, caret).replace(/\D/g, "").length - leadingZeros);
+  let position = 0;
+  for (let index = 0, seen = 0; index < pretty.length && seen < digitsBefore; index += 1) {
+    if (/\d/.test(pretty[index])) {
+      seen += 1;
+      position = index + 1;
+    }
+  }
+  return { value: pretty, caret: position };
+}
+
 // 15/12 thầy chốt: on screen a date of this year is "dd/mm", another year "dd/mm/yyyy" (typing boxes stay dd/mm/yyyy).
 // Takes "dd/mm/yyyy" or an ISO date; anything else is returned as it is.
 export function displayDate(value, todayIso = todayIsoVN()) {
