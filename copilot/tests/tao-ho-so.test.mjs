@@ -184,3 +184,12 @@ test("14/12 thầy: giá, sách, combo đọc từ web Hồ sơ, không viết c
   assert.deepEqual([dm.coBangGia, Object.values(dm.gia.goi), dm.sach, dm.combo], [false, goiLuat.map(() => null), [], []]);
   assert.doesNotMatch(fs.readFileSync(new URL("../server/tao-ho-so.mjs", import.meta.url), "utf8"), /[12][._,]?[478]00[._,]?000/, "không còn giá trong mã");
 });
+
+test("15/12: Sales xác nhận khoá Đồng hành ⇒ nhật ký tạo ghi dấu cho bước gắn tag; không xác nhận thì không ghi", async () => {
+  await M.tao(VAO({ hs: { ...VAO().hs, dongHanh: true } }), AI);
+  const nk = () => fs.readFileSync(H.goc + "/data-private/tao-ho-so/nhat-ky.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(nk().pop().dongHanh, true);
+  H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO({ hs: { ...VAO().hs, dongHanh: "true" } }), AI);
+  assert.equal(nk().pop().dongHanh, undefined, "chỉ nhận đúng true");
+});

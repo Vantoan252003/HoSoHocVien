@@ -4,6 +4,7 @@
 // done on the main page, where the slip is picked up again (findSlip / applySlip in handover-flow.js).
 // Read-only on Pancake: the server only reads the conversation.
 
+import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
@@ -13,6 +14,9 @@ import { createCatalog, formatMoney, formatVnTime, getSalesState, loadCreateCata
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, PACKAGE_DAYS, toggleBook } from "./templates.js";
 
 const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam"];
+
+// 15/12 thầy: "Chắc chắn là có" ⇒ "Request Check trình độ" also on the small page and personal Zalo. The slip shows
+// SỞ GIÁO DỤC's shared block (checklist-view.js): it picks the open conversation (Facebook or appState.zaloConvId) itself.
 
 // 14/12 thầy: books = a compact drop-down, multi-choice, a tick on the chosen ones, no helper text.
 // Shared with the main-page Tạo hồ sơ form. Only one menu is open at a time; the form re-renders, so the state lives here.
@@ -242,7 +246,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     <div class="card-label">PHIẾU CHỐT · ${escapeHtml(data.nguon)}</div>
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
     <div class="card-sub">Ở đây chỉ lập phiếu. Tạo hồ sơ và gửi tài liệu làm ở Page lớn, máy tự nhận lại phiếu này.</div>
-  </div>`;
+  </div>${renderAskGv()}`;
   let body;
   if (form.buoc === "cho") {
     body = `<div class="card-block tone-gray"><div class="card-label">CHƯA THẤY CHỐT</div><div class="card-sub">Chưa thấy Sales xin thông tin, báo học phí hay gửi số tài khoản trong hội thoại này.</div></div>
@@ -255,6 +259,7 @@ export function renderClosingSlip(panelEl, conversationId) {
   const typingPronoun = isTypingPronoun(); // a re-render while typing ⇒ keep the caret
   panelEl.innerHTML = header + summary + body;
   finish();
+  bindAskGv(() => data.ten || "");
   bindSlip(state, form, conversationId);
   if (typingPronoun) focusPronounInput();
 }

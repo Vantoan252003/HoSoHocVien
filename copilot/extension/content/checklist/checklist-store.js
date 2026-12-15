@@ -40,12 +40,15 @@ let lastAsked = 0;
 const fingerprint = (data) => JSON.stringify([data, Math.floor(Date.now() / 60e3)]);
 const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask);
 
+/** The conversation open now: Facebook (Page lớn / Page nhỏ), else the personal Zalo one Sales has open (15/12: Request Check on Zalo too). */
+export const openConv = () => appState.activeConvId || appState.zaloConvId || null;
+
 export async function loadChecklist() {
   if (!appState.user) return;
   const ticket = ++sequence;
   lastAsked = Date.now();
   const userId = appState.user.id;
-  const answer = await post("xem", { conv: appState.activeConvId, gv: checklist.viewGv });
+  const answer = await post("xem", { conv: openConv(), gv: checklist.viewGv });
   if (ticket !== sequence || appState.user?.id !== userId) return; // a newer answer or another person
   if (answer.loi) {
     // An older server has no such door: stay silent, the panel keeps its two tabs.
@@ -74,6 +77,13 @@ export function closeChecklist() {
   checklist.open = false;
   checklist.exit = null;
   checklist.answer = null;
+}
+
+// 15/12 thầy: a row from another page (Page nhỏ / Zalo / Page lớn) is never handled here; it opens in a new tab beside this one.
+export function openAway(task) {
+  if (!task?.link) return;
+  post("mo", { conv: task.conv });
+  window.open(task.link, "_blank");
 }
 
 // Click a name ⇒ that conversation opens and Bối cảnh comes to front.
@@ -127,6 +137,17 @@ export async function submitAsk(studentName) {
   checklist.redraw();
 }
 
+// One press: the conversation goes straight into the GV assignment as a level check (right after urgent rows).
+/** conv: mã hội thoại, bỏ trống thì lấy hội thoại đang mở (Sales gọi được từ chỗ khác, như Zalo, khi máy chủ nhận). */
+export async function submitCheck(studentName, conv = openConv()) {
+  if (!conv) return;
+  const answer = await send("nho", { conv, viec: "check", ghi: "", ten: studentName });
+  if (answer && !answer.loi) checklist.msg = answer.dangGiu ? `Đã nhờ check trình độ. ${answer.dangGiu} đang giữ ca này.` : "Đã nhờ check trình độ. GV trực check sẽ nhận.";
+  lastShown = "";
+  if (answer && !answer.loi) await loadChecklist();
+  checklist.redraw();
+}
+
 export async function setPaused(paused) {
   await send("dung", { dung: paused });
   lastShown = "";
@@ -152,8 +173,8 @@ export function startChecklistPolling() {
       return;
     }
     // Another conversation came to front: ask at once, somebody else may be on it.
-    if (userId && appState.activeConvId !== lastConversation) {
-      lastConversation = appState.activeConvId;
+    if (userId && openConv() !== lastConversation) {
+      lastConversation = openConv();
       checklist.msg = "";
       if (checklist.ask && checklist.ask.conv !== lastConversation) checklist.ask = null;
       if (hasChecklist()) loadChecklist();

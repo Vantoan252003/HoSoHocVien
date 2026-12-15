@@ -171,7 +171,8 @@ export async function tao(b, ai, log = () => {}) {
   nt.tk[hs.gmail] = tk; ghiJ("nen-tang.json", nt);
   ketQua.nenTang = { ok: true, moPhong: true, gmail: hs.gmail, studentId, moTu: hs.sd || null, chuaKichHoat: !hs.sd, canhBao: tk.canhBao || null };
 
-  themDong("nhat-ky.jsonl", { luc: new Date().toISOString(), ai: ai.id, khoaTrung, ma, ketQua });
+  // 15/12: khoá Đồng hành (Sales xác nhận trên form) ⇒ bước gắn tag thêm tag Đồng hành. Dấu chỉ ghi ở đây, không nhận lúc gắn tag.
+  themDong("nhat-ky.jsonl", { luc: new Date().toISOString(), ai: ai.id, khoaTrung, ma, ketQua, ...(b?.hs?.dongHanh === true ? { dongHanh: true } : {}) });
   return ketQua;
 }
 

@@ -48,3 +48,61 @@ test("another GV is on the open conversation ⇒ notice; my own or a trial run �
   Object.assign(checklist.data, { thu: false, moi: { tt: "giu", id: "G1", ten: "GV giả", han: now } });
   assert.equal(view.renderHolderNotice(), "");
 });
+
+// 15/12 thầy: countdown like the bot, rows moved to someone else are shown, Sales has a one-press level-check button.
+test("countdown: minutes far from the deadline, seconds in the last 10 minutes, then overdue", () => {
+  assert.equal(view.formatLeft(now + 20 * 60e3, now), "còn 20 phút");
+  assert.equal(view.formatLeft(now + 4 * 60e3 + 5e3, now), "còn 4:05");
+  assert.equal(view.formatLeft(now - 1, now), "quá hạn");
+  assert.match(view.renderChecklist(), /data-han="\d+"/);
+});
+
+test("a row past its deadline went to someone else: the old GV sees to whom", () => {
+  checklist.data.chuyenDi = [{ conv: "111_9", ten: "HV quá hạn", ma: null, loai: "Sửa bài", luc: now, den: "GV khác" }, { conv: "111_8", ten: "HV chờ", ma: null, loai: "Giải đáp", luc: now, den: null }];
+  const html = view.renderChecklist();
+  assert.match(html, /Đã chuyển · 2/); assert.match(html, /quá hạn, đã chuyển cho GV khác/); assert.match(html, /quá hạn, đang chờ người nhận/);
+  checklist.data.ca.tre = 22;
+  assert.match(view.renderChecklist(), /Vào ca trễ 22 phút/);
+});
+
+test("Sales: one button sends a level check; once asked it says so instead", () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" } });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  assert.match(view.renderAskGv(), /id="checkNow"[^>]*>Request Check trình độ/);
+  checklist.data.moi = { tt: "giu", ten: "GV giả", nhoCheck: true };
+  const html = view.renderAskGv();
+  assert.doesNotMatch(html, /checkNow/); assert.match(html, /Đã nhờ check trình độ · GV giả đang giữ/);
+});
+
+test("CSKH keeps the earlier Nhờ GV form, no Request Check button (thầy asked it for Sales)", () => {
+  Object.assign(appState, { user: { id: "C", ten: "CSKH giả", vai: "cskh" } });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  const html = view.renderAskGv();
+  assert.doesNotMatch(html, /checkNow/); assert.match(html, /id="askOpen">Nhờ GV</);
+  checklist.ask = { conv: "111_1", kind: null, note: "" };
+  assert.match(view.renderAskGv(), /data-ask-kind="check"/);
+});
+
+test("15/12 one list on every page: a row of another page is marked, not opened here, and has a new-tab button", () => {
+  checklist.data.trangId = { NHO: "222", ZALO: "pzl_9" };
+  checklist.data.giu = [row(), row({ conv: "222_5", trang: "NHO", link: "https://pancake.vn/222?c_id=222_5", ten: "Khách nhỏ" }), row({ conv: "pzl_u_9_1", trang: "ZALO", link: "https://pancake.vn/pzl_9?c_id=pzl_u_9_1", ten: "Khách Zalo" })];
+  Object.assign(appState, { activeConvId: "111_1" });
+  const html = view.renderChecklist();
+  assert.equal(view.currentPage(), "LON");
+  assert.match(html, /data-open-task="111_1"/);
+  assert.doesNotMatch(html, /data-open-task="222_5"/); assert.doesNotMatch(html, /data-open-task="pzl_u_9_1"/);
+  assert.match(html, /class="is-page">Page nhỏ</); assert.match(html, /class="is-page">Zalo</);
+  assert.match(html, /data-open-away="222_5"[^>]*>Mở Page nhỏ ↗/); assert.match(html, /data-open-away="pzl_u_9_1"[^>]*>Mở Zalo ↗/);
+  assert.equal((html.match(/is-away/g) || []).length, 2);
+  Object.assign(appState, { activeConvId: "222_7" }); // standing on Page nhỏ now: the Page lớn row becomes the one to open elsewhere
+  const there = view.renderChecklist();
+  assert.equal(view.currentPage(), "NHO");
+  assert.match(there, /data-open-task="222_5"/); assert.doesNotMatch(there, /data-open-task="111_1"/); assert.match(there, /class="is-page">Page lớn</);
+});
+
+test("Sales on a personal Zalo chat: the ask block works on that chat (activeConvId stays empty there)", () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" }, activeConvId: null, zaloConvId: "pzl_u_9_1" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  assert.match(view.renderAskGv(), /id="checkNow"/);
+  Object.assign(appState, { zaloConvId: null });
+});

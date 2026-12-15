@@ -120,6 +120,10 @@ function renderNoCourses(card) {
 const OPEN_ICON_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+// 15/12 thầy: same badge as web Hồ sơ (huyHieuDH). The server only passes on what the Hồ sơ app decided (per person, same Gmail).
+export const DONG_HANH_BADGE =
+  '<span class="dh-huy" title="Được lên Khoá Đồng Hành từ 01/01/2027">★ Đồng Hành</span>';
+
 const definitionRow = (label, valueHtml, isMuted) =>
   `<dt>${label}</dt><dd${isMuted ? ' class="is-muted"' : ""}>${valueHtml}</dd>`;
 
@@ -267,7 +271,7 @@ export function renderStudentCard() {
         <div class="student-label">HỒ SƠ HỌC VIÊN</div>
         <div class="student-code-row">
           <button class="student-code" id="copyCourseCodeBtn" title="Bấm để chép mã khoá">${escapeHtml(main.ma)}</button>
-          <button class="student-open" id="openStudentProfileBtn" data-code="${escapeHtml(main.ma)}" title="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ học viên" aria-label="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ">${OPEN_ICON_SVG}</button>
+          <button class="student-open" id="openStudentProfileBtn" data-code="${escapeHtml(main.ma)}" title="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ học viên" aria-label="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ">${OPEN_ICON_SVG}</button>${card.data.dongHanh === true ? DONG_HANH_BADGE : ""}
         </div>
         <div class="student-course-name">${escapeHtml([main.khoa, main.goi].filter(Boolean).join(" · "))}</div>
       </div>

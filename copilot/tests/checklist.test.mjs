@@ -1,22 +1,29 @@
-// 15/12 thầy: checklist của GV trong ca, "hệ thống phải KHÔNG được phân trùng". Tên bịa, không gọi Pancake, không đọc dữ liệu thật.
+// 15/12 thầy: checklist của GV trong ca, "hệ thống phải KHÔNG được phân trùng". Khung thầy nêu lại 15/12 trưa. Tên bịa, không gọi Pancake, AI giả, không đọc dữ liệu thật.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
+import fs from "node:fs";
+
+const CO_DH = fs.existsSync(new URL("../lib/dong-hanh.mjs", import.meta.url)); // nguồn huy hiệu Đồng hành của app Hồ sơ
 
 const P = 60e3, T = () => Math.floor((Date.now() + 7 * 3600e3) / 864e5);
 const iso = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 19);
 const NS = [{ id: "G1", ten: "Giả Một", vai: "gv" }, { id: "G2", ten: "Giả Hai", vai: "gv" }, { id: "Q", ten: "Quản Lý", vai: "ql" }, { id: "S", ten: "Bán Hàng", vai: "sales" }];
 const [G1, G2, QL, SA] = NS;
 
-async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]] } = {}) {
-  const H = hopCat(["server/checklist.mjs", "server/khung-phan-cong.mjs"]), hoi = {}, noi = {}, the = {};
+async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, vao = 30 } = {}) {
+  const H = hopCat(["server/checklist.mjs", "server/khung-phan-cong.mjs", "server/checklist-ai.mjs", "server/che-ten.mjs", ...(CO_DH ? ["lib/dong-hanh.mjs"] : [])]), hoi = {}, noi = {}, the = {};
   const W = { H, tin: {}, ca: ca.map(([id, con, them]) => ({ id, ten: NS.find((p) => p.id === id).ten, con, ...them })), goiTin: 0 };
   // n: số thứ tự học viên; ev: [phút trước, ai, loại]
   W.hv = (n, ev, the1 = {}) => { const conv = "111_" + n, ma = "A99" + String(n).padStart(3, "0"); hoi[conv] = { ten: "Học viên " + n, ev: ev.map(([p, ai, k]) => ({ ms: Date.now() - p * P, ai, k })) }; hoi[conv].hv = Math.max(...hoi[conv].ev.filter((e) => e.ai === "hv").map((e) => e.ms)); noi[ma] = { conv, page: "LON" }; the[ma] = { sd: T() - 10, ed: T() + 60, ...the1 }; return conv; };
   const M = await H.nap("server/checklist.mjs");
-  W.d = { truc: async () => ({ nguon: "giả", ds: W.ca.map((g) => ({ id: g.id, ten: g.ten, tu: iso(Date.now() - 30 * P), den: iso(Date.now() + g.con * P), check: !!g.check, quyenCheck: !!g.quyenCheck })) }),
-    nhanSu: async () => NS, tinMoi: async (c) => (W.goiTin++, W.tin[c] || []), pageLon: (c) => c.startsWith("111_") };
-  H.ghi("checklist/che-do.json", { che, gv: ["G1", "G2"] });
+  W.goc = Date.now(); // giờ vào ca, ra ca cố định như lịch thật
+  W.ai = {}; W.goiAI = 0; // W.ai[conv] = câu AI giả trả lời
+  W.d = { truc: async () => ({ nguon: "giả", ds: W.ca.map((g) => ({ id: g.id, ten: g.ten, tu: iso(W.goc - (g.vao ?? vao) * P), den: iso(W.goc + g.con * P), check: !!g.check, quyenCheck: !!g.quyenCheck })) }),
+    nhanSu: async () => NS, tinMoi: async (c) => (W.goiTin++, W.tin[c] || []), pageLon: (c) => c.startsWith("111_"),
+    doanChat: async (c) => [{ ms: Date.now() - 9 * P, vai: "hv", nguoi: "HV", text: "tin của " + c }],
+    goiAI: async (viec, lenh) => { W.goiAI++; const c = Object.keys(W.ai).find((k) => new RegExp("tin của " + k + "\\b").test(lenh)); return { text: c ? W.ai[c] : '{"cac":["khong-can"],"gap":false,"lydo":"không rõ"}', usd: 0.01 }; } };
+  H.ghi("checklist/che-do.json", { che, gv: ["G1", "G2"], ai });
   W.chay = async () => { H.ghi("nhac-tra-bai/bo-dem.json", { lanCuoi: Math.floor(Date.now() / 1000) - (W.cu || 0), hoi }); H.ghi("ho-so-hoc-vien/noi-pancake.json", noi); H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { the }); await M.capNhat(W.d, true); };
   W.xem = (ai = G1, b = {}) => M.xem(b, ai); W.M = M; W.hoi = hoi; W.the = the;
   W.so = () => H.doc("checklist/so.json").viec;
@@ -31,19 +38,38 @@ test("không phân trùng: 30 học viên, 2 GV, chạy nhiều vòng, kể cả
   for (let i = 0; i < 5; i++) await W.chay();
   const a = W.xem(G1), b = W.xem(G2), het = [...a.giu, ...a.ke, ...b.giu, ...b.ke].map((x) => x.conv);
   assert.equal(new Set(het).size, het.length);
-  assert.deepEqual([a.giu.length, b.giu.length], [3, 3]); // 3 WU mỗi người
+  assert.deepEqual([a.giu.length, b.giu.length], [5, 5]); // lưu lượng cao: mỗi người tối đa 5 WU / 30 phút
   W.H.don();
 });
 
-test("thứ tự thầy: ghim → check trình độ → bài của học viên mình phụ trách → sửa bài khác", async () => {
+test("thứ tự thầy 15/12: Đồng hành → học viên mình phụ trách → gấp → check trình độ → tồn theo thời gian chờ (không mốc giờ)", async () => {
   const W = await dung({ ca: [["G1", 60, { check: true }]] });
-  W.hv(1, [[60, "hv", "clip"]]); W.hv(2, [[10, "hv", "clip"]], { gvpt: "G1" }); W.hv(3, [[7 * 60, "hv", "clip"]]); W.hv(4, [[90, "hv", "hoi"]]);
+  W.hv(1, [[60, "hv", "clip"]]); W.hv(2, [[10, "hv", "clip"]], { gvpt: "G1" }); W.hv(3, [[7 * 60, "hv", "clip"]]); W.hv(4, [[90, "hv", "hoi"]]); W.hv(5, [[5, "hv", "hoi"]]);
+  W.H.ghi("dong-hanh/duoc-len.json", { tag: 189, ma: ["A99005"] }); // mã khoá trong hội thoại có tag Đồng hành
   await W.chay(); await W.lam("nho", { conv: "111_77", ten: "Khách mới", viec: "check", ghi: "tập 3 tháng" }, SA);
   await W.lam("nho", { conv: "111_78", ten: "Đang bực", viec: "gap", ghi: "chờ lâu" }, SA);
-  const x = W.xem(G1), tat = [...x.giu, ...x.ke];
-  assert.equal(x.giu[0].ten, "Đang bực"); assert.equal(x.giu[0].nhom, "gap"); assert.match(x.giu[0].ghi, /Bán Hàng nhờ: chờ lâu/);
-  const thu = (t) => tat.findIndex((v) => v.ten === t);
-  assert.ok(thu("Học viên 3") < thu("Học viên 2") && thu("Học viên 2") < thu("Học viên 1"), ten(tat).join());
+  const x = W.xem(G1);
+  assert.deepEqual(ten(x.giu), ["Học viên 5", "Học viên 2", "Đang bực", "Khách mới", "Học viên 3", "Học viên 4", "Học viên 1"]); // 4 chờ lâu hơn 1
+  assert.deepEqual(x.giu.map((v) => v.nhom), ["dong-hanh", "cua", "gap", "check", "", "", ""]);
+  assert.match(x.giu[2].ghi, /Bán Hàng nhờ: chờ lâu/);
+  W.H.don();
+});
+
+test("hai ca cùng gấp: vừa đóng tiền 14 ngày → chờ lâu hơn → tác vụ nặng hơn", async () => {
+  const W = await dung({ ca: [["G1", 60]] });
+  W.hv(1, [[50, "hv", "hoi"]], { rd: T() - 40 }); W.hv(2, [[20, "hv", "hoi"]], { rd: T() - 3 }); W.hv(3, [[90, "hv", "hoi"]], { rd: T() - 60 }); W.hv(4, [[90, "hv", "clip"]], { rd: T() - 60 });
+  await W.chay(); for (const c of ["111_1", "111_2", "111_3", "111_4"]) await W.lam("nho", { conv: c, viec: "gap" }, SA);
+  assert.deepEqual(ten(W.xem(G1).giu), ["Học viên 2", "Học viên 4", "Học viên 3", "Học viên 1"]); // 3 và 4 chờ bằng nhau: sửa bài trước
+  W.H.don();
+});
+
+test("GV phụ trách đang trực: ca của học viên mình chỉ tới mình; chỉ là tâm sự thì lọt xuống như ca thường", async () => {
+  const W = await dung({ ca: [["G1", 60], ["G2", 60]], ai: true }); W.ai["111_2"] = '{"cac":["tam-su"],"gap":false,"lydo":"kể chuyện nhà"}';
+  W.hv(1, [[30, "hv", "clip"]], { gvpt: "G2" }); W.hv(2, [[30, "hv", "tin"]], { gvpt: "G2" }); for (let i = 3; i <= 9; i++) W.hv(i, [[100 + i, "hv", "clip"]]);
+  await W.chay(); await new Promise((r) => setTimeout(r, 50)); await W.chay();
+  const a = W.xem(G1), b = W.xem(G2);
+  assert.equal(b.giu[0].conv, "111_1"); assert.equal(b.giu[0].nhom, "cua"); assert.ok(!a.giu.some((v) => v.conv === "111_1"));
+  const tam = [...a.giu, ...a.ke, ...b.giu, ...b.ke].find((v) => v.conv === "111_2"); assert.ok(tam && tam.nhom !== "cua", JSON.stringify(tam)); assert.equal(tam.loai, "Tâm sự");
   W.H.don();
 });
 
@@ -75,8 +101,8 @@ test("CSKH nhắc mẫu hoặc người ngoài đội GV trả lời: không c�
 });
 
 test("ca gấp chen vào khi GV đang kín: trả ca chưa mở, không lấy ca đã mở", async () => {
-  const W = await dung({ ca: [["G1", 60]] }); for (let i = 1; i <= 3; i++) W.hv(i, [[100 - i, "hv", "clip"]]);
-  await W.chay(); for (const v of W.xem(G1).giu.slice(1)) await W.lam("mo", { conv: v.conv }, G1);
+  const W = await dung({ ca: [["G1", 60]] }); for (let i = 1; i <= 5; i++) W.hv(i, [[100 - i, "hv", "clip"]]);
+  await W.chay(); assert.equal(W.xem(G1).giu.length, 5); for (const v of W.xem(G1).giu.slice(1)) await W.lam("mo", { conv: v.conv }, G1);
   const dau = W.xem(G1).giu[0].conv; await W.lam("nho", { conv: "111_50", ten: "Gấp", viec: "gap" }, SA);
   const x = W.xem(G1); assert.equal(x.giu[0].ten, "Gấp"); assert.ok(!x.giu.some((v) => v.conv === dau)); assert.equal(x.ke[0].conv, dau); W.H.don();
 });
@@ -118,4 +144,128 @@ test("chờ quá 3 ngày: không tự giao, Quản lý thấy danh sách", async
 test("đang bảo lưu hoặc hết khoá thì không vào danh sách", async () => {
   const W = await dung(); W.hv(1, [[50, "hv", "clip"]], { bl: [[T() - 2, T() + 10]] }); W.hv(2, [[50, "hv", "clip"]], { ed: T() - 1 }); await W.chay();
   assert.deepEqual(Object.keys(W.so()), []); W.H.don();
+});
+
+const tre = async (W, phut) => { const that = Date.now; Date.now = () => that() + phut * P; try { await W.chay(); return W; } finally { Date.now = that; } };
+const xemSau = (W, phut, ai) => { const that = Date.now; Date.now = () => that() + phut * P; try { return W.xem(ai); } finally { Date.now = that; } };
+
+test("quá hạn: chuyển thẳng người khác ngay (không giữ thêm lượt), GV cũ thấy rõ đã chuyển cho ai", async () => {
+  const W = await dung({ ca: [["G1", 120], ["G2", 120]] }); const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay();
+  const chu = W.xem(G1).giu.length ? G1 : G2, khac = chu === G1 ? G2 : G1;
+  await tre(W, 31);
+  const cu = xemSau(W, 31, chu), moi = xemSau(W, 31, khac);
+  assert.equal(cu.giu.length, 0); assert.equal(moi.giu[0].conv, c);
+  assert.deepEqual(cu.chuyenDi.map((x) => [x.conv, x.den]), [[c, khac.ten]]);
+  assert.equal(moi.chuyenDi.length, 0); W.H.don();
+});
+
+test("co giãn: lưu lượng thấp thì chia đều ít một, lưu lượng cao mới lên trần 5 WU", async () => {
+  const W = await dung({ ca: [["G1", 120], ["G2", 120]] }); W.hv(1, [[50, "hv", "clip"]]); W.hv(2, [[40, "hv", "clip"]]); await W.chay();
+  assert.deepEqual([W.xem(G1).giu.length, W.xem(G2).giu.length, W.xem(G1).ca.muc], [1, 1, 1]); W.H.don();
+  const V = await dung({ ca: [["G1", 120], ["G2", 120]] }); for (let i = 1; i <= 7; i++) V.hv(i, [[50 + i, "hv", "clip"]]); await V.chay();
+  assert.deepEqual([V.xem(G1).giu.length, V.xem(G2).giu.length, V.xem(G1).ca.muc], [4, 3, 4]); V.H.don(); // 7 WU / 2 người ⇒ 4
+});
+
+test("vào ca trễ như bot: trả lời đầu tiên quá 15 phút và đầu ca có bài ⇒ kéo dài cuối ca đúng số phút trễ", async () => {
+  const W = await dung({ ca: [["G1", 60]], vao: 25 }); const c = W.hv(1, [[50, "hv", "clip"]]); W.hv(2, [[45, "hv", "clip"]]); await W.chay();
+  const den = W.xem(G1).ca.den; assert.equal(W.xem(G1).giu.length, 2); // lượt đầu có 2 ca, mới xong 1
+  W.hoi[c].ev.push({ ms: Date.now() - 3 * P, ai: "gv", k: "tin" }); W.tin[c] = [{ ms: Date.now() - 3 * P, gv: true, nguoi: "Một Giả" }];
+  await tre(W, 1); const x = xemSau(W, 1, G1);
+  assert.equal(x.ca.tre, 22); assert.equal(x.ca.den, den + 22 * P); W.H.don();
+  // Cùng trễ nhưng xong đúng hạn mọi ca lượt đầu ⇒ không tính
+  const V = await dung({ ca: [["G1", 60]], vao: 25 }); const d = V.hv(1, [[50, "hv", "clip"]]); await V.chay();
+  const so = V.so(); const han = so[d].giu.han; assert.ok(han > Date.now());
+  V.hoi[d].ev.push({ ms: Date.now() - 3 * P, ai: "gv", k: "tin" }); V.tin[d] = [{ ms: Date.now() - 3 * P, gv: true, nguoi: "Một Giả" }];
+  await tre(V, 1); assert.equal(xemSau(V, 1, G1).ca.tre, 0); V.H.don();
+});
+
+test("AI: tin chữ chờ AI đọc mới vào hàng; không cần trả lời thì không giao; AI báo gấp thì lên gấp; râu ria rồi bảo lưu đứng bét", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true });
+  W.ai["111_1"] = '{"cac":["khong-can"],"gap":false,"lydo":"chỉ cảm ơn"}';
+  W.ai["111_2"] = '{"cac":["giai-dap","tam-su"],"gap":true,"lydo":"giục trả lời"}';
+  W.ai["111_3"] = '{"cac":["bao-luu"],"gap":false,"lydo":"xin bảo lưu"}';
+  W.ai["111_4"] = '{"cac":["rau-ria"],"gap":false,"lydo":"chúc mừng"}';
+  W.ai["111_5"] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi bài"}';
+  for (let i = 1; i <= 5; i++) W.hv(i, [[60 - i, "hv", "tin"]]);
+  W.hv(6, [[30, "hv", "clip"]]);
+  await W.chay(); assert.deepEqual(W.xem(G1).giu.map((v) => v.conv), ["111_6"], "clip vào hàng ngay, tin chữ chờ AI");
+  await new Promise((r) => setTimeout(r, 50));
+  const so = W.so(), x = W.xem(G1);
+  assert.equal(so["111_1"].tt, "khong"); assert.match(so["111_1"].khong.ghi, /chỉ cảm ơn/);
+  assert.deepEqual(x.giu.map((v) => v.conv), ["111_2", "111_5", "111_6", "111_4", "111_3"]); // 5 chờ lâu hơn 6
+  assert.deepEqual([x.giu[0].nhom, x.giu[0].loai, x.giu[0].lydo], ["gap", "Giải đáp + Tâm sự", "giục trả lời"]);
+  assert.deepEqual(x.giu.slice(-2).map((v) => v.nhom), ["rau-ria", "bao-luu"]);
+  const lan = W.goiAI; await W.chay(); await new Promise((r) => setTimeout(r, 50)); assert.equal(W.goiAI, lan, "không có tin mới thì không đọc lại");
+  W.H.don();
+});
+
+test("AI tắt hoặc hết tiền trong ngày: xếp như cũ, clip = Sửa bài, có dấu hỏi = Giải đáp, tin chữ thường không giao", async () => {
+  const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[50, "hv", "tin"]]); W.hv(2, [[40, "hv", "hoi"]]); await W.chay();
+  assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.loai]), [["111_2", "Giải đáp"]]); assert.equal(W.goiAI, 0); W.H.don();
+  const V = await dung({ ca: [["G1", 120]], ai: true }); V.H.ghi("checklist/so.json", { viec: {}, ai: { ngay: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), usd: 9, luot: 900 } });
+  V.hv(1, [[50, "hv", "tin"]]); V.hv(2, [[40, "hv", "hoi"]]); await V.chay(); await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(V.xem(G1).giu.map((v) => v.conv), ["111_2"]); assert.equal(V.goiAI, 0); V.H.don();
+});
+
+test("Request Check trình độ: bấm một lần là vào hàng sau ca gấp; bấm lại không tạo thêm", async () => {
+  const W = await dung({ ca: [["G1", 120, { check: true }]] }); await W.chay();
+  const a = await W.lam("nho", { conv: "111_40", ten: "Khách check", viec: "check" }, SA), b = await W.lam("nho", { conv: "111_40", ten: "Khách check", viec: "check" }, SA);
+  assert.deepEqual([a.ok, b.daNho], [true, true]); assert.equal(Object.keys(W.so()).length, 1);
+  assert.deepEqual(W.xem(SA, { conv: "111_40" }).moi.nhoCheck, true); W.H.don();
+});
+
+test("khách có huy hiệu ★ Đồng Hành của app Hồ sơ (bất kỳ mã khoá nào của người đó) đứng đầu", { skip: CO_DH ? false : "cây này chưa có lib/dong-hanh.mjs" }, async () => {
+  const W = await dung({ ca: [["G1", 120]] }); W.H.ghi("ho-so-hoc-vien/huy-hieu-dh.json", { ds: ["A99003"] });
+  W.hv(1, [[300, "hv", "clip"]]); W.hv(2, [[90, "hv", "clip"]]); W.hv(3, [[5, "hv", "hoi"]]); await W.chay();
+  const x = W.xem(G1); assert.deepEqual([x.giu[0].conv, x.giu[0].nhom], ["111_3", "dong-hanh"]); W.H.don();
+});
+
+test("thầy chốt 15/12: tag Đồng hành chưa nối hồ sơ vẫn là Đồng hành; chờ chênh dưới 5 phút thì xét tác vụ", async () => {
+  const W = await dung({ ca: [["G1", 120]] });
+  W.hv(1, [[40, "hv", "hoi"]]); W.hv(2, [[37, "hv", "clip"]]); W.hv(3, [[20, "hv", "clip"]]);
+  W.hoi["111_9"] = { ten: "Khách tag", ev: [{ ms: Date.now() - 5 * P, ai: "hv", k: "hoi" }] };
+  W.H.ghi("dong-hanh/tag-chua-noi-ho-so.json", { conv: ["111_9"] });
+  await W.chay();
+  const x = W.xem(G1);
+  assert.deepEqual(x.giu.map((v) => [v.conv, v.nhom]), [["111_9", "dong-hanh"], ["111_2", ""], ["111_1", ""], ["111_3", ""]]); // 1 chờ hơn 2 có 3 phút: Sửa bài trước
+  W.H.don();
+});
+
+test("thầy chốt 15/12: WU theo chính sách lương; khẩu phần tính theo số đang giữ cùng lúc, xong ca là nhận ca mới", async () => {
+  const K = await import("../server/khung-phan-cong.mjs");
+  assert.deepEqual([["tam-su"], ["rau-ria"], ["giai-dap", "xu-ly"], ["bao-luu", "tam-su"], ["sua-bai", "tam-su"], ["sua-bai", "xu-ly"]].map((c) => K.wu({ cac: c })), [0.5, 0.1, 0.3, 0.3, 1.5, 1.3]);
+  assert.deepEqual([K.mucGiao(3, 2), K.mucGiao(30, 2), K.mucGiao(0, 3)], [2, 5, 1]);
+  const W = await dung({ ca: [["G1", 120]] }); for (let i = 1; i <= 8; i++) W.hv(i, [[100 - i, "hv", "clip"]]);
+  await W.chay(); const a = W.xem(G1).giu.map((v) => v.conv); assert.equal(a.length, 5);
+  W.hoi[a[0]].ev.push({ ms: Date.now() - 3 * P, ai: "gv", k: "tin" }); W.tin[a[0]] = [{ ms: Date.now() - 3 * P, gv: true, nguoi: "Một Giả" }];
+  await W.chay(); const b = W.xem(G1); assert.equal(b.giu.length, 5); assert.ok(!b.giu.some((v) => v.conv === a[0]));
+  W.H.don();
+});
+
+test("AI: qua ngày thì log số lượt đọc và tiền đã chi hôm trước", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true }), log = []; W.d.log = (s) => log.push(s);
+  W.H.ghi("checklist/so.json", { viec: {}, ai: { ngay: "2026-12-14", usd: 3.21, luot: 456 } });
+  W.ai["111_1"] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}'; W.hv(1, [[30, "hv", "tin"]]);
+  await W.chay(); await new Promise((r) => setTimeout(r, 50));
+  assert.ok(log.some((s) => /2026-12-14: 456 lượt đọc, \$3\.21/.test(s)), log.join(" | ")); W.H.don();
+});
+
+test("15/12 thầy: Request Check ở Page nhỏ và Zalo vào chung một sổ; ghi page, có đường mở; GV trả lời ở đó thì máy tự tick", async () => {
+  const W = await dung({ ca: [["G1", 120, { check: true }]] });
+  Object.assign(W.d, { trang: (c) => (c.startsWith("111_") ? "LON" : c.startsWith("222_") ? "NHO" : /^pzl_u_/.test(c) ? "ZALO" : null),
+    duongMo: (c) => "https://pancake.vn/x?c_id=" + c, maCacTrang: () => ({ NHO: "222", ZALO: "pzl_9" }) });
+  await W.chay();
+  assert.ok((await W.lam("nho", { conv: "222_5", ten: "Khách nhỏ", viec: "check" }, SA)).ok);
+  assert.ok((await W.lam("nho", { conv: "pzl_u_9_1", ten: "Khách Zalo", viec: "check" }, SA)).ok);
+  assert.match((await W.lam("nho", { conv: "pzl_g_9_1", viec: "check" }, SA)).loi, /hội thoại riêng/);
+  await W.chay();
+  const x = W.xem(G1);
+  assert.deepEqual(x.giu.map((v) => [v.conv, v.trang]).sort(), [["222_5", "NHO"], ["pzl_u_9_1", "ZALO"]]);
+  assert.equal(x.giu[0].link, "https://pancake.vn/x?c_id=" + x.giu[0].conv); assert.deepEqual(x.trangId, { NHO: "222", ZALO: "pzl_9" });
+  const that = Date.now; W.tin["222_5"] = [{ ms: that() + 2 * P, gv: true, nguoi: "Một Giả" }]; // GV trả lời ở Page nhỏ sau lời nhờ
+  Date.now = () => that() + 10 * P;
+  try { await W.chay(); } finally { Date.now = that; }
+  const y = W.xem(G1);
+  assert.deepEqual(y.giu.map((v) => v.conv), ["pzl_u_9_1"]); assert.deepEqual(y.xong.map((v) => [v.conv, v.trang]), [["222_5", "NHO"]]);
+  W.H.don();
 });

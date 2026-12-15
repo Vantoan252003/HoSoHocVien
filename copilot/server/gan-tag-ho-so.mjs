@@ -7,6 +7,9 @@
 //  - Mã tag viết cứng ở đây. Không nhận mã tag từ tiện ích.
 // BÍ THƯ 13/12 thêm: (1) đọc trước, hội thoại đã có tag thì KHÔNG gửi lệnh; (2) trước khi gắn, kiểm mã tag 144 trên Pancake có đúng tên "HỌC VIÊN" không,
 //  lệch hoặc không đọc được thì dừng, báo; (3) lỗi thì báo "máy chưa gắn được, Sales gắn tay", máy không thử lại.
+// 15/12 thầy: "Tag đồng hành ok. Nếu func tạo hồ sơ của sales cho máy tự đá cái tag khi chốt hồ sơ." ⇒ hồ sơ vừa tạo là khoá Đồng hành
+//  (dấu `dongHanh` ghi lúc Tạo hồ sơ trong nhat-ky.jsonl, không nhận từ lệnh gắn tag) thì gắn thêm ĐÚNG MỘT tag Đồng hành (189), cùng các chốt chặn trên.
+//  Danh sách mã khoá được huy hiệu ★ Đồng Hành (data-private/dong-hanh/duoc-len.json) máy KHÔNG ghi; khoá chưa có trong đó thì báo người bấm.
 // Nhật ký: data-private/tao-ho-so/gan-tag.jsonl (ai bấm, hội thoại, mã khoá, tag đã gắn). Không log token.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,13 +18,18 @@ import { env } from "../lib/ai.mjs";
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
 const P_NK = fileURLToPath(new URL("gan-tag.jsonl", D));
 const P_TAO = fileURLToPath(new URL("nhat-ky.jsonl", D));
-export const TAG = { HOC_VIEN: { id: 144, ten: "HỌC VIÊN" } };
+export const TAG = { HOC_VIEN: { id: 144, ten: "HỌC VIÊN" }, DONG_HANH: { id: 189, ten: "Đồng hành" } };
+const P_DH = fileURLToPath(new URL("../data-private/dong-hanh/duoc-len.json", import.meta.url));
 const ngu = (ms) => new Promise((r) => setTimeout(r, globalThis.__GUI_TIN_NGU ?? ms));
 const docJsonl = (p) => { try { return fs.readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 const nhatKy = (o) => { try { fs.mkdirSync(fileURLToPath(D), { recursive: true }); fs.appendFileSync(P_NK, JSON.stringify({ luc: new Date().toISOString(), ...o }) + "\n"); } catch {} };
 
-/** Tag máy gắn cho mọi hồ sơ vừa tạo (mới lẫn gia hạn): chỉ HỌC VIÊN. */
-export const tagCho = () => ({ gan: [TAG.HOC_VIEN], deLai: [] });
+/** Tag máy gắn cho hồ sơ vừa tạo (mới lẫn gia hạn): HỌC VIÊN; khoá Đồng hành thì thêm Đồng hành. */
+export const tagCho = (dongHanh = false) => ({ gan: dongHanh ? [TAG.HOC_VIEN, TAG.DONG_HANH] : [TAG.HOC_VIEN], deLai: [] });
+/** Mã khoá đã có trong danh sách huy hiệu Đồng hành chưa (chỉ đọc). Không đọc được file ⇒ null (không biết). */
+function trongDsDH(ma) {
+  try { const o = JSON.parse(fs.readFileSync(P_DH, "utf8")); return Array.isArray(o?.ma) ? o.ma.map((x) => String(x).trim().toUpperCase()).includes(ma) : null; } catch { return null; }
+}
 
 const chuan = (x) => String(x ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toUpperCase();
 async function lay(url, init) {
@@ -65,8 +73,10 @@ export async function ganTag(b, ai) {
   if (!PAGE || !TK) return { loi: "Máy chủ chưa có khoá Page lớn" };
   if (!conv.startsWith(PAGE + "_")) return { loi: "Hội thoại không thuộc Page lớn, máy không gắn tag" };
   if (!/^[A-Z]\d{5}$/.test(ma)) return { loi: "Thiếu mã khoá" };
-  if (!docJsonl(P_TAO).some((x) => x.ma === ma && String(x.khoaTrung || "").startsWith(conv + "|"))) return { loi: "Không thấy hồ sơ vừa tạo cho hội thoại này. Máy không gắn tag." };
-  const { gan, deLai } = tagCho();
+  const taoLuc = docJsonl(P_TAO).filter((x) => x.ma === ma && String(x.khoaTrung || "").startsWith(conv + "|")).pop();
+  if (!taoLuc) return { loi: "Không thấy hồ sơ vừa tạo cho hội thoại này. Máy không gắn tag." };
+  const dongHanh = taoLuc.dongHanh === true; // ghi lúc Tạo hồ sơ; lệnh gắn tag không tự xin được tag này
+  const { gan, deLai } = tagCho(dongHanh);
   const base = `https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(PAGE)}`, tk = `page_access_token=${encodeURIComponent(TK)}`;
   const da = [], coSan = [];
   try {
@@ -79,8 +89,12 @@ export async function ganTag(b, ai) {
       if (sau.length && !sau.includes(t.id)) throw new Error(`chưa thấy tag ${t.ten} sau khi gắn`);
       da.push(t.ten);
     }
-    nhatKy({ ok: true, ai: ai.id, conv, ma, da, coSan });
-    return { ok: true, da, coSan, deLai };
+    const dsDH = dongHanh ? trongDsDH(ma) : true;
+    const baoDH = dsDH === true ? "" : dsDH === false
+      ? `Khoá ${ma} chưa có trong danh sách Đồng hành. Lượt đọc tag Đồng hành buổi sáng sẽ thêm, sau đó web Hồ sơ mới hiện huy hiệu.`
+      : `Chưa đọc được danh sách Đồng hành nên chưa biết khoá ${ma} đã có huy hiệu chưa.`;
+    nhatKy({ ok: true, ai: ai.id, conv, ma, da, coSan, ...(dongHanh ? { dongHanh, dsDH } : {}) });
+    return { ok: true, da, coSan, deLai, ...(baoDH ? { baoDH } : {}) };
   } catch (e) {
     const loi = String(e.message || e).slice(0, 160);
     nhatKy({ loi, ai: ai.id, conv, ma, da });

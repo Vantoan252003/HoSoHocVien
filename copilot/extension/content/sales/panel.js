@@ -269,15 +269,23 @@ function buildTaskList(flow) {
     };
   }
 
+  // 15/12: HỌC VIÊN, plus Đồng hành for a Đồng hành course; a note when the course is not on the badge list yet.
+  const tagResultText = ({ tagDa = [], tagDaCo = [], tagCoSan, tagBao }) => {
+    const done = tagDa.length ? tagDa : tagCoSan ? [] : ["HỌC VIÊN"];
+    const lines = [];
+    if (done.length) lines.push(`Máy đã gắn tag ${done.join(", ")}.`);
+    if (tagDaCo.length) lines.push(`Hội thoại đã có tag ${tagDaCo.join(", ")}, máy không gắn thêm.`);
+    if (tagBao) lines.push(tagBao);
+    return lines.join(" ");
+  };
+
   // BÍ THƯ 13/12: on error say clearly "Sales gắn tay"; the machine does not retry (no "Gắn lại" button).
   const tagTask = {
     k: "tag",
     t: "Tag Pancake",
     m:
       flow.tagTT === "ok"
-        ? flow.tagCoSan
-          ? "Hội thoại đã có tag HỌC VIÊN, máy không gắn thêm."
-          : "Máy đã gắn tag HỌC VIÊN."
+        ? tagResultText(flow)
         : flow.tagTT === "loi"
           ? flow.tagLy
           : "Máy đang gắn tag HỌC VIÊN…",

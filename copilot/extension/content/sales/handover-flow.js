@@ -357,6 +357,7 @@ export async function createProfile(flow, profile, acceptWarnings, conversationI
 // ADDS the HỌC VIÊN tag on the main page (never removes a tag; the tag id is fixed on the server and checked against
 // its name on Pancake first). BÍ THƯ: already tagged ⇒ nothing sent; on error the machine does not retry, Sales tags by hand.
 // tagTT: "dang" | "ok" | "loi" (tagLy = reason); tagCoSan = the conversation already had the tag.
+// 15/12 thầy: a Đồng hành course also gets the Đồng hành tag (decided on the server from the creation record).
 export async function tagNewProfile(flow, conversationId) {
   if (flow.tagTT === "dang" || flow.tagTT === "ok") return;
   flow.tagTT = "dang";
@@ -368,6 +369,9 @@ export async function tagNewProfile(flow, conversationId) {
   });
   flow.tagTT = response.ok ? "ok" : "loi";
   flow.tagCoSan = Boolean(response.ok && response.coSan?.length && !response.da?.length);
+  flow.tagDa = response.ok ? response.da || [] : [];
+  flow.tagDaCo = response.ok ? response.coSan || [] : [];
+  flow.tagBao = response.ok ? response.baoDH || "" : ""; // 15/12: khoá Đồng hành chưa có trong danh sách huy hiệu
   flow.tagLy = response.ok ? "" : response.loi || "Máy chưa gắn được tag HỌC VIÊN. Sales gắn tay.";
   if (conversationId === appState.activeConvId) requestRender();
 }

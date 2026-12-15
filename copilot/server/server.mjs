@@ -5,9 +5,10 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env, theoHoiThoai } from "../lib/ai.mjs";
-import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
+import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs"; import * as CLT from "./checklist-tin.mjs";
 import { deXungHo } from "./xung-ho-the.mjs"; // 13/12: xưng hô theo hồ sơ
 import { batXungHo } from "./dong-bo-xung-ho.mjs";
+import { batDongHanh } from "./dong-bo-dong-hanh.mjs";
 import { doiMaThe, dieuKienDan as dieuKienDanGoc } from "./the-cap-nhat-dan.mjs";
 import { promptThe, promptCapNhatThe, promptHoi, promptViet, promptVietC, promptVietS, promptVietT, boiCanhVietC, kiemTra, docJSON, tachBuoc, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet, soClipLuot } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
@@ -437,7 +438,12 @@ const readBody = (req) => new Promise((ok, bad) => { let s = ""; req.on("data", 
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8" }); res.end(JSON.stringify(obj)); };
 
 // 15/12: nguồn cho checklist (lịch trực của web Đăng ký ca, nhân sự, 30 tin gần nhất của một hội thoại). Không gọi AI.
-const CL_NGUON = { truc: caTruc, nhanSu, log, pageLon: thuocPageLon, tinMoi: async (conv) => (await layTinNhan(conv, 30, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), gv: m.vai === "gv", nguoi: m.nguoi })) };
+// 15/12 thầy: Request Check ở Page nhỏ và Zalo ⇒ checklist biết page của từng ca, đọc 30 tin Page nhỏ / Zalo bằng checklist-tin.mjs (chỉ đọc, không đọc nhóm).
+const CL_NGUON = { truc: caTruc, nhanSu, log, pageLon: thuocPageLon, trang: CLT.trangCua, duongMo: CLT.duongMo, maCacTrang: CLT.maCacTrang,
+  tinMoi: async (conv) => (CLT.trangCua(conv) === "NHO" || CLT.trangCua(conv) === "ZALO" ? CLT.tinTrang(conv) : (await layTinNhan(conv, 30, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), gv: m.vai === "gv", nguoi: m.nguoi }))),
+  // 15/12 thầy: AI đọc 20 tin để xếp loại việc, nhận ca gấp (checklist-ai.mjs). Chỉ chạy khi che-do.json có "ai": true.
+  doanChat: async (conv) => (await layTinNhan(conv, 20, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), vai: m.vai, nguoi: m.nguoi, text: m.text, clip: !!m.clip, anh: !!m.anh })),
+  goiAI: (viec, lenh, o) => theoHoiThoai(null, () => goiAI(viec, lenh, o)) };
 setInterval(() => CL.capNhat(CL_NGUON).catch((e) => log("checklist: lỗi " + String(e.message || e).slice(0, 80))), 60e3);
 
 http.createServer(async (req, res) => {
@@ -543,6 +549,7 @@ http.createServer(async (req, res) => {
 }).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · tóm tắt ${env.AI_MODEL_TOM_TAT} · viết ${env.AI_MODEL_VIET_NHAP} · hỏi ${env.AI_MODEL_HOI_NHANH} · chỉ đọc Pancake`));
 vietSanPhieuDG(log); // 30/11 thầy: máy tự xác nhận Nhắc 1 trên Pancake, viết phiếu đánh giá ngày trước hết hạn (cố định)
 batXungHo(log); // 13/12 thầy: xưng hô lấy từ hồ sơ; chỉ đọc app Hồ sơ, 20 giây/lần
+batDongHanh(log); // 15/12 thầy: huy hiệu ★ Đồng Hành lấy từ hồ sơ cho thẻ học viên + Checklist; chỉ đọc, 5 phút/lần
 batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
 batXemHoiAm(log); // 01/12: học viên trả lời thư thayminhpiano chưa (chỉ ngày + số thư), 30 phút/lần, chỉ khi đã nối Apps Script
 batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
