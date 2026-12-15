@@ -199,3 +199,18 @@ test("14/12: /new and /group fill the shared shortcut and still follow the saved
   assert.equal(plain.value, "Hiện thầy có một group học tập");
   assert.deepEqual(filled, ["new", "group"]);
 });
+
+test("15/12 thầy: tin chào CSKH điền có đoạn bảo lưu theo gói — Đồng hành có, Tự học không", async () => {
+  const fs = await import("node:fs");
+  const { setPackageRules } = await import("../extension/content/shared/constants.js");
+  assert.ok(setPackageRules(JSON.parse(fs.readFileSync(new URL("../data/luat-goi.json", import.meta.url), "utf8"))));
+  const step = { mau: "gtl1", bd: "15/12/2026", kt: "01/06/2027" };
+  const BL = /Chính sách BẢO LƯU \(áp dụng với khoá Sửa bài và Đồng hành\)/;
+  assert.match(getStepText(step, "DH"), BL);
+  assert.match(getStepText(step, "20W"), BL);
+  assert.doesNotMatch(getStepText(step, "TH"), /BẢO LƯU/);
+  assert.match(getStepText(step, "TH"), /thời hạn là 15\/12\/2026 – 01\/06\/2027$/);
+  // Việc hôm nay truyền gói của khoá đang xét
+  const src = fs.readFileSync(new URL("../extension/content/cskh/daily-tasks.js", import.meta.url), "utf8");
+  assert.match(src, /getStepText\(step, task\.goi\)/);
+});

@@ -48,3 +48,10 @@ test("15/12: câu chính sách bảo lưu đổi chữ vẫn được gỡ; kho�
   assert.equal(M.docGoi([CHAO, "em lấy khoá 8 tuần"]), "8W");
   assert.equal(M.docGoi(["mình học khoá đồng hành nha"]), "DH");
 });
+
+test("15/12 thầy chốt câu bảo lưu mới: tin chào khoá Sửa bài / Đồng hành không bị đọc thành gói khách chọn", () => {
+  const moi = "Mình kiểm tra gmail nhé.\n\n📝 Chính sách BẢO LƯU (áp dụng với khoá Sửa bài và Đồng hành) ✨\nNếu mình có việc bận…";
+  assert.equal(M.docGoi([moi]), null);
+  assert.equal(M.docGoi([moi, "em lấy khoá tự học"]), "TH", "câu chính sách bị bỏ, tin khách vẫn đọc");
+  assert.equal(M.docGoi([moi.replace("Sửa bài và Đồng hành", "Đồng hành")]), null);
+});

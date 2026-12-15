@@ -41,9 +41,10 @@ export function describeManualEdits(step) {
 }
 
 // Literal text to fill for a step, or null when the step is a Pancake quick reply (`sc`).
-export function getStepText(step) {
+// `packageCode`: the task's package; 15/12 thầy: the welcome has the reservation paragraph only when the package allows it.
+export function getStepText(step, packageCode) {
   if (step.t) return step.t;
-  if (step.mau === "gtl1") return buildWelcomeMessage(step.bd, step.kt);
+  if (step.mau === "gtl1") return buildWelcomeMessage(step.bd, step.kt, packageCode);
   if (step.mau === "gtl3") return buildStartLessonMessage(step.bai || 1);
   return null;
 }

@@ -21,7 +21,8 @@ const NHOM_TL = /bao luu|tam (dung|ngung|nghi)|xin nghi|nghi (hoc )?(mot|1|vai|i
 // 14/12: gói khách chọn = tin MỚI NHẤT nhắc đúng MỘT gói, rồi mới tới ghi chú. Trước đây gộp 40 tin và ưu tiên 20W ⇒ nhầm vì câu chính sách
 // bảo lưu trong tin chào của mình ("chỉ áp dụng với học viên đăng ký khoá 20 tuần") và vì tin báo giá kể cả 3 gói. Tin kể nhiều gói ⇒ không đoán.
 // 15/12: câu chính sách gỡ theo dạng câu, không theo số tuần; gói đoán theo luật gói chung (doan-goi.mjs), không liệt kê gói ở đây.
-const CAU_CHINH_SACH = /CHI AP DUNG (VOI|CHO) (CAC )?HOC VIEN DANG KY (KHOA|GOI)[^)\n.]*/g;
+// Câu cũ "(chỉ áp dụng với học viên đăng ký khoá 20 tuần)" và câu 15/12 "Chính sách BẢO LƯU (áp dụng với khoá Sửa bài và Đồng hành)".
+const CAU_CHINH_SACH = /CHINH SACH BAO LUU \([^)]*\)|CHI AP DUNG (VOI|CHO) (CAC )?HOC VIEN DANG KY (KHOA|GOI)[^)\n.]*/g;
 export function docGoi(tinMoiTruoc, ghiChu = "") {
   for (const t of [...tinMoiTruoc, ghiChu]) {
     const x = bo(String(t || "")).toUpperCase().replace(/\s+/g, " ").replace(CAU_CHINH_SACH, " ");

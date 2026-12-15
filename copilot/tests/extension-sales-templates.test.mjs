@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   applyPronoun,
+  buildWelcomeMessage,
   detectHandoverKind,
   EMAIL_PATTERN,
   listHandoverMessages,
@@ -31,7 +32,8 @@ test("new student: eight ordered messages (13/12 real quick replies), end date =
 
 test("13/12: start lesson named from the curriculum; pronoun replaces the first 'mình' of each paragraph; edits win", () => {
   const lessons = [{ so: 2, ten: "Khoá Fa" }];
-  const flow = { gh: false, goi: "12W", sd: "2026-12-14", bai: 2, xung: "chị" };
+  // 15/12: a package with reservation, so the welcome has its second (reservation) paragraph
+  const flow = { gh: false, goi: "20W", sd: "2026-12-14", bai: 2, xung: "chị" };
   const messages = listHandoverMessages(flow, "2026-12-12", lessons);
   assert.match(messages[5].t, /video BÀI 2: Khoá Fa nhé/);
   assert.match(messages[0].t, /^Chị kiểm tra gmail/);
@@ -114,4 +116,22 @@ test("13/12 tối thầy chốt: trình đơn xưng hô đúng mục, đúng th�
 test("13/12 tối: danh sách xưng hô ở tiện ích khớp máy chủ", () => {
   const source = readFileSync(new URL("../server/ho-so-tu-pancake.mjs", import.meta.url), "utf8");
   assert.deepEqual(PRONOUNS, JSON.parse(/DS_XUNG = (\[.*?\]);/.exec(source)[1]));
+});
+
+// 15/12 thầy chốt ("Theo đề nghị"): reservation paragraph by the package's own flag; Tự học gets none.
+test("15/12: welcome message shows the new reservation sentence only for a package that allows reservation", () => {
+  const sentence = "📝 Chính sách BẢO LƯU (áp dụng với khoá Sửa bài và Đồng hành) ✨";
+  const reservable = Object.keys(PACKAGE_DAYS).filter((code) => goiChoTienIch().goi[code].bl);
+  const notReservable = Object.keys(PACKAGE_DAYS).filter((code) => !goiChoTienIch().goi[code].bl);
+  assert.ok(reservable.includes("DH") && notReservable.includes("TH"), "shared rules: DH allows reservation, TH does not");
+  for (const code of reservable) assert.ok(buildWelcomeMessage("01/01/2027", "18/06/2027", code).includes(sentence), code);
+  for (const code of notReservable) {
+    const text = buildWelcomeMessage("01/01/2027", "18/06/2027", code);
+    assert.ok(!/BẢO LƯU|bảo lưu/.test(text), code);
+    assert.ok(text.endsWith("01/01/2027 – 18/06/2027"), code);
+  }
+  assert.ok(!buildWelcomeMessage("01/01/2027", "18/06/2027", "20W").includes("20 tuần"), "old wording gone");
+  assert.ok(buildWelcomeMessage("01/01/2027", "18/06/2027").includes(sentence), "no package (CSKH quick reply) ⇒ kept");
+  const th = listHandoverMessages({ gh: false, goi: "TH", sd: "2027-01-01", bai: 1 }, "2026-12-31", [{ so: 1, ten: "Bài giả" }]);
+  assert.ok(!th[0].t.includes("BẢO LƯU"), "Tạo hồ sơ Tự học ⇒ first message has no reservation paragraph");
 });

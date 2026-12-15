@@ -3,15 +3,20 @@
 // where a teacher had just sent the documents: gtl2 = 3 texts + 1 picture, gtl4 = 6 pictures + the music-style text).
 // Picture entries (`anh`) are sent by the server with the saved pictures, or filled as "/gtl2" for Pancake to expand.
 
-import { PACKAGE_DAYS } from "../shared/constants.js";
+import { PACKAGE_DAYS, PACKAGE_RULES, packageAllowsReservation } from "../shared/constants.js";
 import { addDaysIso, isoToDmy, todayIsoVN } from "../shared/dates.js";
 
 // Package lengths live in shared/constants.js (copy of copilot/data/luat-goi.json); re-exported for the Sales panel.
 export { PACKAGE_DAYS };
 
-export function buildWelcomeMessage(startDmy, endDmy) {
-  return `Mình kiểm tra gmail để nhận file tài liệu "NHẠC LÝ CƠ BẢN" thầy đã gửi nhé. Khóa học của mình có thời hạn là ${startDmy} – ${endDmy}\n\n📝 Chính sách BẢO LƯU (chỉ áp dụng với học viên đăng ký khoá 20 tuần) ✨\nNếu mình có việc bận không tập đàn được từ 7 ngày trở lên thì có thể báo lại thầy. Thầy sẽ bảo lưu khoá học cho mình để tránh bị mất ngày học. Tổng thời hạn bảo lưu TỐI ĐA của một khoá học sẽ là 90 ngày (không giới hạn số lần bảo lưu).`;
+// 15/12 thầy chốt ("Theo đề nghị"): the reservation paragraph only for a package that allows reservation (its own flag in
+// luat-goi.json, never its name); Tự học gets none. Package unknown or not given (CSKH quick reply) ⇒ paragraph kept.
+const showsReservation = (packageCode) => !packageCode || !PACKAGE_RULES[packageCode] || packageAllowsReservation(packageCode);
+export function buildWelcomeMessage(startDmy, endDmy, packageCode) {
+  const intro = `Mình kiểm tra gmail để nhận file tài liệu "NHẠC LÝ CƠ BẢN" thầy đã gửi nhé. Khóa học của mình có thời hạn là ${startDmy} – ${endDmy}`;
+  return showsReservation(packageCode) ? `${intro}\n\n${RESERVATION_POLICY}` : intro;
 }
+export const RESERVATION_POLICY = `📝 Chính sách BẢO LƯU (áp dụng với khoá Sửa bài và Đồng hành) ✨\nNếu mình có việc bận không tập đàn được từ 7 ngày trở lên thì có thể báo lại thầy. Thầy sẽ bảo lưu khoá học cho mình để tránh bị mất ngày học. Tổng thời hạn bảo lưu TỐI ĐA của một khoá học sẽ là 90 ngày (không giới hạn số lần bảo lưu).`;
 
 // `lesson`: a label like "BÀI 2: Khoá Fa" (13/12 Sales, named after the curriculum) or a bare number (CSKH
 // quick replies) ⇒ "BÀI HỌC 2".
@@ -102,7 +107,7 @@ export function listHandoverMessages(flow, todayIso = todayIsoVN(), lessons = []
         {
           ma: "gtl1",
           // 13/12: end date as the Hồ sơ app computed it when the profile was created (flow.het), else start + package
-          t: buildWelcomeMessage(isoToDmy(flow.sd), flow.het || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi]))),
+          t: buildWelcomeMessage(isoToDmy(flow.sd), flow.het || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi])), flow.goi),
         },
         { ma: "gtl2a", t: GTL2_HOW_TO_STUDY },
         { ma: "gtl2", t: "/gtl2", anh: 1 },

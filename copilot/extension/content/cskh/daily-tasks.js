@@ -109,7 +109,7 @@ export async function fillTaskStep(task) {
     return;
   }
   const before = countPageMessages();
-  const literal = getStepText(step);
+  const literal = getStepText(step, task.goi);
   let result;
   if (literal) {
     result = fillEmptyReplyComposer(literal, task.conv);
