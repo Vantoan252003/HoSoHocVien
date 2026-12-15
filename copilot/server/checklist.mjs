@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as K from "./khung-phan-cong.mjs";
-import { PHIEN as PHIEN_AI, docCa } from "./checklist-ai.mjs";
+import { PHIEN as PHIEN_AI, docCa, conLuot } from "./checklist-ai.mjs";
 // Đồng hành (thầy 15/12: huy hiệu hồ sơ; tag Đồng hành trên Pancake cũng tính), ba nguồn, có một là đủ:
 //   - lib/dong-hanh.mjs: huy hiệu "★ Đồng Hành" của app Hồ sơ, theo người (cùng Gmail); cây chưa có file đó hay app chưa trả thì bỏ qua.
 //   - dong-hanh/duoc-len.json: mã khoá trong các hội thoại có tag Đồng hành (189) trên page lớn, máy tag-dong-hanh.mjs ghi mỗi sáng.
@@ -99,7 +99,9 @@ export function capNhat(d, ep = false) {
 const ketThuc = (v) => ["xong", "khong"].includes(v.tt);
 async function vong(d) {
   nhoTrang(d);
-  const S = moSo(), dem = doc(F_DEM, {}), HV = hocVien(), che = cheDo(), coAI = !!(che.ai && d.doanChat && d.goiAI);
+  const S = moSo(), dem = doc(F_DEM, {}), HV = hocVien(), che = cheDo();
+  // Bên trung gian AI đang chặn (429): coi như AI tắt tới hết giờ chặn, ca xếp theo cách cũ.
+  const coAI = !!(che.ai && d.doanChat && d.goiAI) && !(S.ai.chan > Date.now());
   const t = await d.truc().catch(() => null);
   if (t?.ds) truc = { ds: t.ds.map((x) => ({ ...x, tu: Date.parse(x.tu + "+07:00"), den: Date.parse(x.den + "+07:00") })), luc: Date.now(), nguon: t.nguon, loi: null };
   else truc.loi = "Chưa hỏi được lịch trực";
@@ -178,8 +180,8 @@ async function vong(d) {
   const cu = !dem.lanCuoi || now / 1000 - dem.lanCuoi > 900; hong = cu ? 1 : 0;
   if (!che.dung && !cu && !truc.loi) giao(S, gvs, now);
   luu();
-  if (coAI && !dangDoc) dangDoc = docAI(S, d, ns, che).catch((e) => { d.log?.("checklist AI: lỗi " + String(e.message || e).slice(0, 80)); return false; })
-    .then((con) => { dangDoc = null; if (con) setTimeout(() => capNhat(d, true).catch(() => {}), 1000).unref?.(); }); // còn ca chưa đọc: đọc tiếp ngay
+  // Không đọc nối tiếp: mỗi vòng (60 giây) đọc tối đa 3 ca, chừa lượt AI cho thẻ, viết nháp, xác nhận nhắc, quét đêm.
+  if (coAI && !dangDoc && conLuot(NHIP) > 0) dangDoc = docAI(S, d, ns, che).catch((e) => d.log?.("checklist AI: lỗi " + String(e.message || e).slice(0, 80))).finally(() => { dangDoc = null; });
 }
 
 /** GV đang trực lúc now, cuối ca đã cộng phút vào ca trễ (bot mục 6). Ghi mốc vào ca của từng người vào S.vao. */
@@ -198,8 +200,8 @@ function dangTruc(S, now) {
 }
 
 /** AI đọc các ca đang chờ có tin mới (học viên đã im 2 phút). Chạy nền, không giữ vòng cập nhật. */
-/** 15/12: AI đọc song song 5 ca, tối đa 40 ca mỗi lượt (~2,5 phút), đọc nối tiếp tới hết hàng. Tiền mỗi ca không đổi, trần $5/ngày vẫn giữ. */
-const DOC_SONG = 5, DOC_MOI_LUOT = 40;
+/** 15/12 14:40 (BÍ THƯ, sau lỗi 429): đọc từng ca một, tối đa 3 lượt mỗi 60 giây (NHIP = mốc các lượt đã gọi). Trần $5/ngày vẫn giữ. */
+const NHIP = [];
 async function docAI(S, d, ns, che) {
   const now = Date.now(), dem = doc(F_DEM, {}), hn = new Date(now + 7 * GIO).toISOString().slice(0, 10);
   // Log mỗi ngày: số lượt đọc và tiền đã chi (tiền cũng đã cộng vào sổ chi chung chi-tieu-ai.json qua goiAI).
@@ -209,14 +211,18 @@ async function docAI(S, d, ns, che) {
   // 15/12 BÍ THƯ: Đồng hành trước, rồi ca chưa vào hàng (tin chữ, chỉ AI giao được), rồi tin mới nhất trước (dấu hiệu gấp thường ở tin mới).
   const cuoi = (v) => Number(v.khoa.split("|")[2] || 0);
   const tat = cho.sort((a, b) => !!b.dongHanh - !!a.dongHanh || (b.tt === "doc") - (a.tt === "doc") || cuoi(b) - cuoi(a));
-  const hang = tat.slice(0, DOC_MOI_LUOT).map((v) => ({ conv: v.conv, ten: v.ten, tu: v.tu, khoa: v.khoa, coClip: !!v.clip }));
-  if (!hang.length) return false;
+  const hang = tat.slice(0, conLuot(NHIP)).map((v) => ({ conv: v.conv, ten: v.ten, tu: v.tu, khoa: v.khoa, coClip: !!v.clip }));
+  if (!hang.length) return;
   const sales = (nguoi) => !!laAi(nguoi, ns, "sales");
-  const r = await docCa({ hang, layTin: d.doanChat, goiAI: d.goiAI, sales, so: S.ai, tranUsd: che.aiTran ?? 5, hanChot: 150e3, song: DOC_SONG });
+  const r = await docCa({ hang, layTin: d.doanChat, goiAI: d.goiAI, sales, so: S.ai, nhip: NHIP, tranUsd: che.aiTran ?? 5, hanChot: 75e3, song: 1 });
+  if (r.chan) {
+    S.ai.chan = r.chan;
+    d.log?.(`checklist AI: bên trung gian AI báo vượt giới hạn (429), dừng AI checklist tới ${new Date(r.chan + 7 * GIO).toISOString().slice(0, 16).replace("T", " ")}, ca xếp theo cách cũ`);
+  }
   for (const c of hang) {
     const v = S.viec[c.conv], k = r.kq[c.conv];
     if (!v || v.khoa !== c.khoa) continue; // có tin mới trong lúc đọc: lượt sau đọc lại
-    if (!k) { v.aiHong = (v.aiHong || 0) + (r.con ? 0 : 1); continue; }
+    if (!k) { v.aiHong = (v.aiHong || 0) + (r.con || r.chan ? 0 : 1); continue; }
     v.aiHong = 0;
     if (k.bo) {
       v.ai = { khoa: c.khoa, bo: k.bo };
@@ -228,12 +234,10 @@ async function docAI(S, d, ns, che) {
     if (k.gap && !v.gap) { v.gap = true; ls(v, "Máy", "AI: gấp", k.lydo); }
     if (v.tt === "doc") v.tt = "cho";
   }
-  if (r.loi) d.log?.("checklist AI: " + r.loi);
+  if (r.loi && !r.chan) d.log?.("checklist AI: " + r.loi);
   if (!S.ai.tran && (S.ai.usd || 0) >= (che.aiTran ?? 5)) { S.ai.tran = true; d.log?.(`checklist AI: chạm trần $${che.aiTran ?? 5} hôm nay (${S.ai.luot} lượt), ca chưa đọc xếp như cũ`); }
   luu();
-  if (Object.keys(r.kq).length) await capNhat(d, true); // có ca mới đọc xong: giao luôn
-  // Còn ca chưa đọc, lượt này không hỏng liên tiếp, chưa chạm trần: đọc tiếp ngay.
-  return Object.keys(r.kq).length > 0 && !S.ai.tran && (tat.length > hang.length || r.con > 0);
+  if (Object.keys(r.kq).length || r.chan) await capNhat(d, true); // có ca mới đọc xong (hay vừa bị chặn): giao luôn
 }
 
 const traLai = (v) => { v.nguoiCu = v.nguoiCu || v.giu?.id || null; v.tt = "cho"; delete v.giu; };

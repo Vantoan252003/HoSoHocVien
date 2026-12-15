@@ -29,6 +29,10 @@ async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, v
   W.so = () => H.doc("checklist/so.json").viec;
   W.suaSo = async (f) => f; // giữ chỗ
   W.lam = async (viec, b, ai) => (await M.xuLy(viec, b, ai, W.d))[1];
+  // AI checklist chỉ 3 lượt mỗi 60 giây: W.qua(ms) đẩy đồng hồ tới; dọn hộp cát thì trả đồng hồ thật.
+  const that = Date.now; let lech = 0; W.qua = (ms) => { lech += ms; Date.now = () => that() + lech; };
+  const don = H.don.bind(H); H.don = () => { Date.now = that; don(); };
+  W.cho = (ms = 60) => new Promise((r) => setTimeout(r, ms));
   return W;
 }
 const ten = (ds) => ds.map((x) => x.ten);
@@ -189,13 +193,14 @@ test("AI: tin chữ chờ AI đọc mới vào hàng; không cần trả lời t
   for (let i = 1; i <= 5; i++) W.hv(i, [[60 - i, "hv", "tin"]]);
   W.hv(6, [[30, "hv", "clip"]]);
   await W.chay(); assert.deepEqual(W.xem(G1).giu.map((v) => v.conv), ["111_6"], "clip vào hàng ngay, tin chữ chờ AI");
-  await new Promise((r) => setTimeout(r, 50));
+  await W.cho(); assert.equal(W.goiAI, 3, "mỗi phút tối đa 3 lượt");
+  W.qua(61e3); await W.chay(); await W.cho(); W.qua(61e3); await W.chay(); await W.cho();
   const so = W.so(), x = W.xem(G1);
   assert.equal(so["111_1"].tt, "khong"); assert.match(so["111_1"].khong.ghi, /chỉ cảm ơn/);
   assert.deepEqual(x.giu.map((v) => v.conv), ["111_2", "111_5", "111_6", "111_4", "111_3"]); // 5 chờ lâu hơn 6
   assert.deepEqual([x.giu[0].nhom, x.giu[0].loai, x.giu[0].lydo], ["gap", "Giải đáp + Tâm sự", "giục trả lời"]);
   assert.deepEqual(x.giu.slice(-2).map((v) => v.nhom), ["rau-ria", "bao-luu"]);
-  const lan = W.goiAI; await W.chay(); await new Promise((r) => setTimeout(r, 50)); assert.equal(W.goiAI, lan, "không có tin mới thì không đọc lại");
+  const lan = W.goiAI; W.qua(61e3); await W.chay(); await W.cho(); assert.equal(W.goiAI, lan, "không có tin mới thì không đọc lại");
   W.H.don();
 });
 
@@ -271,27 +276,50 @@ test("15/12 thầy: Request Check ở Page nhỏ và Zalo vào chung một sổ;
 });
 
 test("AI bật: ca có dấu hỏi vào hàng ngay theo cách cũ, AI đọc xong thì xếp lại; tin chữ thường chờ AI", async () => {
-  const W = await dung({ ca: [["G1", 120]], ai: true }), cho = [];
-  const goc = W.d.goiAI; W.d.goiAI = async (...a) => { await new Promise((r) => cho.push(r)); return goc(...a); }; // AI chậm: giữ lại tới khi mở
+  const W = await dung({ ca: [["G1", 120]], ai: true }); let mo = false;
+  const goc = W.d.goiAI; W.d.goiAI = async (...a) => { while (!mo) await W.cho(5); return goc(...a); }; // AI chậm: giữ lại tới khi mở
   W.ai["111_1"] = '{"cac":["xu-ly"],"gap":true,"lydo":"giục"}'; W.ai["111_2"] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}';
   W.hv(1, [[40, "hv", "hoi"]]); W.hv(2, [[50, "hv", "tin"]]); W.hv(3, [[30, "hv", "clip"]]);
   await W.chay();
   assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.loai]).sort(), [["111_1", "Giải đáp"], ["111_3", "Sửa bài"]], "chưa đọc xong vẫn giao clip và câu hỏi");
   assert.equal(W.so()["111_2"].tt, "doc");
-  W.d.goiAI = goc; cho.forEach((r) => r()); await new Promise((r) => setTimeout(r, 1500));
+  mo = true; await W.cho(100);
   const x = W.xem(G1);
   assert.deepEqual([x.giu[0].conv, x.giu[0].nhom, x.giu[0].loai], ["111_1", "gap", "Xử lý vấn đề"]);
   assert.ok(x.giu.some((v) => v.conv === "111_2"));
   W.H.don();
 });
 
-test("AI đọc Đồng hành trước, rồi tin mới nhất trước; quá 40 ca thì tự đọc tiếp tới hết, không chờ vòng sau", async () => {
-  const W = await dung({ ca: [["G1", 120]], ai: true }), thuTu = [];
-  const goc = W.d.goiAI; W.d.goiAI = async (viec, lenh, o) => { thuTu.push(lenh.match(/tin của (111_\d+)/)?.[1]); return goc(viec, lenh, o); };
-  for (let i = 1; i <= 45; i++) { W.ai["111_" + i] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}'; W.hv(i, [[100 - i, "hv", "tin"]]); }
+test("AI đọc từng ca, tối đa 3 lượt mỗi phút: Đồng hành trước, rồi tin mới nhất trước", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true }), thuTu = []; let cungLuc = 0, nhieuNhat = 0;
+  const goc = W.d.goiAI; W.d.goiAI = async (viec, lenh, o) => { cungLuc++; nhieuNhat = Math.max(nhieuNhat, cungLuc); thuTu.push(lenh.match(/tin của (111_\d+)/)?.[1]); await W.cho(5); cungLuc--; return goc(viec, lenh, o); };
+  for (let i = 1; i <= 8; i++) { W.ai["111_" + i] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}'; W.hv(i, [[100 - i, "hv", "tin"]]); }
   W.H.ghi("dong-hanh/duoc-len.json", { tag: 189, ma: ["A99003"] });
-  await W.chay(); await new Promise((r) => setTimeout(r, 1800));
-  assert.equal(thuTu[0], "111_3"); assert.deepEqual(thuTu.slice(1, 4), ["111_45", "111_44", "111_43"]);
-  assert.equal(new Set(thuTu).size, 45); assert.equal(Object.values(W.so()).filter((v) => v.tt === "doc").length, 0);
+  await W.chay(); await W.cho(100);
+  assert.deepEqual(thuTu, ["111_3", "111_8", "111_7"]); assert.equal(nhieuNhat, 1, "không đọc song song");
+  await W.chay(); await W.cho(100); assert.equal(thuTu.length, 3, "chưa qua 60 giây thì không đọc thêm");
+  W.qua(61e3); await W.chay(); await W.cho(100); assert.deepEqual(thuTu.slice(3), ["111_6", "111_5", "111_4"]);
   W.H.don();
+});
+
+test("bên trung gian AI trả 429: dừng hẳn AI checklist tới giờ họ báo, ca xếp theo cách cũ; hết giờ thì đọc lại", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true }), log = []; W.d.log = (x) => log.push(x);
+  const ngay = new Date(Date.now() + 7 * 3600e3 + 864e5), toi = `${String(ngay.getUTCDate()).padStart(2, "0")}/${String(ngay.getUTCMonth() + 1).padStart(2, "0")}/${ngay.getUTCFullYear()}`;
+  const goc = W.d.goiAI; let bi = 0;
+  W.d.goiAI = async () => { bi++; throw Object.assign(new Error(`429 Vượt rate limit (10 req/phút). Key bị giới hạn 10 req/phút đến 14:40:16 ${toi}. Thử lại sau 3s.`), { status: 429 }); };
+  W.ai["111_1"] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}'; W.hv(1, [[50, "hv", "tin"]]); W.hv(2, [[40, "hv", "hoi"]]);
+  await W.chay(); await W.cho(100);
+  assert.equal(bi, 1, "gặp 429 là dừng, không thử lại"); assert.ok(log.some((x) => /429.*dừng AI checklist tới .* 07:40|429.*dừng AI checklist tới/.test(x)), log.join(" | "));
+  assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.loai]), [["111_2", "Giải đáp"]]); assert.equal(W.so()["111_1"], undefined, "tin chữ thường: cách cũ không giao");
+  W.qua(30 * 60e3); await W.chay(); await W.cho(100); assert.equal(bi, 1, "chưa tới giờ: không gọi");
+  W.d.goiAI = goc; W.qua(864e5); W.hv(1, [[50, "hv", "tin"]]); await W.chay(); await W.cho(100);
+  assert.equal(W.so()["111_1"]?.tt, "cho", "hết giờ chặn: AI đọc lại"); W.H.don();
+});
+
+test("429 không ghi giờ: chờ ít nhất 15 phút; lỗi khác không tính là bị chặn", async () => {
+  const A = await import("../server/checklist-ai.mjs"), now = Date.UTC(2026, 11, 15, 7, 40);
+  assert.equal(A.chanToi(new Error("429 Vượt rate limit (10 req/phút). Key bị giới hạn 10 req/phút đến 14:40:16 16/12/2026. Thử lại sau 3s."), now), Date.UTC(2026, 11, 16, 7, 40, 16));
+  assert.equal(A.chanToi(Object.assign(new Error("Rate limit exceeded"), { status: 429 }), now), now + 15 * 60e3);
+  assert.equal(A.chanToi(new Error("AI bên bán phản hồi quá chậm"), now), null);
+  assert.deepEqual([A.conLuot([now - 70e3, now - 30e3, now - 10e3], now), A.conLuot([], now)], [1, 3]);
 });
