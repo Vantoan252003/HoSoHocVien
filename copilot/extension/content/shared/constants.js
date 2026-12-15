@@ -82,7 +82,25 @@ export function getVisibleVariants(session) {
   return available.includes("T") ? ["T"] : available;
 }
 
-// Package length in days incl. bonus weeks (ngay + fp), keyed by package code.
-// MUST match copilot/data/luat-goi.json (shared package rules since 12/12, read by the server via lib/luat-goi.mjs).
-// Kept as a copy because the content script cannot read that file yet; see MERGE-NOTES.md §5.
-export const PACKAGE_DAYS = { "20W": 168, "12W": 98, "8W": 56 };
+// Package rules (14/12 thầy: prices, packages, combos are never written in code). Filled from copilot/data/luat-goi.json
+// through the server (GET /api/luat-goi, shared/package-rules.js), so a new package (15/12: DH, TH) needs no code change.
+// Both objects are filled in place: modules that imported them see the packages once loaded.
+export const PACKAGE_RULES = {}; // code -> { ten, dong, ngay, fp, bl }
+export const PACKAGE_DAYS = {}; // code -> length in days incl. bonus days (ngay + fp)
+
+// Replace the rules with what the server sent. Returns false (and keeps the old rules) when the answer looks wrong.
+export function setPackageRules(answer) {
+  const packages = answer?.goi;
+  if (!packages || typeof packages !== "object" || Array.isArray(packages)) return false;
+  const entries = Object.entries(packages).filter(([, rule]) => Number.isInteger(rule?.ngay) && Number.isInteger(rule?.fp));
+  if (!entries.length) return false;
+  for (const target of [PACKAGE_RULES, PACKAGE_DAYS]) for (const code of Object.keys(target)) delete target[code];
+  for (const [code, rule] of entries) {
+    PACKAGE_RULES[code] = { ...rule, bl: rule.bl === true };
+    PACKAGE_DAYS[code] = rule.ngay + rule.fp;
+  }
+  return true;
+}
+
+// Whether a package counts reservation days: the package's own flag, never its name.
+export const packageAllowsReservation = (code) => PACKAGE_RULES[code]?.bl === true;

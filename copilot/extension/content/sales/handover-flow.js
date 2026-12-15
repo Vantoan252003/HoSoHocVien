@@ -61,7 +61,7 @@ export function createHandoverFlow(profile) {
     gh: Boolean(previousCourse),
     cu: previousCourse,
     gmail: profile.gmail[0] || "",
-    goi: profile.goi || "20W",
+    goi: profile.goi || "", // 15/12 thầy: Sales picks Tự học / Sửa bài / Đồng hành; no default package (a default would skip the Đồng hành tag)
     sd: profile.bd?.sd || addDaysIso(todayIsoVN(), 1),
     sdCau: profile.bd?.cau || "",
     bai: null, // 13/12 thầy: must be picked from the curriculum, no default lesson 1
@@ -195,9 +195,17 @@ export function pickChoice(form, key) {
   Object.assign(form, { goi: choice.goi, mon: choice.mon, monTen: choice.mon ? choice.ten : "" });
   return choice;
 }
+// A package guessed from the chat (e.g. DH) that only one item sells ⇒ that item. Never by the item's name.
+function adoptItemForPackage(form) {
+  if (form.mon || !form.goi || saleChoices().some((choice) => !choice.mon && choice.key === form.goi)) return;
+  const items = saleChoices().filter((choice) => choice.mon && !choice.off && choice.goi === form.goi);
+  if (items.length === 1) Object.assign(form, { mon: items[0].mon, monTen: items[0].ten });
+}
 // A package retired / an item stopped since the form was filled ⇒ nothing chosen (Sales picks again). Only once the list is known.
 export function dropStaleChoice(form) {
-  if (!createCatalog.prices || createCatalog.priceListMissing || (!form.goi && !form.mon) || choiceOf(form)) return false;
+  if (!createCatalog.prices || createCatalog.priceListMissing || (!form.goi && !form.mon)) return false;
+  adoptItemForPackage(form);
+  if (choiceOf(form)) return false;
   Object.assign(form, { goi: "", mon: null, monTen: "" });
   return true;
 }

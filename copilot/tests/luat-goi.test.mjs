@@ -25,8 +25,12 @@ test("file chung đủ trường cho mỗi gói", () => {
     for (const k of ["ten", "dong", "ngay", "fp", "bl"]) assert.ok(k in x, `${g} thiếu ${k}`);
     assert.ok(Number.isInteger(TUAN[g]), `${g}: (ngay + fp) phải chia hết cho 7`);
   }
-  // Giữ đúng số đang chạy (tài liệu san-pham-moi.md, bảng Gói thời gian)
-  assert.deepEqual(NGAY, { "20W": 168, "12W": 98, "8W": 56 });
+  // Giữ đúng số đang chạy (tài liệu san-pham-moi.md, bảng Gói thời gian).
+  // 15/12 thầy: thêm DH (Đồng hành) và TH (Tự học), số tạm, "mốt sửa sau". Sửa bài dùng 20W.
+  assert.deepEqual(NGAY, { "20W": 168, "12W": 98, "8W": 56, "DH": 168, "TH": 168 });
+  assert.equal(GOI.DH.bl, true, "DH được bảo lưu như 20W");
+  assert.equal(GOI.TH.bl, false, "TH tạm không bảo lưu");
+  assert.equal(GOI.TH.fp, 0, "TH không ưu đãi");
 });
 
 test("web Hồ sơ: bản dự phòng khớp file chung", { skip: boWeb }, () => {
@@ -53,8 +57,25 @@ test("xuat-the-hv.py và gia-han-pancake.mjs đọc file chung", () => {
   }
 });
 
-test("bản chép chưa chuyển vẫn khớp: tiện ích PACKAGE_DAYS", () => {
-  assert.deepEqual(docBang(doc("../extension/content/shared/constants.js"), "PACKAGE_DAYS"), NGAY);
+// 15/12 thầy chốt tạm DH, TH: tiện ích không chép tay bảng gói nữa, hỏi máy chủ GET /api/luat-goi.
+test("tiện ích đọc luật gói từ máy chủ: không viết cứng gói, đủ DH, TH và cờ bảo lưu", async () => {
+  const s = doc("../extension/content/shared/constants.js");
+  assert.match(s, /export const PACKAGE_DAYS = \{\};/);
+  assert.ok(!/["']?(20W|12W|8W|DH|TH)["']?\s*:\s*\d/.test(s), "constants.js lại viết cứng số ngày của gói");
+  assert.match(doc("../server/server.mjs"), /"\/api\/luat-goi"\) return send\(res, 200, goiChoTienIch\(\)\)/);
+  const { goiChoTienIch } = await import("../lib/luat-goi.mjs");
+  const tra = goiChoTienIch();
+  assert.equal(tra.macDinh, LUAT.goi_mac_dinh);
+  assert.deepEqual(Object.keys(tra.goi), Object.keys(GOI));
+  const C = await import("../extension/content/shared/constants.js");
+  assert.equal(C.setPackageRules(tra), true);
+  assert.deepEqual({ ...C.PACKAGE_DAYS }, NGAY);
+  for (const g of Object.keys(GOI)) assert.equal(C.packageAllowsReservation(g), GOI[g].bl === true, g);
+  assert.equal(C.packageAllowsReservation("DH"), true); assert.equal(C.packageAllowsReservation("TH"), false);
+  assert.equal(C.packageAllowsReservation("LA"), false);
+  // máy chủ trả lạ ⇒ giữ luật cũ
+  for (const la of [null, { loi: "x" }, { goi: [] }, { goi: { X: { ngay: "a" } } }]) assert.equal(C.setPackageRules(la), false);
+  assert.deepEqual({ ...C.PACKAGE_DAYS }, NGAY);
 });
 
 test("máy chủ đọc số tuần từ file chung", async () => {

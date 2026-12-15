@@ -33,6 +33,7 @@ import { isReservationSession } from "./profile-bridge/open-profile.js";
 import { renderSyncWarning, startSyncWarningPolling } from "./profile-bridge/sheet-sync.js";
 import { bindStudentCard, initStudentCardStorage, renderStudentCard } from "./profile-bridge/student-card.js";
 import { openReservation } from "./reservation/reservation-store.js";
+import { loadPackageRules } from "./shared/package-rules.js";
 import { bindReservationPanel, renderReservationPanel } from "./reservation/reservation-panel.js";
 import { startSalesWatchers } from "./sales/handover-flow.js";
 import { renderSalesPanel } from "./sales/panel.js";
@@ -381,6 +382,7 @@ function bootstrap() {
   render();
   restoreViewAs().then(() => restoreSession());
   initStudentCardStorage();
+  loadPackageRules(); // 15/12: package list (DH, TH…) from the shared rules on the server
   startSyncWarningPolling();
   startSalesWatchers();
   startReminderPolling();

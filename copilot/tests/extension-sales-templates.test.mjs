@@ -11,6 +11,10 @@ import {
   PRONOUNS,
 } from "../extension/content/sales/templates.js";
 import { activationDeadlineIso, addDaysIso, dmyToIso, isoToDmy, parseDmyToIso } from "../extension/content/shared/dates.js";
+// 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
+import { setPackageRules } from "../extension/content/shared/constants.js";
+import { goiChoTienIch } from "../lib/luat-goi.mjs";
+setPackageRules(goiChoTienIch());
 
 test("new student: eight ordered messages (13/12 real quick replies), end date = start + package days", () => {
   const messages = listHandoverMessages({ gh: false, goi: "12W", sd: "2026-12-14", bai: 3 }, "2026-12-12");
@@ -74,7 +78,7 @@ test("date helpers", () => {
 
 // 12/12: package rules moved to copilot/data/luat-goi.json. The extension keeps a copy; it must stay equal.
 test("package days match the shared package rules (luat-goi.json)", () => {
-  assert.deepEqual(PACKAGE_DAYS, { "20W": 168, "12W": 98, "8W": 56 });
+  assert.equal(PACKAGE_DAYS["20W"], 168); // 15/12: every package of the shared rules (DH, TH too), none written here
   const shared = new URL("../data/luat-goi.json", import.meta.url);
   if (!existsSync(shared)) return; // file lives in the running copilot repo; this repo has no copy yet
   const rules = JSON.parse(readFileSync(shared, "utf8")).goi;

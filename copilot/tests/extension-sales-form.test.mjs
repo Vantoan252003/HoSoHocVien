@@ -3,9 +3,13 @@ import fs from "node:fs";
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, choiceText, createCatalog, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
+// 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
+import { setPackageRules } from "../extension/content/shared/constants.js";
+import { goiChoTienIch } from "../lib/luat-goi.mjs";
+setPackageRules(goiChoTienIch());
 
 const FULL = { gh: false, gmail: "khach.gia@example.com", goi: "20W", sd: "2026-12-15", bai: 1, xung: "chị", xungTu: "", tien: "3,060,000 đ", nh: "ACB GIẢ" };
 
@@ -185,4 +189,18 @@ test("15/12: Sales panel keeps no machine-explanation text", () => {
     "tải lại hội thoại để thấy",
     "Bấm vào hội thoại của học viên vừa chuyển khoản",
   ]) assert.equal(source.includes(gone), false, gone);
+});
+
+test("15/12: no default package; a package guessed from the chat that one item sells becomes that item", () => {
+  assert.equal(createHandoverFlow({ ma: [], gmail: [] }).goi, "", "Sales picks; a default would skip the Đồng hành tag");
+  const before = { ...createCatalog };
+  Object.assign(createCatalog, { priceListMissing: false, prices: { goi: { "20W": null }, sach: {} },
+    items: [{ id: 1, ten: "Món Một", goi: "20W" }, { id: 2, ten: "Món Hai", goi: "DH", tagDH: true }, { id: 3, ten: "Món Ba", goi: "TH" }, { id: 4, ten: "Món Bốn", goi: "TH" }] });
+  const dh = { goi: "DH" };
+  assert.equal(dropStaleChoice(dh), false); assert.deepEqual([dh.mon, dh.monTen], [2, "Món Hai"]);
+  const old = { goi: "20W" };
+  dropStaleChoice(old); assert.equal(old.mon, undefined, "an old package still on sale stays the old package");
+  const two = { goi: "TH" };
+  assert.equal(dropStaleChoice(two), true, "two items sell TH ⇒ Sales picks"); assert.equal(two.goi, "");
+  Object.assign(createCatalog, before);
 });

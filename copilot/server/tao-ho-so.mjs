@@ -117,7 +117,8 @@ export async function kiem(b, ai) {
     if (!k.ok) return { loi: k.b?.detail?.message || k.b?.detail || "App Hồ sơ báo lỗi khi kiểm" };
     return { cu: cu.slice(0, 5).map((r) => ({ id: r.id, ma: r.code, goi: r.goi, gmail: r.gmail, trangThai: r.status || "", khoa: r.course || "", het: r.end || "" })), // app xếp khoá hết hạn muộn nhất trước
       xungHo: k.b.salutation || "", // xưng hô đã lưu của người này (gia hạn / Gmail cũ)
-      loi: Object.values(k.b.errors || {}), canhBao: (k.b.warnings || []).map((w) => w.text), ma: k.b.code, xem: k.b.preview || null, thieu: thieuBatBuoc(b) };
+      // 15/12: chưa chọn khoá ⇒ khung đã nhắc "Chưa chọn khoá" khi bấm; không hiện thêm lỗi gói của app trước đó
+      loi: Object.entries(k.b.errors || {}).filter(([o]) => o !== "goi" || b?.hs?.goi).map(([, v]) => v), canhBao: (k.b.warnings || []).map((w) => w.text), ma: k.b.code, xem: k.b.preview || null, thieu: thieuBatBuoc(b) };
   } catch (e) { return { loi: [e.message] }; }
 }
 
@@ -145,7 +146,15 @@ export async function tao(b, ai, log = () => {}) {
   if (cb.length && !b?.dongYCanhBao) return { canhBao: cb, canDongY: true };
   // 15/12 thầy: "Sales chọn món đó thì máy gắn tag" ⇒ khoá Đồng hành = món mang cờ Đồng hành trong bảng (không theo tên, không nhận từ khung).
   // Không đọc được bảng ⇒ null: bước gắn tag báo Sales xem lại, không tự gắn.
-  const dongHanh = hs.mon ? await app(ai, "/api/san-pham/dang-ban").then((r) => (r.ok && Array.isArray(r.b?.mon) ? r.b.mon.some((x) => x.id === hs.mon && x.tagDH === true) : null)).catch(() => null) : false;
+  // Không có món (khung lúc chưa đọc được bảng giá) mà gói thuộc dòng mới ⇒ xét các món bán gói đó: toàn Đồng hành = có, lẫn = chưa rõ.
+  const dongHanh = hs.mon || GOI[hs.goi]?.dong === "moi"
+    ? await app(ai, "/api/san-pham/dang-ban").then((r) => {
+        if (!r.ok || !Array.isArray(r.b?.mon)) return null;
+        if (hs.mon) return r.b.mon.some((x) => x.id === hs.mon && x.tagDH === true);
+        const cung = r.b.mon.filter((x) => x.goi === hs.goi);
+        return cung.length && cung.every((x) => x.tagDH === true) ? true : cung.some((x) => x.tagDH === true) ? null : false;
+      }).catch(() => null)
+    : false;
   const t = await app(ai, "/api/enrollments", hs).catch((e) => ({ ok: false, b: { detail: e.message } }));
   if (!t.ok) return { loi: t.b?.detail?.message || t.b?.detail || "App Hồ sơ không lưu được" };
   const { code: ma, studentId } = t.b;

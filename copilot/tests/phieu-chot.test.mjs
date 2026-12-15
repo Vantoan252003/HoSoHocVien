@@ -200,6 +200,9 @@ test("13/12 21:40 thầy: phiếu có GÓI và máy tự ra tiền (đọc từ 
   const doc = async (cau) => { kho[C_NHO] = khachNho(); kho[C_NHO].messages[0] = pg("m1", cau, "2026-12-12T08:00:00"); return (await M.deXuat({ conv: C_NHO }, AI)).deXuat; };
   let x = await doc("Thầy tổng học phí cho mình là 2000k bao gồm khoá 8w là 1700k + sách 300 (FREESHIP) nhen"); assert.equal(x.goi, "8W"); assert.equal(x.hocPhi, 1700000);
   x = await doc("Thầy tổng học phí cho mình là 2800k bao gồm khoá 20t là 2540k + sách 260 (FREESHIP) nhen"); assert.equal(x.goi, "20W"); assert.equal(x.hocPhi, 2540000);
+  // 15/12: khoá Đồng hành / Tự học (số liệu giả)
+  x = await doc("Thầy tổng học phí cho mình là 1000k bao gồm khoá đồng hành 6 tháng là 900k + sách 100 nhen"); assert.equal(x.goi, "DH");
+  x = await doc("Thầy tổng học phí cho mình là 1000k bao gồm khoá tự học 6 tháng là 900k + sách 100 nhen"); assert.equal(x.goi, "TH");
   x = await doc("Thầy tổng học phí cho mình là 1300k bao gồm khoá videocall 1 tháng là 1000k + sách 300 (FREESHIP) nhen"); assert.equal(x.goi, ""); assert.equal(x.khacNlcb, true);
   // chốt: thành tiền phải bằng học phí + tiền sách; gói không có trong luat-goi.json thì bỏ
   // BÍ THƯ: số trên khung khác học phí + tiền sách ⇒ chặn, không tự sửa rồi lưu

@@ -9,6 +9,7 @@ import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs"; import * a
 import { deXungHo } from "./xung-ho-the.mjs"; // 13/12: xưng hô theo hồ sơ
 import { batXungHo } from "./dong-bo-xung-ho.mjs";
 import { batDongHanh } from "./dong-bo-dong-hanh.mjs";
+import { goiChoTienIch } from "../lib/luat-goi.mjs";
 import { doiMaThe, dieuKienDan as dieuKienDanGoc } from "./the-cap-nhat-dan.mjs";
 import { promptThe, promptCapNhatThe, promptHoi, promptViet, promptVietC, promptVietS, promptVietT, boiCanhVietC, kiemTra, docJSON, tachBuoc, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet, soClipLuot } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
@@ -460,6 +461,7 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
+    if (url.pathname === "/api/luat-goi") return send(res, 200, goiChoTienIch()); // 15/12: tiện ích đọc luật gói chung, không viết cứng
     // 28/11: đăng nhập mã 6 số (dùng chung Đăng ký ca / Hồ sơ học viên). Log chỉ ghi tên nhân sự, không ghi mã.
     if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = await dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
     if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: await maThu() });
