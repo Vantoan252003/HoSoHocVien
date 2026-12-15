@@ -3,7 +3,7 @@ import fs from "node:fs";
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, cancelCreateCountdown, startCreateCountdown, CATALOG_MAX_AGE_MS, onMainPage, tagNewProfile, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, shortcutState, loadHandoverShortcuts, manualShortcuts, createProfile, listCreateNotices, createNotices, keepCreatedFlow, resetSalesState, applySendResult, acceptUnsureSending, confirmNoteOnPancake, flowMessages, getSalesState, cancelCreateCountdown, startCreateCountdown, CATALOG_MAX_AGE_MS, onMainPage, tagNewProfile, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
 // 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
@@ -517,4 +517,203 @@ test("15/12 Uỷ ban đợt 3: a package list older than 5 minutes is asked for 
   }
   const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
   assert.match(panel, /onPanelClick\("#manualHandoverBtn", \(\) => \{\s*loadCreateCatalog\(\{ fresh: true \}\)/);
+});
+
+// 15/12 UỶ BAN đợt 4 (CHẶN): the server stopped midway and listed what went (`da`), but the extension's relay kept only `loi`,
+// so the panel offered to send from message 1 again ⇒ duplicates to the customer. The relay and the panel are run together.
+test("15/12 Uỷ ban đợt 4: a send stopped midway keeps what went; manual sending starts after it; unknown ⇒ no resend offer", async () => {
+  const { registerApiProxy } = await import("../extension/background/api-proxy.js");
+  let listener;
+  globalThis.chrome = { runtime: { id: "tro-ly", onMessage: { addListener: (fn) => (listener = fn) } } };
+  const savedFetch = globalThis.fetch;
+  const relay = (status, body) => {
+    globalThis.fetch = async () => ({ ok: status < 300, status, json: async () => body });
+    return new Promise((resolve) => listener({ type: "api", path: "/api/tao-ho-so/gui-tin", method: "POST", body: {} }, { id: "tro-ly" }, resolve));
+  };
+  try {
+    registerApiProxy();
+    // server: message 3 failed, 1 and 2 went (HTTP 400)
+    const stopped = await relay(400, { loi: "Tin 3/8 chưa gửi được (giả). 2 tin trước đã đi.", da: [{ ma: "gtl1" }, { ma: "gtl2a" }] });
+    assert.deepEqual(stopped.da.map((x) => x.ma), ["gtl1", "gtl2a"], "the relay passes on what went");
+    shortcutState.texts = FAKE_SHORTCUTS; // quick replies read from Pancake (made up here)
+    const flow = createHandoverFlow({ ma: [], gmail: ["khach.gia@example.com"], goi: "20W", ten: "Khách Giả" });
+    Object.assign(flow, { goi: "20W", sd: "2026-12-20", bai: 1, xung: "chị", maMoi: "A90001", guiBuoc: "dang" });
+    const all = flowMessages(flow).map((message) => message.ma);
+    applySendResult(flow, stopped);
+    assert.equal(flow.guiBuoc, "loi");
+    assert.deepEqual(flow.daGuiTin, ["gtl1", "gtl2a"]);
+    assert.equal(all[flow.tin], all[2], "manual sending offers message 3, never message 1 again");
+    // timeout / server down: no list ⇒ unsure, nothing offered until the chat has been looked at
+    const lost = await relay(500, "<html>");
+    const unsure = createHandoverFlow({ ma: [], gmail: ["khach.gia@example.com"], goi: "20W", ten: "Khách Giả" });
+    Object.assign(unsure, { goi: "20W", sd: "2026-12-20", bai: 1, xung: "chị", maMoi: "A90001", guiBuoc: "dang" });
+    applySendResult(unsure, lost);
+    assert.equal(unsure.guiBuoc, "chuaChac");
+    acceptUnsureSending(unsure); // "Đã xem hội thoại"
+    assert.equal(unsure.guiBuoc, "loi");
+    // "already sent before" from the server: also unsure, never "from message 1"
+    const before = createHandoverFlow({ ma: [], gmail: [], goi: "20W", ten: "Khách Giả" });
+    applySendResult(before, await relay(400, { loi: "Bộ tin của mã này đã gửi rồi (hoặc đã gửi dở).", daGui: true }));
+    assert.equal(before.guiBuoc, "chuaChac");
+    // stopped before sending anything (da: []) ⇒ known: nothing went, manual from message 1 is right
+    const none = createHandoverFlow({ ma: [], gmail: [], goi: "20W", ten: "Khách Giả" });
+    Object.assign(none, { goi: "20W", sd: "2026-12-20", bai: 1, xung: "chị" });
+    applySendResult(none, await relay(400, { loi: "Chưa có ảnh của /gtl2 trên máy chủ", da: [] }));
+    assert.deepEqual([none.guiBuoc, none.tin], ["loi", 0]);
+  } finally {
+    globalThis.fetch = savedFetch;
+    delete globalThis.chrome;
+    shortcutState.texts = null;
+  }
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.ok(panel.includes("xem hội thoại trước khi gửi"));
+});
+
+// 15/12 UỶ BAN đợt 4: an empty note box counted as "Đã ghi", even when the text was deleted without Enter.
+test("15/12 Uỷ ban đợt 4: the note is 'Đã ghi' only when Pancake's notes really hold the course code", async () => {
+  const conv = "111_77";
+  const state = getSalesState(conv);
+  let notes = [];
+  globalThis.chrome = { runtime: { sendMessage: (message, done) => done(message.path.endsWith("/ho-so") ? { ma: notes } : {}) }, storage: { local: { get: async () => ({}) } } };
+  try {
+    // text deleted without Enter: the box is empty but Pancake has no code
+    state.flow = { maMoi: "A90001", gcDong: "A90001", gcTT: "kiem", xong: { gc: true } };
+    await confirmNoteOnPancake(state.flow, conv, [0, 0]);
+    assert.equal(state.flow.gcTT, "", "not saved");
+    assert.equal(state.flow.xong.gc, false, "Điền sẵn is offered again");
+    assert.match(state.flow.gcLy, /Pancake chưa có mã A90001/);
+    // Enter pressed: Pancake holds the code (second look)
+    state.flow = { maMoi: "A90001", gcDong: "A90001", gcTT: "kiem", xong: { gc: true } };
+    let looks = 0;
+    globalThis.chrome.runtime.sendMessage = (message, done) => done({ ma: ++looks >= 2 ? ["A90001"] : [] });
+    await confirmNoteOnPancake(state.flow, conv, [0, 0, 0]);
+    assert.deepEqual([state.flow.gcTT, state.flow.gcMay], ["luu", "ghi"]);
+  } finally {
+    delete globalThis.chrome;
+    state.flow = undefined;
+  }
+  const source = fs.readFileSync(new URL("../extension/content/sales/handover-flow.js", import.meta.url), "utf8");
+  assert.match(source, /if \(flow\.gcTT === "dien" && isCustomerNoteEmpty\(\)\) \{\s*flow\.gcTT = "kiem";/, "an empty box only starts the check");
+});
+
+// 15/12 UBKT đợt 4 mục 5 (CHẶN): switching conversation during the 10-second countdown left the outcome on the old one.
+test("15/12 UBKT đợt 4: the countdown and its outcome show on the conversation that is open, with the customer's name", async () => {
+  const { appState } = await import("../extension/content/shared/app-state.js");
+  const saved = { root: appState.root, render: appState.render, conv: appState.activeConvId };
+  let reply = {};
+  globalThis.chrome = { runtime: { sendMessage: (message, done) => done(message.path === "/api/tao-ho-so/tao" ? reply : {}) }, storage: { local: { get: async () => ({}) } } };
+  appState.render = () => {};
+  appState.root = { querySelector: () => null, querySelectorAll: () => [] };
+  const profile = { ma: [], gmail: ["khach.a@example.com"], goi: "20W", ten: "Khách A Giả" };
+  try {
+    // counting down on A, the person opens B
+    appState.activeConvId = "111_A";
+    const flow = getSalesState("111_A").flow = createHandoverFlow(profile);
+    startCreateCountdown(flow, profile, false);
+    appState.activeConvId = "111_B";
+    const running = listCreateNotices();
+    assert.deepEqual(running.map((n) => [n.conv, n.kieu, n.ten]), [["111_A", "dem", "Khách A Giả"]], "B sees A's countdown, with Hoàn tác");
+    assert.deepEqual(listCreateNotices("111_A"), [], "A itself shows its own countdown, no notice");
+    cancelCreateCountdown(flow);
+    // outcomes while B is open: error, warnings to confirm, created
+    for (const [server, kieu] of [[{ loi: "Gmail đã có hồ sơ khác (giả)" }, "loi"], [{ canDongY: true, canhBao: ["giả"] }, "xacNhan"], [{ ma: "A90001" }, "xong"]]) {
+      reply = server;
+      await createProfile(flow, profile, false, "111_A");
+      const [notice] = listCreateNotices();
+      assert.equal(notice.kieu, kieu);
+      assert.equal(notice.ten, "Khách A Giả", "the notice names the customer");
+      assert.equal(listCreateNotices().length, 1, "one notice per conversation");
+    }
+    assert.equal(listCreateNotices()[0].ma, "A90001");
+    // stays until seen: still there on another conversation, gone once A is opened (or Đã thấy)
+    appState.activeConvId = "111_C";
+    assert.equal(listCreateNotices().length, 1);
+    createNotices.delete("111_A");
+    assert.equal(listCreateNotices().length, 0);
+    // outcome while staying on A ⇒ no notice
+    appState.activeConvId = "111_A";
+    reply = { loi: "giả" };
+    await createProfile(createHandoverFlow(profile), profile, false, "111_A");
+    assert.equal(createNotices.has("111_A"), false);
+  } finally {
+    createNotices.clear();
+    resetSalesState("111_A");
+    delete globalThis.chrome;
+    Object.assign(appState, { root: saved.root, render: saved.render, activeConvId: saved.conv });
+  }
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.match(panel, /renderCreateNotices\(\) \+/, "notices are drawn on the main-page panel");
+  assert.match(panel, /renderClosingSlip\(panelEl, slipConversationId\);\s*const notices = renderCreateNotices\(\)/, "and on the small page / Zalo");
+});
+
+// 15/12 UBKT đợt 4 mục 9: "Làm lại từ đầu" after creating wiped the task list.
+test("15/12 UBKT đợt 4: start over or re-read after a profile was created keeps its task list", () => {
+  const state = { flow: { kqTao: { ma: "A90002" }, maMoi: "A90002", xong: {} } };
+  const created = state.flow;
+  keepCreatedFlow(state);
+  state.flow = null; // "Làm lại từ đầu"
+  assert.deepEqual(state.daTao, [created]);
+  keepCreatedFlow(state);
+  assert.equal(state.daTao.length, 1);
+  // a flow not created yet is not kept (nothing to do there)
+  const fresh = { flow: { xong: {} } };
+  keepCreatedFlow(fresh);
+  assert.equal(fresh.daTao, undefined);
+  // ↻ Đọc lại
+  const live = getSalesState("111_R");
+  live.flow = { kqTao: {}, maMoi: "A90003", xong: {} };
+  resetSalesState("111_R");
+  assert.equal(getSalesState("111_R").daTao[0].maMoi, "A90003");
+  resetSalesState("111_R");
+  assert.equal(getSalesState("111_R").daTao.length, 1);
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  assert.match(panel, /on\("#restartHandoverBtn", \(\) => \{\s*cancelCreateCountdown\(flow\);\s*keepCreatedFlow\(state\);/);
+  assert.ok(panel.includes("Mở lại danh sách việc"));
+});
+
+// 15/12 tối thầy: hand-over messages from the Pancake quick replies. Made-up quick replies, same shape as the real ones.
+const FAKE_SHORTCUTS = {
+  gtl1: [{ text: "Khóa học của mình có thời hạn là dd/mm/yyyy - dd/mm/yyyy\n\n📝 BẢO LƯU giả", photos: 0 }],
+  gtl2: [{ text: "Cách học giả.", photos: 0 }, { text: "", photos: 1 }, { text: "Tripod giả.", photos: 0 }, { text: "Mỗi ngày giả.", photos: 0 }],
+  gtl3: [{ text: "Bắt đầu từ video BÀI HỌC 1 nhé", photos: 0 }],
+  gtl4: [{ text: "", photos: 6 }, { text: "Dòng nhạc giả.", photos: 0 }],
+  txn: [{ text: "thầy xác nhận ngày xx/xx/xxxx mình gia hạn thêm … tuần nha", photos: 0 }],
+};
+
+test("15/12 tối: the quick replies are read from Pancake (GET only); unreadable ⇒ nothing sent by the machine, all by hand", async () => {
+  const saved = { pages: createCatalog.pages, fetch: globalThis.fetch };
+  const { appState } = await import("../extension/content/shared/app-state.js");
+  const savedRender = appState.render;
+  appState.render = () => {};
+  const asked = [];
+  try {
+    createCatalog.pages = { lon: "111" };
+    globalThis.fetch = async (url, options) => {
+      asked.push([url, options.method || "GET"]);
+      return { json: async () => ({ quick_replies: { data: { quick_replies: [
+        ...Object.entries(FAKE_SHORTCUTS).map(([shortcut, parts]) => ({ shortcut, messages: parts.map((part) => ({ message: part.text, photos: Array(part.photos).fill({}) })) })),
+        { shortcut: "nt1", messages: [{ message: "không cần" }] },
+      ] } } }) };
+    };
+    await loadHandoverShortcuts({ fresh: true });
+    assert.deepEqual(asked, [["/api/v1/pages/111/settings?load_quick_replies_only=true&client_version=824", "GET"]]);
+    assert.deepEqual(Object.keys(shortcutState.texts).sort(), ["gtl1", "gtl2", "gtl3", "gtl4", "txn"]);
+    assert.equal(shortcutState.texts.gtl4[0].photos, 6);
+    const flow = createHandoverFlow({ ma: [], gmail: ["khach.gia@example.com"], goi: "20W", ten: "Khách Giả" });
+    Object.assign(flow, { goi: "20W", sd: "2026-12-20", bai: 1, xung: "chị", xungOk: true });
+    assert.deepEqual(manualShortcuts(flow), []);
+    assert.match(flowMessages(flow)[0].t, /20\/12\/2026 - /);
+    // Pancake signed out ⇒ every quick reply by hand, the panel says why
+    globalThis.fetch = async () => ({ json: async () => ({ error_code: 102, message: "Invalid access_token", success: false }) });
+    await loadHandoverShortcuts({ fresh: true });
+    assert.equal(shortcutState.texts, null);
+    assert.deepEqual(manualShortcuts(flow).map((m) => [m.t, m.loi]), ["gtl1", "gtl2", "gtl3", "gtl4"].map((c) => [`/${c}`, "chưa đọc được phím tắt trên Pancake"]));
+  } finally {
+    Object.assign(shortcutState, { texts: null, loi: "", dang: false, at: 0 });
+    createCatalog.pages = saved.pages;
+    globalThis.fetch = saved.fetch;
+    appState.render = savedRender;
+  }
+  const source = fs.readFileSync(new URL("../extension/content/sales/handover-flow.js", import.meta.url), "utf8");
+  assert.match(source, /const manual = manualShortcuts\(flow\);\s*if \(manual\.length\) \{[\s\S]{0,200}flow\.guiBuoc = "loi"/, "Gửi tự động refuses and goes by hand");
 });

@@ -54,6 +54,8 @@ class Res:
     locked_on: int | None = None
     edited: bool = False
     source: str = "web"
+    approved_by: str | None = None
+    approved_on: int | None = None
 
     @property
     def days(self) -> int:
@@ -97,6 +99,7 @@ class Enr:
     sheet_renewal: str | None
     res: list[Res] = field(default_factory=list)
     extras: list[Extra] = field(default_factory=list)
+    tu_choi: list[dict] = field(default_factory=list)  # 15/12: đợt bảo lưu quản lý không duyệt (bảng reservation_rejections)
     rem: dict[str, tuple[int, str, str | None]] = field(default_factory=dict)  # key → (ngày, nguồn, ai)
     pk: tuple[str, bool, str, str] | None = None  # (tên Pancake, tag bảo lưu, page, conversation)
     pk_phones: list[str] = field(default_factory=list)
@@ -185,7 +188,12 @@ class World:
             e = self.E.get(r.enrollment_id)
             if e:
                 e.res.append(Res(r.id, d2n(r.start_on), d2n(r.end_on), r.status == "pending", r.reason, r.requested_by,
-                                 d2n(r.requested_on), d2n(r.locked_on), r.edited, r.source))
+                                 d2n(r.requested_on), d2n(r.locked_on), r.edited, r.source, r.approved_by, d2n(r.approved_on)))
+        for r in db.execute(select(M.ReservationRejection)).scalars():  # 15/12: đợt quản lý không duyệt (đã xoá khỏi reservations)
+            e = self.E.get(r.enrollment_id)
+            if e:
+                e.tu_choi.append({"s": d2n(r.start_on), "e": d2n(r.end_on), "boi": r.rejected_by, "ngay": d2n(r.rejected_on), "lyDo": r.reason,
+                                  "gui": r.requested_by or "", "id": r.id})
         for e in self.E.values():
             e.res.sort(key=lambda x: (x.s, x.id))
         for r in db.execute(select(M.ExtraDay)).scalars():

@@ -15,7 +15,7 @@ import {
   setReminderRule,
 } from "./reminder-actions.js";
 import { adjustHonorific } from "./quick-reply-text.js";
-import { isWaitingForReview } from "./reminder-autofill.js";
+import { isWaitingForReview, recordSentReminder } from "./reminder-autofill.js";
 import { fillReminderTemplate } from "./reminder-fill.js";
 import { renderChangeHistory, renderLock, renderLockControls, renderSpacedNotice } from "./reminder-lock.js";
 import {
@@ -156,13 +156,13 @@ export function renderReminderCard(row) {
   }
   const liveCheck = reminderState.kiem?.conv === row.conv && getWebRunItem()?.conv !== row.conv ? reminderState.kiem : null;
   // 14/12: the check failed ⇒ nothing was filled; the person checks again, or reads the chat and decides.
-  if (liveCheck?.tt === "loi" && isDue(row) && !work.dien) {
+  if (liveCheck?.tt === "loi" && isDue(row) && !work.dien && !work.daGui) {
     html += `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(liveCheck.ly)})<div class="reminder-actions"><button data-reminder="recheck">Kiểm lại</button>${
       isWaitingForReview(row) ? "" : `<button data-reminder="fill-anyway">Đã đọc, vẫn điền</button>`
     }</div></div>`;
   }
-  if (liveCheck?.tt === "dang" && isDue(row) && !work.dien) html += `<div class="mt-3 muted">Đang kiểm tin mới…</div>`;
-  const check = liveCheck?.tt === "xet" ? liveCheck : null;
+  if (liveCheck?.tt === "dang" && isDue(row) && !work.dien && !work.daGui) html += `<div class="mt-3 muted">Đang kiểm tin mới…</div>`;
+  const check = liveCheck?.tt === "xet" && !work.daGui ? liveCheck : null;
   if (check) {
     html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}${
       isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Đã đọc, vẫn điền</button>`
@@ -178,6 +178,14 @@ export function renderReminderCard(row) {
       findNextDue(rows, row) ? `<button class="primary-btn push-right" data-reminder="next-person">Người tiếp theo</button>` : ""
     }</div>`;
     return `${html}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
+  }
+  // 15/12 Uỷ ban đợt 4 mục 2: the message went; no fill button may come back while the server has not written it.
+  if (work.daGui) {
+    return `${html}${
+      work.daGui.loi
+        ? `<div class="reminder-alert is-red"><b>Tin ĐÃ gửi, chỉ chưa ghi được. Đừng gửi lại.</b> (${escapeHtml(work.daGui.loi)})<div class="reminder-actions"><button class="primary-btn" data-reminder="record-again">Ghi lại</button></div></div>`
+        : `<div class="filled-note">Tin đã gửi · đang ghi…</div>`
+    }</div>`;
   }
   if (isWaitingForReview(row)) return `${html}${renderReviewCase(row, work)}</div>`;
 
@@ -234,12 +242,21 @@ function preserveGmailDraftInput() {
   }
 }
 
+const GMAIL_UNSURE = "Chưa rõ thư đã đi chưa. Xem hộp Đã gửi của thayminhpiano trước khi thử lại.";
+
 async function handleGmailAction(action, row, work) {
   if (action === "gmail-open") {
     work.gm = { dang: true };
     requestRender();
     const response = await callCopilotApi("/api/gui-thu/soan", "POST", { conv: row.conv, xem: 1 });
     work.gm = response.loi ? { loi: response.loi } : { buoc: 1, to: response.to, su: response.su, body: response.body };
+    requestRender();
+    return true;
+  }
+  if (action === "gmail-retry") {
+    // The person looked in the Sent box and the letter is not there: start again from the draft (Xác nhận, then Gửi).
+    await handleGmailAction("gmail-open", row, work);
+    if (work.gm && !work.gm.loi) work.gm.daXem = true;
     requestRender();
     return true;
   }
@@ -264,7 +281,7 @@ async function handleGmailAction(action, row, work) {
     draft.loi = "";
     requestRender();
     // Step 1: server keeps the letter (nothing sent yet).
-    const response = await callCopilotApi("/api/gui-thu/soan", "POST", { conv: row.conv, su: draft.su, body: draft.body, ai: appState.user?.ten });
+    const response = await callCopilotApi("/api/gui-thu/soan", "POST", { conv: row.conv, su: draft.su, body: draft.body, ai: appState.user?.ten, ...(draft.daXem ? { daXem: 1 } : {}) });
     draft.dang = false;
     if (response.loi) draft.loi = response.loi;
     else {
@@ -281,8 +298,19 @@ async function handleGmailAction(action, row, work) {
     draft.loi = "";
     requestRender();
     // Step 2: the person explicitly pressed Gửi after confirming.
+    const sentAt = Date.now();
     const response = await callCopilotApi("/api/gui-thu/gui", "POST", { conv: row.conv, id: draft.id, h: draft.h, ai: appState.user?.ten });
     draft.dang = false;
+    // 15/12 Uỷ ban đợt 4 mục 4: no answer in time, or Google failed after the call ⇒ the letter may have gone.
+    // Never "Thử lại" here: the panel says to look in the Sent box first, and re-reads the list to see if it went.
+    if (response.hetGio || response.chuaRo || response.dangGui) {
+      work.gm = { chuaRo: true, luc: sentAt, loi: response.hetGio ? GMAIL_UNSURE : response.loi };
+      for (const delay of [30e3, 120e3, 300e3]) {
+        setTimeout(() => ((reminderState.luc = 0), loadReminders().then(requestRender)), delay)?.unref?.(); // unref: tests only
+      }
+      requestRender();
+      return true;
+    }
     if (response.loi) {
       draft.loi = response.loi;
       if (/Xác nhận lại/.test(response.loi)) draft.buoc = 1;
@@ -435,6 +463,8 @@ export function bindReminderCard() {
           }
           break;
         }
+        case "record-again":
+          return recordSentReminder(row);
         case "mark-done":
           return markReminder(row, "da", { s: work.s, i: work.i, k: work.k }).then(() => moveOnIfDone(row.conv));
         case "mark-done-custom":

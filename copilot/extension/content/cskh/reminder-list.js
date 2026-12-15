@@ -130,6 +130,8 @@ function renderWebRunBanner() {
 
   let state;
   if (sent) state = `<div class="muted run-ok">✓ Đã gửi</div>`;
+  // 15/12 Uỷ ban đợt 4 mục 2: sent, not yet written ⇒ the run waits here; the card below has "Ghi lại".
+  else if (work?.daGui) state = work.daGui.loi ? `<div class="error-text">Tin đã gửi, chưa ghi được</div>` : `<div class="muted">Tin đã gửi · đang ghi…</div>`;
   else if (item?.conv !== appState.activeConvId || !isFrameShowingConversation(item?.conv)) {
     state = `<div class="muted">Đang mở hội thoại…</div>${
       Date.now() - (reminderState.choLuc || 0) > 8000
@@ -192,7 +194,12 @@ export function renderReminderTab(notes = "") {
     ? renderReminderCard(activeRow)
     : "";
 
-  return `<div class="reminder-panel">${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${notes}
+  // 15/12 Uỷ ban đợt 4 mục 2 (ca B): Pancake reported a failed send after the run had moved on.
+  const failed = reminderState.loiGui;
+  const failedLine = failed
+    ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-open-conv="${escapeHtml(failed.conv)}">Mở</button><button class="link-btn" data-send-failed="seen">Đã xem</button></div></div>`
+    : "";
+  return `<div class="reminder-panel">${failedLine}${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${notes}
     ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
     ${data.quetLuc && Date.now() - data.quetLuc > STALE_SCAN_MS ? `<div class="reminder-alert is-red">Máy quét dừng từ ${formatClockVN(data.quetLuc)}. Báo quản lý.</div>` : ""}
     ${review.length ? `<div class="group-heading is-red">CẦN XEM TRƯỚC KHI NHẮC · ${review.length}${runButton("xem")}</div>${review.slice(0, shownReview).map(renderRow).join("")}${renderMoreButton('data-more="xem"', shownReview, review.length)}` : ""}
@@ -239,6 +246,10 @@ export function bindReminderTab() {
   onPanelClick("[data-toggle-group]", (button) => {
     const key = toggles[button.dataset.toggleGroup];
     reminderState[key] = !reminderState[key];
+    requestRender();
+  });
+  onPanelClick("[data-send-failed]", () => {
+    reminderState.loiGui = null;
     requestRender();
   });
   onPanelClick("[data-open-conv]", (button) => {

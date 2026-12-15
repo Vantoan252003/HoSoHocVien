@@ -131,3 +131,43 @@ def test_moi_dot_co_ten_nguoi_luu(may, monkeypatch):
     monkeypatch.setattr(views, "suggestions", lambda db, w, T: {"xin": [], "xong": [], "dangGui": []})
     hoi = c.post("/api/tro-ly/bao-luu/hoi-thoai", headers=h(), json={"conv": "", "ma": ["A00002"]}).json()
     assert {x["id"]: x["nguoi"] for k in hoi["khoa"] for x in k["dot"]} == {i: x["nguoi"] for i, x in dot.items()}
+
+
+def test_ket_qua_duyet_va_tu_choi_cho_tro_ly(may, monkeypatch):
+    """15/12 Uỷ ban đợt 4 mục 7: GV gửi bảo lưu vượt 90 ngày phải biết kết quả. Duyệt: đợt có người duyệt, ngày duyệt.
+    Từ chối: đợt vẫn bị xoá như cũ (không đếm ngày), kết quả nằm ở tuChoi 30 ngày, mới nhất trước."""
+    from app.core.deps import Me
+
+    c, db = may
+    QL = Me("NS04", "Giả NS04", "ql")
+    monkeypatch.setattr(views, "suggestions", lambda db, w, T: {"xin": [], "xong": [], "dangGui": []})
+    eid = c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["id"]
+    a = c.post(f"/api/tro-ly/bao-luu/ho-so/{eid}/chot", headers=h(), json={"s": iso(T + 30), "e": iso(T + 110), "reason": "ốm dài ngày (giả)"}).json()
+    assert a.get("pending"), a
+    k = c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()
+    dot = {x["id"]: x for x in k["dot"]}
+    assert dot[a["id"]]["guiNgay"] == iso(T) and dot[a["id"]]["duyetBoi"] == "" and dot[a["id"]]["duyetNgay"] == "" and k["tuChoi"] == []
+    write.reject_res(a["id"], write.ReasonIn(reason="quá dài, xin lại 60 ngày"), db, QL, World(db, 1), T)
+    assert db.get(M.Reservation, a["id"]) is None  # đợt vẫn bị xoá: không đếm vào ngày bảo lưu, hạn khoá
+    b = c.post(f"/api/tro-ly/bao-luu/ho-so/{eid}/chot", headers=h("NS02"), json={"s": iso(T + 30), "e": iso(T + 100), "reason": "ốm dài ngày (giả)"}).json()
+    write.reject_res(b["id"], write.ReasonIn(reason="lần hai"), db, QL, World(db, 1), T + 2)
+    k = c.post("/api/tro-ly/bao-luu/hoi-thoai", headers=h(), json={"conv": "", "ma": ["A00002"]}).json()["khoa"][0]
+    assert [x["id"] for x in k["dot"]] == [x["id"] for x in c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["dot"]]
+    assert all(x["id"] not in (a["id"], b["id"]) for x in k["dot"])
+    assert k["tuChoi"] == [
+        {"s": iso(T + 30), "e": iso(T + 100), "ngay": 70, "boi": "Giả NS04 · NS04", "ngayTuChoi": iso(T + 2), "lyDo": "lần hai", "gui": "Giả NS02 · NS02"},
+        {"s": iso(T + 30), "e": iso(T + 110), "ngay": 80, "boi": "Giả NS04 · NS04", "ngayTuChoi": iso(T), "lyDo": "quá dài, xin lại 60 ngày", "gui": "Giả NS01 · NS01"}]
+    d = c.post(f"/api/tro-ly/bao-luu/ho-so/{eid}/chot", headers=h(), json={"s": iso(T + 30), "e": iso(T + 100), "reason": "ốm dài ngày (giả)"}).json()
+    write.approve_res(d["id"], db, QL, World(db, 1), T + 3)
+    x = next(x for x in c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["dot"] if x["id"] == d["id"])
+    assert (x["duyetBoi"], x["duyetNgay"], x["guiNgay"], x["choDuyet"]) == ("Giả NS04 · NS04", iso(T + 3), iso(T), False)
+
+
+def test_tu_choi_qua_30_ngay_thi_thoi_hien(may, monkeypatch):
+    from app.core.deps import Me
+
+    c, db = may
+    eid = c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["id"]
+    a = c.post(f"/api/tro-ly/bao-luu/ho-so/{eid}/chot", headers=h(), json={"s": iso(T + 30), "e": iso(T + 110), "reason": "ốm dài ngày (giả)"}).json()
+    write.reject_res(a["id"], write.ReasonIn(reason="giả"), db, Me("NS04", "Giả NS04", "ql"), World(db, 1), T - 31)
+    assert c.get("/api/tro-ly/bao-luu/A00002", headers=h()).json()["tuChoi"] == []

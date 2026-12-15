@@ -1,9 +1,12 @@
 // Draws the GV shift checklist, the "someone else is on this" notice, and the Sales / CSKH side (Nhờ GV, rows handed over).
 
 import { appState, getPanelMode, isManager, onPanelClick, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
+import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
 import { getActiveConversationId, getActiveZaloConversationId } from "../shared/pancake-dom.js";
 import {
+  ASK_SECONDS,
+  cancelAsk,
   checklist,
   closeChecklist,
   hasChecklist,
@@ -12,9 +15,8 @@ import {
   openChecklist,
   openTask,
   setPaused,
+  startAsk,
   submitAnswer,
-  submitAsk,
-  submitCheck,
   submitExit,
   submitUndo,
   viewGv,
@@ -28,7 +30,10 @@ const EXITS = [
   ["sales", "Chuyển Sales"],
   ["khong", "Không cần trả lời"],
 ];
-const HANDED = { hoi: "hỏi ý", ql: "chuyển Quản lý", sales: "chuyển Sales" };
+// 15/12 21:55 thầy: "report nếu 1 ca đc gửi đi một cách phi lý hay ko đúng thẩm quyền". Only on rows Sales / CSKH / a manager sent.
+const WRONG = ["sai", "Gửi sai / không đúng thẩm quyền", "Quản lý xem rồi giữ lại hay huỷ. Chưa tính WU, không phạt ai."];
+const HANDED = { hoi: "hỏi ý", ql: "chuyển Quản lý", sales: "chuyển Sales", sai: "báo gửi sai" };
+const ASK_NAME = { check: "Check trình độ", gap: "Phản hồi gấp" };
 
 const clock = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(11, 16);
 
@@ -89,7 +94,7 @@ const stopCountdown = () => {
 function startCountdown() {
   if (ticker || globalThis.document?.hidden) return;
   ticker = setInterval(() => {
-    const spans = queryPanelAll(".cl-time[data-han]");
+    const spans = queryPanelAll("[data-han]");
     if (!spans.length) return stopCountdown();
     tickClocks(spans);
   }, 1000);
@@ -97,7 +102,7 @@ function startCountdown() {
 // Tab not shown: stop; shown again: catch up at once and go on.
 globalThis.document?.addEventListener?.("visibilitychange", () => {
   if (document.hidden) return stopCountdown();
-  const spans = queryPanelAll(".cl-time[data-han]");
+  const spans = queryPanelAll("[data-han]");
   if (spans.length) {
     tickClocks(spans);
     startCountdown();
@@ -120,11 +125,19 @@ export function renderTeacherTabs(hasCard, activeTab) {
   return `<div class="tabs" role="tablist">${own}${tab("ctx", "Bối cảnh", !appState.activeConvId)}${tab("draft", "Soạn trả lời", !hasCard)}</div>`;
 }
 
+// Uỷ ban đợt 4 mục 8: the manager's (or Sales') answer sits on the row the GV holds.
+function answerText(reply) {
+  if (!reply) return "";
+  const who = reply.vai === "ql" ? `Quản lý ${reply.ai}` : reply.ai;
+  const did = reply.kieu === "giu" ? "giữ yêu cầu" : reply.ghi ? "trả lời" : "trả lại";
+  return `${who} ${did} ${clock(reply.luc)}${reply.ghi ? `: ${reply.ghi}` : ""}`;
+}
+
 function renderExit(task) {
   if (checklist.exit?.conv !== task.conv) return "";
   const { kind, note, err } = checklist.exit;
   const undo = isManager() && task.nho ? `<button data-undo="${escapeHtml(task.conv)}">Rút yêu cầu của ${escapeHtml(task.nho.ai)}</button>` : "";
-  return `<div class="cl-exit">${undo}${EXITS.map(([key, label, hint]) => `<button data-exit-kind="${key}" aria-pressed="${kind === key}"${hint ? ` title="${hint}"` : ""}>${label}</button>`).join("")}${
+  return `<div class="cl-exit">${undo}${(task.nho ? [...EXITS, WRONG] : EXITS).map(([key, label, hint]) => `<button data-exit-kind="${key}" aria-pressed="${kind === key}"${hint ? ` title="${hint}"` : ""}>${label}</button>`).join("")}${
     kind
       ? `<input id="exitNote" maxlength="300" placeholder="${kind === "hoi" ? "Cần hỏi gì" : "Lý do"}" value="${escapeHtml(note)}"><button class="primary-btn" id="exitSend"${checklist.busy ? " disabled" : ""}>Gửi</button>`
       : ""
@@ -134,7 +147,7 @@ function renderExit(task) {
 function renderTask(task, kind) {
   const now = Date.now();
   const [label, tone] = GROUP[task.nhom] || ["", ""];
-  const detail = [task.ghi || null, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`].filter(Boolean).join(" · ");
+  const detail = [answerText(task.traLoi) || null, task.ghi || null, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`].filter(Boolean).join(" · ");
   const work = task.nhom === "check" ? `<i class="is-check">${escapeHtml(task.loai)}</i>` : `${label ? `<i class="${tone}">${label}</i>` : ""}${escapeHtml(task.loai)}`;
   const info = `<b>${escapeHtml(task.ten)}</b><span>${pageTag(task)}${work}${detail ? ` · ${escapeHtml(detail)}` : ""}</span>`;
   if (kind === "next") return `<div class="cl-row is-next${awayClass(task)}"><span class="cl-box"></span><span class="cl-name">${info}</span></div>`;
@@ -149,14 +162,20 @@ function renderTask(task, kind) {
     <button class="cl-more" data-exit="${escapeHtml(task.conv)}" aria-expanded="${checklist.exit?.conv === task.conv}" aria-label="Không làm được ca này" title="Không làm được ca này">⋯</button></div>${renderExit(task)}`;
 }
 
+const PASSED = { ql: "Chuyển Quản lý", sales: "Chuyển Sales", sai: "Báo gửi sai" };
+const OUTCOME = { tra: "đã trả lại", xong: "đã lo xong", giu: "giữ yêu cầu", huy: "huỷ yêu cầu" };
 // Rows of mine that went past the deadline: the machine gave them straight to someone else (15/12 thầy).
+// Uỷ ban đợt 4 mục 6: also what I passed to Quản lý / Sales, who took it and what came of it.
 function renderPassedOn() {
   const rows = checklist.data.chuyenDi || [];
   if (!rows.length) return "";
   return `<div class="cl-head">Đã chuyển · ${rows.length}</div>${rows
     .map((row) => {
       const to = row.den ? escapeHtml(row.den) : "chờ người nhận";
-      return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box" aria-label="Đã chuyển">→</span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)} · quá hạn · ${to}</span>`)}<span class="cl-time">${clock(row.luc)}</span></div>`;
+      const what = row.kieu
+        ? `${PASSED[row.kieu]} · ${row.ket ? escapeHtml(`${row.ket.ai} ${OUTCOME[row.ket.kq]} ${clock(row.ket.luc)}${row.ket.ghi ? `: ${row.ket.ghi}` : ""}`) : "chưa ai nhận"}`
+        : `quá hạn · ${to}`;
+      return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box" aria-label="Đã chuyển">→</span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)} · ${what}</span>`)}<span class="cl-time">${clock(row.luc)}</span></div>`;
     })
     .join("")}`;
 }
@@ -177,9 +196,15 @@ function renderHandedOver() {
   return `<div class="cl-head">GV cần hỗ trợ · ${rows.length}</div>${rows
     .map((row) => {
       const answering = checklist.answer?.conv === row.conv;
-      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span><button data-answer="${escapeHtml(row.conv)}">${answering ? "Thôi" : "Trả lời"}</button></div>${
+      const wrong = row.kieu === "sai";
+      const sentBy = wrong && row.gui ? ` (${escapeHtml(row.gui.ai)} gửi ${ASK_NAME[row.gui.viec] || ""} lúc ${clock(row.gui.luc)})` : "";
+      const off = checklist.busy ? " disabled" : "";
+      const actions = wrong
+        ? `<button class="primary-btn" data-answer-send="giu"${off}>Giữ yêu cầu</button><button data-answer-send="huy"${off}>Huỷ yêu cầu</button>`
+        : `<button class="primary-btn" data-answer-send="tra"${off}>Trả lại GV</button><button data-answer-send="xong"${off}>Đã lo xong</button>`;
+      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}${sentBy}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span><button data-answer="${escapeHtml(row.conv)}">${answering ? "Thôi" : "Trả lời"}</button></div>${
         answering
-          ? `<div class="cl-exit"><input id="answerNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(checklist.answer.note)}"><button class="primary-btn" data-answer-send="tra"${checklist.busy ? " disabled" : ""}>Trả lại GV</button><button data-answer-send="xong"${checklist.busy ? " disabled" : ""}>Đã lo xong</button></div>`
+          ? `<div class="cl-exit"><input id="answerNote" maxlength="300" placeholder="${wrong ? "Ghi chú" : "Dặn GV"}" value="${escapeHtml(checklist.answer.note)}">${actions}</div>`
           : ""
       }`;
     })
@@ -196,6 +221,22 @@ function renderOldRows() {
   return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
 }
 
+const VERDICT = { giu: "giữ", huy: "huỷ" };
+function renderReports() {
+  const rows = checklist.data.bao || [];
+  if (!rows.length) return "";
+  const list = checklist.showReports
+    ? rows
+        .map((row) => {
+          const verdict = row.quyet ? `${escapeHtml(row.quyet.ai)} ${VERDICT[row.quyet.kq]}` : "chờ Quản lý";
+          const why = `${row.ghi}${row.quyet?.ghi ? ` · ${row.quyet.ghi}` : ""}`;
+          return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.gui)} gửi ${ASK_NAME[row.viec] || ""} ${clock(row.guiLuc)} · ${escapeHtml(row.bao)} báo ${clock(row.luc)} · ${verdict}</span>`)}<span class="cl-time" title="${escapeHtml(why)}">${new Date(row.luc + 7 * 3600e3).toISOString().slice(8, 10)}/${new Date(row.luc + 7 * 3600e3).toISOString().slice(5, 7)}</span></div>`;
+        })
+        .join("")
+    : "";
+  return `<button class="link-btn" id="reportsBtn" aria-expanded="${!!checklist.showReports}">${rows.length} ca báo gửi sai ${checklist.showReports ? "▾" : "▸"}</button>${list}`;
+}
+
 function renderManagerBar() {
   const data = checklist.data;
   if (!isManager()) return "";
@@ -205,7 +246,14 @@ function renderManagerBar() {
     ? `<select id="checklistGv" aria-label="Xem checklist của">${goneOption}${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
     : `<span class="muted">Chưa có GV trong ca</span>`;
   const reading = data.doc ? ` title="${data.doc} ca đang đọc"` : "";
-  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}`;
+  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderReports()}`;
+}
+
+function renderLostExit(giu) {
+  const exit = checklist.exit;
+  if (!exit?.err || !exit.row || giu.some((row) => row.conv === exit.conv)) return "";
+  const row = exit.row;
+  return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box"></span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)}</span>`)}<button class="cl-more" data-exit="${escapeHtml(row.conv)}" aria-expanded="true" aria-label="Đóng" title="Đóng">⋯</button></div>${renderExit(row)}`;
 }
 
 export function renderChecklist() {
@@ -227,6 +275,7 @@ export function renderChecklist() {
   return `<div class="cl">${head}
     <div class="cl-shift"><b>Ca ${clock(ca.tu)} – ${clock(ca.den)}</b><span>${decimal(ca.wu)} / ${ca.dich} WU</span></div>
     <div class="cl-bar" role="progressbar" aria-valuenow="${Math.round(share)}" aria-valuemin="0" aria-valuemax="100" aria-label="Khẩu phần ca"><i style="width:${share}%"></i></div>${late}
+    ${renderLostExit(giu)}
     ${giu.length ? `<div class="cl-head">Đang giữ</div>${giu.map((task) => renderTask(task, "now")).join("")}` : ""}
     ${ke.length ? `<div class="cl-head">Kế tiếp</div>${ke.map((task) => renderTask(task, "next")).join("")}` : ""}
     ${renderPassedOn()}
@@ -244,7 +293,7 @@ export function renderHolderNotice() {
 
 const rowOf = (conv) => {
   const data = checklist.data || {};
-  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.lau || []), ...(data.chuyenDi || []), ...(data.rut || [])].find((row) => row.conv === conv);
+  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.lau || []), ...(data.chuyenDi || []), ...(data.rut || []), ...(data.bao || [])].find((row) => row.conv === conv);
 };
 
 function bindRows() {
@@ -267,7 +316,7 @@ function bindRows() {
 export function bindChecklist() {
   bindRows();
   onPanelClick("[data-exit]", (button) => {
-    checklist.exit = checklist.exit?.conv === button.dataset.exit ? null : { conv: button.dataset.exit, kind: null, note: "" };
+    checklist.exit = checklist.exit?.conv === button.dataset.exit ? null : { conv: button.dataset.exit, kind: null, note: "", row: rowOf(button.dataset.exit) };
     checklist.msg = "";
     requestRender();
   });
@@ -287,6 +336,10 @@ export function bindChecklist() {
     checklist.showOld = !checklist.showOld;
     requestRender();
   });
+  onPanelClick("#reportsBtn", () => {
+    checklist.showReports = !checklist.showReports;
+    requestRender();
+  });
   const select = queryPanel("#checklistGv");
   if (select) select.onchange = () => viewGv(select.value, select.selectedOptions?.[0]?.textContent || "");
 }
@@ -303,17 +356,43 @@ export function bindTeacherTabs(showTab) {
 // ---- Sales and CSKH: hand a conversation to the GV on shift
 export const renderAskGv = () => `<div id="askGv">${askGvHtml()}</div>`;
 
-/** 15/12 thầy: "có lưu lại ai gửi request ko? … cần có nút hoàn tác … nêu rõ cái này đc phân bổ cho GV nào". */
+/** 15/12 thầy: "có lưu lại ai gửi request ko? … cần có nút hoàn tác … nêu rõ cái này đc phân bổ cho GV nào".
+ *  15/12 21:55: "thể hiện đang giao cho GV nào và hoàn thành trong bao lâu" ⇒ GV name + live countdown to the deadline,
+ *  "đã xong" when done, and while nobody holds it: why, and whom it waits for until what time. */
 export function renderAskStatus(open = checklist.data?.moi) {
   if (!open?.nho || !open.conv || open.conv !== openConv()) return "";
-  const what = open.nho.viec === "check" ? "check trình độ" : "trả lời gấp";
-  const where =
-    open.tt === "giu"
-      ? `đã giao cho <b>${escapeHtml(open.ten)}</b> · hạn ${clock(open.han)}${open.qua ? ` · <span title="Chưa có người khác trong ca">quá hạn</span>` : ""}`
-      : `chờ GV nhận${open.ly ? `: ${escapeHtml(open.ly)}` : ""}`;
-  const undo = open.coRut ? ` <button class="link-btn" id="askUndo" data-conv="${escapeHtml(open.conv)}"${checklist.busy ? " disabled" : ""}>Hoàn tác</button>` : "";
-  return `<p class="cl-asked">${escapeHtml(open.nho.ai)} yêu cầu ${what} lúc ${clock(open.nho.luc)} · ${where}${undo}</p>`;
+  const what = ASK_NAME[open.nho.viec] || ASK_NAME.gap;
+  const waitFor = open.cho
+    ? ` · <b>${escapeHtml(open.cho.ai)}</b> ${open.cho.kieu === "ranh" ? "rảnh chậm nhất" : "vào ca lúc"} ${clock(open.cho.luc)}`
+    : "";
+  const said = (ghi) => (ghi ? `: ${escapeHtml(ghi)}` : "");
+  const who = (name) => `<b>${escapeHtml(name || "GV")}</b>`;
+  const done = open.xong;
+  // Uỷ ban G1–G3: who decided, when, and the manager's words if any
+  const kept = open.giuLai ? `Quản lý ${who(open.giuLai.ai)} giữ yêu cầu ${clock(open.giuLai.luc)}${said(open.giuLai.ghi)} · ` : "";
+  const where = done
+    ? done.kieu === "huy"
+      ? `Quản lý ${who(done.ten)} huỷ yêu cầu ${clock(done.luc)}${said(done.ghi)}`
+      : done.kieu === "khong"
+        ? `${who(done.ten)}: không cần trả lời ${clock(done.luc)}${said(done.ghi)}`
+        : done.kieu === "xong" && open.tt === "khong"
+          ? `${who(done.ten)} đã lo xong ${clock(done.luc)}${said(done.ghi)}`
+          : `${who(done.ten)} đã xong lúc ${clock(done.luc)}`
+    : open.sai
+      ? `GV ${who(open.sai.ai)} báo gửi sai ${clock(open.sai.luc)} · chờ Quản lý quyết`
+      : open.tt === "giu"
+      ? `giao cho <b>${escapeHtml(open.ten)}</b> · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(open.han)}">${formatLeft(open.han)}</span>${open.qua ? ` <span title="Chưa có người khác trong ca">(chưa có người khác)</span>` : ""}`
+      : `chờ GV nhận${open.ly ? `: ${escapeHtml(open.ly)}` : ""}${waitFor}`;
+  const undo = open.coRut && !open.xong ? ` <button class="link-btn" id="askUndo" data-conv="${escapeHtml(open.conv)}"${checklist.busy ? " disabled" : ""}>Hoàn tác</button>` : "";
+  return `<p class="cl-asked">${escapeHtml(open.nho.ai)} gửi ${what} lúc ${clock(open.nho.luc)} · ${kept}${where}${undo}</p>`;
 }
+
+const ringHtml = (pending) =>
+  `<div class="countdown-ring-row" id="askRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(pending.endsAt, ASK_SECONDS)}</div>`;
+checklist.tickAsk = (pending) => {
+  const ring = queryPanel("#askRing");
+  if (ring) ring.innerHTML = renderCountdownRing(pending.endsAt, ASK_SECONDS);
+};
 
 function askGvHtml() {
   if (!hasChecklist() || !["sales", "cskh"].includes(getPanelMode())) return "";
@@ -323,24 +402,22 @@ function askGvHtml() {
   const moi = conv && checklist.data.moi?.conv === conv ? checklist.data.moi : null; // 1: never a line of the previous customer
   const status = moi ? renderAskStatus(moi) : "";
   const holder = !status && moi?.tt === "giu" ? `<span class="muted">${escapeHtml(moi.ten)} đang giữ</span>` : "";
-  const ask = checklist.ask;
-  // 15/12 thầy: "nút bấm Request Check trình độ để bấm một phát là lệnh đi thẳng qua phân công GV".
-  const asked = moi?.nhoCheck;
-  const check = asked ? "" : `<button id="checkNow"${checklist.busy ? " disabled" : ""}>Request Check trình độ</button>`;
-  // Sales: one-press level check + urgent form (15/12). CSKH keeps the earlier form: thầy asked the button for Sales only.
+  const pending = checklist.pending?.conv === conv ? checklist.pending : null;
+  // 15/12 21:55 thầy: one block "Gửi yêu cầu cho GV" with "Check trình độ | Phản hồi gấp". CSKH has no say on level checks.
   const sales = getPanelMode() === "sales";
-  const kinds = sales
-    ? ""
-    : `<button data-ask-kind="check" aria-pressed="${ask?.kind === "check"}">Check trình độ</button><button data-ask-kind="gap" aria-pressed="${ask?.kind === "gap"}">Trả lời gấp</button>`;
+  const asked = moi?.nhoCheck;
+  const off = checklist.busy || checklist.pending ? " disabled" : "";
   const form = !conv
     ? ""
-    : ask
-      ? `<div class="cl-exit">${kinds}<input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(ask.note)}"><button class="primary-btn" id="askSend"${ask.kind && !checklist.busy ? "" : " disabled"}>Gửi yêu cầu</button><button class="link-btn" id="askCancel">Thôi</button></div>${ask.kind ? "" : `<p class="muted">Chọn loại yêu cầu</p>`}`
-      : sales
-        ? `<div class="cl-ask">${check}<button id="askOpen">Yêu cầu trả lời gấp</button>${asked ? "" : holder}</div>`
-        : `<div class="cl-ask"><button id="askOpen">Gửi yêu cầu</button>${holder}</div>`;
+    : pending
+      ? `<div class="cl-ask">${ringHtml(pending)}<span>${ASK_NAME[pending.kind]}</span><button class="primary-btn danger-btn" id="askCancelSend">Hoàn tác</button></div>`
+      : checklist.ask
+        ? `<div class="cl-exit"><input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(checklist.ask.note)}"><button class="primary-btn" id="askSend"${off}>Gửi</button><button class="link-btn" id="askCancel">Thôi</button></div>`
+        : `<div class="cl-ask">${sales && !asked ? `<button data-ask="check"${off}>Check trình độ</button>` : ""}<button data-ask="gap"${off}>Phản hồi gấp</button>${holder}</div>`;
+  const head = conv ? `<div class="cl-head">Gửi yêu cầu cho GV</div>` : "";
   const note = checklist.msg ? `<p class="cl-note">${escapeHtml(checklist.msg)}</p>` : "";
-  return form || note || status || checklist.data.chuyen?.length ? `<div class="cl">${note}${status}${form}${getPanelMode() === "sales" ? renderHandedOver() : ""}</div>` : "";
+  const handed = sales ? renderHandedOver() : "";
+  return form || note || status || handed ? `<div class="cl">${head}${form}${note}${status}${handed}</div>` : "";
 }
 
 let getName = () => "";
@@ -355,24 +432,40 @@ checklist.redraw = () => {
 export function bindAskGv(getStudentName = () => "") {
   getName = getStudentName;
   bindRows();
-  onPanelClick("#checkNow", () => submitCheck(getStudentName()));
-  onPanelClick("#askUndo", (button) => submitUndo(button.dataset.conv));
-  onPanelClick("#askOpen", () => {
-    checklist.ask = { conv: openConv(), kind: getPanelMode() === "sales" ? "gap" : null, note: "" };
+  onPanelClick("[data-ask]", (button) => {
+    if (button.dataset.ask === "check") return startAsk("check", "", getStudentName());
+    checklist.ask = { conv: openConv(), kind: "gap", note: "" };
     checklist.msg = "";
     checklist.redraw();
     queryPanel("#askNote")?.focus();
   });
-  onPanelClick("[data-ask-kind]", (button) => {
-    checklist.ask.kind = button.dataset.askKind;
-    checklist.redraw();
-    queryPanel("#askNote")?.focus();
-  });
+  onPanelClick("#askUndo", (button) => submitUndo(button.dataset.conv));
   onPanelClick("#askCancel", () => {
     checklist.ask = null;
     checklist.redraw();
   });
   const note = queryPanel("#askNote");
-  if (note) note.oninput = () => checklist.ask && (checklist.ask.note = note.value);
-  onPanelClick("#askSend", () => submitAsk(getStudentName()));
+  if (note) {
+    note.oninput = () => checklist.ask && (checklist.ask.note = note.value);
+    note.onkeydown = (event) => event.key === "Enter" && !event.isComposing && sendGap();
+  }
+  onPanelClick("#askSend", () => sendGap());
+  // Undo already on press-down (the safe side): a redraw before the release can no longer let the request through.
+  const undo = queryPanel("#askCancelSend");
+  if (undo)
+    undo.onpointerdown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (cancelAsk()) checklist.redraw();
+    };
+  onPanelClick("#askCancelSend", () => cancelAsk() && checklist.redraw());
+  if (queryPanel("[data-han]")) startCountdown();
+
+  function sendGap() {
+    const ask = checklist.ask;
+    if (!ask || ask.conv !== openConv()) {
+      checklist.ask = null;
+      return checklist.redraw();
+    }
+    startAsk("gap", ask.note, getStudentName(), ask.conv);
+  }
 }

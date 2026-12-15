@@ -8,6 +8,7 @@ import { escapeHtml } from "../shared/dom.js";
 import { isFrameShowingConversation } from "../shared/pancake-dom.js";
 import {
   advanceTaskRun,
+  completeTask,
   checkTodayMessages,
   countOpenTasks,
   dailyTasks,
@@ -85,7 +86,10 @@ function renderRunBanner() {
   const check = dailyTasks.kiem?.id === task.id ? dailyTasks.kiem : null;
   const fillAnyway = task.trong ? "" : `<button data-task-run="fill-anyway">Đã đọc, vẫn điền</button>`; // no approved sentence ⇒ nothing to fill
   let state = "";
-  if (task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) {
+  if (work.ghi) {
+    // Uỷ ban đợt 4 mục 3: sent, not written yet ⇒ no ✓, no fill button; the error says not to send again.
+    state = work.ghi === "dang" ? `<div class="muted">Tin đã gửi · đang ghi…</div>` : `<div class="reminder-actions"><button class="primary-btn" data-task-record="${escapeHtml(task.id)}">Ghi lại</button></div>`;
+  } else if (task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) {
     state = `<div class="muted">Đang mở hội thoại…${
       Date.now() - (dailyTasks.choLuc || 0) > 8000 ? ` <button class="link-btn" data-task-run="reopen">Mở lại</button>` : ""
     }</div>`;
@@ -106,7 +110,7 @@ function renderRunBanner() {
       : "";
   // 15/12: the composer had text (or A/B was switched) ⇒ the automatic fill is over; this button fills the current step.
   const step = getTaskVariant(task)?.buoc?.[work.b];
-  const canFill = step && !isTaskDone(task) && !work.dien && !task.trong && !dailyTasks.cho && (check?.tt === "ok" || check?.tt === "dien");
+  const canFill = step && !work.ghi && !isTaskDone(task) && !work.dien && !task.trong && !dailyTasks.cho && (check?.tt === "ok" || check?.tt === "dien");
   const fillButton = canFill ? `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">Điền ${escapeHtml(getStepLabel(step))}</button>` : "";
   const buttons = `<div class="reminder-actions">${fillButton}${
     isTaskDone(task) ? `<button class="primary-btn" data-task-run="next">Người tiếp theo</button>` : `<button data-task-run="leave">Bỏ qua người này</button>`
@@ -135,8 +139,9 @@ function renderOpenPersonTasks() {
         ${task.txt && task.txt !== TASK_KIND_LABELS[task.loai] ? `<div class="muted">${escapeHtml(task.txt)}</div>` : ""}
         ${renderNoSentence(task)}${renderVariantSwitch(task)}${multiStep ? renderSteps(task) : ""}${renderNotRewritten(task, work)}${renderSheetImages(task)}
         ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
+        ${work.ghi === "loi" ? `<div class="reminder-actions"><button class="primary-btn" data-task-record="${escapeHtml(task.id)}">Ghi lại</button></div>` : ""}
         <div class="reminder-actions">${
-          work.dien || task.trong
+          work.dien || task.trong || work.ghi || !step
             ? ""
             : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">Điền${step ? ` ${escapeHtml(getStepLabel(step))}` : ""}</button>`
         }</div></div>`;
@@ -179,7 +184,9 @@ export function renderDailyTasksTab(attention = "") {
           .map((task) => {
             const status = isTaskDone(task)
               ? " · ✓"
-              : !task.conv
+              : getTaskWork(task).ghi === "loi"
+                ? ` · <span class="error-text">chưa ghi được</span>`
+                : !task.conv
                 ? " · chưa nối hội thoại"
                 : dailyTasks.de[task.id] || task.bo
                   ? ` · để lại: ${escapeHtml(dailyTasks.de[task.id] || task.bo)}`
@@ -201,7 +208,12 @@ export function renderDailyTasksTab(attention = "") {
 
   const total = dailyTasks.ds.length;
   const open = dailyTasks.ds.filter((task) => !isTaskDone(task)).length;
-  return `<div class="reminder-panel">${renderRunBanner()}${paused}${renderOpenPersonTasks()}${attention}
+  // Uỷ ban đợt 4 mục 3: Pancake reported a failed send after the ✓ (the run had moved on) ⇒ the ✓ was taken back.
+  const failed = dailyTasks.loiGui;
+  const failedLine = failed
+    ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-task-open="${escapeHtml(failed.id)}">Mở</button><button class="link-btn" data-task-failed="seen">Đã xem</button></div></div>`
+    : "";
+  return `<div class="reminder-panel">${failedLine}${renderRunBanner()}${paused}${renderOpenPersonTasks()}${attention}
     ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">✓ Xong lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}</div>` : ""}
     <div class="mt-8 muted">còn ${open}/${total}</div>${groups}${empty}
     ${renderDataDay()}</div>`;
@@ -234,6 +246,14 @@ export function bindDailyTasksTab() {
   onPanelClick("[data-task-fill]", (button) => {
     const task = findTask(button.dataset.taskFill);
     if (task) fillTaskStep(task);
+  });
+  onPanelClick("[data-task-record]", (button) => {
+    const task = findTask(button.dataset.taskRecord);
+    if (task) completeTask(task);
+  });
+  onPanelClick("[data-task-failed]", () => {
+    dailyTasks.loiGui = null;
+    requestRender();
   });
   onPanelClick("[data-task-mark]", (button) => {
     const task = findTask(button.dataset.taskMark);

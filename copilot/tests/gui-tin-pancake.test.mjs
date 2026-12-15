@@ -102,6 +102,8 @@ test("đoán xưng hô: ghi chú > tin page > giới tính", () => {
 test("chưa bấm đủ 2 nút ⇒ không gửi", async () => {
   daTao();
   assert.match((await M.guiTin({ conv: CONV, ma: "A09999", tin: [TIN[0]] }, AI)).loi, /Chưa bấm đủ 2 nút/);
+  // 15/12 Uỷ ban đợt 4: stopped before sending ⇒ says so (da: []) so the panel never doubts which messages went
+  assert.deepEqual((await M.guiTin({ conv: CONV, ma: "A09999", tin: [TIN[0]] }, AI)).da, []);
   assert.match((await M.guiTin({ xacNhan: true, conv: CONV, ma: "A09999", tin: [TIN[0]] }, AI)).loi, /Chưa bấm đủ 2 nút/);
   assert.equal(goi.length, 0);
 });

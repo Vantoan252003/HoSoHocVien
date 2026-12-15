@@ -10,7 +10,7 @@ import {
 } from "../shared/constants.js";
 import { formatOffsetDayChip } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
-import { insertIntoReplyComposer } from "../shared/pancake-dom.js";
+import { INSERT_ALREADY_THERE, INSERT_BOX_NOT_EMPTY, insertIntoReplyComposer, isFrameShowingConversation } from "../shared/pancake-dom.js";
 import { renderClassicForm } from "./classic-form.js";
 import { bindOneTapEvents, renderOneTapForm } from "./one-tap-form.js";
 import { bindPrescriptionEvents, renderPrescriptionForm } from "./prescription-form.js";
@@ -313,7 +313,20 @@ function validateFormBeforeGenerate(form) {
   return "";
 }
 
+/** Uỷ ban đợt 4 mục 10: "Chèn" writes only into the conversation the draft was written for, and only once Pancake shows it. */
+export const WRONG_CONVERSATION = "Câu này soạn cho hội thoại khác. Mở lại đúng hội thoại rồi bấm Chèn.";
+export function insertTargetError(draftConv, activeConv, frameShows = isFrameShowingConversation) {
+  if (!draftConv || draftConv !== activeConv) return WRONG_CONVERSATION;
+  if (/^\d+_\d+$/.test(draftConv) && !frameShows(draftConv)) return "Pancake chưa mở xong hội thoại này. Đợi chút rồi bấm lại.";
+  return "";
+}
+
+/** Ô soạn còn chữ khác, hay không thấy ô soạn: chữ đỏ. Đã điền, hay câu đã có sẵn trong ô: chữ mờ. */
+export const insertFeedbackTone = (result) =>
+  result === INSERT_ALREADY_THERE || (result !== INSERT_BOX_NOT_EMPTY && /^Đã điền/.test(result)) ? "muted" : "error-text";
+
 export function bindDraftingTabEvents(root, session, { getActiveId, reloadConversation, onRender }) {
+  const boundConv = getActiveId(); // this tab was drawn for the conversation open now
   const sync = (s) => syncFormFromDom(root, s);
 
   root.querySelectorAll("#flowSegment button").forEach((button) => {
@@ -389,6 +402,7 @@ export function bindDraftingTabEvents(root, session, { getActiveId, reloadConver
           ban: response.ban || variant,
           ghiChuGV: variant === "S" || variant === "T" ? response.noiDung || "" : form.ghiChuGV,
         };
+    session.out.conv = conversationId;
     (session.outs ??= {})[variant] = session.out;
 
     if (conversationId === getActiveId()) {
@@ -462,6 +476,12 @@ export function bindDraftingTabEvents(root, session, { getActiveId, reloadConver
 
   const insertWithGuard = (text) => {
     const msgEl = root.querySelector("#insertFeedback");
+    const wrong = insertTargetError(session.out?.conv || boundConv, getActiveId());
+    if (wrong) {
+      msgEl.className = "error-text";
+      msgEl.textContent = wrong;
+      return;
+    }
     const failures = validateSessionOutput(session).filter(([passed]) => !passed);
     if (failures.length && !session.confirmOverride) {
       session.confirmOverride = true;
@@ -470,8 +490,9 @@ export function bindDraftingTabEvents(root, session, { getActiveId, reloadConver
       return;
     }
     session.confirmOverride = false;
-    msgEl.className = "muted";
-    msgEl.textContent = insertIntoReplyComposer(text);
+    const result = insertIntoReplyComposer(text);
+    msgEl.className = insertFeedbackTone(result);
+    msgEl.textContent = result;
   };
 
   root.querySelectorAll("[data-insert-bubble]").forEach((button) => {

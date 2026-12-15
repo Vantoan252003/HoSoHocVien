@@ -669,3 +669,87 @@ test("choosing a course on the student card also chooses it in the Bảo lưu bl
   store.followCardCourse(conversation, "A99001");
   assert.equal(store.getCourse(state).id, 2, "dates being typed are not thrown away");
 });
+
+// ---- 15/12 Uỷ ban đợt 4 mục 7: the outcome of an over-limit period is shown to the GV.
+test("over 90 days: pending says 'chờ Quản lý duyệt', approved says who, a refusal stays with its reason until 'Đã báo học viên'", async () => {
+  const reject = { k: "1|2027-01-01|2027-05-01|2026-12-14", s: "2027-01-01", e: "2027-05-01", ngay: 120, boi: "QL giả", luc: "2026-12-14", lyDo: "Quá dài", gui: "GV giả", da: null };
+  page.answers.xem = () => ({
+    ngay: TODAY,
+    khoa: [course({ dot: [
+      { id: 7, so: 1, s: "2026-12-20", e: "2027-04-20", ngay: 121, cho: true, tt: "Chờ duyệt", gui: "2026-12-14" },
+      { id: 8, so: 2, s: "2026-06-01", e: "2026-09-01", ngay: 92, cho: false, tt: "Đã xong", duyetBoi: "QL giả", duyetNgay: "2026-05-30" },
+    ], tuChoi: [reject] })],
+    deXuat: null, guiBai: [],
+  });
+  page.answers.daBaoHocVien = { ok: true };
+  const conversation = `111_${++nextConversation}`;
+  page.open = conversation; appState.activeConvId = conversation;
+  appState.user = { ten: "GV giả", id: "g", vai: "gv", tenVai: "GV" };
+  await store.loadReservation(conversation);
+  const state = store.getReservationState(conversation);
+  const { renderReservationPanel } = await import("../extension/content/reservation/reservation-panel.js");
+  state.open = false;
+  const collapsed = renderReservationPanel({});
+  assert.match(collapsed, /Quản lý QL giả từ chối đợt 01\/01\/2027–01\/05\/2027 \(120 ngày\): Quá dài/, "seen even when collapsed");
+  assert.match(collapsed, /data-resv-told/);
+  state.open = true; state.addingPeriod = false;
+  const open = renderReservationPanel({});
+  assert.match(open, /chờ Quản lý duyệt · gửi 14\/12/);
+  await store.markStudentTold(state, reject.k);
+  assert.deepEqual(page.calls.at(-1), { action: "daBaoHocVien", conv: conversation, khoa: 1, k: reject.k, phien: "fake" });
+  state.open = false;
+  assert.doesNotMatch(renderReservationPanel({}), /từ chối/, "once told, the collapsed block is quiet again");
+  state.open = true;
+  assert.match(renderReservationPanel({}), /bị từ chối, GV giả đã báo học viên/);
+});
+
+test("refusal mark fails on the server ⇒ the notice comes back with the reason why", async () => {
+  const reject = { k: "1|2027-01-01|2027-05-01|2026-12-14", s: "2027-01-01", e: "2027-05-01", ngay: 120, boi: "QL giả", luc: "2026-12-14", lyDo: "", gui: "", da: null };
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ tuChoi: [reject] })], deXuat: null, guiBai: [] });
+  page.answers.daBaoHocVien = { loi: "Khoá này không phải của hội thoại đang mở. Chưa lưu gì. Bấm Tải lại." };
+  const conversation = `111_${++nextConversation}`;
+  page.open = conversation; appState.activeConvId = conversation;
+  await store.loadReservation(conversation);
+  const state = store.getReservationState(conversation);
+  await store.markStudentTold(state, reject.k);
+  assert.equal(state.data.khoa[0].tuChoi[0].da, null);
+  assert.match(state.saveError, /không phải của hội thoại/);
+});
+
+test("approved over-limit period says which manager approved it and when", async () => {
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ dot: [{ id: 9, so: 1, s: "2026-12-10", e: "2027-04-10", ngay: 121, cho: false, tt: "Đang bảo lưu", duyetBoi: "QL giả", duyetNgay: "2026-12-09" }] })], deXuat: null, guiBai: [] });
+  const conversation = `111_${++nextConversation}`;
+  page.open = conversation; appState.activeConvId = conversation;
+  await store.loadReservation(conversation);
+  store.getReservationState(conversation).open = true;
+  const { renderReservationPanel } = await import("../extension/content/reservation/reservation-panel.js");
+  assert.match(renderReservationPanel({}), /đang bảo lưu · Quản lý QL giả duyệt 09\/12/);
+});
+
+// 15/12 thầy, mục 7: "GV nhắn nhé" — after a manager approves, the GV tells the student with the web's sentence.
+test("approved over-limit period: notice with the web sentence to fill, 'Đã báo học viên' shared, then quiet", async () => {
+  const bao = { k: "1|2026-12-20|2027-04-20|2026-12-13|duyet", da: null };
+  const approved = { id: 9, so: 1, s: "2026-12-20", e: "2027-04-20", ngay: 121, cho: false, tt: "Sắp bảo lưu", duyetBoi: "QL giả", duyetNgay: "2026-12-13", bao };
+  const old = { id: 5, so: 2, s: "2026-06-01", e: "2026-09-01", ngay: 92, cho: false, tt: "Đã xong", duyetBoi: "QL giả", duyetNgay: "2026-05-30", bao: { k: "1|2026-06-01|2026-09-01|2026-05-30|duyet", da: null } };
+  page.answers.xem = () => ({ ngay: TODAY, khoa: [course({ het: "2027-06-01", dot: [approved, old] })], deXuat: null, guiBai: [] });
+  page.answers.daBaoHocVien = { ok: true };
+  const conversation = `111_${++nextConversation}`;
+  page.open = conversation; appState.activeConvId = conversation;
+  appState.user = { ten: "GV giả", id: "g", vai: "gv", tenVai: "GV" };
+  await store.loadReservation(conversation);
+  const state = store.getReservationState(conversation);
+  const panel = await import("../extension/content/reservation/reservation-panel.js");
+  state.open = false;
+  const html = panel.renderReservationPanel({});
+  assert.match(html, /Quản lý QL giả đã duyệt đợt 20\/12–20\/04\/2027/, "seen even when collapsed");
+  assert.equal(html.match(/data-resv-told/g).length, 1, "an approval older than 30 days is not brought up again");
+  assert.match(html, /data-resv-okfill/);
+  const message = panel.buildApprovedMessage(state, state.data.khoa[0], state.data.khoa[0].dot[0]);
+  assert.match(message, /^thầy bảo lưu cho mình từ ngày 20\/12 nha, ngày kết thúc của mình sẽ là ngày 20\/04(\/2027)? nè\nkhoá học của mình sẽ kéo dài tới ngày 01\/06\/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé \^\^$/);
+  await store.markStudentTold(state, bao.k);
+  assert.deepEqual(page.calls.at(-1), { action: "daBaoHocVien", conv: conversation, khoa: 1, k: bao.k, phien: "fake" });
+  assert.doesNotMatch(panel.renderReservationPanel({}), /đã duyệt đợt/, "told ⇒ no more notice");
+  state.open = true; state.addingPeriod = false;
+  assert.match(panel.renderReservationPanel({}), /Quản lý QL giả duyệt 13\/12 · GV giả đã báo học viên/);
+  assert.equal(page.box.value, "", "nothing written to Pancake without a press");
+});

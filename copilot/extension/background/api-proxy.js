@@ -31,14 +31,19 @@ export function registerApiProxy() {
         const data = await response
           .json()
           .catch(() => ({ loi: "Máy chủ trả dữ liệu lạ" }));
-        sendResponse(response.ok ? data : { loi: data.loi || `Lỗi ${response.status}` });
+        // 15/12 Uỷ ban đợt 4: an error reply keeps all its fields (e.g. `da` = messages already sent before the stop),
+        // otherwise the panel thought nothing had gone and offered to send from message 1 again (duplicates to the customer).
+        const isObject = data && typeof data === "object" && !Array.isArray(data);
+        sendResponse(response.ok ? data : { ...(isObject ? data : {}), loi: (isObject && data.loi) || `Lỗi ${response.status}` });
       })
       .catch((error) => {
         const isTimeout = error?.name === "AbortError";
+        // 15/12 Uỷ ban đợt 4 mục 4: `hetGio` lets a sender (Gmail) say "not sure it went" instead of inviting a retry.
         sendResponse({
           loi: isTimeout
             ? "Chờ quá 2,5 phút chưa có kết quả. Bấm Thử lại."
             : SERVER_DOWN_MESSAGE,
+          ...(isTimeout ? { hetGio: true } : {}),
         });
       })
       .finally(() => clearTimeout(timeoutId));

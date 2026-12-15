@@ -14,6 +14,14 @@ import * as TAG from "./tag-bao-luu.mjs"; // nhập cả khối: cây nào chưa
 
 const P_GIU = fileURLToPath(new URL("../data-private/bao-luu/giu-ky.json", import.meta.url));
 const GIU_TOI_DA = 120 * 864e5;
+// 15/12 Uỷ ban đợt 4 mục 7: Quản lý duyệt hay từ chối đợt vượt 90 ngày ⇒ khung giữ dòng báo tới khi có người bấm
+// "Đã báo học viên" (thầy 15/12: "GV nhắn nhé"). Ai bấm, lúc nào được lưu lại (các bên cùng xem). Giữ 60 ngày.
+const P_DA_BAO = fileURLToPath(new URL("../data-private/bao-luu/da-bao-hoc-vien.json", import.meta.url));
+const DA_BAO_TOI_DA = 60 * 864e5;
+const tenNguoi = (x) => String(x || "").split(" · ")[0].trim(); // app: "Tên · NSxx"; chỉ đưa tên ra khung
+const khoaTuChoi = (eid, x) => `${eid}|${x.s}|${x.e}|${x.ngayTuChoi}`;
+const khoaDuyet = (eid, b) => `${eid}|${b.s}|${b.e}|${b.duyetNgay}|duyet`;
+const daBaoRa = (v) => (v ? { ten: v.ten, luc: v.luc } : null);
 const P_KHOA = fileURLToPath(new URL("../data-private/tro-ly/khoa-ho-so-app.txt", import.meta.url));
 const APP = () => (globalThis.__HO_SO_APP || env.HO_SO_APP_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const goiFetch = (...a) => (globalThis.__APP_FETCH || fetch)(...a); // bài kiểm thay bằng app giả
@@ -33,6 +41,11 @@ async function app(ai, duong, body) {
 }
 
 // ---------------------------------------------------------------- học viên muốn giữ kỳ
+function docDaBao() { try { return JSON.parse(fs.readFileSync(P_DA_BAO, "utf8")); } catch { return {}; } }
+function ghiDaBao(o) {
+  fs.mkdirSync(fileURLToPath(new URL("../data-private/bao-luu/", import.meta.url)), { recursive: true });
+  fs.writeFileSync(P_DA_BAO + ".tam", JSON.stringify(o)); fs.renameSync(P_DA_BAO + ".tam", P_DA_BAO);
+}
 function docGiu() { try { return JSON.parse(fs.readFileSync(P_GIU, "utf8")); } catch { return {}; } }
 function ghiGiu(o) {
   fs.mkdirSync(fileURLToPath(new URL("../data-private/bao-luu/", import.meta.url)), { recursive: true });
@@ -55,14 +68,27 @@ async function hoiThoai(conv, ai, maCua) {
   return can(await app(ai, "hoi-thoai", { conv, ma }), "Web Hồ sơ chưa tìm được học viên");
 }
 
-const khoaRa = (k) => ({
+const khoaRa = (k, daBao = {}) => ({
   id: k.id, sid: k.studentId, ma: k.ma, ten: k.ten, goi: k.goi, trangThai: k.trangThai, bd: k.batDau, het: k.ketThuc, dung: k.daDung, toiDa: k.toiDa, chan: k.chan || null, xung: k.xungHo || "",
-  dot: (k.dot || []).map((b) => ({ id: b.id, so: b.so, s: b.s, e: b.e, ngay: b.ngay, cho: !!b.choDuyet, tt: b.trangThai, nguoi: String(b.nguoi || "").split(" · ")[0].trim() })), // app: "Tên · NSxx"; chỉ đưa tên ra khung
+  dot: (k.dot || []).map((b) => {
+    const duyetNgay = NGAY.test(b.duyetNgay || "") ? b.duyetNgay : "", duyetBoi = tenNguoi(b.duyetBoi);
+    // Đợt Quản lý đã duyệt: GV báo học viên. `bao.da` = đã có người báo.
+    const bao = duyetBoi && duyetNgay && NGAY.test(b.s) && NGAY.test(b.e) ? { k: khoaDuyet(k.id, { s: b.s, e: b.e, duyetNgay }) } : null;
+    if (bao) bao.da = daBaoRa(daBao[bao.k]);
+    return { id: b.id, so: b.so, s: b.s, e: b.e, ngay: b.ngay, cho: !!b.choDuyet, tt: b.trangThai, nguoi: tenNguoi(b.nguoi),
+      gui: NGAY.test(b.guiNgay || "") ? b.guiNgay : "", duyetBoi, duyetNgay, bao };
+  }),
+  // Đợt Quản lý từ chối (app giữ 30 ngày). `da` = đã có người báo lại học viên.
+  tuChoi: (Array.isArray(k.tuChoi) ? k.tuChoi : []).filter((x) => NGAY.test(x?.s) && NGAY.test(x?.e) && NGAY.test(x?.ngayTuChoi)).map((x) => {
+    const key = khoaTuChoi(k.id, x), da = daBao[key];
+    return { k: key, s: x.s, e: x.e, ngay: x.ngay ?? null, boi: tenNguoi(x.boi), luc: x.ngayTuChoi, lyDo: String(x.lyDo || "").slice(0, 300), gui: tenNguoi(x.gui), da: daBaoRa(da) };
+  }),
 });
 
 export async function xem(b, ai, maCua = async () => []) {
   const conv = String(b?.conv || ""); if (!CONV.test(conv)) return { loi: "Hội thoại này chưa dùng được" };
-  const a = await hoiThoai(conv, ai, maCua), khoa = (a.khoa || []).map(khoaRa);
+  const daBao = docDaBao();
+  const a = await hoiThoai(conv, ai, maCua), khoa = (a.khoa || []).map((k) => khoaRa(k, daBao));
   khoa.sort((x, y) => Number(!!x.chan) - Number(!!y.chan)); // khoá bảo lưu được đứng đầu, còn lại giữ thứ tự của app
   const r = [...(a.xin || []), ...(a.xong || [])].find((x) => x.conv === conv), t = r?.messages?.[0], giu = docGiu();
   return {
@@ -92,7 +118,7 @@ function motLan(eid, dau, f) {
   return p;
 }
 /** Đọc lại hồ sơ sau khi ghi mà không rõ kết quả. null = cũng không đọc được. */
-const dotHienCo = (b, eid, ai, maCua) => hoiThoai(String(b.conv), ai, maCua).then((a) => (a.khoa || []).map(khoaRa).find((k) => k.id === eid)?.dot || null, () => null);
+const dotHienCo = (b, eid, ai, maCua) => hoiThoai(String(b.conv), ai, maCua).then((a) => (a.khoa || []).map((k) => khoaRa(k)).find((k) => k.id === eid)?.dot || null, () => null);
 // 15/12 Uỷ ban đợt 2 mục 1: Hoàn tác chỉ được đảo đúng việc lần bấm vừa rồi của chính người này làm ra.
 // Ghi lại việc vừa làm (đợt nào, ngày nào) 2 phút; lệnh Hoàn tác (`hoanTac`) không khớp ⇒ từ chối, không đụng đợt của người khác.
 const VUA_LAM_MS = 2 * 60e3;
@@ -117,7 +143,7 @@ const KHAC_NGUOI = "Khoá này không phải của hội thoại đang mở. Ch�
 async function dungNguoi(b, ai, maCua) {
   const conv = String(b?.conv || ""), eid = Number(b?.khoa);
   if (!CONV.test(conv) || !eid) throw new Loi(KHAC_NGUOI);
-  const h = ((await hoiThoai(conv, ai, maCua)).khoa || []).map(khoaRa).find((k) => k.id === eid);
+  const h = ((await hoiThoai(conv, ai, maCua)).khoa || []).map((k) => khoaRa(k)).find((k) => k.id === eid);
   if (!h) throw new Loi(KHAC_NGUOI);
   return h;
 }
@@ -224,7 +250,18 @@ export async function giu(b, ai) {
   return { ok: true };
 }
 
-const VIEC = { xem, thu, chot, sua, huy, giu };
+/** Quản lý duyệt / từ chối một đợt: người làm đã báo học viên ⇒ thôi hiện dòng báo cho mọi người. Lưu ai bấm, lúc nào. `bo` ⇒ hiện lại. */
+export async function daBaoHocVien(b, ai, maCua = async () => []) {
+  const k = String(b?.k || ""), eid = Number(b?.khoa);
+  if (!/^\d+\|\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}(\|duyet)?$/.test(k) || !k.startsWith(`${eid}|`)) return { loi: "Đợt bảo lưu không đúng" };
+  await dungNguoi(b, ai, maCua); // khoá phải của hội thoại đang mở
+  const o = Object.fromEntries(Object.entries(docDaBao()).filter(([, v]) => Date.now() - v.luc < DA_BAO_TOI_DA));
+  if (b.bo) delete o[k]; else o[k] = { luc: Date.now(), ai: ai.id, ten: ai.ten || "" };
+  ghiDaBao(o);
+  return { ok: true };
+}
+
+const VIEC = { xem, thu, chot, sua, huy, giu, daBaoHocVien };
 /** Cửa chung cho server.mjs. Trả [mã http, nội dung]. */
 export async function xuLyBaoLuu(viec, b, ai, { maCua, log } = {}) {
   if (!ai || !["gv", "cskh", "ql"].includes(ai.vai)) return [401, { loi: "Đăng nhập khung Trợ lý rồi mới bảo lưu được" }];

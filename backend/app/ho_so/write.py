@@ -409,6 +409,8 @@ def reject_res(rid: int, body: ReasonIn, db: Session = Depends(get_db), me: Me =
         raise HTTPException(404, "Đợt này không còn chờ duyệt")
     h = enr_or_404(w, r.enrollment_id)
     log(db, T, me, h.code, "reservation-reject", f"không duyệt bảo lưu {r.start_on:%d/%m}–{r.end_on:%d/%m} ({(r.end_on - r.start_on).days} ngày): {body.reason.strip()}")
+    db.add(M.ReservationRejection(enrollment_id=r.enrollment_id, start_on=r.start_on, end_on=r.end_on, requested_by=r.requested_by,
+                                  requested_on=r.requested_on, rejected_by=me.label, rejected_on=n2d(T), reason=body.reason.strip()[:500]))
     db.delete(r)
     done(db)
     return {"ok": True}

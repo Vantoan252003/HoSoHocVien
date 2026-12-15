@@ -43,24 +43,26 @@ async function goi(url, init) {
  * @param {{conv:string, ma:string, tin:Array<{ma:string, chu?:string, anh?:boolean}>}} b
  * @param {{ten:string,id:string,vai:string}} ai
  */
+// 15/12 Uỷ ban đợt 4: mọi câu trả lời kèm `da` (tin đã đi). Bị chặn trước khi gửi ⇒ `da: []` (chưa tin nào đi).
+// Không kèm `da` chỉ khi không biết tin nào đã đi (đã gửi/gửi dở từ trước, hay đang có lượt gửi khác) ⇒ khung báo "chưa chắc".
 export async function guiTin(b, ai) {
   const PAGE = env.PANCAKE_PAGE_LON_ID, TK = env.PANCAKE_PAGE_LON_TOKEN;
   const conv = String(b?.conv || ""), ma = String(b?.ma || "");
   const tin = Array.isArray(b?.tin) ? b.tin.slice(0, 12) : [];
-  if (!ai || !["sales", "ql"].includes(ai.vai)) return { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được gửi" };
-  if (!PAGE || !TK) return { loi: "Máy chủ chưa có khoá Page lớn" };
-  if (!conv.startsWith(PAGE + "_")) return { loi: "Hội thoại không thuộc Page lớn, máy không gửi" };
-  if (!/^[A-Z]\d{5}$/.test(ma)) return { loi: "Thiếu mã khoá" };
+  if (!ai || !["sales", "ql"].includes(ai.vai)) return { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được gửi", da: [] };
+  if (!PAGE || !TK) return { loi: "Máy chủ chưa có khoá Page lớn", da: [] };
+  if (!conv.startsWith(PAGE + "_")) return { loi: "Hội thoại không thuộc Page lớn, máy không gửi", da: [] };
+  if (!/^[A-Z]\d{5}$/.test(ma)) return { loi: "Thiếu mã khoá", da: [] };
   // BÍ THƯ 13/12: chỉ gửi khi người đã bấm đủ 2 nút "Xác nhận" rồi "Gửi tự động".
-  if (b?.xacNhan !== true || b?.nut !== "gui-tu-dong") return { loi: "Chưa bấm đủ 2 nút Xác nhận và Gửi tự động. Máy không gửi." };
-  if (!tin.length) return { loi: "Không có tin nào để gửi" };
+  if (b?.xacNhan !== true || b?.nut !== "gui-tu-dong") return { loi: "Chưa bấm đủ 2 nút Xác nhận và Gửi tự động. Máy không gửi.", da: [] };
+  if (!tin.length) return { loi: "Không có tin nào để gửi", da: [] };
   for (const t of tin) {
-    if (t.anh) { if (!fileAnh(t.ma).length) return { loi: `Chưa có ảnh của /${t.ma} trên máy chủ` }; }
-    else if (!String(t.chu || "").trim() || String(t.chu).length > 2000) return { loi: `Tin /${t.ma} trống hoặc quá dài` };
+    if (t.anh) { if (!fileAnh(t.ma).length) return { loi: `Chưa có ảnh của /${t.ma} trên máy chủ`, da: [] }; }
+    else if (!String(t.chu || "").trim() || String(t.chu).length > 2000) return { loi: `Tin /${t.ma} trống hoặc quá dài`, da: [] };
   }
   // Chốt chặn: hội thoại này vừa tạo hồ sơ mã này bằng nút Tạo hồ sơ.
   const taoLan = docJsonl(P_TAO).filter((x) => x.ma === ma && String(x.khoaTrung || "").startsWith(conv + "|")).pop();
-  if (!taoLan) return { loi: "Không thấy hồ sơ vừa tạo cho hội thoại này. Máy không gửi." };
+  if (!taoLan) return { loi: "Không thấy hồ sơ vừa tạo cho hội thoại này. Máy không gửi.", da: [] };
   // Mã khoá xoá đi thì được cấp lại cho hồ sơ sau ⇒ chỉ tính các lần gửi SAU lần tạo hồ sơ gần nhất của mã này.
   const cu = docJsonl(P_NK).filter((x) => x.ma === ma && x.conv === conv && x.batDau && String(x.luc) >= String(taoLan.luc || ""));
   if (cu.length) return { loi: "Bộ tin của mã này đã gửi rồi (hoặc đã gửi dở). Máy không gửi lại; xem trên Pancake.", daGui: true };

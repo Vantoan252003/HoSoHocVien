@@ -129,10 +129,24 @@ export async function fillTaskStep(task) {
   requestRender();
 }
 
-async function completeTask(task) {
-  dailyTasks.xong[task.id] = 1;
+// 15/12 Uỷ ban đợt 4 mục 3: the last message HAS gone. ✓ only once the server wrote it; until then "đang ghi…".
+// Error ⇒ no ✓, the run stays on this person, the error shows on the person's line, "Ghi lại" writes again (no refill).
+export async function completeTask(task) {
+  const work = getTaskWork(task);
+  if (work.ghi === "dang") return;
+  work.ghi = "dang";
+  work.msg = "";
+  requestRender();
   const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "gui", ai: appState.user?.ten });
-  getTaskWork(task).msg = response.loi ? `Chưa ghi được lên máy chủ: ${response.loi}` : "";
+  if (response.loi) {
+    work.ghi = "loi";
+    work.msg = `Tin ĐÃ gửi, chỉ chưa ghi được. Đừng gửi lại. (${response.loi})`;
+    requestRender();
+    return;
+  }
+  work.ghi = "";
+  work.guiLuc = Date.now();
+  dailyTasks.xong[task.id] = 1;
   const current = getRunTask();
   if (current && current.id === task.id) {
     taskRun.i++;
@@ -318,14 +332,26 @@ export function startDailyTasks() {
     }
     if (getPanelMode() === "cskh") requestRender();
   });
-  addSendFailureListener((conversationId, sentence) => {
+  addSendFailureListener(async (conversationId, sentence) => {
     for (const task of dailyTasks.ds || []) {
       const work = dailyTasks.w[task.id];
-      if (task.conv === conversationId && work?.dien) {
+      if (task.conv !== conversationId || !work) continue;
+      if (work.dien) {
         work.dien = false;
         work.msg = `${sentence}. Tin chưa tới học viên.`;
+      } else if (dailyTasks.xong[task.id] && Date.now() - (work.guiLuc || 0) < 120e3) {
+        // Uỷ ban đợt 4 mục 3: Pancake reported the failure after the ✓ (the run may be on the next person) ⇒ take the ✓ back.
+        const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "hoan", ai: appState.user?.ten });
+        if (!response.loi) {
+          delete dailyTasks.xong[task.id];
+          work.b = 0;
+        }
+        work.guiLuc = 0;
+        work.msg = `${sentence}. Tin chưa tới học viên.${response.loi ? ` Chưa bỏ được dấu ✓ (${response.loi}).` : ""}`;
+        dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence };
       }
     }
+    requestRender();
   });
   setInterval(autoFillRunTask, 300);
   setInterval(detectTaskStepSent, 900);

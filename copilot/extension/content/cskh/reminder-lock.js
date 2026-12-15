@@ -19,8 +19,15 @@ function renderGmailLock(row) {
   const draft = work.gm;
   const isCskh = getPanelMode() === "cskh";
 
+  // 15/12 Uỷ ban đợt 4 mục 4: the last send ended without a clear answer. Once the list shows a letter sent since then,
+  // the server knows it went ⇒ no retry is offered at all.
+  const unsure = draft?.chuaRo && !(lastMail && lastMail.luc >= draft.luc) ? draft : null;
+  if (draft?.chuaRo && !unsure) delete work.gm;
+
   let status;
-  if (gmail.hoi) {
+  if (unsure) {
+    status = `<div class="reminder-alert is-red"><b>${escapeHtml(unsure.loi)}</b></div>`;
+  } else if (gmail.hoi) {
     status = `<div class="muted reply-ok"><b>✉ Học viên đã trả lời thư ${escapeHtml(gmail.hoi.ngay)}</b> · xem hộp thư ${SENDER_MAILBOX}</div>`;
   } else if (lastMail) {
     const sender = lastMail.may
@@ -32,7 +39,9 @@ function renderGmailLock(row) {
   }
 
   let actions = "";
-  if (isCskh && !draft) {
+  if (isCskh && unsure) {
+    actions = `<div class="reminder-actions"><button data-reminder="gmail-retry" title="Chỉ khi hộp Đã gửi không có thư này">Đã xem, thư chưa đi · Thử lại</button></div>`;
+  } else if (isCskh && !work.gm) {
     actions = `<div class="reminder-actions"><button class="primary-btn" data-reminder="gmail-open">${lastMail ? "Gửi thư nhắc lại" : "Liên hệ qua Gmail"}</button>${
       work.moKhoa
         ? `<span class="muted">Facebook dùng lại được rồi?</span><button data-reminder="unlock-confirm">Đúng, nhắc lại ở đây</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`

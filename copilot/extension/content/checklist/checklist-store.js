@@ -17,7 +17,8 @@ export const checklist = {
   viewGv: null, // manager: whose list to look at
   exit: null, // { conv, kind, note } row whose "⋯" is open
   answer: null, // { conv, note } manager / Sales answering a handed-over row
-  ask: null, // { conv, kind, note } "Nhờ GV" form of Sales / CSKH
+  ask: null, // { conv, kind, note } "Phản hồi gấp" form of Sales / CSKH, open before the countdown
+  pending: null, // { conv, kind, note, name, endsAt, timer } 10-second countdown: nothing sent yet
   showOld: false, // manager: rows waiting over 3 days are unfolded
   busy: false,
   msg: "",
@@ -50,12 +51,12 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
 export function dropStale(data = checklist.data || {}) {
-  if (checklist.exit && !(data.giu || []).some((row) => row.conv === checklist.exit.conv)) checklist.exit = null;
+  if (checklist.exit && !checklist.exit.err && !(data.giu || []).some((row) => row.conv === checklist.exit.conv)) checklist.exit = null;
   if (checklist.answer && !(data.chuyen || []).some((row) => row.conv === checklist.answer.conv)) checklist.answer = null;
   if (checklist.ask && checklist.ask.conv !== openConv()) checklist.ask = null;
 }
@@ -135,6 +136,14 @@ async function send(action, body) {
   return answer;
 }
 
+// Uỷ ban đợt 4 mục 6: "done" only once the server said so; a failure keeps the form, the note and the reason.
+const SENT = {
+  hoi: "Đã gửi câu hỏi cho Quản lý.",
+  ql: "Đã chuyển Quản lý.",
+  sales: "Đã chuyển Sales.",
+  khong: "Đã ghi: không cần trả lời.",
+  sai: "Đã báo Quản lý: gửi sai.",
+};
 export async function submitExit() {
   if (!checklist.exit) return;
   const { conv, kind, note } = checklist.exit;
@@ -144,7 +153,7 @@ export async function submitExit() {
     if (answer.loi) Object.assign(checklist.exit, { err: answer.loi });
     else checklist.exit = null;
   }
-  if (answer.loi) checklist.msg = "";
+  checklist.msg = answer.loi ? "" : SENT[kind] || "";
   lastShown = "";
   await loadChecklist();
   checklist.redraw();
@@ -174,28 +183,40 @@ export async function submitUndo(conv) {
   checklist.redraw();
 }
 
-export async function submitAsk(studentName) {
-  if (!checklist.ask || checklist.ask.conv !== openConv()) {
-    checklist.ask = null;
-    return checklist.redraw();
-  }
-  const { conv, kind, note } = checklist.ask;
-  const answer = await send("nho", { conv, viec: kind, ghi: note, ten: studentName });
-  if (answer && !answer.loi) {
-    checklist.ask = null;
-    checklist.msg = ""; // the status line under the form already says who holds it
-  }
-  lastShown = "";
-  if (answer && !answer.loi) await loadChecklist();
+// 15/12 21:55 thầy: "Check trình độ" / "Phản hồi gấp" count down 10 seconds with Hoàn tác; only then the request goes to the GV.
+// Like Sales "Tạo hồ sơ": the countdown keeps its own conversation, so switching meanwhile still sends for the right one,
+// and only the ring changes each tick (the Hoàn tác button stays the same element, it cancels on press-down).
+export const ASK_SECONDS = 10;
+export function startAsk(kind, note = "", name = "", conv = openConv()) {
+  if (!conv || checklist.pending || checklist.busy) return;
+  const pending = { conv, kind, note, name, endsAt: Date.now() + ASK_SECONDS * 1000 };
+  pending.timer = setInterval(() => {
+    if (checklist.pending !== pending) return clearInterval(pending.timer);
+    if (Date.now() >= pending.endsAt) {
+      clearInterval(pending.timer);
+      checklist.pending = null;
+      return sendAsk(pending);
+    }
+    if (pending.conv === openConv()) checklist.tickAsk?.(pending);
+  }, 250);
+  Object.assign(checklist, { pending, ask: null, msg: "" });
   checklist.redraw();
 }
 
-// One press: the conversation goes straight into the GV assignment as a level check (right after urgent rows).
-/** conv: mã hội thoại, bỏ trống thì lấy hội thoại đang mở (Sales gọi được từ chỗ khác, như Zalo, khi máy chủ nhận). */
-export async function submitCheck(studentName, conv = openConv()) {
-  if (!conv) return;
-  const answer = await send("nho", { conv, viec: "check", ghi: "", ten: studentName });
-  if (answer && !answer.loi) checklist.msg = "";
+/** Hoàn tác during the 10 seconds: nothing was sent. Returns true when a countdown was running. */
+export function cancelAsk() {
+  if (!checklist.pending) return false;
+  clearInterval(checklist.pending.timer);
+  checklist.pending = null;
+  checklist.msg = "Đã hoàn tác. Chưa gửi gì.";
+  return true;
+}
+
+async function sendAsk({ conv, kind, note, name }) {
+  const answer = await send("nho", { conv, viec: kind, ghi: note, ten: name });
+  // Uỷ ban G4: already on another customer ⇒ say whose request did not go through
+  if (answer?.loi && conv !== openConv()) checklist.msg = `Yêu cầu cho ${name || "khách trước"} chưa gửi được: ${answer.loi}`;
+  if (answer && !answer.loi) checklist.msg = ""; // the status line says who holds it and until when
   lastShown = "";
   if (answer && !answer.loi) await loadChecklist();
   checklist.redraw();
@@ -222,6 +243,7 @@ export function startChecklistPolling() {
     if (userId !== lastUserId) {
       lastUserId = userId;
       lastShown = "";
+      cancelAsk(); // another person signed in: a countdown of the previous one never sends
       Object.assign(checklist, { data: null, open: false, viewGv: null, exit: null, answer: null, ask: null, msg: "" });
       if (userId) loadChecklist();
       return;

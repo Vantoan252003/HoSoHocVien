@@ -365,6 +365,29 @@ export async function askConfirm(state, kind, courseId, period, reason, { keepEr
 }
 
 // The student wants to keep the period: stop telling every teacher about it (shared on the server, profile unchanged).
+// 15/12 Uỷ ban đợt 4 mục 7: a manager approved or refused an over-limit period; the GV tells the student
+// (thầy: "GV nhắn nhé") ⇒ shared mark (who, when). `item` is a refusal or the `bao` of an approved period.
+export function findToldItem(state, key) {
+  for (const course of state.data?.khoa || []) {
+    const item = (course.tuChoi || []).find((x) => x.k === key) || (course.dot || []).find((period) => period.bao?.k === key)?.bao;
+    if (item) return { course, item };
+  }
+  return {};
+}
+
+export async function markStudentTold(state, key) {
+  const { course, item } = findToldItem(state, key);
+  if (!item || item.da) return;
+  item.da = { ten: appState.user?.ten || "", luc: Date.now() };
+  renderIfActive(state);
+  const response = await post("daBaoHocVien", { conv: state.conv, khoa: course.id, k: key });
+  if (response.loi) {
+    item.da = null;
+    state.saveError = response.loi;
+    renderIfActive(state);
+  }
+}
+
 export async function keepPeriod(state, item, keep) {
   item.giu = keep;
   renderIfActive(state);

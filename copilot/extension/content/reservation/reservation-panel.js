@@ -8,9 +8,9 @@ import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { bindDateField, renderDateField, writeDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
-import { buildHomeworkQuestion, buildProposal, listOpenPeriods, updateForm } from "./reservation-form.js";
+import { buildHomeworkQuestion, buildProposal, buildReservationMessage, listOpenPeriods, updateForm } from "./reservation-form.js";
 // 15/12 thầy chốt: ngày năm nay ghi dd/mm, năm khác dd/mm/yyyy (câu gửi khách vẫn dùng formatShort của reservation-form.js).
-import { formatDisplayDmy, formatDisplayIso as formatShort } from "../shared/dates.js";
+import { formatDisplayDmy, formatDisplayIso as formatShort, isoToDmy, todayIsoVN } from "../shared/dates.js";
 import {
   UNDO_SECONDS,
   askConfirm,
@@ -21,6 +21,7 @@ import {
   getReservationState,
   getSeriousEvent,
   keepPeriod,
+  markStudentTold,
   loadReservation,
   previewReservation,
   isFormHidden,
@@ -43,6 +44,49 @@ const activeState = () => getReservationState(appState.activeConvId);
 const errorLine = (text) => (text ? `<p class="error-text resv-line" role="alert">${escapeHtml(text)}</p>` : "");
 
 // ---------------------------------------------------------------- render
+// 15/12 Uỷ ban đợt 4 mục 7: an over-limit period goes to a manager; the person who sent it must see the outcome.
+// Pending ⇒ "chờ Quản lý duyệt"; approved ⇒ who and when; rejected ⇒ a notice with the reason that stays until
+// someone presses "Đã báo học viên" (shared, the server keeps who pressed and when).
+const nameOf = (text) => (text ? ` ${escapeHtml(text)}` : "");
+function describePeriodState(period) {
+  if (period.cho) return `chờ Quản lý duyệt${period.gui ? ` · gửi ${formatShort(period.gui)}` : ""}`;
+  const state = escapeHtml(period.tt).toLowerCase();
+  if (!period.duyetBoi) return state;
+  const told = period.bao?.da ? ` · ${escapeHtml(period.bao.da.ten || "đã có người")} đã báo học viên` : "";
+  return `${state} · Quản lý${nameOf(period.duyetBoi)} duyệt${period.duyetNgay ? ` ${formatShort(period.duyetNgay)}` : ""}${told}`;
+}
+
+// Approved in the last 30 days and nobody told the student yet ⇒ the GV tells them (thầy 15/12: "GV nhắn nhé").
+const APPROVED_NOTICE_DAYS = 30;
+function listApprovedToTell(course, todayIso) {
+  const since = new Date(Date.parse(todayIso) - APPROVED_NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
+  return (course.dot || []).filter((period) => period.bao && !period.bao.da && period.duyetNgay >= since);
+}
+
+// The sentence web Hồ sơ gave the manager after approving (tinBL), now for the GV.
+export function buildApprovedMessage(state, course, period) {
+  return buildReservationMessage({ start: period.s, end: period.e, courseEnd: course.het ? isoToDmy(course.het) : "", pronoun: getPronoun(state), serious: getSeriousEvent(state) });
+}
+
+function renderApprovedNotice(period) {
+  return `<div class="resv-notice" role="status">
+    <b>Quản lý${nameOf(period.duyetBoi)} đã duyệt đợt ${formatShort(period.s)}–${formatShort(period.e)}</b>
+    <div class="resv-actions"><button data-resv-okfill="${escapeHtml(period.bao.k)}">Điền vào ô soạn</button><button data-resv-told="${escapeHtml(period.bao.k)}">Đã báo học viên</button></div>
+  </div>`;
+}
+
+function renderRejectedNotice(item) {
+  const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
+  if (item.da) {
+    return `<div class="resv-kept muted">Đợt ${period} bị từ chối, ${escapeHtml(item.da.ten || "đã có người")} đã báo học viên.</div>`;
+  }
+  return `<div class="resv-notice" role="alert">
+    <b>Quản lý${nameOf(item.boi)} từ chối đợt ${period}${item.ngay ? ` (${item.ngay} ngày)` : ""}${item.lyDo ? `: ${escapeHtml(item.lyDo)}` : ""}</b>
+    <div class="muted">${item.gui ? `${escapeHtml(item.gui)} gửi duyệt · ` : ""}từ chối ${formatShort(item.luc)}. Hồ sơ không có đợt này.</div>
+    <div class="resv-actions"><button data-resv-told="${escapeHtml(item.k)}">Đã báo học viên</button></div>
+  </div>`;
+}
+
 function renderHomeworkNotice(item) {
   const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
   if (item.giu) {
@@ -107,7 +151,7 @@ function renderDone(state) {
     }${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
   }
   if (done.pending) {
-    return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày. Duyệt xong mới báo học viên.</div>${renderUndo(state)}</div>`;
+    return `<div class="resv-done is-pending" role="status"><b>Chờ Quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày. Quản lý duyệt trên web Hồ sơ, xong mới báo học viên.</div>${renderUndo(state)}</div>`;
   }
   const endLine = done.courseEnd ? `<div>Hạn khoá mới: <b>${escapeHtml(formatDisplayDmy(done.courseEnd))}</b></div>` : "";
   const messageHtml = !done.message
@@ -202,7 +246,7 @@ function renderPeriods(state, course) {
   if (!periods.length || state.editing) return "";
   return `<div class="resv-periods">${periods
     .map(
-      (period) => `<div><span>Đợt ${period.so}: <b>${formatShort(period.s)}–${formatShort(period.e)}</b> · ${period.cho ? "chờ duyệt" : escapeHtml(period.tt).toLowerCase()}</span>
+      (period) => `<div><span>Đợt ${period.so}: <b>${formatShort(period.s)}–${formatShort(period.e)}</b> · ${describePeriodState(period)}</span>
         <span class="resv-links">${period.cho ? "" : `<button class="link-btn" data-resv-edit="${period.id}">Sửa</button>`}<button class="link-btn danger-link" data-resv-cancel="${period.id}">Huỷ</button></span></div>`,
     )
     .join("")}</div>`;
@@ -269,6 +313,9 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
   const serious = !isOpen && !course?.chan && !course?.dot.some((period) => period.e > state.data.ngay) && getSeriousEvent(state);
   const seriousHint = serious ? `<span class="resv-warn">${{ tang: "nhà có tang", benh: "đang bệnh", benhNha: "người nhà đang bệnh" }[serious]}, cân nhắc bảo lưu</span>` : "";
   const notices = (state.confirm && isOpen) || (quiet && !isOpen) ? "" : state.data.guiBai.map(renderHomeworkNotice).join("");
+  // A rejection is shown even on a collapsed block: the student is waiting for an answer. Once told, only on the open block.
+  const rejected = state.data.khoa.flatMap((item) => (item.tuChoi || []).filter((x) => !x.da || isOpen)).map(renderRejectedNotice).join("") +
+    state.data.khoa.flatMap((item) => listApprovedToTell(item, state.data.ngay || todayIsoVN())).map(renderApprovedNotice).join("");
   const todo = quiet && !isOpen ? "" : renderTodo(state);
   return `<section class="resv${isOpen ? " is-open" : ""}" aria-label="Bảo lưu">
     <div class="resv-head">
@@ -276,7 +323,7 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
       <span class="muted">${[summary, waiting ? `<span class="resv-warn">${waiting}</span>` : seriousHint].filter(Boolean).join(" · ")}</span>
       <button class="icon-btn" id="resvReloadBtn" title="Đọc lại hồ sơ trên web" aria-label="Đọc lại hồ sơ">↻</button>
     </div>
-    ${state.error ? errorLine(state.error) : ""}${notices}${todo}
+    ${state.error ? errorLine(state.error) : ""}${rejected}${notices}${todo}
     ${!isOpen ? errorLine(state.saveError) : ""}
     ${isOpen ? renderBody(state, course) : ""}
   </section>`;
@@ -392,6 +439,14 @@ function bindHomeworkNotices(state) {
   });
   onPanelClick("[data-resv-keep]", (button) => keepPeriod(state, find(button.dataset.resvKeep), true));
   onPanelClick("[data-resv-unkeep]", (button) => keepPeriod(state, find(button.dataset.resvUnkeep), false));
+  onPanelClick("[data-resv-told]", (button) => markStudentTold(state, button.dataset.resvTold));
+  onPanelClick("[data-resv-okfill]", (button) => {
+    const course = state.data?.khoa.find((item) => (item.dot || []).some((period) => period.bao?.k === button.dataset.resvOkfill));
+    const period = course?.dot.find((item) => item.bao?.k === button.dataset.resvOkfill);
+    if (!period) return;
+    state.saveError = fillEmptyReplyComposer(buildApprovedMessage(state, course, period), state.conv).loi || "";
+    requestRender();
+  });
 }
 
 function bindConfirm(state) {

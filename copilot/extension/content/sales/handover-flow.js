@@ -21,7 +21,7 @@ import {
   isFrameShowingConversation,
   isReplyComposerEmpty,
 } from "../shared/pancake-dom.js";
-import { EMAIL_PATTERN, isPronounInvalid, listHandoverMessages, PACKAGE_DAYS, PRONOUNS } from "./templates.js";
+import { EMAIL_PATTERN, isPronounInvalid, listHandoverMessages, NEW_STUDENT_SHORTCUTS, PACKAGE_DAYS, PRONOUNS, RENEWAL_SHORTCUTS } from "./templates.js";
 
 const PROFILE_SITE_TIMEOUT_MS = 25e3;
 
@@ -37,8 +37,33 @@ export function getSalesState(conversationId) {
   return state;
 }
 
+// 15/12 UBKT đợt 4 mục 9: re-read / start over after a profile was created used to wipe its task list (note, tag,
+// messages still to do). A created flow is now kept (state.daTao) and can be opened again.
+export function keepCreatedFlow(state) {
+  if (state?.flow?.kqTao && !(state.daTao || []).includes(state.flow)) (state.daTao ??= []).push(state.flow);
+}
 export function resetSalesState(conversationId) {
-  salesStates.set(conversationId, {});
+  const old = salesStates.get(conversationId) || {};
+  keepCreatedFlow(old);
+  salesStates.set(conversationId, old.daTao?.length ? { daTao: old.daTao } : {});
+}
+
+// 15/12 UBKT đợt 4 mục 5: switching conversation during the 10-second countdown left its outcome (created, error,
+// warnings to confirm) on the old conversation, and the person believed it was done. Now a running countdown and its
+// outcome are shown on whatever conversation is open, with the customer's name, until that conversation is opened
+// or "Đã thấy" is pressed.
+export const createNotices = new Map(); // conversationId → { ten, kieu: "xong" | "loi" | "xacNhan", chu, ma }
+export function listCreateNotices(activeId = appState.activeConvId) {
+  const running = [...salesStates]
+    .filter(([id, state]) => id !== activeId && state.flow?.dem)
+    .map(([id, state]) => ({ conv: id, kieu: "dem", ten: state.flow.dem.ten || "", endsAt: state.flow.dem.endsAt, flow: state.flow }));
+  const done = [...createNotices].filter(([id]) => id !== activeId).map(([id, notice]) => ({ conv: id, ...notice }));
+  return [...running, ...done];
+}
+function noteCreateOutcome(conversationId, profile, outcome) {
+  if (conversationId === appState.activeConvId) return createNotices.delete(conversationId);
+  createNotices.set(conversationId, { ten: profile?.ten || "", ...outcome });
+  requestRender();
 }
 
 // Read-only: server reads Pancake via `/ho-so` (gmail, code in notes, package, start date). No AI.
@@ -75,7 +100,41 @@ export function createHandoverFlow(profile) {
 }
 
 // Messages for this flow, with the curriculum lesson names once the catalog is loaded.
-export const flowMessages = (flow) => listHandoverMessages(flow, todayIsoVN(), createCatalog.lessons || []);
+export const flowMessages = (flow) =>
+  listHandoverMessages(flow, todayIsoVN(), createCatalog.lessons || [], shortcutState.texts, shortcutState.dang ? "đang đọc phím tắt…" : shortcutState.loi);
+
+// 15/12 tối thầy: the hand-over messages are the Pancake quick replies of the main page, read here in the Pancake tab
+// (GET, the person's own Pancake login, as CSKH reads /nt…). Nothing is written to Pancake. Re-read with the package list.
+export const shortcutState = { texts: null, loi: "", dang: false, at: 0 };
+export async function loadHandoverShortcuts({ fresh = false } = {}) {
+  if (shortcutState.dang) return;
+  const age = Date.now() - shortcutState.at;
+  if (!fresh && (shortcutState.texts ? age < CATALOG_MAX_AGE_MS : age < 30000)) return;
+  const pageId = createCatalog.pages?.lon;
+  if (!pageId) return; // page list not loaded yet ⇒ asked again at the next render
+  shortcutState.dang = true;
+  try {
+    const settings = await fetch(`/api/v1/pages/${encodeURIComponent(pageId)}/settings?load_quick_replies_only=true&client_version=824`, {
+      credentials: "include",
+    }).then((response) => response.json());
+    const list = settings?.quick_replies?.data?.quick_replies;
+    if (!Array.isArray(list)) throw new Error("Pancake không trả danh sách phím tắt");
+    const wanted = [...NEW_STUDENT_SHORTCUTS, ...RENEWAL_SHORTCUTS];
+    const texts = {};
+    for (const reply of list) {
+      if (wanted.includes(reply.shortcut)) {
+        texts[reply.shortcut] = (reply.messages || []).map((message) => ({ text: String(message.message || ""), photos: (message.photos || []).length }));
+      }
+    }
+    Object.assign(shortcutState, { texts, loi: "", at: Date.now() });
+  } catch {
+    Object.assign(shortcutState, { texts: null, loi: "chưa đọc được phím tắt trên Pancake", at: Date.now() });
+  }
+  shortcutState.dang = false;
+  requestRender();
+}
+// Quick replies the machine could not use ⇒ "/gtl1: chưa đọc được phím tắt /gtl1" (send them with the quick reply).
+export const manualShortcuts = (flow) => flowMessages(flow).filter((message) => message.tay);
 
 export function fillCurrentMessage(flow, conversationId) {
   const message = flowMessages(flow)[flow.tin];
@@ -401,9 +460,12 @@ export async function createProfile(flow, profile, acceptWarnings, conversationI
   flow.taoDang = false;
   if (response.canDongY) {
     flow.canhBaoTao = response.canhBao;
+    noteCreateOutcome(conversationId, profile, { kieu: "xacNhan", chu: "có cảnh báo cần xác nhận ở hội thoại đó" });
   } else if (response.loi) {
     flow.msg = response.loi;
+    noteCreateOutcome(conversationId, profile, { kieu: "loi", chu: response.loi });
   } else {
+    noteCreateOutcome(conversationId, profile, { kieu: "xong", ma: response.ma || "" });
     flow.kqTao = response;
     flow.buoc = "lam";
     flow.maMoi = response.ma;
@@ -471,7 +533,7 @@ export async function tagNewProfile(flow, conversationId) {
 export const CREATE_COUNTDOWN_SECONDS = 10; // 13/12: 17:14 thầy đổi 5 giây + vòng tròn; 17:22 thầy cho quay lại 10 giây (giữ vòng tròn)
 export function startCreateCountdown(flow, profile, acceptWarnings) {
   const conversationId = appState.activeConvId;
-  const countdown = { endsAt: Date.now() + CREATE_COUNTDOWN_SECONDS * 1000, acceptWarnings, conversationId };
+  const countdown = { endsAt: Date.now() + CREATE_COUNTDOWN_SECONDS * 1000, acceptWarnings, conversationId, ten: profile?.ten || "" };
   countdown.timer = setInterval(() => {
     if (flow.dem !== countdown) return clearInterval(countdown.timer);
     if (Date.now() >= countdown.endsAt) {
@@ -485,13 +547,14 @@ export function startCreateCountdown(flow, profile, acceptWarnings) {
     // 40 times, so a press and its release landed on two different buttons and the profile was created anyway.
     // Now only the ring and its number change; the Hoàn tác button stays the same element for all 10 seconds.
     if (conversationId === appState.activeConvId) tickCreateRing(countdown.endsAt);
+    else tickCreateRing(countdown.endsAt, `[data-notice-ring="${conversationId}"]`); // shown on another conversation
   }, 250);
   flow.dem = countdown;
   requestRender();
 }
 
-export function tickCreateRing(endsAt) {
-  const ring = queryPanel("#createCountdownRing");
+export function tickCreateRing(endsAt, selector = "#createCountdownRing") {
+  const ring = queryPanel(selector);
   if (ring) ring.innerHTML = renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS);
 }
 
@@ -513,6 +576,14 @@ export async function sendMessagesAutomatically(flow, conversationId) {
     flow.msg = FRAME_MISMATCH_MESSAGE;
     return requestRender();
   }
+  const manual = manualShortcuts(flow);
+  if (manual.length) {
+    // 15/12 tối thầy: never a sentence the machine made up ⇒ all by hand, in order, with the quick replies on Pancake
+    flow.guiBuoc = "loi";
+    flow.msg = `${[...new Set(manual.map((message) => message.loi))].join("; ")}. Gửi bằng phím tắt trên Pancake.`;
+    flow.tin = 0;
+    return requestRender();
+  }
   const unsure = unsureFields(flow);
   if (unsure.length) {
     flow.guiBuoc = "loi";
@@ -532,18 +603,37 @@ export async function sendMessagesAutomatically(flow, conversationId) {
     tin: messages.map((message) => (message.anh ? { ma: message.ma, anh: true } : { ma: message.ma, chu: message.t })),
     phien: await readSession(),
   });
-  flow.daGuiTin = (response.da || []).map((sent) => sent.ma);
+  applySendResult(flow, response);
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
+// 15/12 Uỷ ban đợt 4: what went is always kept and shown; manual sending only offers messages that did not go.
+// The server lists what went (`da`, also on an error). No list (timeout, server down, "already sent before", "sending now")
+// ⇒ nobody knows which went ⇒ "chuaChac": say so and offer nothing to resend until the person has looked at the chat.
+export function applySendResult(flow, response) {
   const all = flowMessages(flow);
-  if (response.ok) {
+  const known = Array.isArray(response?.da);
+  flow.daGuiTin = known ? response.da.map((sent) => sent.ma) : flow.daGuiTin || [];
+  const next = all.findIndex((message) => !flow.daGuiTin.includes(message.ma));
+  flow.tin = next < 0 ? all.length : next;
+  flow.dien = false;
+  if (response?.ok) {
     flow.guiBuoc = "xong";
     flow.tin = all.length;
-  } else {
+    flow.msg = "";
+  } else if (known) {
     flow.guiBuoc = "loi";
     flow.msg = response.loi || "Không gửi được";
-    const next = all.findIndex((message) => !flow.daGuiTin.includes(message.ma));
-    flow.tin = next < 0 ? all.length : next;
+  } else {
+    flow.guiBuoc = "chuaChac";
+    flow.msg = response?.loi || "";
   }
-  if (conversationId === appState.activeConvId) requestRender();
+}
+// "Đã xem hội thoại": the person checked the chat ⇒ send by hand from the first message not known to have gone.
+export function acceptUnsureSending(flow) {
+  if (flow.guiBuoc !== "chuaChac") return;
+  flow.guiBuoc = "loi";
+  flow.msg = "";
 }
 
 // ===== 13/12 thầy duyệt: closing slip (phiếu chốt) made on the small page / Zalo, picked up here on the main page.
@@ -737,6 +827,26 @@ export function pullPendingNoteLine(conversationId, flow) {
   });
 }
 
+export const NOTE_CHECK_WAITS_MS = [1500, 4000, 8000];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export async function confirmNoteOnPancake(flow, conversationId, waits = NOTE_CHECK_WAITS_MS) {
+  const code = flow.maMoi || (String(flow.gcDong || "").match(/\b[A-Z]\d{5}\b/) || [""])[0];
+  for (const ms of waits) {
+    await wait(ms);
+    if (flow.gcTT !== "kiem" || salesStates.get(conversationId)?.flow !== flow) return;
+    const profile = await callCopilotApi(`/api/hoi-thoai/${encodeURIComponent(conversationId)}/ho-so`); // read only
+    if (!profile?.loi && code && (profile.ma || []).includes(code)) {
+      Object.assign(flow, { gcTT: "luu", gcMay: "ghi", gcLy: "" });
+      if (conversationId === appState.activeConvId) requestRender();
+      return;
+    }
+  }
+  if (flow.gcTT !== "kiem") return;
+  Object.assign(flow, { gcTT: "", gcLy: `Pancake chưa có mã ${code || "khoá"} trong ghi chú` });
+  flow.xong.gc = false; // ⇒ "Điền sẵn" again, then Enter
+  if (conversationId === appState.activeConvId) requestRender();
+}
+
 function watchHandoverProgress() {
   const conversationId = appState.activeConvId;
   const flow = conversationId && salesStates.get(conversationId)?.flow;
@@ -764,8 +874,11 @@ function watchHandoverProgress() {
       }, 900);
     }
   }
+  // 15/12 Uỷ ban đợt 4: an empty note box used to count as "Đã ghi", even when the text was deleted without Enter.
+  // Now an empty box only starts a read-only check: "Đã ghi" once Pancake's notes really hold the course code.
   if (flow.gcTT === "dien" && isCustomerNoteEmpty()) {
-    flow.gcTT = "luu"; // the person pressed Enter in the note box
+    flow.gcTT = "kiem";
+    confirmNoteOnPancake(flow, conversationId);
     changed = true;
   }
   if (flow.hsTT === "dang" && Date.now() - flow.hsLuc > PROFILE_SITE_TIMEOUT_MS) {

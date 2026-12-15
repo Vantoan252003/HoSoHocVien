@@ -130,7 +130,7 @@ function autoFillOnArrival() {
       work.k = runItem.k || "";
     }
   }
-  if (work.dien || textarea.value.trim() || (work.rieng && !runItem && !row.cr)) return;
+  if (work.dien || work.daGui || textarea.value.trim() || (work.rieng && !runItem && !row.cr)) return;
 
   if (work.rieng && !work.txt) {
     // Custom sentence by the machine: fill only after the draft arrives; on error CSKH types or presses Soạn.
@@ -180,6 +180,32 @@ function autoFillOnArrival() {
   });
 }
 
+// 15/12 Uỷ ban đợt 4 mục 2: the message HAS gone. "Đã nhắc" (and the next person of a run) only once the server wrote it;
+// until then the card says "đang ghi…", and on error "Tin ĐÃ gửi, chỉ chưa ghi được" with "Ghi lại", never "Điền /x".
+export async function recordSentReminder(row) {
+  const work = getWorkState(row);
+  if (!work.daGui || work.daGui.dang) return;
+  work.daGui.dang = true;
+  work.daGui.loi = "";
+  requestRender();
+  const isRunPerson = getWebRunItem()?.conv === row.conv;
+  const ok = await markReminder(row, "da", work.daGui.extra);
+  work.daGui.dang = false;
+  if (!ok) {
+    work.daGui.loi = work.msg || "Máy chủ chưa trả lời";
+    work.msg = "";
+    requestRender(); // the run stays on this person
+    return;
+  }
+  delete work.daGui;
+  if (isRunPerson && webRun.chay) {
+    webRun.i++;
+    setTimeout(advanceWebRun, 700);
+  } else {
+    moveOnIfDone(row.conv);
+  }
+}
+
 function detectReminderSent() {
   const activeId = appState.activeConvId;
   if (!activeId || getPanelMode() !== "cskh") return;
@@ -200,16 +226,9 @@ function detectReminderSent() {
     work.dien = false;
     work.du = 0;
     work.trong = 0;
-    const isRunPerson = getWebRunItem()?.conv === row.conv;
     reminderState.vuaDa = { conv: row.conv, luc: Date.now() };
-    markReminder(row, "da", work.rieng ? { rieng: true } : { s: work.s, i: work.i, k: work.k }).then(() => {
-      if (isRunPerson && webRun.chay) {
-        webRun.i++;
-        setTimeout(advanceWebRun, 700);
-      } else {
-        moveOnIfDone(row.conv);
-      }
-    });
+    work.daGui = { extra: work.rieng ? { rieng: true } : { s: work.s, i: work.i, k: work.k }, loi: "" };
+    recordSentReminder(row);
   } else if (isEmpty && isFrameShowingConversation(row.conv)) {
     // thầy 01/12: deleted the filled text ⇒ empty ~6 s with no new message = drop the "filled" state.
     work.trong = (work.trong || 0) + 1;

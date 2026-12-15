@@ -18,6 +18,7 @@ import {
 } from "../shared/dates.js";
 import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
+import { openConversation } from "../shared/pancake-dom.js";
 import { renderBookChoices, renderClosingSlip, renderSaleChoices, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import {
@@ -30,6 +31,11 @@ import {
   pickChoice, // 15/12: was used by the Gói buttons but never imported ⇒ every press threw, the choice never changed
   createCatalog,
   createHandoverFlow,
+  loadHandoverShortcuts,
+  createNotices,
+  keepCreatedFlow,
+  listCreateNotices,
+  acceptUnsureSending,
   displayDate,
   dropSlip,
   findSlip,
@@ -250,7 +256,9 @@ function buildTaskList(flow) {
   };
 
   let noteTask;
-  if (flow.gcTT === "luu") {
+  if (flow.gcTT === "kiem") {
+    noteTask = { k: "gc", t: "Ghi chú Pancake", m: "Đang kiểm trên Pancake…", dong: flow.gcDong };
+  } else if (flow.gcTT === "luu") {
     const savedMessage = flow.gcMay === "co" ? "Đã có sẵn" : "Đã ghi";
     noteTask = { k: "gc", t: "Ghi chú Pancake", m: savedMessage, xong: true }; // the code is on the line above
   } else {
@@ -304,17 +312,29 @@ function buildTaskList(flow) {
   let messageTask;
   if (notActivated) {
     messageTask = { k: "tin", t: "Tin cho học viên", m: "Không gửi: khách chưa hẹn ngày học", xong: true };
+  } else if (flow.guiBuoc === "chuaChac") {
+    // 15/12 Uỷ ban đợt 4: nobody knows which messages went ⇒ no offer to send again until the chat has been looked at
+    const known = (flow.daGuiTin || []).length;
+    messageTask = {
+      k: "tin",
+      t: "Tin cho học viên",
+      m: `${known ? `Đã đi ${known} tin. ` : ""}Chưa chắc tin ${flow.tin + 1} trở đi đã đi, xem hội thoại trước khi gửi.`,
+      phu: hasMoreMessages ? "Đã xem hội thoại" : "",
+      xong: false,
+    };
   } else if (flow.guiBuoc === "loi") {
     // Machine unsure, or sending stopped: the rest is filled one by one, the person sends.
-    const shortcutHint = current?.anh ? ` (ảnh: phím tắt /${current.ma})` : "";
+    const shortcutHint = current?.anh ? ` (ảnh: phím tắt /${current.ma})` : current?.tay ? ` (phím tắt /${current.ma}, chọn trong gợi ý)` : "";
     messageTask = {
       k: "tin",
       t: "Tin cho học viên: gửi tay",
       m: !hasMoreMessages
         ? "Đã gửi hết"
+        : (flow.daGuiTin || []).length && !flow.dien && flow.tin === (flow.daGuiTin || []).length
+          ? `Đã đi ${flow.daGuiTin.length} tin. Gửi tay từ tin ${flow.tin + 1}/${messages.length}${current.anh || current.tay ? `: /${current.ma}` : ""}`
         : flow.dien
           ? `Tin ${flow.tin + 1}/${messages.length} đã điền sẵn${shortcutHint}`
-          : `Tin ${flow.tin + 1}/${messages.length}${current.anh ? `: /${current.ma}` : ""}`,
+          : `Tin ${flow.tin + 1}/${messages.length}${current.anh || current.tay ? `: /${current.ma}` : ""}`,
       nut: hasMoreMessages ? (flow.dien ? "Điền lại" : "Điền") : "",
       phu: hasMoreMessages && flow.dien ? "Đã gửi" : "",
       xong: !hasMoreMessages,
@@ -346,6 +366,8 @@ function renderMessageReview(flow) {
   const editable = flow.guiBuoc === "xem";
   const items = flowMessages(flow)
     .map((message, index) => {
+      // 15/12 tối thầy: a quick reply the machine could not use is never replaced by a made-up sentence
+      if (message.tay) return `<div class="muted error-text">${index + 1}. /${message.ma} · ${escapeHtml(message.loi)}. Gửi bằng phím tắt trên Pancake</div>`;
       if (message.anh) {
         const what = message.ma === "gtl4" ? "6 ảnh" : "ảnh";
         const source = createCatalog.hasImages[message.ma] ? "" : " · gửi tay";
@@ -373,7 +395,7 @@ function renderTaskList(flow) {
   // No ✓ but must not block "✓ Xong": a tag error (Sales tags by hand), and a note that is only filled in
   // (14/12: ✓ waits until the person presses Enter; the footer reminds them).
   const isSettled = (task) =>
-    isDone(task) || (task.k === "tag" && flow.tagTT === "loi") || (task.k === "gc" && Boolean(flow.xong.gc));
+    isDone(task) || (task.k === "tag" && flow.tagTT === "loi") || (task.k === "gc" && Boolean(flow.xong.gc) && flow.gcTT !== "kiem");
   const rows = tasks
     .map((task, index) => {
       const done = isDone(task);
@@ -395,6 +417,65 @@ function renderTaskList(flow) {
   return `<div class="draft-form">${rows}${renderMessageReview(flow)}${message}${footer}</div>`;
 }
 
+// 15/12 UBKT đợt 4 mục 5: a countdown or its outcome that belongs to another conversation, shown on the one open.
+function renderCreateNotices() {
+  return listCreateNotices()
+    .map((notice) => {
+      const who = escapeHtml(notice.ten || "khách");
+      const open = `<button class="secondary-btn" data-notice-open="${escapeHtml(notice.conv)}">Mở hội thoại</button>`;
+      const seen = `<button class="link-btn" data-notice-seen="${escapeHtml(notice.conv)}">Đã thấy</button>`;
+      if (notice.kieu === "dem") {
+        return `<div class="card-block tone-amber create-notice"><b>Sắp tạo hồ sơ cho ${who}</b>
+          <span data-notice-ring="${escapeHtml(notice.conv)}">${renderCountdownRing(notice.endsAt, CREATE_COUNTDOWN_SECONDS)}</span>
+          <button class="primary-btn danger-btn" data-notice-undo="${escapeHtml(notice.conv)}">Hoàn tác</button>${open}</div>`;
+      }
+      const text =
+        notice.kieu === "xong"
+          ? `Đã tạo hồ sơ ${escapeHtml(notice.ma || "")} cho ${who}. Việc còn lại ở hội thoại đó.`
+          : `Chưa tạo hồ sơ cho ${who}: ${escapeHtml(notice.chu || "")}`;
+      return `<div class="card-block ${notice.kieu === "xong" ? "tone-green" : "tone-red"} create-notice"><b>${text}</b>${open}${seen}</div>`;
+    })
+    .join("");
+}
+function bindCreateNotices() {
+  const undo = (conv) => {
+    const flow = listCreateNotices().find((notice) => notice.conv === conv && notice.kieu === "dem")?.flow;
+    if (flow && cancelCreateCountdown(flow)) flow.msg = "Đã hoàn tác. Chưa tạo gì.";
+    requestRender();
+  };
+  queryPanelAll("[data-notice-undo]").forEach((button) => {
+    // undo on press-down, as on the conversation's own Hoàn tác button
+    button.onpointerdown = (event) => (event.button === undefined || event.button === 0) && undo(button.dataset.noticeUndo);
+    button.onclick = () => undo(button.dataset.noticeUndo);
+  });
+  onPanelClick("[data-notice-seen]", (button) => {
+    createNotices.delete(button.dataset.noticeSeen);
+    requestRender();
+  });
+  onPanelClick("[data-notice-open]", (button) => openConversation(button.dataset.noticeOpen)); // only selects it
+}
+
+// 15/12 UBKT đợt 4 mục 9: created profiles whose task list was set aside by "Làm lại từ đầu" / re-read.
+function renderKeptFlows(state) {
+  return (state.daTao || [])
+    .map((kept, index) => {
+      const left = buildTaskList(kept).filter((task) => !task.xong).length;
+      return `<div class="note-text handover-kept">Hồ sơ ${escapeHtml(kept.maMoi || "")} đã tạo${left ? ` · còn ${left} việc` : ""}
+        <button class="link-btn" data-kept-index="${index}">Mở lại danh sách việc</button></div>`;
+    })
+    .join("");
+}
+function bindKeptFlows(state) {
+  onPanelClick("[data-kept-index]", (button) => {
+    const [kept] = state.daTao.splice(Number(button.dataset.keptIndex), 1);
+    if (!kept) return;
+    keepCreatedFlow(state); // the flow now on screen, if it was created too
+    cancelCreateCountdown(state.flow);
+    state.flow = kept;
+    requestRender();
+  });
+}
+
 export function renderSalesPanel(panelEl) {
   loadCreateCatalog();
   // 13/12: small page / Zalo ⇒ closing slip only (no Tạo hồ sơ, no sending).
@@ -404,10 +485,20 @@ export function renderSalesPanel(panelEl) {
     : mainPage && !appState.activeConvId.startsWith(`${mainPage}_`)
       ? appState.activeConvId
       : null;
-  if (slipConversationId) return renderClosingSlip(panelEl, slipConversationId);
+  if (slipConversationId) {
+    renderClosingSlip(panelEl, slipConversationId);
+    const notices = renderCreateNotices();
+    if (notices) {
+      panelEl.firstElementChild?.insertAdjacentHTML("afterend", notices);
+      bindCreateNotices();
+    }
+    return;
+  }
 
   const conversationId = appState.activeConvId;
   const state = conversationId ? getSalesState(conversationId) : null;
+  createNotices.delete(conversationId); // its own outcome is on screen now
+  if (conversationId) loadHandoverShortcuts(); // main page only: the hand-over messages are its quick replies
   const header =
     renderPanelHeader({
       mode: "sales",
@@ -416,6 +507,8 @@ export function renderSalesPanel(panelEl) {
         ? `<button class="icon-btn" id="rereadSalesBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>`
         : "",
     }) +
+    renderCreateNotices() +
+    (state ? renderKeptFlows(state) : "") +
     renderStudentCard() +
     renderStaffAttention();
   // 15/12 Uỷ ban: the shared "Yêu cầu GV" block under the main work (Tạo hồ sơ), as on the closing slip
@@ -426,6 +519,8 @@ export function renderSalesPanel(panelEl) {
     bindStudentCard();
     bindStaffAttention();
     bindAskGv(() => state?.profile?.data?.ten || "");
+    bindCreateNotices();
+    if (state) bindKeptFlows(state);
     onPanelClick("#rereadSalesBtn", () => {
       cancelCreateCountdown(state?.flow); // re-reading during the countdown = cancel, nothing is created
       resetSalesState(conversationId);
@@ -470,6 +565,7 @@ export function renderSalesPanel(panelEl) {
     finish();
     onPanelClick("#manualHandoverBtn", () => {
       loadCreateCatalog({ fresh: true }); // 15/12 Uỷ ban đợt 3: today's packages and books, as the other Tạo hồ sơ button
+      loadHandoverShortcuts({ fresh: true }); // 15/12 tối: the messages are today's Pancake quick replies
       flow.buoc = "xem";
       requestRender();
     });
@@ -502,6 +598,7 @@ export function renderSalesPanel(panelEl) {
   // nothing is created before "Xác nhận" + 10 s, nothing is sent before "Xác nhận" + "Gửi tự động". "Để sau" keeps it closed.
   if (flow.buoc === "phat" && detected && !flow.deSau) {
     loadCreateCatalog({ fresh: true }); // today's packages and books
+    loadHandoverShortcuts({ fresh: true }); // 15/12 tối: the messages are today's Pancake quick replies
     flow.buoc = "xem";
   }
   let body;
@@ -568,6 +665,7 @@ function bindHandover(state, profile, conversationId) {
 
   on("#startHandoverBtn", () => {
     loadCreateCatalog({ fresh: true }); // the manager may have changed packages or books since this tab was opened
+    loadHandoverShortcuts({ fresh: true }); // 15/12 tối: the messages are today's Pancake quick replies
     flow.buoc = "xem";
   });
   on("#postponeHandoverBtn", () => {
@@ -578,6 +676,7 @@ function bindHandover(state, profile, conversationId) {
   });
   on("#restartHandoverBtn", () => {
     cancelCreateCountdown(flow);
+    keepCreatedFlow(state); // 15/12 UBKT đợt 4: a created profile keeps its task list (Mở lại danh sách việc)
     state.flow = null;
   });
   on("#noStartDateBtn", () => {
@@ -804,6 +903,10 @@ function bindHandover(state, profile, conversationId) {
       }
       if (task === "ds-alt") flow.msg = await exportSimulatedOrders();
       if (task === "tin") fillCurrentMessage(flow, conversationId);
+      if (task === "tin-alt" && flow.guiBuoc === "chuaChac") {
+        acceptUnsureSending(flow); // "Đã xem hội thoại" ⇒ only now the next message is offered
+        return requestRender();
+      }
       if (task === "tin-alt") {
         flow.dien = false;
         flow.tin++;

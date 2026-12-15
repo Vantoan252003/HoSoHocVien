@@ -52,8 +52,12 @@ def mot_khoa(h, w: World, T: int, gui_bai: list[dict]) -> dict:
         "batDau": iso(h.sd), "ketThuc": iso(h.end()), "ketThucChu": fmt(h.end()), "chan": checks.res_block(h, T), "homNay": iso(T),
         "daDung": h.tla(), "toiDa": RES_MAX, "toiThieu": RES_MIN,
         "dot": [{"id": b.id, "so": i + 1, "s": iso(b.s), "e": iso(b.e), "ngay": b.days, "trangThai": views.res_state(b, T)[0], "choDuyet": b.pending,
-                 "nguoi": b.requested_by or ""}  # 15/12 TRUNG ƯƠNG: khung báo "Hồ sơ đã có đợt này (do X lưu)"
+                 "nguoi": b.requested_by or "",  # 15/12 TRUNG ƯƠNG: khung báo "Hồ sơ đã có đợt này (do X lưu)"
+                 "guiNgay": iso(b.requested_on) if b.requested_on is not None else "",  # 15/12 Uỷ ban đợt 4 mục 7: kết quả duyệt
+                 "duyetBoi": b.approved_by or "", "duyetNgay": iso(b.approved_on) if b.approved_by and b.approved_on is not None else ""}
                 for i, b in enumerate(rs)],
+        "tuChoi": [{"s": iso(x["s"]), "e": iso(x["e"]), "ngay": x["e"] - x["s"], "boi": x["boi"], "ngayTuChoi": iso(x["ngay"]), "lyDo": x["lyDo"], "gui": x["gui"]}
+                   for x in sorted(h.tu_choi, key=lambda x: (x["ngay"], x["id"]), reverse=True) if T - x["ngay"] <= 30],
         "guiBai": gb and {"dotId": gb["resId"], "ngayGui": gb["sent"], "sau": gb["after"], "nen": "huy" if gb["cancel"] else "ket-thuc"},
     }
 

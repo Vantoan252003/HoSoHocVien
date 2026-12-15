@@ -35,7 +35,7 @@ function moSo() {
   if (so) return so;
   const f = doc(F_SO, {});
   const { giao: _boQua, ...con } = f; // "giao" của bản 15/12 trưa: khẩu phần nay tính theo số đang giữ, không cần nữa
-  so = { viec: {}, xong: [], chuyenDi: [], rut: [], vao: {}, ai: {}, ...con };
+  so = { viec: {}, xong: [], chuyenDi: [], rut: [], bao: [], vao: {}, ai: {}, ...con };
   return so;
 }
 const luu = () => ghi(F_SO, so);
@@ -126,11 +126,12 @@ async function vong(d) {
   const CN = "Máy";
   for (const [conv, r] of Object.entries(traLoi)) {
     const v = S.viec[conv];
-    if (!v || ketThuc(v) || r.luc <= v.tu || now - r.luc < K.YEN) continue;
+    if (!v || ketThuc(v) || r.luc <= v.tu || now - r.luc < K.YEN || v.chuyen?.sai) continue;
     ls(v, CN, "thấy đã trả lời", r.nguoi || "");
+    if (v.tay) v.daNho = nhoCua(v); // người gửi yêu cầu vẫn thấy "X đã xong lúc …"
     if (r.ai) S.xong.push({ conv, trang: v.trang, ten: v.ten, ma: v.ma || null, loai: v.loai, cac: v.cac || null, id: r.ai.id, luc: r.luc, dau: r.dau || r.luc, han: v.giu?.id === r.ai.id ? v.giu.han : null });
     Object.assign(v, { tt: "xong", xong: { luc: r.luc, id: r.ai?.id || null, ten: r.nguoi }, nguoiCu: r.ai?.id || v.nguoiCu || null });
-    for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu"]) delete v[x];
+    for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu", "traLoi"]) delete v[x];
   }
   S.xong = S.xong.filter((x) => now - x.luc < 2 * NGAY);
 
@@ -183,6 +184,7 @@ async function vong(d) {
   }
   S.chuyenDi = S.chuyenDi.filter((x) => now - x.luc < NGAY);
   S.rut = S.rut.filter((x) => now - x.luc < NGAY);
+  S.bao = S.bao.filter((x) => now - x.luc < 30 * NGAY);
   // 5) giao
   const cu = !dem.lanCuoi || now / 1000 - dem.lanCuoi > 900; hong = cu ? 1 : 0;
   if (!che.dung && !cu && !truc.loi) giao(S, gvs, now);
@@ -322,6 +324,7 @@ const tenLoai = (v) => (v.cac?.length > 1 ? v.cac : [v.loai]).map((x) => K.LOAI[
 const trangVa = (x) => ({ trang: x.trang || "LON", link: NGUON_TRANG.duongMo(x.conv) });
 const gon = (v, gv, now) => ({ conv: v.conv, ...trangVa(v), ten: v.ten, ma: v.ma || null, loai: tenLoai(v), nhom: K.nhom(v, gv, now).ma, tu: v.tu, han: v.giu?.han || null, hoi: !!v.giu?.hoi,
   ghi: v.tay ? `${v.tay.ai} yêu cầu lúc ${gioPhut(v.tay.luc)}${v.tay.ghi ? ": " + v.tay.ghi : ""}` : "", nho: nhoCua(v), qua: !!v.giu?.qua,
+  traLoi: v.traLoi ? { ai: v.traLoi.ai, vai: v.traLoi.vai, luc: v.traLoi.luc, ghi: v.traLoi.ghi || "", kieu: v.traLoi.kieu, hoi: v.traLoi.hoi || "" } : null,
   lydo: v.ai?.lydo || "", moiDong: v.dong != null && now - v.dong <= K.MOI_DONG });
 const gioPhut = (ms) => new Date(ms + 7 * GIO).toISOString().slice(11, 16);
 /** 15/12 thầy: "có lưu lại ai gửi request ko?" ⇒ ai nhờ, lúc nào, nhờ gì. */
@@ -342,7 +345,20 @@ function lyDoCho(S, v, now) {
   if (!ds.some((g) => g.suc + 0.01 >= K.wu(v))) return "GV trong ca đã đủ khẩu phần";
   return "đang chờ vòng giao sau";
 }
-const gonChuyen = (v) => ({ conv: v.conv, ...trangVa(v), ten: v.ten, ma: v.ma || null, loai: tenLoai(v), tu: v.tu, kieu: v.tt === "giu" ? "hoi" : v.tt, ai: (v.giu?.hoi || v.chuyen).ai, luc: (v.giu?.hoi || v.chuyen).luc, ghi: (v.giu?.hoi || v.chuyen).ghi });
+/** 15/12 21:55 thầy: "Chưa có GV trong ca thì nói rõ đang chờ ai, tới mấy giờ". ⇒ { ai, luc, kieu: "vao" | "ranh" } hay null. */
+function choAi(S, v, now) {
+  if (v.tt !== "cho" || cheDo().dung) return null;
+  const gvs = dangTruc(S, now), ds = Object.keys(gvs).length ? ungVien(v, gvs, now, S, muc(S, gvs)) : [];
+  if (ds.length) {
+    // GV trong ca đã kín: người sớm xong nhất (theo hạn ca đang giữ)
+    const ranh = ds.map((g) => ({ g, luc: Math.min(...dangGiu(S, g.id).map((x) => x.giu.han).filter(Boolean)) })).filter((x) => Number.isFinite(x.luc)).sort((a, c) => a.luc - c.luc)[0];
+    return ranh && !ds.some((g) => g.suc + 0.01 >= K.wu(v)) ? { ai: ranh.g.ten, luc: ranh.luc, kieu: "ranh" } : null;
+  }
+  const sau = truc.ds.filter((g) => g.tu > now && (v.loai !== "check" || g.check || g.quyenCheck)).sort((a, c) => a.tu - c.tu)[0];
+  return sau ? { ai: sau.ten, luc: sau.tu, kieu: "vao" } : null;
+}
+const gonChuyen = (v) => ({ conv: v.conv, ...trangVa(v), ten: v.ten, ma: v.ma || null, loai: tenLoai(v), tu: v.tu, kieu: v.tt === "giu" ? "hoi" : v.chuyen?.sai ? "sai" : v.tt,
+  gui: v.chuyen?.sai ? { ai: v.chuyen.gui, luc: v.chuyen.guiLuc, viec: v.chuyen.viec } : null, ai: (v.giu?.hoi || v.chuyen).ai, luc: (v.giu?.hoi || v.chuyen).luc, ghi: (v.giu?.hoi || v.chuyen).ghi });
 export function xem(b, ai) {
   const S = moSo(), now = Date.now(), che = cheDo(), ql = ai.vai === "ql", that = che.che === "that";
   if (!ql && !that) return { an: true };
@@ -350,7 +366,10 @@ export function xem(b, ai) {
   const ra = { thu: !that, dung: che.dung, cu: !!hong, loi: truc.loi, trangId: NGUON_TRANG.maCacTrang() };
   const moi = CONV.test(b.conv || "") ? S.viec[b.conv] : null;
   if (moi) ra.moi = { conv: moi.conv, tt: moi.tt, id: moi.giu?.id || null, ten: moi.giu?.ten || null, han: moi.giu?.han || null, loai: moi.loai, nhoCheck: moi.loai === "check" && !ketThuc(moi),
-    nho: ketThuc(moi) ? null : nhoCua(moi), coRut: duocRut(moi, ai), ly: lyDoCho(S, moi, now), qua: !!moi.giu?.qua };
+    nho: ketThuc(moi) ? moi.daNho || null : nhoCua(moi), coRut: duocRut(moi, ai), ly: moi.chuyen?.sai ? null : lyDoCho(S, moi, now), qua: !!moi.giu?.qua,
+    sai: moi.tt === "ql" && moi.chuyen?.sai ? { ai: moi.chuyen.ai, luc: moi.chuyen.luc } : null,
+    giuLai: !ketThuc(moi) && moi.traLoi?.kieu === "giu" ? { ai: moi.traLoi.ai, luc: moi.traLoi.luc, ghi: moi.traLoi.ghi || "" } : null,
+    cho: choAi(S, moi, now), xong: moi.tt === "xong" ? { ten: moi.xong?.ten || null, luc: moi.xong?.luc, kieu: "xong" } : moi.tt === "khong" && moi.daNho ? { ten: moi.khong?.ai, luc: moi.khong?.luc, ghi: moi.khong?.ghi || "", kieu: moi.khong?.kieu || "khong" } : null };
   if (ai.vai === "sales" || ai.vai === "cskh") { ra.chuyen = ai.vai === "sales" ? Object.values(S.viec).filter((v) => v.tt === "sales").map(gonChuyen) : []; return ra; }
   const gvs = dangTruc(S, now);
   if (ql) {
@@ -360,6 +379,8 @@ export function xem(b, ai) {
     ra.doc = Object.values(S.viec).filter((v) => v.tt === "doc").length;
     ra.ai = che.ai ? { usd: Math.round((S.ai.usd || 0) * 100) / 100, luot: S.ai.luot || 0 } : null;
     ra.lau = [...lau].sort((a, c) => c.tu - a.tu).map((x) => ({ ...x, ...trangVa(x) }));
+    // 15/12 21:55 thầy: GV báo ca gửi sai thẩm quyền ⇒ lịch sử ai gửi, ai báo, lúc nào, Quản lý quyết gì.
+    ra.bao = [...S.bao].sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, gui: x.gui, guiLuc: x.guiLuc, viec: x.viec, bao: x.bao, luc: x.luc, ghi: x.ghi, quyet: x.quyet || null }));
   }
   const g = gvs[ql ? b.gv || ra.gvs[0]?.id : ai.id];
   if (!g) return { ...ra, ca: null };
@@ -372,36 +393,78 @@ export function xem(b, ai) {
   ra.ca.wu = Math.round(xong.reduce((s, v) => s + K.wu(v), 0) * 10) / 10;
   // Ca của người này đã quá hạn và bị chuyển: thầy muốn GV cũ thấy rõ đã chuyển cho ai.
   ra.chuyenDi = S.chuyenDi.filter((x) => x.id === g.id && x.denId !== g.id && x.luc >= g.tu && S.viec[x.conv]?.giu?.id !== g.id).sort((a, c) => c.luc - a.luc)
-    .map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, ma: x.ma, loai: tenLoai(x), luc: x.luc, den: x.den || null }));
+    .map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, ma: x.ma, loai: tenLoai(x), luc: x.luc, den: x.den || null, kieu: x.kieu || null, ket: x.ket || null }));
   // Lời nhờ bị rút khi người này đang giữ: ca biến khỏi danh sách, kèm dòng "X đã rút lời nhờ".
   ra.rut = S.rut.filter((x) => x.id === g.id && x.luc >= g.tu).sort((a, c) => c.luc - a.luc)
     .map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, ma: x.ma, loai: tenLoai(x), luc: x.luc, ai: x.ai }));
   return ra;
 }
 
-const CHUYEN = { hoi: "hỏi ý, vẫn giữ ca", ql: "chuyển Quản lý", sales: "chuyển Sales", khong: "không cần trả lời" };
+const CHUYEN = { hoi: "hỏi ý, vẫn giữ ca", ql: "chuyển Quản lý", sales: "chuyển Sales", khong: "không cần trả lời", sai: "báo gửi sai thẩm quyền" };
 /** GV không làm được ca đang giữ. Lý do luôn bắt buộc, Quản lý xem được. */
+/** Uỷ ban đợt 4 mục 6: ca đã rời tay GV thì nói rõ nó đã đi đâu, không chỉ "không còn". */
+function daDiDau(v) {
+  if (!v) return "Ca này không còn trong sổ";
+  if (v.tt === "xong") return `Ca này đã xong${v.xong?.ten ? `: ${v.xong.ten} trả lời lúc ${gioPhut(v.xong.luc)}` : ""}`;
+  if (v.tt === "khong") return `Ca này đã đóng${v.khong?.ghi ? `: ${v.khong.ghi}` : ""}`;
+  if (v.tt === "giu") return `Ca này đã chuyển cho ${v.giu.ten} lúc ${gioPhut(v.giu.luc)}`;
+  if (v.tt === "ql") return "Ca này đang ở Quản lý";
+  if (v.tt === "sales") return "Ca này đang ở Sales";
+  return "Ca này đã về hàng chờ, chưa ai giữ";
+}
 export function thoat(b, ai) {
-  const v = moSo().viec[b.conv], ghiChu = chuoi(b.ghi);
+  const S = moSo(), v = S.viec[b.conv], ghiChu = chuoi(b.ghi);
   if (!CHUYEN[b.kieu]) return { loi: "Chưa chọn cách xử lý" };
-  if (!v || v.tt !== "giu" || (ai.vai !== "ql" && v.giu.id !== ai.id)) return { loi: "Ca này không còn trong danh sách của bạn" };
+  if (!v || v.tt !== "giu" || (ai.vai !== "ql" && v.giu.id !== ai.id)) return { loi: daDiDau(v) };
   if (ghiChu.length < 3) return { loi: "Ghi lý do ngắn" };
   const x = { ai: ai.ten, id: v.giu.id, luc: Date.now(), ghi: ghiChu };
+  if (b.kieu === "sai" && !v.tay) return { loi: "Ca này không do Sales hay CSKH gửi" };
   ls(v, ai.ten, CHUYEN[b.kieu], ghiChu);
+  if (["ql", "sales", "sai"].includes(b.kieu))
+    S.chuyenDi.push({ conv: v.conv, trang: v.trang, ten: v.ten, ma: v.ma || null, loai: v.loai, cac: v.cac || null, id: v.giu.id, luc: x.luc, den: null, kieu: b.kieu, ket: null });
+  delete v.traLoi;
   if (b.kieu === "hoi") v.giu.hoi = x;
-  else if (b.kieu === "khong") { v.tt = "khong"; v.khong = x; delete v.giu; delete v.tay; }
+  else if (b.kieu === "sai") {
+    // 15/12 21:55 thầy: "tránh trường hợp bên sales hay cskh đổ việc qua bên gv phi lý". Ca chờ Quản lý giữ lại hay huỷ; chưa tính WU, không phạt ai.
+    Object.assign(x, { sai: true, gui: v.tay.ai, guiLuc: v.tay.luc, viec: v.tay.viec });
+    moSo().bao.push({ conv: v.conv, trang: v.trang, ten: v.ten, gui: v.tay.ai, guiLuc: v.tay.luc, viec: v.tay.viec, bao: ai.ten, baoId: v.giu.id, luc: x.luc, ghi: ghiChu, quyet: null });
+    v.tt = "ql"; v.chuyen = x; delete v.giu;
+  }
+  else if (b.kieu === "khong") { if (v.tay) v.daNho = nhoCua(v); v.tt = "khong"; v.khong = { ...x, kieu: "khong" }; delete v.giu; delete v.tay; }
   else { v.tt = b.kieu; v.chuyen = x; delete v.giu; }
   luu(); return { ok: true };
+}
+/** Dòng "Đã chuyển" của GV: ai nhận, kết quả ra sao. */
+function ketChuyen(v, ai, kq, ghi, luc) {
+  const x = moSo().chuyenDi.findLast((y) => y.conv === v.conv && y.kieu && !y.ket);
+  if (x) x.ket = { ai: ai.ten, kq, ghi, luc };
 }
 /** Quản lý / Sales nhận ca GV chuyển: "tra" = trả lại cho GV kèm lời dặn, "xong" = đã lo xong. */
 export function nhan(b, ai) {
   const v = moSo().viec[b.conv], duoc = v && (ai.vai === "ql" ? v.tt === "ql" || v.tt === "sales" || v.giu?.hoi : ai.vai === "sales" && v.tt === "sales");
   if (!duoc) return { loi: "Ca này đã được xử lý" };
   const ghiChu = chuoi(b.ghi);
+  if (v.chuyen?.sai) {
+    if (ai.vai !== "ql") return { loi: "Chỉ Quản lý quyết ca GV báo gửi sai" };
+    if (!["giu", "huy"].includes(b.kq)) return { loi: "Chọn giữ yêu cầu hay huỷ" };
+    const now = Date.now(), bc = moSo().bao.findLast((x) => x.conv === v.conv && !x.quyet);
+    if (bc) bc.quyet = { ai: ai.ten, luc: now, kq: b.kq, ghi: ghiChu };
+    ketChuyen(v, ai, b.kq, ghiChu, now);
+    ls(v, ai.ten, b.kq === "giu" ? "giữ yêu cầu (GV báo gửi sai)" : "huỷ yêu cầu (GV báo gửi sai)", ghiChu);
+    if (b.kq === "giu") { v.traLoi = { ai: ai.ten, vai: ai.vai, luc: now, ghi: ghiChu, kieu: "giu" }; v.nguoiCu = v.chuyen.id; v.tt = "cho"; delete v.chuyen; }
+    else {
+      if (v.tay) v.daNho = nhoCua(v);
+      Object.assign(v, { tt: "khong", khong: { ai: ai.ten, luc: now, ghi: ghiChu, kieu: "huy" } });
+      for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu", "traLoi"]) delete v[x];
+    }
+    luu(); return { ok: true };
+  }
   ls(v, ai.ten, b.kq === "tra" ? "trả lại GV" : "đã xử lý", ghiChu);
-  if (b.kq !== "tra") { v.tt = "khong"; v.khong = { ai: ai.ten, luc: Date.now(), ghi: ghiChu || "đã xử lý" }; delete v.giu; delete v.chuyen; delete v.tay; }
+  ketChuyen(v, ai, b.kq === "tra" ? "tra" : "xong", ghiChu, Date.now());
+  if (b.kq !== "tra") { if (v.tay) v.daNho = nhoCua(v); v.tt = "khong"; v.khong = { ai: ai.ten, luc: Date.now(), ghi: ghiChu || "đã xử lý", kieu: "xong" }; delete v.giu; delete v.chuyen; delete v.tay; }
   else {
-    if (ghiChu) v.tay = { ai: ai.ten, luc: Date.now(), ghi: ghiChu };
+    // Uỷ ban đợt 4 mục 8: GV thấy "Quản lý X trả lời hh:mm: …" (để trống: "trả lại hh:mm"), kèm câu mình đã hỏi.
+    v.traLoi = { ai: ai.ten, vai: ai.vai, luc: Date.now(), ghi: ghiChu, kieu: "tra", hoi: (v.giu?.hoi || v.chuyen)?.ghi || "" };
     if (v.giu) { delete v.giu.hoi; v.giu.han = Date.now() + K.HAN; } else { v.nguoiCu = v.chuyen.id; v.tt = "cho"; delete v.chuyen; }
   }
   luu(); return { ok: true };
@@ -412,6 +475,7 @@ export function nho(b, ai, d) {
   const trang = !CONV.test(b.conv || "") ? null : d?.trang ? d.trang(b.conv) : d?.pageLon ? (d.pageLon(b.conv) ? "LON" : null) : "LON";
   if (!trang) return { loi: "Chỉ gửi yêu cầu được với hội thoại riêng ở Page lớn, Page nhỏ hoặc Zalo" };
   if (!["check", "gap"].includes(b.viec)) return { loi: "Chưa chọn việc cần yêu cầu" };
+  if (b.viec === "check" && ai.vai === "cskh") return { loi: "CSKH không gửi yêu cầu check trình độ" };
   const S = moSo(), now = Date.now(), tay = { ai: ai.ten, id: ai.id, viec: b.viec, luc: now, ghi: chuoi(b.ghi) }; let v = S.viec[b.conv];
   if (b.viec === "check" && v?.loai === "check" && !ketThuc(v)) return { ok: true, daNho: true, dangGiu: v.giu?.ten || null }; // bấm lại: không tạo thêm
   // Để rút được: ca do lời nhờ tạo ra thì "moi"; ca có sẵn từ tin học viên thì nhớ nó trước lời nhờ đầu tiên ra sao.
@@ -424,7 +488,8 @@ export function nho(b, ai, d) {
   if (b.viec === "check" && v.tt === "cho") { v.loai = "check"; delete v.cac; }
   v.loai ||= "xu-ly";
   v.tay = tay; if (b.viec === "gap") v.gap = true;
-  ls(v, ai.ten, b.viec === "check" ? "yêu cầu check trình độ" : "yêu cầu trả lời gấp", tay.ghi);
+  delete v.daNho;
+  ls(v, ai.ten, b.viec === "check" ? "yêu cầu check trình độ" : "yêu cầu phản hồi gấp", tay.ghi);
   luu(); return { ok: true, dangGiu: v.giu?.ten || null };
 }
 /** 15/12 thầy: "cần có nút hoàn tác". Người nhờ (hay Quản lý) rút lời nhờ check / nhờ gấp. Không tính WU, lịch sử giữ nguyên.
@@ -435,13 +500,13 @@ export function rut(b, ai) {
   if (ketThuc(v)) return { loi: "Ca này đã xong, không rút được nữa" };
   if (!duocRut(v, ai)) return { loi: "Chỉ người yêu cầu hoặc Quản lý rút được yêu cầu" };
   const tay = v.tay, giu = v.tt === "giu" ? v.giu : null;
-  ls(v, ai.ten, "rút yêu cầu", tay.viec === "check" ? "check trình độ" : "trả lời gấp");
+  ls(v, ai.ten, "rút yêu cầu", tay.viec === "check" ? "check trình độ" : "phản hồi gấp");
   // Lời nhờ ghi bằng bản trước 15/12 15:00 chưa có dấu "moi"/"truoc": ca không đến từ tin học viên (không có khoá đọc) thì coi là do lời nhờ tạo ra.
   const doNho = tay.moi ?? (!tay.truoc && !v.khoa);
   if (doNho) {
     if (giu) S.rut.push({ conv: v.conv, trang: v.trang, ten: v.ten, ma: v.ma || null, loai: v.loai, cac: v.cac || null, id: giu.id, ai: ai.ten, luc: now });
     Object.assign(v, { tt: "khong", khong: { ai: ai.ten, luc: now, ghi: `${ai.ten} đã rút yêu cầu` } });
-    for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu"]) delete v[x];
+    for (const x of ["giu", "chuyen", "tay", "tranh", "gap", "chuyenTu", "traLoi"]) delete v[x];
   } else {
     const t = tay.truoc || {};
     if (t.loai) v.loai = t.loai;

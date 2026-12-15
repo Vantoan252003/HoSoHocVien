@@ -34,7 +34,10 @@ export function hasRecentSendFailure(conversationId, windowMs = 20e3) {
 async function handleSendFailure(sentence, isFacebook) {
   const recent = lastSendAttempt && Date.now() - lastSendAttempt.luc < 30e3;
   const conversationId = recent ? lastSendAttempt.conv : null;
-  if (!conversationId || conversationId !== appState.activeConvId || hasRecentSendFailure(conversationId, 60e3)) return;
+  // 15/12 Uỷ ban đợt 4 mục 2 (ca B): the run may already be on the next person when Pancake reports the failure;
+  // the failed send still belongs to the conversation that was sent from (`lastSendAttempt`, 30 s).
+  if (!conversationId || hasRecentSendFailure(conversationId, 60e3)) return;
+  const elsewhere = conversationId !== appState.activeConvId;
   failures[conversationId] = { luc: Date.now(), cau: sentence, fb: isFacebook };
   listeners.forEach((listener) => listener(conversationId, sentence));
 
@@ -43,6 +46,18 @@ async function handleSendFailure(sentence, isFacebook) {
     const work = getWorkState(row);
     work.dien = false;
     work.msg = `${sentence}.`;
+  }
+  const justMarked = reminderState.vuaDa?.conv === conversationId && Date.now() - reminderState.vuaDa.luc < 120e3;
+  if (row && justMarked && !(isFacebook && !row.gmail)) {
+    // Not a Facebook block: the message did not arrive, so "Đã nhắc" is taken back; the person sends again.
+    const work = getWorkState(row);
+    delete work.daGui;
+    await callCopilotApi("/api/nhac-tra-bai/danh-dau", "POST", { conv: conversationId, kq: "chua", ai: appState.user?.ten });
+    reminderState.loiGui = { conv: conversationId, ten: row.ten || row.ma.join(", "), cau: sentence, luc: Date.now() };
+    reminderState.luc = 0;
+    await loadReminders();
+  } else if (row && elsewhere) {
+    reminderState.loiGui = { conv: conversationId, ten: row.ten || row.ma.join(", "), cau: sentence, luc: Date.now() };
   }
   if (row && isFacebook && !row.gmail) {
     // The machine may have just marked "reminded" for this failed send ⇒ undo, then move to "contact by Gmail".

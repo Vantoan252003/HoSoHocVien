@@ -683,6 +683,37 @@ main:has(.rong){max-width:1720px}.solo.rong{max-width:none}.wrap2.rong{grid-temp
 .nx-sau{color:var(--fg-2)}.nx-sau b{color:var(--fg);font-weight:600}
 .nx-soi{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px}
 .nx-soi .lap{color:var(--warn-fg)}.nx-soi .het{color:var(--ok-fg)}
+/* 15/12 thầy: mức A+ trở lên thì cả thẻ Nhận xét đổi theo màu của chữ mức, "kiểu luxury, hân hoan hơn". Dưới A+ giữ nguyên.
+   --lx: màu chữ tiêu đề (đậm đủ đọc trên nền nhạt), --lx-n: sắc nền, --lx-v: viền. */
+:root{--lx-a3:#14593a;--lx-s1:#7a5600;--lx-s2:#6a4700;--lx-s3:#6b2fb3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--lx-a3:#a6f0cf;--lx-s1:#f7d774;--lx-s2:#ffe08a;--lx-s3:#e3ccff}}
+:root[data-theme="dark"]{--lx-a3:#a6f0cf;--lx-s1:#f7d774;--lx-s2:#ffe08a;--lx-s3:#e3ccff}
+.nx-thu{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:12.5px}
+.nx-thu button{border:1px solid var(--line);background:var(--surface);color:var(--fg-2);border-radius:7px;width:24px;height:24px;cursor:pointer;font:inherit;line-height:1}
+.nx-thu select{font:inherit;font-size:12.5px;padding:2px 4px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.nx.lux{position:relative;overflow:hidden;border:2px solid transparent;background:var(--lx-bg) padding-box,var(--lx-vien) border-box;box-shadow:0 0 0 1px color-mix(in srgb,var(--lx-n) 18%,transparent),0 8px 28px -10px color-mix(in srgb,var(--lx-n) 60%,transparent)}
+.nx.lux>*{position:relative;z-index:1}
+.nx.lux .board-head h2{color:var(--lx);font-weight:700;letter-spacing:.01em}
+.nx.lux .nx-h,.nx.lux .nx-h.hay,.nx.lux .nx-h.can{color:var(--lx)}
+.nx.lux .nx-m,.nx.lux .nx-soi{border-top-color:color-mix(in srgb,var(--lx-n) 30%,transparent)}
+.nx.lux .nx-tt,.nx.lux .sc-toi{color:color-mix(in srgb,var(--lx) 75%,var(--fg-3))}
+.nx.lux .nx-ngay button{border-color:color-mix(in srgb,var(--lx-n) 35%,transparent);background:color-mix(in srgb,var(--lx-n) 8%,var(--surface))}
+.nx.lux .nx-ngay button[aria-pressed="true"]{border-color:var(--lx);color:var(--lx);background:color-mix(in srgb,var(--lx-n) 20%,var(--surface))}
+.nx.lux .nx-soi .het{color:var(--lx)}
+/* A+: xanh lá sang */
+.nx.lux-a3{--lx:var(--lx-a3);--lx-n:#2e9e6e;--lx-bg:linear-gradient(160deg,color-mix(in srgb,#2e9e6e 24%,var(--surface)),color-mix(in srgb,#2e9e6e 9%,var(--surface)) 65%);--lx-vien:linear-gradient(135deg,#1f6b4a,#7fd6ad,#1f6b4a)}
+/* S: vàng có sáng */
+.nx.lux-s1{--lx:var(--lx-s1);--lx-n:#e0a800;--lx-bg:linear-gradient(160deg,color-mix(in srgb,#ffcf3f 28%,var(--surface)),color-mix(in srgb,#ffcf3f 10%,var(--surface)) 65%);--lx-vien:linear-gradient(135deg,#c9961a,#ffe58a,#c9961a)}
+/* SS: vàng ánh kim */
+.nx.lux-s2{--lx:var(--lx-s2);--lx-n:#c9961a;--lx-bg:linear-gradient(150deg,color-mix(in srgb,#d9a920 32%,var(--surface)),color-mix(in srgb,#fff3c4 18%,var(--surface)) 45%,color-mix(in srgb,#b8860b 26%,var(--surface)));--lx-vien:linear-gradient(110deg,#7a5200,#d9a920 25%,#fff3c4 45%,#b8860b 60%,#ffe9a3 80%,#7a5200)}
+/* SSS+: cầu vồng, nổi nhất */
+.nx.lux-s3{--lx:var(--lx-s3);--lx-n:#a46bf0;--lx-bg:linear-gradient(135deg,color-mix(in srgb,#ff6b6b 16%,var(--surface)),color-mix(in srgb,#ffd93d 16%,var(--surface)) 25%,color-mix(in srgb,#6bcb77 15%,var(--surface)) 50%,color-mix(in srgb,#4d96ff 16%,var(--surface)) 75%,color-mix(in srgb,#c77dff 18%,var(--surface)));--lx-vien:linear-gradient(90deg,#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#c77dff,#ff6b6b);background-size:100% 100%,300% 100%;animation:lxVien 9s linear infinite;box-shadow:0 0 0 1px rgba(199,125,255,.25),0 10px 34px -10px rgba(199,125,255,.7),0 0 24px -6px rgba(255,217,61,.45)}
+@keyframes lxVien{to{background-position:0 0,-300% 0}}
+/* Ánh sáng lướt nhẹ qua thẻ (S trở lên), chậm, không nhấp nháy */
+.nx.lux-s1::after,.nx.lux-s2::after,.nx.lux-s3::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);background-size:250% 100%;background-position:150% 0;animation:lxSang 7s ease-in-out infinite}
+.nx.lux-s1::after{animation-duration:9s;opacity:.7}
+@keyframes lxSang{0%,55%{background-position:150% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.nx.lux-s3{animation:none}.nx.lux::after{animation:none;display:none}}
 .sc-so{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
 .sc-so b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 .sc-so b.ok{color:var(--ok-fg)}.sc-so b.loai{color:var(--danger-fg)}

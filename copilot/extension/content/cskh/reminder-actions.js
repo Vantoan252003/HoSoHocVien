@@ -18,6 +18,7 @@ export async function markReminder(row, result, extra = {}) {
   getWorkState(row).msg = response.loi || ""; // 15/12: the status pill already shows it
   reminderState.luc = 0;
   await loadReminders();
+  return !response.loi; // 15/12 Uỷ ban đợt 4 mục 2: callers change state only once the server has written
 }
 
 // Rule kinds (`loai`): khong (stop), tam (pause until `den`), gian (weekend-only), bogian, van, xoa,

@@ -55,10 +55,12 @@ const { renderDailyTasksTab, bindDailyTasksTab } = await import("../extension/co
 const { todayVietnamDayNumber } = await import("../extension/content/shared/dates.js");
 startReminderAutofill();
 const autoFillOnArrival = timers[0];
+const detectReminderSent = timers[1];
 timers.length = 0;
 replies["/api/viec-cskh"] = () => ({ loi: "chưa" });
 startDailyTasks();
 const autoFillRunTask = timers[1];
+const detectTaskStepSent = timers[2];
 globalThis.setInterval = realSetInterval;
 
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((done) => setImmediate(done)); };
@@ -234,4 +236,66 @@ test("Việc hôm nay: ô soạn có chữ ⇒ máy không điền, khối ĐANG
   await press(bindDailyTasksTab, "[data-task-fill]", { taskFill: task.id });
   assert.equal(composer.value, "Câu nhắc hết bảo lưu");
   assert.doesNotMatch(renderDailyTasksTab(), /data-task-fill=/); // filled ⇒ no second fill button
+});
+
+// ---- 15/12 Uỷ ban đợt 4 mục 2, 3 (CHẶN): tin đã gửi mà máy chủ lỗi ⇒ không có "Đã nhắc"/✓ giả, không mời điền lại.
+const DANH_DAU = "/api/nhac-tra-bai/danh-dau";
+const NHAC_TAY = "/api/nhac-tay";
+// The person pressed Send on Pancake: the composer is empty and the page has one more message than at the fill.
+const sendFromComposer = (work) => { composer.value = ""; work.n0 = -1; };
+
+test("Nhắc trả bài: tin đã gửi, máy chủ lỗi ⇒ thẻ báo 'Tin ĐÃ gửi, chỉ chưa ghi được', không có nút Điền; Ghi lại được thì mới Đã nhắc", async () => {
+  openReminder();
+  const work = reminderState.w[CONV];
+  work.dien = true;
+  sendFromComposer(work);
+  let marked = 0;
+  replies[DANH_DAU] = () => ({ loi: "Máy chủ lỗi (giả)" });
+  replies["/api/nhac-tra-bai"] = () => ({ ...reminderState.ds, ds: [{ ...row, nhom: marked ? "da" : "nay" }] });
+  await pass(detectReminderSent, 3);
+  let html = card();
+  assert.match(html, /Tin ĐÃ gửi, chỉ chưa ghi được\. Đừng gửi lại\..*Máy chủ lỗi \(giả\)/s);
+  assert.match(html, /data-reminder="record-again">Ghi lại/);
+  assert.doesNotMatch(html, /data-reminder="fill-(template|custom)"|Đã đọc, vẫn điền/, "không mời điền lại khi tin đã đi");
+  await pass(autoFillOnArrival, 10);
+  assert.equal(composer.value, "", "máy không tự điền lại");
+  replies[DANH_DAU] = () => ((marked = 1), { ok: true });
+  await press(bindReminderCard, "[data-reminder]", { reminder: "record-again" });
+  assert.equal(calls.filter((call) => call.path === DANH_DAU).at(-1).body.kq, "da");
+  assert.equal(work.daGui, undefined);
+});
+
+test("Nhắc trả bài: đang chờ máy chủ ghi ⇒ 'đang ghi…', chưa đổi trạng thái", async () => {
+  openReminder();
+  const work = reminderState.w[CONV];
+  work.dien = true;
+  sendFromComposer(work);
+  let answer;
+  replies[DANH_DAU] = () => new Promise((done) => (answer = done));
+  await pass(detectReminderSent, 3);
+  assert.match(card(), /Tin đã gửi · đang ghi…/);
+  assert.doesNotMatch(card(), /data-reminder="fill-/);
+  answer({ ok: true });
+  await settle();
+});
+
+test("Việc hôm nay: tin đã gửi, máy chủ lỗi ⇒ không ✓, lượt đứng ở người này, lỗi hiện ngay dòng đó; Ghi lại được mới ✓", async () => {
+  openTask();
+  const work = (dailyTasks.w[task.id] = { b: 0, k: "", dien: true, n0: -1, msg: "" });
+  composer.value = "";
+  replies[NHAC_TAY] = () => ({ loi: "Máy chủ lỗi (giả)" });
+  await pass(detectTaskStepSent, 3);
+  assert.equal(dailyTasks.xong[task.id], undefined, "không có ✓ giả");
+  assert.equal(taskRun.i, 0, "lượt chưa sang người kế");
+  let html = renderDailyTasksTab();
+  assert.match(html, /Tin ĐÃ gửi, chỉ chưa ghi được\. Đừng gửi lại\. \(Máy chủ lỗi \(giả\)\)/);
+  assert.match(html, /data-task-record="A90001\|bl0">Ghi lại/);
+  assert.doesNotMatch(html, /data-task-fill=/, "không mời điền lại");
+  dailyTasks.mo.bl = true; // mở nhóm: dòng của người đó ghi rõ
+  assert.match(renderDailyTasksTab(), /A90001 · <span class="error-text">chưa ghi được<\/span>/);
+  replies[NHAC_TAY] = () => ({ ok: true });
+  await press(bindDailyTasksTab, "[data-task-record]", { taskRecord: task.id });
+  assert.equal(dailyTasks.xong[task.id], 1);
+  assert.equal(work.ghi, "");
+  assert.equal(taskRun.i, 1);
 });

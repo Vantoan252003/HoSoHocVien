@@ -15,6 +15,13 @@ const F_KHOA = join(TM, "khoa.txt"), F_DIA_CHI = join(TM, "dia-chi.txt"), F_NK =
 export const GUI_TU = "thayminhpiano@gmail.com";
 const CHO = new Map(); // mã duyệt ⇒ bản thư chờ duyệt lần 2 (mất khi khởi động lại máy chủ: CSKH duyệt lại từ đầu)
 const HET_CHO = 30 * 60e3, CACH_TOI_THIEU = 2000;
+// 15/12 Uỷ ban đợt 4 mục 4: Google chậm thì một lần gửi có thể chạy quá 4 phút (3 lần × 90 giây) trong khi khung đã thôi chờ.
+// DANG_GUI: khoá người này khi lệnh gửi còn chạy (không xác nhận, không gửi thêm). CHUA_RO: lần gửi trước không rõ đã đi chưa
+// ⇒ muốn gửi lại phải nói rõ đã xem hộp Đã gửi (`daXem`), trong 30 phút.
+const DANG_GUI = new Map(), CHUA_RO = new Map();
+const DANG_GUI_LOI = "Thư trước cho người này còn đang gửi. Chưa gửi thêm; chờ có kết quả rồi tải lại.";
+const CHUA_RO_LOI = "Lần gửi trước chưa rõ thư đã đi chưa. Xem hộp Đã gửi của thayminhpiano trước khi thử lại.";
+const chuaRoGan = (conv) => { const l = CHUA_RO.get(conv); return l && Date.now() - l < HET_CHO; };
 
 export const daNoi = () => fs.existsSync(F_DIA_CHI) && fs.existsSync(F_KHOA);
 const bam = (s) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -61,6 +68,8 @@ export function soanThu(b, log) {
   const x = timNguoi(conv);
   if (!x?.gmail) return { loi: "Người này chưa ở mục Liên hệ qua Gmail." };
   if (!x.gm) return { loi: "Hồ sơ chưa có Gmail của học viên." };
+  if (DANG_GUI.has(conv)) return { loi: DANG_GUI_LOI, dangGui: true };
+  if (chuaRoGan(conv) && !b.daXem) return { loi: CHUA_RO_LOI, chuaRo: true };
   const gan = x.gmail.thu.at(-1);
   if (gan && gan.luc && Date.now() - gan.luc < 10 * 60e3) return { loi: "Vừa gửi thư cho người này chưa tới 10 phút." };
   for (const [k, v] of CHO) if (v.conv === conv || Date.now() - v.luc1 > HET_CHO) CHO.delete(k); // mỗi người một bản chờ
@@ -80,13 +89,26 @@ export async function guiThu(b, log) {
   const x = timNguoi(v.conv);
   if (!x?.gmail || x.gm !== v.to) { CHO.delete(id); return { loi: "Trạng thái người này vừa đổi (đã liên lạc lại hoặc đổi Gmail). Tải lại trang." }; }
   CHO.delete(id); // dùng một lần: bấm lặp không gửi hai thư
-  const kq = await goi({ hanh: "gui", id, to: v.to, su: v.su, body: v.than });
+  if (DANG_GUI.has(v.conv)) return { loi: DANG_GUI_LOI, dangGui: true };
+  DANG_GUI.set(v.conv, Date.now());
+  CHUA_RO.delete(v.conv);
+  let kq;
+  try { kq = await goi({ hanh: "gui", id, to: v.to, su: v.su, body: v.than }); }
+  catch (e) { kq = { loi: "Không gọi được Apps Script gửi thư." }; }
+  finally { DANG_GUI.delete(v.conv); }
   nk({ viec: "gui", conv: v.conv, to: v.to, su: v.su, ai1: v.ai1, ai2: ai, kq: kq.loi ? { loi: kq.loi } : { thread: kq.thread, con: kq.con } });
-  if (kq.loi) { log?.(`gửi thư: lỗi · ${String(kq.loi).slice(0, 80)}`); return { loi: kq.loi }; }
+  if (kq.loi) {
+    log?.(`gửi thư: lỗi · ${String(kq.loi).slice(0, 80)}`);
+    if (/^Chưa nối Gmail/.test(kq.loi)) return { loi: kq.loi }; // chưa gọi Google: chắc chắn chưa gửi
+    CHUA_RO.set(v.conv, Date.now()); // đã gọi Google mà lỗi hay chờ lâu: có thể thư đã đi
+    return { loi: `${CHUA_RO_LOI} (${kq.loi})`, chuaRo: true };
+  }
   const r = datLuat({ conv: v.conv, loai: "gmail_gui", ai, d1: v.ai1, thread: kq.thread, may: true, lydo: `Xác nhận: ${v.ai1} · Gửi: ${ai}` });
   log?.(`gửi thư: ${ai} bấm Gửi · đã gửi 1 thư từ ${GUI_TU}${kq.con != null ? ` · hôm nay còn ${kq.con}` : ""}`);
   return r.loi ? { ok: true, canh: "Đã gửi thư nhưng chưa ghi được trạng thái: " + r.loi } : { ok: true, con: kq.con ?? null };
 }
+
+export const _xoaTrangThaiGui = () => { DANG_GUI.clear(); CHUA_RO.clear(); CHO.clear(); };
 
 export async function hanGui() { const k = await goi({ hanh: "han" }); return k.loi ? k : { ok: true, tk: k.tk, con: k.con }; }
 

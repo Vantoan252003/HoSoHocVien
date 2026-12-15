@@ -142,6 +142,22 @@ class Reservation(Base):
     enrollment: Mapped[Enrollment] = relationship(back_populates="reservations")
 
 
+class ReservationRejection(Base):
+    """15/12 (Uỷ ban đợt 4, mục 7): quản lý không duyệt đợt bảo lưu vượt quyền thì đợt bị xoá khỏi reservations như cũ
+    (mọi chỗ đếm ngày không phải biết bảng này), còn kết quả ghi ở đây để khung Trợ lý báo lại người đã gửi."""
+
+    __tablename__ = "reservation_rejections"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    start_on: Mapped[dt.date] = mapped_column(Date)
+    end_on: Mapped[dt.date] = mapped_column(Date)
+    requested_by: Mapped[str | None] = mapped_column(String(80))  # người đã gửi duyệt
+    requested_on: Mapped[dt.date | None] = mapped_column(Date)
+    rejected_by: Mapped[str] = mapped_column(String(80))
+    rejected_on: Mapped[dt.date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(500), default="")
+
+
 class BulkBatch(Base):
     __tablename__ = "bulk_batches"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

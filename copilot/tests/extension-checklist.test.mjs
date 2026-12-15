@@ -1,5 +1,5 @@
 // 15/12 thầy: tab Checklist beside Bối cảnh and Soạn trả lời. Fake rows only.
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { appState } from "../extension/content/shared/app-state.js";
@@ -67,19 +67,25 @@ test("a row past its deadline went to someone else: the old GV sees to whom", ()
   assert.match(view.renderChecklist(), /Vào ca trễ 22 phút/);
 });
 
-test("Sales: one button sends a level check; once asked it says so instead", () => {
+test("Sales: một mục 'Gửi yêu cầu cho GV' với Check trình độ | Phản hồi gấp; gửi rồi thì thấy giao cho ai, còn bao lâu, đã xong", () => {
   Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" } });
   checklist.data = { thu: false, moi: null, chuyen: [] };
-  assert.match(view.renderAskGv(), /id="checkNow"[^>]*>Request Check trình độ/);
+  const empty = view.renderAskGv();
+  assert.match(empty, /<div class="cl-head">Gửi yêu cầu cho GV<\/div><div class="cl-ask"><button data-ask="check">Check trình độ<\/button><button data-ask="gap">Phản hồi gấp<\/button>/);
+  assert.doesNotMatch(empty, /Request Check|Trả lời gấp|trả lời gấp/);
   const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
-  checklist.data.moi = { conv: "111_1", tt: "giu", ten: "Đức Giả", han: at(15, 21), nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
+  const han = Date.now() + 18 * 60e3 + 5e3;
+  checklist.data.moi = { conv: "111_1", tt: "giu", ten: "Đức Giả", han, nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
   Object.assign(appState, { activeConvId: "111_1" });
   const html = view.renderAskGv();
-  assert.doesNotMatch(html, /checkNow/);
-  assert.match(html, /Sales 1 yêu cầu check trình độ lúc 14:51 · đã giao cho <b>Đức Giả<\/b> · hạn 15:21/); assert.match(html, /id="askUndo"[^>]*>Hoàn tác/);
-  checklist.data.moi = { conv: "111_1", tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "trong ca chưa có GV được check trình độ" };
+  assert.doesNotMatch(html, /data-ask="check"/, "đã gửi check: không gửi lại");
+  assert.match(html, /Sales 1 gửi Check trình độ lúc 14:51 · giao cho <b>Đức Giả<\/b> · còn <span [^>]*data-han="\d+">18:0\d<\/span>/);
+  assert.match(html, /id="askUndo"[^>]*>Hoàn tác/);
+  checklist.data.moi = { conv: "111_1", tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "chưa có GV trong ca", cho: { ai: "Giả Hai", luc: at(18, 0), kieu: "vao" } };
   const waiting = view.renderAskGv();
-  assert.match(waiting, /chờ GV nhận: trong ca chưa có GV được check trình độ/); assert.doesNotMatch(waiting, /askUndo/, "người khác nhờ: không có nút hoàn tác");
+  assert.match(waiting, /chờ GV nhận: chưa có GV trong ca · <b>Giả Hai<\/b> vào ca lúc 18:00/); assert.doesNotMatch(waiting, /askUndo/, "người khác gửi: không có nút hoàn tác");
+  checklist.data.moi = { conv: "111_1", tt: "xong", nho: { ai: "Sales 1", luc: at(14, 51), viec: "gap" }, xong: { ten: "Đức Giả", luc: at(15, 2) } };
+  assert.match(view.renderAskGv(), /Sales 1 gửi Phản hồi gấp lúc 14:51 · <b>Đức Giả<\/b> đã xong lúc 15:02/);
 });
 
 test("GV: a request taken back leaves the list with who took it back; overdue with nobody else says so; a manager can take a request back", () => {
@@ -93,13 +99,13 @@ test("GV: a request taken back leaves the list with who took it back; overdue wi
   assert.match(view.renderChecklist(), /data-undo="111_1"[^>]*>Rút yêu cầu của Sales 1/);
 });
 
-test("CSKH keeps the earlier Nhờ GV form, no Request Check button (thầy asked it for Sales)", () => {
+test("CSKH: chỉ có Phản hồi gấp, không có Check trình độ (thầy 15/12 21:55: CSKH không có thẩm quyền)", () => {
   Object.assign(appState, { user: { id: "C", ten: "CSKH giả", vai: "cskh" } });
   checklist.data = { thu: false, moi: null, chuyen: [] };
   const html = view.renderAskGv();
-  assert.doesNotMatch(html, /checkNow/); assert.match(html, /id="askOpen">Gửi yêu cầu</);
-  checklist.ask = { conv: "111_1", kind: null, note: "" };
-  assert.match(view.renderAskGv(), /data-ask-kind="check"/);
+  assert.doesNotMatch(html, /Check trình độ|data-ask="check"/); assert.match(html, /Gửi yêu cầu cho GV.*<button data-ask="gap">Phản hồi gấp<\/button>/);
+  checklist.ask = { conv: "111_1", kind: "gap", note: "" };
+  assert.match(view.renderAskGv(), /id="askNote"[^>]*placeholder="Dặn GV".*id="askSend">Gửi<\/button>/);
 });
 
 test("15/12 one list on every page: a row of another page is marked, not opened here, and has a new-tab button", () => {
@@ -122,7 +128,7 @@ test("15/12 one list on every page: a row of another page is marked, not opened 
 test("Sales on a personal Zalo chat: the ask block works on that chat (activeConvId stays empty there)", () => {
   Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" }, activeConvId: null, zaloConvId: "pzl_u_9_1" });
   checklist.data = { thu: false, moi: null, chuyen: [] };
-  assert.match(view.renderAskGv(), /id="checkNow"/);
+  assert.match(view.renderAskGv(), /data-ask="check"/);
   Object.assign(appState, { zaloConvId: null });
 });
 
@@ -230,12 +236,8 @@ test("đợt 2 · 4: đổi hội thoại ngay sau khi mở 'Gửi yêu cầu' t
   checklist.data = { thu: false, moi: null, chuyen: [] };
   checklist.ask = { conv: "111_1", kind: "gap", note: "gấp" };
   assert.doesNotMatch(view.renderAskGv(), /askNote/); assert.equal(checklist.ask, null);
-  fakeChrome();
-  checklist.ask = { conv: "111_1", kind: "gap", note: "gấp" };
-  await store.submitAsk("Khách B");
-  assert.equal(sent.length, 0, "không gửi gì cho hội thoại cũ");
-  checklist.ask = { conv: "111_2", kind: null, note: "" };
-  assert.match(view.renderAskGv(), /id="askSend" disabled>Gửi yêu cầu<\/button>.*<p class="muted">Chọn loại yêu cầu<\/p>/, "nút mờ nói vì sao ngay dưới");
+  checklist.ask = { conv: "111_2", kind: "gap", note: "" };
+  assert.match(view.renderAskGv(), /id="askNote"/, "phiếu của đúng hội thoại đang mở thì vẫn hiện");
 });
 
 test("đợt 2 · 5: Quản lý xem một GV vừa hết ca: ô chọn ghi 'X đã hết ca', chọn GV đầu danh sách là đổi được", () => {
@@ -251,7 +253,11 @@ test("đợt 2 · 6: nạp lại tiện ích khi Pancake đang mở: không kẹ
   globalThis.chrome = { storage: { local: { get: async () => { throw new Error("Extension context invalidated."); } } }, runtime: {} };
   Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
   checklist.data = { thu: false, moi: null, chuyen: [] };
-  await store.submitCheck("Khách");
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  store.startAsk("check", "", "Khách");
+  mock.timers.tick(10_250); // hết 10 giây: lúc này mới gửi
+  mock.timers.reset();
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(checklist.busy, false);
   assert.equal(checklist.msg, store.RELOAD); assert.match(view.renderAskGv(), /tải lại trang Pancake \(F5\)/);
 });
@@ -285,4 +291,164 @@ test("đợt 2 · 8: Quản lý đang mở ô 'Xem checklist của' thì lần v
   await store.loadChecklist();
   assert.equal(drawn, 1, "rời ô chọn: vẽ lại ngay");
   checklist.redraw = keep; appState.root = null;
+});
+
+// ---- 15/12 21:55 thầy: "Gửi yêu cầu cho GV", đếm ngược 10 giây để hoàn tác, thấy giao cho ai, GV báo gửi sai
+const fakeRoot = () => {
+  const els = {};
+  const el = (sel) => (els[sel] ??= { dataset: {}, focus() {}, value: "" });
+  appState.root = { activeElement: null, querySelector: (sel) => (sel === "#askGv" ? null : els[sel] || null), querySelectorAll: (sel) => (els[sel] ? [els[sel]] : []) };
+  return el;
+};
+
+test("yêu cầu GV · nhấn giữ Hoàn tác qua nhiều nhịp đồng hồ: không gửi gì; vòng tròn đổi, nút Hoàn tác đứng yên", async () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  fakeChrome(xemTra(checklist.data));
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    let ticks = 0; const keep = checklist.tickAsk; checklist.tickAsk = (p) => (ticks++, keep(p));
+    store.startAsk("check", "", "Khách A");
+    const first = view.renderAskGv();
+    assert.match(first, /id="askRing"[^>]*><svg[^]*<text[^>]*>10<\/text>[^]*id="askCancelSend">Hoàn tác<\/button>/);
+    assert.match(first, /data-ask|askRing/); assert.doesNotMatch(first, /data-ask="check"/, "đang đếm: không bấm thêm được");
+    for (let i = 0; i < 12; i++) mock.timers.tick(250); // 3 giây, 12 nhịp
+    assert.ok(ticks >= 11, "mỗi nhịp chỉ đổi vòng tròn");
+    const el = fakeRoot(); const undo = el("#askCancelSend");
+    view.bindAskGv(() => "Khách A");
+    undo.onpointerdown({ button: 0 }); // nhấn xuống ở giây thứ 3 …
+    for (let i = 0; i < 40; i++) mock.timers.tick(250); // … giữ qua mốc 10 giây
+    undo.onclick?.(); // … rồi mới nhả
+    checklist.tickAsk = keep;
+  } finally { mock.timers.reset(); appState.root = null; }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/nho")).length, 0, "Hoàn tác trong 10 giây: không có gì gửi đi");
+  assert.equal(checklist.pending, null); assert.equal(checklist.msg, "Đã hoàn tác. Chưa gửi gì.");
+});
+
+test("yêu cầu GV · hết 10 giây mới gửi, đúng hội thoại đã bấm dù đã đổi sang khách khác", async () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  fakeChrome(xemTra(checklist.data));
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    checklist.ask = { conv: "111_1", kind: "gap", note: "khách bực" };
+    store.startAsk("gap", "khách bực", "Khách A", "111_1");
+    mock.timers.tick(9_750);
+    assert.equal(sent.length, 0, "chưa tới 10 giây: chưa gửi");
+    Object.assign(appState, { activeConvId: "111_2" });
+    assert.doesNotMatch(view.renderAskGv(), /askRing/, "khách B không thấy vòng đếm của khách A");
+    mock.timers.tick(500);
+  } finally { mock.timers.reset(); }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(sent.find((x) => x.path.endsWith("/nho")).body, { conv: "111_1", viec: "gap", ghi: "khách bực", ten: "Khách A", phien: "p" });
+});
+
+test("GV báo 'Gửi sai / không đúng thẩm quyền' chỉ ở ca do người gửi tới; Quản lý thấy ai gửi, ai báo, giữ hay huỷ", () => {
+  checklist.data.giu = [row({ nho: { ai: "CSKH 1", luc: now, viec: "gap" } }), row({ conv: "111_2" })];
+  checklist.exit = { conv: "111_1", kind: null, note: "" };
+  assert.match(view.renderChecklist(), /data-exit-kind="sai"[^>]*>Gửi sai \/ không đúng thẩm quyền</);
+  checklist.exit = { conv: "111_2", kind: null, note: "" };
+  assert.doesNotMatch(view.renderChecklist(), /data-exit-kind="sai"/, "ca từ tin học viên: không có nút này");
+  checklist.exit = null;
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  Object.assign(checklist.data, { gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, chuyen: [{ conv: "111_1", ten: "HV giả", kieu: "sai", ai: "GV giả", luc: now, ghi: "không phải việc GV", gui: { ai: "CSKH 1", luc: now, viec: "gap" } }],
+    bao: [{ conv: "111_1", ten: "HV giả", gui: "CSKH 1", guiLuc: now, viec: "gap", bao: "GV giả", luc: now, ghi: "không phải việc GV", quyet: null }] });
+  checklist.answer = { conv: "111_1", note: "" };
+  const html = view.renderChecklist();
+  assert.match(html, /GV giả báo gửi sai \(CSKH 1 gửi Phản hồi gấp lúc \d\d:\d\d\): không phải việc GV/);
+  assert.match(html, /data-answer-send="giu"[^>]*>Giữ yêu cầu<.*data-answer-send="huy"[^>]*>Huỷ yêu cầu</);
+  assert.match(html, /id="reportsBtn"[^>]*>1 ca báo gửi sai ▸/);
+  checklist.showReports = true;
+  assert.match(view.renderChecklist(), /CSKH 1 gửi Phản hồi gấp \d\d:\d\d · GV giả báo \d\d:\d\d · chờ Quản lý/);
+  Object.assign(checklist, { showReports: false, answer: null });
+});
+
+test("không còn chữ 'Request Check' / 'Trả lời gấp' ở chỗ nhân viên thấy", () => {
+  const all = [];
+  for (const vai of ["gv", "ql", "sales", "cskh"]) {
+    Object.assign(appState, { user: { id: "X", ten: "X", vai }, activeConvId: "111_1" });
+    checklist.data = { ...checklist.data, giu: [row({ nho: { ai: "S", luc: now, viec: "gap" } })], moi: { conv: "111_1", tt: "cho", nho: { ai: "S", luc: now, viec: "gap" }, ly: "x" }, chuyen: [] };
+    checklist.exit = { conv: "111_1", kind: null, note: "" };
+    all.push(view.renderChecklist(), view.renderAskGv());
+  }
+  checklist.exit = null;
+  assert.doesNotMatch(all.join(""), /Request Check|[Tt]rả lời gấp/);
+});
+
+// ---- Uỷ ban đợt 4
+test("đợt 4 · 6: ⋯ Chuyển Quản lý bị máy chủ từ chối (ca đã đi): báo ngay tại dòng, nói ca đi đâu, giữ ghi chú; mất kết nối cũng vậy", async () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1" });
+  const gone = { ...checklist.data, giu: [], chuyenDi: [] };
+  fakeChrome((m) => (m.path.endsWith("/thoat") ? { loi: "Ca này đã chuyển cho Giả Hai lúc 14:05" } : gone));
+  checklist.data.giu = [row()];
+  checklist.exit = { conv: "111_1", kind: "ql", note: "học viên đòi hoàn tiền", row: row() };
+  await store.submitExit();
+  const html = view.renderChecklist();
+  assert.match(html, /<b>HV giả<\/b>/, "dòng vẫn còn trên màn hình dù đã rời danh sách");
+  assert.match(html, /value="học viên đòi hoàn tiền"/, "ghi chú đã gõ còn nguyên");
+  assert.match(html, /<p class="cl-note">Ca này đã chuyển cho Giả Hai lúc 14:05<\/p>/);
+  assert.doesNotMatch(html, /Đã chuyển Quản lý\./, "không báo thành công");
+  globalThis.chrome = { storage: { local: { get: async () => { throw new Error("Extension context invalidated."); } } }, runtime: {} };
+  await store.submitExit();
+  assert.equal(checklist.exit.err, store.RELOAD); assert.equal(checklist.exit.note, "học viên đòi hoàn tiền");
+  checklist.exit = null;
+});
+
+test("đợt 4 · 6: thành công thì báo đã chuyển, ca nằm ở 'Đã chuyển' kèm ai nhận, kết quả", async () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1" });
+  const after = { ...checklist.data, giu: [], chuyenDi: [{ conv: "111_1", ten: "HV giả", loai: "Sửa bài", luc: now, kieu: "ql", ket: null }] };
+  fakeChrome((m) => (m.path.endsWith("/thoat") ? { ok: true } : after));
+  checklist.data.giu = [row()];
+  checklist.exit = { conv: "111_1", kind: "ql", note: "hỏi giá", row: row() };
+  await store.submitExit();
+  assert.equal(checklist.exit, null);
+  let html = view.renderChecklist();
+  assert.match(html, /Đã chuyển Quản lý\./); assert.match(html, /Sửa bài · Chuyển Quản lý · chưa ai nhận/);
+  checklist.data.chuyenDi[0].ket = { ai: "QL", kq: "xong", luc: now, ghi: "đã gọi khách" };
+  html = view.renderChecklist();
+  assert.match(html, /Chuyển Quản lý · QL đã lo xong \d\d:\d\d: đã gọi khách/);
+  checklist.msg = "";
+});
+
+test("đợt 4 · 8: GV thấy Quản lý trả lời / trả lại / giữ yêu cầu ngay trên ca", () => {
+  checklist.data.giu = [row({ traLoi: { ai: "QL", vai: "ql", luc: now, ghi: "", kieu: "tra", hoi: "bài khó" } })];
+  assert.match(view.renderChecklist(), /Quản lý QL trả lại \d\d:\d\d/);
+  checklist.data.giu = [row({ traLoi: { ai: "QL", vai: "ql", luc: now, ghi: "sửa nhịp trước", kieu: "tra" } })];
+  assert.match(view.renderChecklist(), /Quản lý QL trả lời \d\d:\d\d: sửa nhịp trước/);
+  checklist.data.giu = [row({ traLoi: { ai: "QL", vai: "ql", luc: now, ghi: "GV trả lời giúp", kieu: "giu" } })];
+  assert.match(view.renderChecklist(), /Quản lý QL giữ yêu cầu \d\d:\d\d: GV trả lời giúp/);
+  checklist.data.giu = [row({ traLoi: { ai: "Sales 1", vai: "sales", luc: now, ghi: "khách đã chuyển khoản", kieu: "tra" } })];
+  assert.match(view.renderChecklist(), /Sales 1 trả lời \d\d:\d\d: khách đã chuyển khoản/);
+});
+
+// ---- Uỷ ban G1–G4: chữ cho người gửi yêu cầu
+test("G1–G3: người gửi thấy Quản lý giữ yêu cầu, GV nào báo gửi sai, ai huỷ hay ai ghi không cần trả lời, lúc nào", () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
+  const base = { conv: "111_1", nho: { ai: "Sales 1", luc: at(14, 51), viec: "gap" } };
+  checklist.data = { thu: false, chuyen: [], moi: { ...base, tt: "ql", sai: { ai: "Đức Giả", luc: at(15, 0) }, ly: null } };
+  let html = view.renderAskGv();
+  assert.match(html, /GV <b>Đức Giả<\/b> báo gửi sai 15:00 · chờ Quản lý quyết/); assert.doesNotMatch(html, /chờ GV nhận/);
+  checklist.data.moi = { ...base, tt: "giu", ten: "Đức Giả", han: Date.now() + 60e3, giuLai: { ai: "QL", luc: at(15, 5), ghi: "khách hỏi bài" } };
+  assert.match(view.renderAskGv(), /Quản lý <b>QL<\/b> giữ yêu cầu 15:05: khách hỏi bài · giao cho <b>Đức Giả<\/b>/);
+  checklist.data.moi = { ...base, tt: "khong", xong: { kieu: "huy", ten: "QL", luc: at(15, 6), ghi: "" } };
+  assert.match(view.renderAskGv(), /Quản lý <b>QL<\/b> huỷ yêu cầu 15:06<\/p>/);
+  checklist.data.moi = { ...base, tt: "khong", xong: { kieu: "khong", ten: "Đức Giả", luc: at(15, 7), ghi: "khách tự xử lý" } };
+  assert.match(view.renderAskGv(), /<b>Đức Giả<\/b>: không cần trả lời 15:07: khách tự xử lý/);
+});
+
+test("G4: lỗi về khi đã sang khách khác: câu lỗi ghi rõ tên khách cũ", async () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  checklist.data = { thu: false, moi: null, chuyen: [] };
+  fakeChrome((m) => (m.path.endsWith("/nho") ? { loi: "Chưa chọn việc cần yêu cầu" } : checklist.data));
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.startAsk("gap", "", "Khách A", "111_1");
+    Object.assign(appState, { activeConvId: "111_2" });
+    mock.timers.tick(10_250);
+  } finally { mock.timers.reset(); }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(checklist.msg, "Yêu cầu cho Khách A chưa gửi được: Chưa chọn việc cần yêu cầu");
+  checklist.msg = "";
 });

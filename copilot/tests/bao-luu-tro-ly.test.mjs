@@ -40,7 +40,7 @@ async function dung(batTag = false) {
       const ks = A.khoa.filter((k) => k.conv === b.conv || b.ma.includes(k.ma));
       const cua = (ds) => ds.filter((x) => ks.some((k) => k.id === x.enrollment.id));
       return tra(200, { khoa: ks.map((k) => ({ id: k.id, ma: k.ma, studentId: k.sid, ten: "HV giả", goi: "20W", trangThai: "Đang học", xungHo: "em", batDau: iso(T - 30), ketThuc: iso(k.het), homNay: iso(T), daDung: k.dot.filter((x) => !x.cho).reduce((t, x) => t + x.e - x.s, 0), toiDa: 90, chan: null,
-        dot: k.dot.map((x, i) => ({ id: x.id, so: i + 1, s: iso(x.s), e: iso(x.e), ngay: x.e - x.s, choDuyet: x.cho, trangThai: "Đang bảo lưu", nguoi: x.nguoi ?? "" })) })), xin: cua(A.xin), xong: [], dangGui: cua(A.dangGui) });
+        dot: k.dot.map((x, i) => ({ id: x.id, so: i + 1, s: iso(x.s), e: iso(x.e), ngay: x.e - x.s, choDuyet: x.cho, trangThai: "Đang bảo lưu", nguoi: x.nguoi ?? "", guiNgay: x.guiNgay ?? "", duyetBoi: x.duyetBoi ?? "", duyetNgay: x.duyetNgay ?? "" })), tuChoi: k.tuChoi })), xin: cua(A.xin), xong: [], dangGui: cua(A.dangGui) });
     }
     let m;
     if ((m = /^ho-so\/(\d+)\/(kiem|chot)$/.exec(d))) {
@@ -238,4 +238,42 @@ thu("mất mạng sau khi app đã ghi: đọc lại thấy đợt (trước l�
   A.mat = null;
   assert.equal(r.ok, true); assert.ok(!r.coTruoc); assert.equal(r.dot, A.khoa[0].dot[0].id);
   assert.equal((await goi("huy", { conv: "111_1", khoa: 1, dot: r.dot, lyDo: "Hoàn tác", hoanTac: true }))[1].ok, true);
+});
+
+// ---- 15/12 Uỷ ban đợt 4 mục 7: GV gửi đợt vượt 90 ngày phải biết Quản lý duyệt hay từ chối, vì sao.
+thu("vượt 90 ngày: khung thấy ai duyệt, ngày gửi; đợt bị từ chối có lý do, ai bấm 'Đã báo học viên' được lưu cho mọi người", async ({ A, goi, T, iso, H }) => {
+  A.khoa[0].dot.push({ id: 7, s: T + 1, e: T + 121, cho: true, guiNgay: iso(T) });
+  A.khoa[0].dot.push({ id: 8, s: T - 200, e: T - 100, cho: false, duyetBoi: "QL giả · NS09", duyetNgay: iso(T - 201) });
+  A.khoa[0].tuChoi = [{ s: iso(T + 130), e: iso(T + 250), ngay: 120, boi: "QL giả · NS09", ngayTuChoi: iso(T), lyDo: "Quá dài, hẹn học viên gọi lại", gui: "GV giả · NS01" }];
+  const xemLai = async (ai = GV) => (await goi("xem", { conv: "111_1" }, ai))[1].khoa[0];
+  const k = await xemLai();
+  const [cho, duyet] = [k.dot.find((x) => x.id === 7), k.dot.find((x) => x.id === 8)];
+  assert.deepEqual([cho.cho, cho.gui], [true, iso(T)]);
+  assert.deepEqual([duyet.duyetBoi, duyet.duyetNgay], ["QL giả", iso(T - 201)], "chỉ tên, không mã nhân sự");
+  const tc = k.tuChoi[0];
+  assert.deepEqual([tc.boi, tc.gui, tc.lyDo, tc.ngay, tc.da], ["QL giả", "GV giả", "Quá dài, hẹn học viên gọi lại", 120, null]);
+  // khoá không thuộc hội thoại đang mở, hay mã lạ: không ghi
+  assert.match((await goi("daBaoHocVien", { conv: "111_2", khoa: 1, k: tc.k }))[1].loi, /không phải của hội thoại|không đúng/);
+  assert.match((await goi("daBaoHocVien", { conv: "111_1", khoa: 1, k: "1|x" }))[1].loi, /không đúng/);
+  assert.equal((await goi("daBaoHocVien", { conv: "111_1", khoa: 1, k: tc.k }))[1].ok, true);
+  const sau = (await xemLai({ id: "NS02", ten: "CSKH giả", vai: "cskh" })).tuChoi[0];
+  assert.equal(sau.da.ten, "Giả", "người khác thấy ai đã báo học viên");
+  assert.ok(H.doc("bao-luu/da-bao-hoc-vien.json")[tc.k].luc > 0, "lưu lúc bấm");
+});
+
+thu("app chưa có trường duyệt/từ chối: khung không hiện gì thêm, không lỗi", async ({ A, goi, T }) => {
+  A.khoa[0].dot.push({ id: 7, s: T + 1, e: T + 121, cho: true });
+  const k = (await goi("xem", { conv: "111_1" }))[1].khoa[0];
+  assert.deepEqual([k.dot[0].gui, k.dot[0].duyetBoi, k.tuChoi], ["", "", []]);
+});
+
+thu("đợt được duyệt: khung có mã báo học viên; bấm 'Đã báo học viên' thì mọi người thấy ai báo (thầy: GV nhắn)", async ({ A, goi, T, iso }) => {
+  A.khoa[0].dot.push({ id: 8, s: T + 1, e: T + 121, cho: false, duyetBoi: "QL giả · NS09", duyetNgay: iso(T) });
+  const dot = async () => (await goi("xem", { conv: "111_1" }))[1].khoa[0].dot.find((x) => x.id === 8);
+  const truoc = await dot();
+  assert.equal(truoc.bao.k, `1|${iso(T + 1)}|${iso(T + 121)}|${iso(T)}|duyet`);
+  assert.equal(truoc.bao.da, null);
+  assert.equal((await goi("daBaoHocVien", { conv: "111_1", khoa: 1, k: truoc.bao.k }))[1].ok, true);
+  assert.equal((await dot()).bao.da.ten, "Giả");
+  assert.match((await goi("daBaoHocVien", { conv: "111_1", khoa: 1, k: `${truoc.bao.k}x` }))[1].loi, /không đúng/);
 });

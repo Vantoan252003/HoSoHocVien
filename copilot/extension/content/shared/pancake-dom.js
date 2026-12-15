@@ -18,14 +18,22 @@ export function getActiveZaloConversationId() {
   return pattern.test(fromUrl) ? fromUrl : null;
 }
 
+export const INSERT_ALREADY_THERE = "Câu này đã có trong ô soạn";
+export const INSERT_BOX_NOT_EMPTY = "Ô soạn còn chữ. Gửi hoặc xoá tin đó trước.";
+// Returns the sentence to show: "Đã điền vào ô soạn", or why nothing was written.
 export function insertIntoReplyComposer(text) {
   const textarea = document.querySelector(PANCAKE_SELECTORS.replyComposer);
   if (!textarea) {
     return "Không thấy ô soạn trên trang";
   }
 
+  // 15/12 Uỷ ban đợt 4 (SỞ GIÁO DỤC tìm ra): never append to what is already in the box. Pressing twice used to
+  // repeat the text; text the person typed must not be mixed with the draft. The person sends or clears it first.
+  const current = textarea.value.trim();
+  if (current && current === String(text).trim()) return INSERT_ALREADY_THERE;
+  if (current) return INSERT_BOX_NOT_EMPTY;
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-  nativeSetter.call(textarea, textarea.value ? `${textarea.value}\n${text}` : text);
+  nativeSetter.call(textarea, text);
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
   textarea.focus();
   return "Đã điền vào ô soạn";
