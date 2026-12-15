@@ -125,6 +125,17 @@ export async function submitAnswer(result) {
   checklist.redraw();
 }
 
+// 15/12 thầy: "cần có nút hoàn tác". The person who asked (or a manager) takes the request back.
+export async function submitUndo(conv = openConv()) {
+  if (!conv) return;
+  const answer = await send("rut", { conv });
+  if (answer && !answer.loi) checklist.msg = answer.gvGiu ? `Đã rút lời nhờ. ${answer.gvGiu} thấy ca đã được rút.` : "Đã rút lời nhờ.";
+  else if (answer?.loi) checklist.msg = answer.loi;
+  lastShown = "";
+  await loadChecklist();
+  checklist.redraw();
+}
+
 export async function submitAsk(studentName) {
   const { conv, kind, note } = checklist.ask;
   const answer = await send("nho", { conv, viec: kind, ghi: note, ten: studentName });

@@ -69,9 +69,25 @@ test("Sales: one button sends a level check; once asked it says so instead", () 
   Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" } });
   checklist.data = { thu: false, moi: null, chuyen: [] };
   assert.match(view.renderAskGv(), /id="checkNow"[^>]*>Request Check trình độ/);
-  checklist.data.moi = { tt: "giu", ten: "GV giả", nhoCheck: true };
+  const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
+  checklist.data.moi = { tt: "giu", ten: "Đức Giả", han: at(15, 21), nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
+  Object.assign(appState, { activeConvId: "111_1" });
   const html = view.renderAskGv();
-  assert.doesNotMatch(html, /checkNow/); assert.match(html, /Đã nhờ check trình độ · GV giả đang giữ/);
+  assert.doesNotMatch(html, /checkNow/);
+  assert.match(html, /Sales 1 nhờ check trình độ lúc 14:51 · đã giao cho <b>Đức Giả<\/b> · hạn 15:21/); assert.match(html, /id="askUndo"[^>]*>Hoàn tác/);
+  checklist.data.moi = { tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "trong ca chưa có GV được check trình độ" };
+  const waiting = view.renderAskGv();
+  assert.match(waiting, /chờ GV nhận: trong ca chưa có GV được check trình độ/); assert.doesNotMatch(waiting, /askUndo/, "người khác nhờ: không có nút hoàn tác");
+});
+
+test("GV: a request taken back leaves the list with who took it back; overdue with nobody else says so; a manager can take a request back", () => {
+  checklist.data.rut = [{ conv: "111_9", ten: "Khách rút", loai: "Check trình độ", luc: now, ai: "Sales 1" }];
+  checklist.data.giu = [row({ qua: true, han: now - 60e3, nho: { ai: "Sales 1", luc: now, viec: "gap" }, ghi: "Sales 1 nhờ lúc 14:51" })];
+  const html = view.renderChecklist();
+  assert.match(html, /Đã rút lời nhờ · 1/); assert.match(html, /Khách rút<\/b><span>Check trình độ · Sales 1 đã rút lời nhờ/);
+  assert.match(html, /Sales 1 nhờ lúc 14:51/); assert.match(html, /quá hạn, chưa có người khác trong ca/);
+  Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" } }); checklist.exit = { conv: "111_1", kind: null, note: "" };
+  assert.match(view.renderChecklist(), /data-undo="111_1"[^>]*>Rút lời nhờ của Sales 1/);
 });
 
 test("CSKH keeps the earlier Nhờ GV form, no Request Check button (thầy asked it for Sales)", () => {

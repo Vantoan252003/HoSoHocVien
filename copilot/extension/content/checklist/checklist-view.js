@@ -16,6 +16,7 @@ import {
   submitAsk,
   submitCheck,
   submitExit,
+  submitUndo,
   viewGv,
 } from "./checklist-store.js";
 
@@ -103,7 +104,8 @@ export function renderTeacherTabs(hasCard, activeTab) {
 function renderExit(task) {
   if (checklist.exit?.conv !== task.conv) return "";
   const { kind, note } = checklist.exit;
-  return `<div class="cl-exit">${EXITS.map(([key, label]) => `<button data-exit-kind="${key}" aria-pressed="${kind === key}">${label}</button>`).join("")}${
+  const undo = isManager() && task.nho ? `<button data-undo="${escapeHtml(task.conv)}">Rút lời nhờ của ${escapeHtml(task.nho.ai)}</button>` : "";
+  return `<div class="cl-exit">${undo}${EXITS.map(([key, label]) => `<button data-exit-kind="${key}" aria-pressed="${kind === key}">${label}</button>`).join("")}${
     kind
       ? `<input id="exitNote" maxlength="300" placeholder="${kind === "hoi" ? "Cần hỏi gì" : "Lý do"}" value="${escapeHtml(note)}"><button class="primary-btn" id="exitSend"${checklist.busy ? " disabled" : ""}>Gửi</button>`
       : ""
@@ -113,7 +115,8 @@ function renderExit(task) {
 function renderTask(task, kind) {
   const now = Date.now();
   const [label, tone] = GROUP[task.nhom] || ["", ""];
-  const detail = [task.ghi || null, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`].filter(Boolean).join(" · ");
+  const detail = [task.ghi || null, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`,
+    task.qua ? "quá hạn, chưa có người khác trong ca" : null].filter(Boolean).join(" · ");
   const work = task.nhom === "check" ? `<i class="is-check">${escapeHtml(task.loai)}</i>` : `${label ? `<i class="${tone}">${label}</i>` : ""}${escapeHtml(task.loai)}`;
   const info = `<b>${escapeHtml(task.ten)}</b><span>${pageTag(task)}${work}${detail ? ` · ${escapeHtml(detail)}` : ""}</span>`;
   if (kind === "next") return `<div class="cl-row is-next${awayClass(task)}"><span class="cl-box"></span><span class="cl-name">${info}</span></div>`;
@@ -137,6 +140,15 @@ function renderPassedOn() {
       const to = row.den ? `đã chuyển cho ${escapeHtml(row.den)}` : "đang chờ người nhận";
       return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box" aria-label="Đã chuyển">→</span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)} · quá hạn, ${to}</span>`)}<span class="cl-time">${clock(row.luc)}</span></div>`;
     })
+    .join("")}`;
+}
+
+// 15/12 thầy: a request taken back while I held the row: it leaves my list, with who took it back.
+function renderPulled() {
+  const rows = checklist.data.rut || [];
+  if (!rows.length) return "";
+  return `<div class="cl-head">Đã rút lời nhờ · ${rows.length}</div>${rows
+    .map((row) => `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box" aria-label="Đã rút">↩</span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)} · ${escapeHtml(row.ai)} đã rút lời nhờ</span>`)}<span class="cl-time">${clock(row.luc)}</span></div>`)
     .join("")}`;
 }
 
@@ -197,6 +209,7 @@ export function renderChecklist() {
     <div class="cl-bar" role="progressbar" aria-valuenow="${Math.round(share)}" aria-valuemin="0" aria-valuemax="100" aria-label="Khẩu phần ca"><i style="width:${share}%"></i></div>${late}
     <div class="cl-head">Đang giữ</div>${giu.length ? giu.map((task) => renderTask(task, "now")).join("") : `<p class="note-text">Chưa có ca nào.</p>`}
     ${renderPassedOn()}
+    ${renderPulled()}
     ${ke.length ? `<div class="cl-head">Kế tiếp</div>${ke.map((task) => renderTask(task, "next")).join("")}` : ""}
     ${xong.length ? `<div class="cl-head">Đã xong · ${xong.length}</div>${xong.map((task) => renderTask(task, "done")).join("")}` : ""}</div>`;
 }
@@ -210,7 +223,7 @@ export function renderHolderNotice() {
 
 const rowOf = (conv) => {
   const data = checklist.data || {};
-  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.lau || []), ...(data.chuyenDi || [])].find((row) => row.conv === conv);
+  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.lau || []), ...(data.chuyenDi || []), ...(data.rut || [])].find((row) => row.conv === conv);
 };
 
 function bindRows() {
@@ -219,6 +232,7 @@ function bindRows() {
     if (row) openTask(row);
   });
   onPanelClick("[data-open-away]", (button) => openAway(rowOf(button.dataset.openAway)));
+  onPanelClick("[data-undo]", (button) => submitUndo(button.dataset.undo));
   onPanelClick("[data-answer]", (button) => {
     checklist.answer = checklist.answer?.conv === button.dataset.answer ? null : { conv: button.dataset.answer, note: "" };
     checklist.redraw();
@@ -268,16 +282,27 @@ export function bindTeacherTabs(showTab) {
 // ---- Sales and CSKH: hand a conversation to the GV on shift
 export const renderAskGv = () => `<div id="askGv">${askGvHtml()}</div>`;
 
+/** 15/12 thầy: "có lưu lại ai gửi request ko? … cần có nút hoàn tác … nêu rõ cái này đc phân bổ cho GV nào". */
+export function renderAskStatus(open = checklist.data?.moi) {
+  if (!open?.nho) return "";
+  const what = open.nho.viec === "check" ? "check trình độ" : "trả lời gấp";
+  const where =
+    open.tt === "giu"
+      ? `đã giao cho <b>${escapeHtml(open.ten)}</b> · hạn ${clock(open.han)}${open.qua ? " · quá hạn, chưa có người khác trong ca" : ""}`
+      : `chờ GV nhận${open.ly ? `: ${escapeHtml(open.ly)}` : ""}`;
+  const undo = open.coRut ? ` <button class="link-btn" id="askUndo"${checklist.busy ? " disabled" : ""}>Hoàn tác</button>` : "";
+  return `<p class="cl-asked">${escapeHtml(open.nho.ai)} nhờ ${what} lúc ${clock(open.nho.luc)} · ${where}${undo}</p>`;
+}
+
 function askGvHtml() {
   if (!hasChecklist() || !["sales", "cskh"].includes(getPanelMode())) return "";
   const conv = openConv();
-  const holder = checklist.data.moi?.tt === "giu" ? `<span class="muted">${escapeHtml(checklist.data.moi.ten)} đang giữ</span>` : "";
+  const status = conv ? renderAskStatus() : "";
+  const holder = !status && checklist.data.moi?.tt === "giu" ? `<span class="muted">${escapeHtml(checklist.data.moi.ten)} đang giữ</span>` : "";
   const ask = checklist.ask;
   // 15/12 thầy: "nút bấm Request Check trình độ để bấm một phát là lệnh đi thẳng qua phân công GV".
   const asked = checklist.data.moi?.nhoCheck;
-  const check = asked
-    ? `<span class="muted">Đã nhờ check trình độ${checklist.data.moi.ten ? ` · ${escapeHtml(checklist.data.moi.ten)} đang giữ` : " · chờ GV nhận"}</span>`
-    : `<button id="checkNow"${checklist.busy ? " disabled" : ""}>Request Check trình độ</button>`;
+  const check = asked ? "" : `<button id="checkNow"${checklist.busy ? " disabled" : ""}>Request Check trình độ</button>`;
   // Sales: one-press level check + urgent form (15/12). CSKH keeps the earlier form: thầy asked the button for Sales only.
   const sales = getPanelMode() === "sales";
   const kinds = sales
@@ -291,7 +316,7 @@ function askGvHtml() {
         ? `<div class="cl-ask">${check}<button id="askOpen">Nhờ GV trả lời gấp</button>${asked ? "" : holder}</div>`
         : `<div class="cl-ask"><button id="askOpen">Nhờ GV</button>${holder}</div>`;
   const note = checklist.msg ? `<p class="cl-note">${escapeHtml(checklist.msg)}</p>` : "";
-  return form || note || checklist.data.chuyen?.length ? `<div class="cl">${note}${form}${getPanelMode() === "sales" ? renderHandedOver() : ""}</div>` : "";
+  return form || note || status || checklist.data.chuyen?.length ? `<div class="cl">${note}${status}${form}${getPanelMode() === "sales" ? renderHandedOver() : ""}</div>` : "";
 }
 
 let getName = () => "";
@@ -307,6 +332,7 @@ export function bindAskGv(getStudentName = () => "") {
   getName = getStudentName;
   bindRows();
   onPanelClick("#checkNow", () => submitCheck(getStudentName()));
+  onPanelClick("#askUndo", () => submitUndo());
   onPanelClick("#askOpen", () => {
     checklist.ask = { conv: openConv(), kind: getPanelMode() === "sales" ? "gap" : null, note: "" };
     checklist.msg = "";
