@@ -155,3 +155,15 @@ test("Bản 2 mục 3: Sales thấy 'Chưa nối hồ sơ' với khách gia hạ
   assert.equal(await ve("chuaMoi"), "");
   assert.match(await ve("chuaGH"), /Chưa nối hồ sơ/);
 });
+
+// 15/12 thầy: "chỗ hiện đơn ẩn đơn này ở extension bỏ hết đi, ko có ý nghĩa gì".
+test("Không còn nút Hiện đơn / Ẩn đơn ở mọi vai, không còn công tắc đổi khu Đơn hàng", () => {
+  appState.overlay = { isDocked: true, closeFloating() {} };
+  for (const [vai, mode] of [["gv", "gv"], ["cskh", "cskh"], ["sales", "sales"], ["ql", "gv"]]) {
+    appState.user = { ten: "Giả", id: vai, vai, tenVai: vai };
+    assert.doesNotMatch(renderPanelHeader({ mode, showOrdersToggle: true }), /toggleOrdersBtn|Hiện đơn|Ẩn đơn|Đơn hàng/, vai);
+  }
+  const all = ["panel-header.js", "index.js", "shared/pancake-dom.js"].map(src).join("\n");
+  assert.doesNotMatch(all, /toggleOrders|shouldHideOrders|showOrdersToggle|Hiện đơn|Ẩn đơn/);
+  appState.overlay = undefined;
+});

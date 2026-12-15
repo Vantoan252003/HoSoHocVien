@@ -213,7 +213,6 @@ function bootstrap() {
       actionsHtml: session?.data
         ? `<button class="icon-btn" id="rereadBtn" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>`
         : "",
-      showOrdersToggle: true,
     });
     // 28/11: the drafting tab does not need the student card.
     if (activeTab === "list") return header;

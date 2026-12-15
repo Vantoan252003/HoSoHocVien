@@ -38,8 +38,8 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
 
   let isDocked = false;
   let isFloatOpen = true; // thầy 29/11: opening Pancake shows the panel right away (login / CSKH list)
-  let shouldHideOrders = true;
-
+  // While docked the panel sits exactly on Pancake's Đơn hàng area (it starts at that area's top), so that area stays
+  // hidden under it. 15/12 thầy removed the show/hide button: there is nothing to switch any more.
   const setOrdersHidden = (hidden) => {
     pageStyleEl.textContent = hidden
       ? `${PANCAKE_SELECTORS.rightColumn} > ${PANCAKE_SELECTORS.ordersSection}{visibility:hidden!important}`
@@ -66,7 +66,7 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
         zIndex: "20",
         display: "block",
       });
-      setOrdersHidden(shouldHideOrders);
+      setOrdersHidden(true);
 
       if (!isDocked) {
         isDocked = true;
@@ -102,13 +102,6 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
     updateLayout,
     get isDocked() {
       return isDocked;
-    },
-    get shouldHideOrders() {
-      return shouldHideOrders;
-    },
-    toggleOrders() {
-      shouldHideOrders = !shouldHideOrders;
-      updateLayout();
     },
     openFloating() {
       isFloatOpen = true;

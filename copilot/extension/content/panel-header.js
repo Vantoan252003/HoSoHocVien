@@ -12,7 +12,7 @@ const VIEW_AS_BUTTON = {
   cskh: ["Xem như GV", "Đang xem như CSKH. Bấm để về khung GV"],
 };
 
-// options: { mode, badge, tabsHtml, actionsHtml, showOrdersToggle }
+// options: { mode, badge, tabsHtml, actionsHtml }
 export function renderPanelHeader(options = {}) {
   const overlay = appState.overlay;
   const title = `<b title="Bản ${escapeHtml(appState.version)}">Trợ lý</b>`;
@@ -26,10 +26,9 @@ export function renderPanelHeader(options = {}) {
   const viewAs = isManager()
     ? `<button class="icon-btn" id="viewAsBtn" title="${viewAsTitle}">${viewAsLabel}</button>`
     : "";
+  // 15/12 thầy: "chỗ hiện đơn ẩn đơn này ở extension bỏ hết đi, ko có ý nghĩa gì" ⇒ no orders button on any panel.
   const dockControls = overlay?.isDocked
-    ? options.showOrdersToggle
-      ? `<button class="icon-btn" id="toggleOrdersBtn" title="${overlay.shouldHideOrders ? "Hiện" : "Ẩn"} khu Đơn hàng của Pancake">${overlay.shouldHideOrders ? "Hiện đơn" : "Ẩn đơn"}</button>`
-      : ""
+    ? ""
     : `<button class="icon-btn" id="closeFloatingBtn" title="Thu gọn" aria-label="Thu gọn">✕</button>`;
   // 15/12 Uỷ ban mục 18: the role badge only tells a manager which panel they are previewing.
   const badge = options.badge && isManager() ? `<span class="pill pill-blue">${escapeHtml(options.badge)}</span>` : "";
@@ -46,10 +45,6 @@ export function renderPanelHeader(options = {}) {
 
 export function bindPanelHeader() {
   const overlay = appState.overlay;
-  onPanelClick("#toggleOrdersBtn", () => {
-    overlay.toggleOrders();
-    appState.render();
-  });
   onPanelClick("#closeFloatingBtn", () => overlay.closeFloating());
   onPanelClick("#viewAsBtn", () => cycleViewAs());
   onPanelClick("#logoutBtn", () => logout());
