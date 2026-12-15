@@ -18,7 +18,7 @@ const utc = (s) => Date.parse(String(s).endsWith("Z") ? s : s + "Z");
 const vn = (t) => new Date(t + 7 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
 const get = async (u) => { for (let i = 0; i < 4; i++) { try { const j = await (await fetch(u)).json(); if (j?.messages) return j; } catch {} await sleep(1500 * (i + 1)); } return null; };
 
-// 25/11: trước đây chỉ xem dòng đỏ LÚC QUÉT ⇒ sót Daniel Nguyen (ảnh "Payment in progress" lúc quét coi là tốt, tới đối chiếu mới đỏ).
+// 25/11: trước đây chỉ xem dòng đỏ LÚC QUÉT ⇒ sót một ca (ảnh "Payment in progress" lúc quét coi là tốt, tới đối chiếu mới đỏ).
 // Giờ xem MỌI khách chưa được ghép xanh trong bản đối chiếu (DATA/<ngay>-chot.json, chạy lam-bao-cao trước) + ứng viên.
 const fChot = join(DATA, `${ngay}-chot.json`);
 const xanh = existsSync(fChot) ? new Set(JSON.parse(readFileSync(fChot, "utf8")).dong.filter((r) => !r.do && r.hoiThoai).map((r) => r.hoiThoai)) : null;
@@ -29,7 +29,7 @@ for (const r of ds) {
   const ma = String(r.hoiThoai).startsWith("pzl") ? "ZALO" : KENH[String(r.hoiThoai).split("_")[0]];
   if (!ma) { out.push({ ten: r.ten, loi: "không rõ kênh" }); continue; }
   const P = env[`PANCAKE_PAGE_${ma}_ID`], T = env[`PANCAKE_PAGE_${ma}_TOKEN`];
-  // đọc lùi nhiều trang (mỗi trang 30 tin) tới khi chạm đầu kỳ — khách nhắn nhiều thì ảnh CK nằm ở trang sau (24/11: Hoàng Thuý Hạnh)
+  // đọc lùi nhiều trang (mỗi trang 30 tin) tới khi chạm đầu kỳ — khách nhắn nhiều thì ảnh CK nằm ở trang sau (ca 24/11)
   let tin = [], loiDoc = false;
   for (let trang = 0; trang < 6; trang++) {
     const j = await get(`https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(P)}/conversations/${encodeURIComponent(r.hoiThoai)}/messages?page_access_token=${encodeURIComponent(T)}${trang ? `&current_count=${tin.length}` : ""}`);

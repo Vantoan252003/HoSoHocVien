@@ -1,6 +1,6 @@
 // Gộp giao dịch ngân hàng (từ email ACB) vào DATA/ngan-hang-<ngay>.json, ĐỌC DẦN được: lịch 16h chuẩn bị ghi trước, lịch 17h chỉ thêm email mới.
 // Dùng: node gop-ngan-hang.mjs <dd-mm-yyyy> [moi.json]
-//   moi.json = [{"luc":"dd/mm/yyyy HH:MM:SS","tien":2250000,"noiDung":"...","soDu":270403561}]  (tiền ra để số âm)
+//   moi.json = [{"luc":"dd/mm/yyyy HH:MM:SS","tien":2250000,"noiDung":"...","soDu":12345678}]  (tiền ra để số âm)
 //   Tự gộp thêm DATA/ngan-hang-them-<ngay>.json nếu có (giao dịch Thầy chụp ảnh / SMS, email không có).
 // Bỏ trùng theo mã GD trong nội dung, không có mã thì theo giờ + số tiền. In ra: số dòng, email mới nhất, chỗ lệch số dư.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +31,7 @@ for (const x of m.values()) {
   if (coGio(x) || !Number.isFinite(x.soDu)) continue;
   const truoc = [...m.values()].filter((p) => p !== x && coGio(p) && Number.isFinite(p.soDu) && Math.abs(p.soDu + x.tien - x.soDu) < 1 && ms(p.luc) <= ms(x.luc) && ms(p.luc) > ms(x.luc) - 8 * 3600e3)
     .sort((a, b) => ms(b.luc) - ms(a.luc))[0];
-  // 30/11 (ca Kim Ngân 29/11: GD trước 11:41, tiền vào thật 12:49, email 12:51 ⇒ ước 11:41:59 SAI 1 tiếng, đỏ oan):
+  // 30/11 (một ca 29/11: GD trước 11:41, tiền vào thật 12:49, email 12:51 ⇒ ước 11:41:59 SAI 1 tiếng, đỏ oan):
   // giờ thật chỉ biết nằm TRONG KHOẢNG [GD liền trước, min(giờ email, GD liền sau có giờ)] ⇒ ghi cả 2 đầu: lucThat (đầu sớm, giữ để chia kỳ như cũ)
   // và lucDen (đầu muộn). doi-chieu ghép ảnh CK nằm trong khoảng này; dòng đỏ ghi "khoảng HH:MM–HH:MM".
   if (truoc) {
