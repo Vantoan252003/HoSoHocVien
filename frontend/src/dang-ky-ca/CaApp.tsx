@@ -8,6 +8,7 @@ import { Loading } from '../core/components/bits'
 import { useSession } from '../core/session'
 import { Ava, useAvaDs } from '../core/shell/Ava'
 import { ThongBao } from '../core/shell/ThongBao'
+import { TIN_HE_THONG } from '../core/shell/tinHeThong'
 import { useCuonToiTab } from '../core/shell/useCuonToiTab'
 import { useTuan } from './api'
 import { CaLogin } from './CaLogin'
@@ -88,7 +89,8 @@ function Khung({ children, top, nhac }: { children: ReactNode; top: ReactNode; n
   return (
     <>
       {top}
-      <ThongBao heThong={tin ? [{ txt: tin, muc: 'thuong' }] : []} daDangNhap lop="mock" />
+      {/* 15/12 thầy: "sao mục thông báo ko liên thông qua bên đki ca nữa?" ⇒ cùng một dải như web Hồ sơ: tin quản lý, không có thì tin hệ thống chung; số giả thì thêm vào danh sách */}
+      <ThongBao heThong={tin ? [...TIN_HE_THONG, { txt: tin, muc: 'thuong' }] : TIN_HE_THONG} daDangNhap lop="mock" />
       <main id="app">
         {nh && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: nh }} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-tab="cb"]')) nav('/dang-ky-ca/cap-bac') }} />}
         {children}

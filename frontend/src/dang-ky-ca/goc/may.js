@@ -1639,7 +1639,7 @@ export { napAva, nhanKhoang };
 /** Số việc Cấp bậc quản lý phải làm (số đỏ trên tab), và dải nhắc ở đầu các tab khác của quản lý */
 export const soViecCB=()=>NAP&&role==="ql"?cbViec().length:0;
 export const nhacCB=()=>NAP&&role==="ql"?cbNhac():"";
-/** Dòng dưới thanh trên: chỉ hiện khi tab Kết quả đang là số giả (chưa nạp sheet) */
+/** Thêm vào danh sách tin hệ thống của dải Thông báo: chỉ khi tab Kết quả đang là số giả (chưa nạp sheet) */
 export function tinMock(){
   if(!NAP)return "";
   if(CA_T)return ""; // 15/12 Uỷ ban: số thật thì thôi dải loa; ngày "tới hết" đã ở tab Kết quả
