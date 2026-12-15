@@ -121,3 +121,9 @@ test("15/12: hội thoại đã có tag Đồng hành ⇒ không gửi lệnh ta
   assert.match(r.loi, /Máy chưa gắn được tag Đồng hành .*tag mã 189 trên Pancake tên là "ĐỒNG HÀNH CŨ".*Sales gắn tay/);
   assert.deepEqual(goi.map((g) => g.tag_id), [144], "không gắn tag 189 khi tên lệch");
 });
+
+test("15/12: lúc tạo không đọc được bảng món (dongHanh null) ⇒ chỉ gắn HỌC VIÊN và báo Sales xem lại", async () => {
+  fs.writeFileSync(D + "nhat-ky.jsonl", JSON.stringify({ khoaTrung: `${CONV}|hv@gmail.com|2026-12-15`, ma: "A09999", dongHanh: null }) + "\n");
+  const r = await M.ganTag(VAO(), AI);
+  assert.deepEqual(r.da, ["HỌC VIÊN"]); assert.match(r.baoDH, /chưa biết khoá này có phải Đồng hành.*Sales gắn tag Đồng hành tay/);
+});

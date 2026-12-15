@@ -185,11 +185,32 @@ test("14/12 thầy: giá, sách, combo đọc từ web Hồ sơ, không viết c
   assert.doesNotMatch(fs.readFileSync(new URL("../server/tao-ho-so.mjs", import.meta.url), "utf8"), /[12][._,]?[478]00[._,]?000/, "không còn giá trong mã");
 });
 
-test("15/12: Sales xác nhận khoá Đồng hành ⇒ nhật ký tạo ghi dấu cho bước gắn tag; không xác nhận thì không ghi", async () => {
-  await M.tao(VAO({ hs: { ...VAO().hs, dongHanh: true } }), AI);
-  const nk = () => fs.readFileSync(H.goc + "/data-private/tao-ho-so/nhat-ky.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  assert.equal(nk().pop().dongHanh, true);
+test("15/12 thầy: chọn món mang cờ Đồng hành ⇒ nhật ký tạo ghi dấu cho bước gắn tag; món thường không; không đọc được bảng ⇒ chưa rõ", async () => {
+  const nk = () => fs.readFileSync(H.goc + "/data-private/tao-ho-so/nhat-ky.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l)).pop();
+  const bang = { goi: [], sach: [], combo: [], mon: [{ id: 5, ten: "Món A", gia: null, goi: "20W", tagDH: true }, { id: 6, ten: "Món B", gia: null, goi: "20W", tagDH: false }], goiMoi: ["20W"] };
+  const goc = globalThis.__APP_FETCH;
+  globalThis.__APP_FETCH = async (url, init) => (url.endsWith("/api/san-pham/dang-ban") ? tl(200, bang) : goc(url, init));
+  await M.tao(VAO({ hs: { ...VAO().hs, mon: 5, dongHanh: false } }), AI);
+  assert.equal(goiApp.find((g) => g.path === "/api/enrollments").body.mon, 5, "gửi món cho web Hồ sơ");
+  assert.deepEqual([nk().dongHanh, nk().mon], [true, 5], "cờ lấy từ bảng, không theo khung");
   H.xoa("tao-ho-so/nhat-ky.jsonl");
-  await M.tao(VAO({ hs: { ...VAO().hs, dongHanh: "true" } }), AI);
-  assert.equal(nk().pop().dongHanh, undefined, "chỉ nhận đúng true");
+  await M.tao(VAO({ hs: { ...VAO().hs, mon: 6, dongHanh: true } }), AI);
+  assert.equal(nk().dongHanh, undefined, "khung tự xưng Đồng hành không được tính");
+  H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO({ hs: { ...VAO().hs, mon: 7 } }), AI);
+  assert.equal(nk().dongHanh, undefined, "món không có trong bảng ⇒ không phải Đồng hành");
+  H.xoa("tao-ho-so/nhat-ky.jsonl");
+  globalThis.__APP_FETCH = goc;
+  await M.tao(VAO({ hs: { ...VAO().hs, mon: 5 } }), AI);
+  assert.equal(nk().dongHanh, null, "không đọc được bảng ⇒ chưa rõ, bước gắn tag báo Sales");
+  H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO(), AI);
+  assert.equal(nk().dongHanh, undefined); assert.equal(goiApp.filter((g) => g.path === "/api/enrollments").pop().body.mon, null);
+});
+
+test("15/12: danh mục cho khung có món (goi lạ ⇒ chưa chọn được) và mã gói được ghi", () => {
+  const d = M.danhMuc({ goi: [{ ma: "12W", gia: 1 }], sach: [], combo: [], mon: [{ id: 1, ten: "A", gia: 9, goi: "20W", tagDH: true }, { id: 2, ten: "B", goi: "XX" }], goiMoi: ["20W", "12W"] });
+  assert.deepEqual(d.mon, [{ id: 1, ten: "A", gia: 9, goi: "20W", tagDH: true }, { id: 2, ten: "B", gia: null, goi: null, tagDH: false }]);
+  assert.deepEqual(d.goiMoi, ["20W", "12W"]); assert.deepEqual(Object.keys(d.gia.goi), ["12W"], "gói nghỉ hưu không còn trong giá");
+  assert.deepEqual([M.danhMuc(null).mon, M.danhMuc(null).goiMoi], [[], null]);
 });

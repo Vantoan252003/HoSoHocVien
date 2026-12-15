@@ -215,7 +215,10 @@ export async function chot(b, ai) {
   const p = b?.phieu || {}, s = (x, n = 200) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const phieu = { sdt: s(p.sdt, 20), gmail: s(p.gmail, 120).toLowerCase(), xung: s(p.xung).normalize("NFC"), diaChi: s(p.diaChi, 400), khuVuc: s(p.khuVuc, 20), nuocNgoai: !!p.nuocNgoai,
     goi: GOI_BAN.includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
+    // 15/12: món trong bảng Sản phẩm & giá (Tự học, Sửa bài, Đồng hành…). Page lớn lấy lại để Tạo hồ sơ đúng món.
+    mon: Number.isInteger(Number(p.mon)) && Number(p.mon) > 0 && GOI_BAN.includes(p.goi) ? Number(p.mon) : null, monTen: "",
     combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
+  if (phieu.mon) phieu.monTen = s(p.monTen, 60);
   // Cùng luật chữ với web Hồ sơ (write.chuan_xung_ho). Khung bắt buộc chọn; máy chủ vẫn nhận phiếu trống xưng hô vì khung bản cũ chưa có ô này.
   if (phieu.xung && !/^\p{L}[\p{L}\p{M}\p{N} .'-]{0,19}$/u.test(phieu.xung)) return { loi: "Xưng hô chỉ gồm chữ, tối đa 20 ký tự (vd anh, sư cô, Sr, Bom)." };
   if (phieu.gmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phieu.gmail)) return { loi: "Gmail chưa đúng dạng." };

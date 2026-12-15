@@ -18,13 +18,15 @@ import {
 } from "../shared/dates.js";
 import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
-import { renderBookChoices, renderClosingSlip, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
+import { renderBookChoices, renderClosingSlip, renderSaleChoices, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
 import {
   applySlip,
   cancelCreateCountdown,
   checkProfileWithApp,
+  choiceText,
   CREATE_COUNTDOWN_SECONDS,
+  dropStaleChoice,
   createCatalog,
   createHandoverFlow,
   dropSlip,
@@ -103,10 +105,9 @@ function renderReviewForm(profile, flow) {
   const row = (label, valueHtml, field = "") => fieldRow(label, valueHtml, field, missing[field]);
   const input = (id, value, placeholder, extra = "") => `<input id="${id}" value="${escapeHtml(value || "")}" placeholder="${placeholder}"${extra}>`;
   const endText = check.xem?.endText || isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi] || 0));
-  const packageButtons = `<div class="segmented" id="packageSeg">${Object.keys(PACKAGE_DAYS)
-    .filter((code) => !createCatalog.prices || code in createCatalog.prices.goi || flow.goi === code) // stopped by the manager ⇒ not offered
-    .map((code) => `<button data-package="${code}" aria-pressed="${flow.goi === code}">${code}</button>`)
-    .join("")}</div>`;
+  // 15/12 thầy: Tự học / Sửa bài / Đồng hành from the price list; a retired package is not offered (nor kept as the default).
+  if (dropStaleChoice(flow)) resetProfileCheck(flow);
+  const packageButtons = renderSaleChoices("packageSeg", flow);
 
   const gmailRow = row(
     "Gmail",
@@ -187,7 +188,7 @@ function renderReviewForm(profile, flow) {
     ${slipLine}
     ${row("Loại", `<div class="segmented" id="handoverKindSeg"><button data-renewal="0" aria-pressed="${!flow.gh}">Học viên mới</button><button data-renewal="1" aria-pressed="${flow.gh}"${flow.cu ? "" : " disabled"}>Gia hạn</button></div>${oldProfile}`)}
     ${gmailRow}
-    ${row("Gói", packageButtons, "goi")}
+    ${row("Khoá", packageButtons, "goi")}
     ${startRows}
     ${pronounRow}
     ${row("Thành tiền", input("handoverAmountInput", formatMoney(flow.tien), "vd 3,100,000 đ", ' inputmode="numeric"'), "tien")}
@@ -214,7 +215,7 @@ function renderConfirmStep(profile, flow) {
     ["Khách", profile.ten || "—"],
     ["Loại", flow.gh ? `Gia hạn${flow.prevMa ? ` · hồ sơ cũ ${flow.prevMa}` : ""}` : "Học viên mới"],
     ["Gmail", flow.gmail],
-    ["Gói", flow.goi],
+    ["Khoá", choiceText(flow)],
     ["Bắt đầu", start],
     ["Thành tiền", formatMoney(flow.tien)],
     ["Nhận tiền", isOtherBank(flow.nh) ? `Khác: ${flow.nhKhac || ""}` : flow.nh],
@@ -595,9 +596,9 @@ function bindHandover(state, profile, conversationId) {
     readInputs();
     flow.canhBaoTao = null;
   });
-  on("#packageSeg [data-package]", (button) => {
+  on("#packageSeg [data-choice]", (button) => {
     readInputs();
-    flow.goi = button.dataset.package;
+    if (!pickChoice(flow, button.dataset.choice)) return;
     flow.goiNguoi = true;
     recheck();
   });

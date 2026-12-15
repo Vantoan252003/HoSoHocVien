@@ -2,8 +2,8 @@
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applySavedPronoun, applySlip, createCatalog, dropSlip, loadCreateCatalog, missingFields, pronounReminder } from "../extension/content/sales/handover-flow.js";
-import { applyCombo, initialForm, renderBookChoices } from "../extension/content/sales/closing-slip.js";
+import { applySavedPronoun, applySlip, choiceText, createCatalog, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
+import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
 import { renderPronounField } from "../extension/content/sales/form-fields.js";
 
 const FULL = { gh: false, gmail: "khach.gia@example.com", goi: "20W", sd: "2026-12-15", bai: 1, xung: "chị", xungTu: "", tien: "3,060,000 đ", nh: "ACB GIẢ" };
@@ -76,7 +76,7 @@ test("14/12 thầy: a combo set by the manager fills package, fee, books and boo
   createCatalog.combos = [{ ten: "Combo giả", goi: "12W", hocPhi: 2300000, tienSach: 50000, sach: ["Sách A", "Sách B"] }];
   const form = { goi: "20W", hocPhi: "", sach: "", tienSach: "" };
   applyCombo(form, "Combo giả");
-  assert.deepEqual(form, { goi: "12W", hocPhi: "2,300,000 đ", hpTuTin: false, sach: "Sách A + Sách B", tienSach: "50,000 đ", combo: "Combo giả" });
+  assert.deepEqual(form, { goi: "12W", mon: null, monTen: "", hocPhi: "2,300,000 đ", hpTuTin: false, sach: "Sách A + Sách B", tienSach: "50,000 đ", combo: "Combo giả" });
   applyCombo(form, "");
   assert.deepEqual([form.combo, form.goi, form.hocPhi], ["", "12W", "2,300,000 đ"]);
   createCatalog.combos = [];
@@ -134,4 +134,35 @@ test("14/12 12:37 thầy: the pronoun on the slip is taken as picked by a person
   applySlip(old, { ...slip, phieu: { gmail: "moi@example.com" } }, "Gmail");
   assert.deepEqual([old.xung, old.xungTu, Object.keys(missingFields(old))], ["anh", "tin nhắn", ["xung"]]);
   assert.doesNotMatch(renderPronounField({ ...start(), xungHS: "chị" }), /hồ sơ đang ghi/);
+});
+
+// 15/12 thầy: "module tạo hồ sơ giờ đây chỉ còn cho phép Tự học - Sửa bài - Đồng hành… Gói 8-12-20W ngưng bán, nên ko hiển thị nữa."
+test("15/12: Sales picks the manager's items; an item without a day count is greyed out; an old package shows only until retired", () => {
+  const before = { ...createCatalog };
+  Object.assign(createCatalog, { priceListMissing: false, prices: { goi: { "20W": null }, sach: {} },
+    items: [{ id: 1, ten: "Món Một", gia: 1000, goi: "20W", tagDH: false }, { id: 2, ten: "Món Hai", gia: null, goi: "20W", tagDH: true }, { id: 3, ten: "Món Ba", gia: null, goi: null }] });
+  assert.deepEqual(saleChoices().map((c) => [c.ten, Boolean(c.off)]), [["Món Một", false], ["Món Hai", false], ["Món Ba", true], ["20W", false]]);
+  const html = renderSaleChoices("seg", {});
+  assert.match(html, /<button disabled title="Quản lý chưa chọn cách tính ngày cho món này">Món Ba</);
+  const form = {};
+  assert.equal(pickChoice(form, "m3"), null, "a greyed item cannot be picked");
+  pickChoice(form, "m2");
+  assert.deepEqual([form.goi, form.mon, form.monTen, choiceText(form)], ["20W", 2, "Món Hai", "Món Hai (20W)"]);
+  assert.match(renderSaleChoices("seg", form), /data-choice="m2" aria-pressed="true"/);
+  // the manager retires 20W ⇒ it leaves prices.goi: no longer offered, and a form still holding it is cleared
+  createCatalog.prices = { goi: {}, sach: {} };
+  const old = { goi: "20W", mon: null };
+  assert.deepEqual(saleChoices().map((c) => c.ten), ["Món Một", "Món Hai", "Món Ba"]);
+  assert.equal(dropStaleChoice(old), true); assert.deepEqual([old.goi, missingFields(old).goi], ["", "Chưa chọn khoá"]);
+  assert.equal(dropStaleChoice(form), false, "an item still on sale stays");
+  Object.assign(createCatalog, before);
+});
+
+test("15/12: an item closed on the slip goes to the main-page form; dropping the slip gives the guess back", () => {
+  const flow = { goi: "20W", mon: null, phCho: [] };
+  const slip = { id: "p1", nguon: "Page nhỏ", phieu: { goi: "20W", mon: 2, monTen: "Món Hai" } };
+  applySlip(flow, slip);
+  assert.deepEqual([flow.goi, flow.mon, flow.monTen], ["20W", 2, "Món Hai"]);
+  dropSlip(flow);
+  assert.deepEqual([flow.goi, flow.mon, flow.monTen], ["20W", null, ""]);
 });

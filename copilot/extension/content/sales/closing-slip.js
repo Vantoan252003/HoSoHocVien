@@ -10,8 +10,8 @@ import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, renderPronounField, scrollToField } from "./form-fields.js";
-import { createCatalog, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pronounReminder, readSession } from "./handover-flow.js";
-import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, PACKAGE_DAYS, toggleBook } from "./templates.js";
+import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
+import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
 const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam"];
 
@@ -50,12 +50,23 @@ export function toggleBookMenu(id) {
   document.removeEventListener("pointerdown", closeBookMenuOutside, true);
   if (openBookMenu) document.addEventListener("pointerdown", closeBookMenuOutside, true);
 }
+// 15/12 thầy: Tự học, Sửa bài, Đồng hành (the manager's items) instead of 8W / 12W / 20W. Shared with the main-page form.
+export function renderSaleChoices(id, form) {
+  const current = choiceOf(form);
+  const buttons = saleChoices().map((choice) =>
+    choice.off
+      ? `<button disabled title="Quản lý chưa chọn cách tính ngày cho món này">${escapeHtml(choice.ten)}</button>`
+      : `<button data-choice="${escapeHtml(choice.key)}" aria-pressed="${current?.key === choice.key}">${escapeHtml(choice.ten)}</button>`,
+  );
+  return buttons.length ? `<div class="segmented" id="${id}">${buttons.join("")}</div>` : `<div class="muted">Chưa có khoá nào đang bán</div>`;
+}
+
 // 14/12 thầy: a combo fills package, fee, books and book money at once; "" only forgets the combo, the amounts stay.
 export function applyCombo(form, name) {
   const combo = (createCatalog.combos || []).find((item) => item.ten === name);
   form.combo = combo ? name : "";
   if (!combo) return;
-  form.goi = combo.goi;
+  Object.assign(form, { goi: combo.goi, mon: null, monTen: "" });
   form.hocPhi = formatMoney(combo.hocPhi);
   form.hpTuTin = false;
   form.sach = combo.sach.join(BOOK_JOINER);
@@ -130,7 +141,7 @@ function renderClosedSlip(form, closed) {
     ["Địa chỉ", form.nuocNgoai ? "Ở nước ngoài" : form.diaChi],
     ["Khu vực", form.khuVuc],
     ["Combo", form.combo],
-    ["Gói", form.goi],
+    ["Khoá", choiceText(form)],
     ["Học phí", formatMoney(form.hocPhi)],
     ["Sách", book],
     ["Thành tiền", formatMoney(slipTotal(form))],
@@ -151,7 +162,7 @@ function renderSlipForm(form, proposal, closed) {
     !form.sdt && !form.nuocNgoai && "SĐT",
     !form.gmail && "Gmail",
     !form.diaChi && !form.nuocNgoai && "địa chỉ",
-    !form.goi && "gói",
+    !form.goi && "khoá",
     !parseMoney(form.hocPhi) && "học phí",
   ].filter(Boolean);
   const total = slipTotal(form);
@@ -161,9 +172,8 @@ function renderSlipForm(form, proposal, closed) {
   const comboRow = comboNames.length
     ? row("Combo", `<select id="slipComboSelect"><option value="">— không —</option>${comboNames.map((name) => `<option value="${escapeHtml(name)}"${form.combo === name ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>`)
     : "";
-  const packages = `<div class="segmented" id="slipPackageSeg">${Object.keys(createCatalog.prices?.goi || PACKAGE_DAYS)
-    .map((pkg) => `<button data-slip-package="${pkg}" aria-pressed="${form.goi === pkg}">${pkg}</button>`)
-    .join("")}</div>`;
+  dropStaleChoice(form); // a retired package / stopped item guessed from the chat is not offered
+  const packages = renderSaleChoices("slipPackageSeg", form);
   const chips = (values, kind) =>
     (values || []).length > 1
       ? `<div class="suggestion-chips">${values.map((value) => `<button data-slip-${kind}="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join("")}</div>`
@@ -188,7 +198,7 @@ function renderSlipForm(form, proposal, closed) {
     ${proposal.khacNlcb ? `<div class="error-text">Sales đang báo giá lớp videocall / trực tiếp trong hội thoại này. Phiếu chốt chỉ dùng cho khoá NLCB online.</div>` : ""}
     ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá trên web Hồ sơ. Gõ tay học phí, sách và tiền sách.</div>` : ""}
     ${comboRow}
-    ${row("Gói", packages)}
+    ${row("Khoá", packages)}
     ${row("Học phí", input("slipFeeInput", form.hocPhi, "chọn gói để máy điền", ' inputmode="numeric"'))}
     ${row("Sách", renderBookChoices("slipBookMenu", form.sach))}
     ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "gõ tiền sách" : "0", ' inputmode="numeric"'))}
@@ -332,12 +342,14 @@ function bindSlip(state, form, conversationId) {
     // 14/12: unticking every book cleared the amount Sales quoted in the chat and it never came back ⇒ the total was short.
     else if (!parseMoney(form.tienSach)) form.tienSach = formatMoney(state.slip?.data?.deXuat?.tienSach || 0);
   });
-  on("#slipPackageSeg [data-slip-package]", (button) => {
+  on("#slipPackageSeg [data-choice]", (button) => {
     readInputs();
-    const changed = form.goi !== button.dataset.slipPackage;
-    form.goi = button.dataset.slipPackage;
+    const before = `${form.goi}|${form.mon || ""}`;
+    const choice = pickChoice(form, button.dataset.choice);
+    if (!choice) return;
+    const changed = before !== `${form.goi}|${form.mon || ""}`;
     form.combo = "";
-    const price = createCatalog.prices?.goi?.[form.goi];
+    const price = choice.gia;
     if (price) {
       form.hocPhi = formatMoney(price);
       form.hpTuTin = false;
@@ -409,6 +421,8 @@ function bindSlip(state, form, conversationId) {
           khuVuc: form.khuVuc,
           nuocNgoai: Boolean(form.nuocNgoai),
           goi: form.goi || "",
+          mon: form.mon || null,
+          monTen: form.mon ? form.monTen || "" : "",
           combo: form.combo || "",
           hocPhi: parseMoney(form.hocPhi),
           sach: form.sach,

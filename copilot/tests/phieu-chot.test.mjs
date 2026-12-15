@@ -66,6 +66,16 @@ test("khách ở nước ngoài: chỉ cần Gmail, sách PDF, khu vực Nước
   assert.equal((await M.deXuat({ conv: C_NHO }, AI)).daChot.phieu.sach, "NLCB GRADE 1 (8th) + NLCB GRADE 2-3 (8th) + Flashcards + NLCB (7th)", "chọn đủ 4 mục vẫn lưu trọn");
 });
 
+test("15/12 thầy: phiếu lưu món đã chọn (Tự học / Sửa bài / Đồng hành) để Page lớn lấy lại; món không có gói thì bỏ", async () => {
+  kho[C_NHO] = khachNho();
+  assert.equal((await M.chot({ conv: C_NHO, phieu: { gmail: "mon@gmail.com", goi: "20W", mon: 5, monTen: "  Món   Giả " } }, AI)).ok, true);
+  let p = (await M.deXuat({ conv: C_NHO }, AI)).daChot.phieu;
+  assert.deepEqual([p.goi, p.mon, p.monTen], ["20W", 5, "Món Giả"]);
+  assert.equal((await M.chot({ conv: C_NHO, phieu: { gmail: "mon@gmail.com", goi: "", mon: 5, monTen: "Món Giả" } }, AI)).ok, true);
+  p = (await M.deXuat({ conv: C_NHO }, AI)).daChot.phieu;
+  assert.deepEqual([p.goi, p.mon, p.monTen], ["", null, ""]);
+});
+
 test("chốt: phải bấm mới có phiếu; bấm lại là sửa, giữ mã phiếu; chặn vai khác, chặn Page lớn và nhóm Zalo", async () => {
   kho[C_NHO] = khachNho(); kho[C_ZALO] = { customers: [{ name: "Zalo C" }], messages: [] };
   assert.match((await M.chot({ conv: C_NHO, phieu: {} }, AI)).loi, /ít nhất SĐT hoặc Gmail/);

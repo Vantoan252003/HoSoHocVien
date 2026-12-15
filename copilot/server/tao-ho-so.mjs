@@ -74,6 +74,7 @@ function hoSoVao(b) {
     fb: String(h.fb || "").trim(), gmail: String(h.gmail || "").trim().toLowerCase(), fullName: String(h.ten || "").trim(), phone: String(h.sdt || "").trim(),
     goi: String(h.goi || ""), course: h.khoa || null, studyPath: "", rd: homNayIso(), sd: h.loai === "gh" ? null : (h.sd || null),
     salutation: String(h.xung || "").replace(/\s+/g, " ").trim() || null, // 13/12: lưu vào ô xưng hô có sẵn của web Hồ sơ, theo người
+    mon: Number.isInteger(Number(h.mon)) && Number(h.mon) > 0 ? Number(h.mon) : null, // 15/12: món trong bảng Sản phẩm & giá (goi = gói món đó tính ngày theo)
   };
 }
 function thieuBatBuoc(b) {
@@ -96,7 +97,11 @@ export function danhMuc(sp = null) {
   const gia = (ds, ten) => Object.fromEntries(ds.map((x) => [x[ten], x.gia ?? null]));
   return { nganHang: Array.isArray(nh) && nh.length ? nh : NH_MAC_DINH, baiHoc: baiHoc(), coBangGia: !!sp, sach: (sp?.sach || []).map((x) => x.ten),
     gia: { goi: sp ? gia(sp.goi.filter((x) => GOI_BAN.includes(x.ma)), "ma") : Object.fromEntries(GOI_BAN.map((g) => [g, null])), sach: gia(sp?.sach || [], "ten") },
-    combo: (sp?.combo || []).filter((x) => GOI_BAN.includes(x.goi)) };
+    combo: (sp?.combo || []).filter((x) => GOI_BAN.includes(x.goi)),
+    // 15/12 thầy: "module tạo hồ sơ giờ đây chỉ còn cho phép Tự học - Sửa bài - Đồng hành". Món = { id, ten, gia, goi, tagDH }; goi null = Quản lý
+    // chưa chọn cách tính ngày ⇒ khung hiện mờ. Gói cũ Quản lý cho nghỉ hưu thì biến khỏi gia.goi. goiMoi = mã gói hồ sơ mới được ghi.
+    mon: (sp?.mon || []).map((x) => ({ id: x.id, ten: x.ten, gia: x.gia ?? null, goi: GOI_BAN.includes(x.goi) ? x.goi : null, tagDH: x.tagDH === true })),
+    goiMoi: Array.isArray(sp?.goiMoi) ? sp.goiMoi : null };
 }
 export async function layDanhMuc(ai) {
   const r = await app(ai, "/api/san-pham/dang-ban").catch(() => null);
@@ -138,6 +143,9 @@ export async function tao(b, ai, log = () => {}) {
   if (Object.keys(k.b.errors || {}).length) return { loi: Object.values(k.b.errors).join(" ") };
   const cb = (k.b.warnings || []).map((w) => w.text);
   if (cb.length && !b?.dongYCanhBao) return { canhBao: cb, canDongY: true };
+  // 15/12 thầy: "Sales chọn món đó thì máy gắn tag" ⇒ khoá Đồng hành = món mang cờ Đồng hành trong bảng (không theo tên, không nhận từ khung).
+  // Không đọc được bảng ⇒ null: bước gắn tag báo Sales xem lại, không tự gắn.
+  const dongHanh = hs.mon ? await app(ai, "/api/san-pham/dang-ban").then((r) => (r.ok && Array.isArray(r.b?.mon) ? r.b.mon.some((x) => x.id === hs.mon && x.tagDH === true) : null)).catch(() => null) : false;
   const t = await app(ai, "/api/enrollments", hs).catch((e) => ({ ok: false, b: { detail: e.message } }));
   if (!t.ok) return { loi: t.b?.detail?.message || t.b?.detail || "App Hồ sơ không lưu được" };
   const { code: ma, studentId } = t.b;
@@ -171,8 +179,8 @@ export async function tao(b, ai, log = () => {}) {
   nt.tk[hs.gmail] = tk; ghiJ("nen-tang.json", nt);
   ketQua.nenTang = { ok: true, moPhong: true, gmail: hs.gmail, studentId, moTu: hs.sd || null, chuaKichHoat: !hs.sd, canhBao: tk.canhBao || null };
 
-  // 15/12: khoá Đồng hành (Sales xác nhận trên form) ⇒ bước gắn tag thêm tag Đồng hành. Dấu chỉ ghi ở đây, không nhận lúc gắn tag.
-  themDong("nhat-ky.jsonl", { luc: new Date().toISOString(), ai: ai.id, khoaTrung, ma, ketQua, ...(b?.hs?.dongHanh === true ? { dongHanh: true } : {}) });
+  // 15/12: khoá Đồng hành ⇒ bước gắn tag thêm tag Đồng hành. Dấu chỉ ghi ở đây, không nhận lúc gắn tag.
+  themDong("nhat-ky.jsonl", { luc: new Date().toISOString(), ai: ai.id, khoaTrung, ma, ketQua, ...(dongHanh !== false ? { dongHanh } : {}), ...(hs.mon ? { mon: hs.mon } : {}) });
   return ketQua;
 }
 

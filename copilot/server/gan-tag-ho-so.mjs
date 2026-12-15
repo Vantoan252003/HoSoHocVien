@@ -90,7 +90,9 @@ export async function ganTag(b, ai) {
       da.push(t.ten);
     }
     const dsDH = dongHanh ? trongDsDH(ma) : true;
-    const baoDH = dsDH === true ? "" : dsDH === false
+    const baoDH = taoLuc.dongHanh === null
+      ? "Lúc tạo hồ sơ máy chưa đọc được bảng món, nên chưa biết khoá này có phải Đồng hành. Nếu phải, Sales gắn tag Đồng hành tay."
+      : dsDH === true ? "" : dsDH === false
       ? `Khoá ${ma} chưa có trong danh sách Đồng hành. Lượt đọc tag Đồng hành buổi sáng sẽ thêm, sau đó web Hồ sơ mới hiện huy hiệu.`
       : `Chưa đọc được danh sách Đồng hành nên chưa biết khoá ${ma} đã có huy hiệu chưa.`;
     nhatKy({ ok: true, ai: ai.id, conv, ma, da, coSan, ...(dongHanh ? { dongHanh, dsDH } : {}) });

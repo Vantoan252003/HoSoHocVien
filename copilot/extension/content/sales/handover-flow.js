@@ -143,7 +143,8 @@ export async function readSession() {
 // `pages` = { lon: <main page id>, … } (13/12: tells the main page from the small page / Zalo).
 // 14/12 thầy: books, prices and combos are set by the manager in the Hồ sơ web (Sản phẩm & giá), never written in code.
 // prices = { goi: {8W: …}, sach: {name: …} }, null = no price yet; combos = [{ ten, goi, hocPhi, tienSach, sach: [names] }].
-export const createCatalog = { banks: null, lessons: null, books: null, prices: null, combos: [], priceListMissing: false, hasImages: {}, pages: null, errorAt: 0 };
+// 15/12 thầy: items = [{ id, ten, gia, goi, tagDH }] from the price list (Tự học, Sửa bài, Đồng hành…); goi null = not sellable yet.
+export const createCatalog = { banks: null, lessons: null, books: null, prices: null, combos: [], items: [], priceListMissing: false, hasImages: {}, pages: null, errorAt: 0 };
 // fresh = ask again although it is already loaded (a slip is opened ⇒ today's prices).
 // priceListMissing: the Hồ sơ web did not answer ⇒ no prices at all, the form says so and Sales types them. Never an old price.
 let catalogRequest = null;
@@ -160,6 +161,7 @@ async function fetchCreateCatalog() {
   createCatalog.books = response.sach || [];
   createCatalog.prices = response.gia || null;
   createCatalog.combos = response.combo || [];
+  createCatalog.items = response.mon || [];
   createCatalog.priceListMissing = !response.coBangGia;
   if (response.loi) createCatalog.errorAt = Date.now();
   else {
@@ -170,6 +172,36 @@ async function fetchCreateCatalog() {
   }
   requestRender();
 }
+
+// 15/12 thầy: "module tạo hồ sơ giờ đây chỉ còn cho phép Tự học - Sửa bài - Đồng hành… Gói 8-12-20W ngưng bán, nên ko hiển thị nữa."
+// What Sales can sell = the manager's items, plus an old package only while the manager has not retired it (it then leaves prices.goi).
+// An item whose day count the manager has not chosen yet (goi null) is shown greyed out. A form holds { goi, mon, monTen }.
+// The Đồng hành tag follows the item's flag on the server, never the item's name.
+export function saleChoices() {
+  if (!createCatalog.prices || createCatalog.priceListMissing) {
+    return Object.keys(PACKAGE_DAYS).map((code) => ({ key: code, ten: code, goi: code, gia: null, mon: null }));
+  }
+  const items = (createCatalog.items || []).map((item) => ({ key: `m${item.id}`, ten: item.ten, goi: item.goi || "", gia: item.gia ?? null, mon: item.id, tagDH: Boolean(item.tagDH), off: !item.goi }));
+  const oldPackages = Object.keys(createCatalog.prices.goi || {})
+    .filter((code) => PACKAGE_DAYS[code])
+    .map((code) => ({ key: code, ten: code, goi: code, gia: createCatalog.prices.goi[code] ?? null, mon: null }));
+  return [...items, ...oldPackages];
+}
+export const choiceOf = (form) =>
+  saleChoices().find((choice) => !choice.off && (form.mon ? choice.mon === form.mon && choice.goi === form.goi : !choice.mon && choice.key === form.goi)) || null;
+export function pickChoice(form, key) {
+  const choice = saleChoices().find((item) => item.key === key && !item.off);
+  if (!choice) return null;
+  Object.assign(form, { goi: choice.goi, mon: choice.mon, monTen: choice.mon ? choice.ten : "" });
+  return choice;
+}
+// A package retired / an item stopped since the form was filled ⇒ nothing chosen (Sales picks again). Only once the list is known.
+export function dropStaleChoice(form) {
+  if (!createCatalog.prices || createCatalog.priceListMissing || (!form.goi && !form.mon) || choiceOf(form)) return false;
+  Object.assign(form, { goi: "", mon: null, monTen: "" });
+  return true;
+}
+export const choiceText = (form) => (form.mon ? `${form.monTen || "Món"} (${form.goi})` : form.goi || "");
 
 export const parseMoney = (value) => Number(String(value || "").replace(/\D/g, "")) || 0;
 // 13/12 thầy: typing 3100000 shows "3,100,000 đ".
@@ -184,7 +216,7 @@ export const isOtherBank = (bank) => /^KHÁC$/i.test(String(bank || "").trim());
 export function missingFields(flow) {
   const fields = {
     gmail: !String(flow.gmail || "").trim() ? "Chưa điền Gmail" : !EMAIL_PATTERN.test(flow.gmail) && "Gmail chưa đúng dạng",
-    goi: !flow.goi && "Chưa chọn gói",
+    goi: !flow.goi && "Chưa chọn khoá",
     batDau: !flow.gh && !flow.chuaKH && (flow.sdGo != null ? (flow.sdGo ? "Ngày gõ kiểu 30/11/2026" : "Chưa điền ngày bắt đầu") : !flow.sd && "Chưa điền ngày bắt đầu"),
     bai: !flow.gh && !flow.chuaKH && !flow.bai && "Chưa chọn bài bắt đầu",
     // no messages are sent (customer has no start date yet) ⇒ the pronoun can wait
@@ -225,6 +257,7 @@ function buildCreateRequest(flow, profile, conversationId) {
       loai: flow.gh ? "gh" : "moi",
       gmail: flow.gmail,
       goi: flow.goi,
+      mon: flow.mon || null, // 15/12: item from the price list; the server reads its Đồng hành flag itself
       sd: flow.gh || flow.chuaKH ? "" : flow.sd,
       fb: profile.ten || "",
       sdt: flow.sdt ?? (profile.sdt?.[0] || ""),
@@ -475,8 +508,8 @@ export function applySlip(flow, slip, how) {
   flow.tienSach = data.tienSach ? formatMoney(data.tienSach) : "";
   flow.ghiChu = data.ghiChu || "";
   if (data.goi && PACKAGE_DAYS[data.goi]) {
-    flow.goiDoan ??= flow.goi;
-    flow.goi = data.goi; // package closed on the small page / Zalo
+    flow.goiDoan ??= { goi: flow.goi, mon: flow.mon || null, monTen: flow.monTen || "" };
+    Object.assign(flow, { goi: data.goi, mon: data.mon || null, monTen: data.mon ? data.monTen || "" : "" }); // item closed on the small page / Zalo
     flow.goiNguoi = false;
   }
   // 14/12 12:37 thầy: the pronoun is chosen once, on the slip ⇒ counts as picked by a person. Only one already picked on this form stays.
@@ -498,7 +531,7 @@ export function dropSlip(flow) {
   // what came from this customer's slip must not stay on another customer's form
   const data = original?.phieu || {};
   if (data.gmail && flow.gmail === data.gmail && !flow.gmailNguoi) flow.gmail = flow.gmailDoan || "";
-  if (flow.goiDoan && !flow.goiNguoi) flow.goi = flow.goiDoan;
+  if (flow.goiDoan && !flow.goiNguoi) Object.assign(flow, flow.goiDoan);
   if (flow.xungPhieu) Object.assign(flow, flow.xungDoan, { xungNguoi: false, xungPhieu: false }); // back to the guess for this customer
   flow.xungDoan = undefined;
   flow.gmailDoan = undefined;
