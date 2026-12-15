@@ -142,13 +142,15 @@ async function vong(d) {
     if ((!v || het) && now - c.tu > K.QUA_LAU) { lau.push({ conv, ten: o.ten || h.ma, ma: h.ma, tu: c.tu }); continue; }
     const chung = { ma: h.ma, ten: o.ten || v?.ten || h.ma, phuTrach: h.phuTrach, dongHanh: h.dongHanh, dong: h.dong, clip: c.k.includes("clip"), khoa };
     if (!v || het) {
-      S.viec[conv] = { conv, ...chung, loai: loai || null, tu: c.tu, nguoiCu: v?.nguoiCu || null, tt: coAI && !chung.clip ? "doc" : "cho", ls: v?.ls || [] };
+      // 15/12 BÍ THƯ: có clip hay dấu hỏi thì vào hàng ngay theo cách cũ (clip = Sửa bài, có dấu hỏi = Giải đáp); AI đọc xong thì xếp lại.
+      // Chỉ tin chữ thường (cách cũ không giao) mới chờ AI đọc.
+      S.viec[conv] = { conv, ...chung, loai: loai || null, tu: c.tu, nguoiCu: v?.nguoiCu || null, tt: coAI && !loai ? "doc" : "cho", ls: v?.ls || [] };
       if (S.viec[conv].tt === "cho" && !loai) delete S.viec[conv];
       continue;
     }
     Object.assign(v, chung);
     if (v.loai !== "check" && loai === "sua-bai") v.loai = loai;
-    if (v.tt === "doc" && chung.clip) Object.assign(v, { tt: "cho", loai: v.loai || "sua-bai" });
+    if (v.tt === "doc" && loai) Object.assign(v, { tt: "cho", loai: v.loai || loai });
   }
   // Học viên không còn chờ nữa (xin nghỉ, hết khoá, đang bảo lưu…): rút khỏi sổ, trừ lời nhờ của người.
   for (const v of Object.values(S.viec)) if (["cho", "giu", "doc"].includes(v.tt) && !v.tay && !HV[v.conv]) delete S.viec[v.conv];
@@ -176,7 +178,8 @@ async function vong(d) {
   const cu = !dem.lanCuoi || now / 1000 - dem.lanCuoi > 900; hong = cu ? 1 : 0;
   if (!che.dung && !cu && !truc.loi) giao(S, gvs, now);
   luu();
-  if (coAI && !dangDoc) dangDoc = docAI(S, d, ns, che).catch((e) => d.log?.("checklist AI: lỗi " + String(e.message || e).slice(0, 80))).finally(() => { dangDoc = null; });
+  if (coAI && !dangDoc) dangDoc = docAI(S, d, ns, che).catch((e) => { d.log?.("checklist AI: lỗi " + String(e.message || e).slice(0, 80)); return false; })
+    .then((con) => { dangDoc = null; if (con) setTimeout(() => capNhat(d, true).catch(() => {}), 1000).unref?.(); }); // còn ca chưa đọc: đọc tiếp ngay
 }
 
 /** GV đang trực lúc now, cuối ca đã cộng phút vào ca trễ (bot mục 6). Ghi mốc vào ca của từng người vào S.vao. */
@@ -195,16 +198,21 @@ function dangTruc(S, now) {
 }
 
 /** AI đọc các ca đang chờ có tin mới (học viên đã im 2 phút). Chạy nền, không giữ vòng cập nhật. */
+/** 15/12: AI đọc song song 5 ca, tối đa 40 ca mỗi lượt (~2,5 phút), đọc nối tiếp tới hết hàng. Tiền mỗi ca không đổi, trần $5/ngày vẫn giữ. */
+const DOC_SONG = 5, DOC_MOI_LUOT = 40;
 async function docAI(S, d, ns, che) {
   const now = Date.now(), dem = doc(F_DEM, {}), hn = new Date(now + 7 * GIO).toISOString().slice(0, 10);
   // Log mỗi ngày: số lượt đọc và tiền đã chi (tiền cũng đã cộng vào sổ chi chung chi-tieu-ai.json qua goiAI).
   if (S.ai.ngay && S.ai.ngay !== hn) { d.log?.(`checklist AI ngày ${S.ai.ngay}: ${S.ai.luot || 0} lượt đọc, $${(S.ai.usd || 0).toFixed(2)}`); Object.assign(S.ai, { ngay: hn, usd: 0, luot: 0, tran: false }); luu(); }
-  const hang = Object.values(S.viec).filter((v) => ["doc", "cho", "giu"].includes(v.tt) && v.khoa && v.ai?.khoa !== v.khoa && (v.aiHong || 0) < 3
-    && now - Number(v.khoa.split("|")[2] || 0) >= K.YEN).sort((a, b) => (b.tt === "doc") - (a.tt === "doc") || a.tu - b.tu).slice(0, 12) // ca chưa vào hàng đọc trước, chờ lâu trước
-    .map((v) => ({ conv: v.conv, ten: v.ten, tu: v.tu, khoa: v.khoa, coClip: !!v.clip }));
-  if (!hang.length) return;
+  const cho = Object.values(S.viec).filter((v) => ["doc", "cho", "giu"].includes(v.tt) && v.khoa && v.ai?.khoa !== v.khoa && (v.aiHong || 0) < 3
+    && now - Number(v.khoa.split("|")[2] || 0) >= K.YEN);
+  // 15/12 BÍ THƯ: Đồng hành trước, rồi ca chưa vào hàng (tin chữ, chỉ AI giao được), rồi tin mới nhất trước (dấu hiệu gấp thường ở tin mới).
+  const cuoi = (v) => Number(v.khoa.split("|")[2] || 0);
+  const tat = cho.sort((a, b) => !!b.dongHanh - !!a.dongHanh || (b.tt === "doc") - (a.tt === "doc") || cuoi(b) - cuoi(a));
+  const hang = tat.slice(0, DOC_MOI_LUOT).map((v) => ({ conv: v.conv, ten: v.ten, tu: v.tu, khoa: v.khoa, coClip: !!v.clip }));
+  if (!hang.length) return false;
   const sales = (nguoi) => !!laAi(nguoi, ns, "sales");
-  const r = await docCa({ hang, layTin: d.doanChat, goiAI: d.goiAI, sales, so: S.ai, tranUsd: che.aiTran ?? 5 });
+  const r = await docCa({ hang, layTin: d.doanChat, goiAI: d.goiAI, sales, so: S.ai, tranUsd: che.aiTran ?? 5, hanChot: 150e3, song: DOC_SONG });
   for (const c of hang) {
     const v = S.viec[c.conv], k = r.kq[c.conv];
     if (!v || v.khoa !== c.khoa) continue; // có tin mới trong lúc đọc: lượt sau đọc lại
@@ -224,6 +232,8 @@ async function docAI(S, d, ns, che) {
   if (!S.ai.tran && (S.ai.usd || 0) >= (che.aiTran ?? 5)) { S.ai.tran = true; d.log?.(`checklist AI: chạm trần $${che.aiTran ?? 5} hôm nay (${S.ai.luot} lượt), ca chưa đọc xếp như cũ`); }
   luu();
   if (Object.keys(r.kq).length) await capNhat(d, true); // có ca mới đọc xong: giao luôn
+  // Còn ca chưa đọc, lượt này không hỏng liên tiếp, chưa chạm trần: đọc tiếp ngay.
+  return Object.keys(r.kq).length > 0 && !S.ai.tran && (tat.length > hang.length || r.con > 0);
 }
 
 const traLai = (v) => { v.nguoiCu = v.nguoiCu || v.giu?.id || null; v.tt = "cho"; delete v.giu; };

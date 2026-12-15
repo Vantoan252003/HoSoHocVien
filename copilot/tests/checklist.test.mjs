@@ -269,3 +269,29 @@ test("15/12 thầy: Request Check ở Page nhỏ và Zalo vào chung một sổ;
   assert.deepEqual(y.giu.map((v) => v.conv), ["pzl_u_9_1"]); assert.deepEqual(y.xong.map((v) => [v.conv, v.trang]), [["222_5", "NHO"]]);
   W.H.don();
 });
+
+test("AI bật: ca có dấu hỏi vào hàng ngay theo cách cũ, AI đọc xong thì xếp lại; tin chữ thường chờ AI", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true }), cho = [];
+  const goc = W.d.goiAI; W.d.goiAI = async (...a) => { await new Promise((r) => cho.push(r)); return goc(...a); }; // AI chậm: giữ lại tới khi mở
+  W.ai["111_1"] = '{"cac":["xu-ly"],"gap":true,"lydo":"giục"}'; W.ai["111_2"] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}';
+  W.hv(1, [[40, "hv", "hoi"]]); W.hv(2, [[50, "hv", "tin"]]); W.hv(3, [[30, "hv", "clip"]]);
+  await W.chay();
+  assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.loai]).sort(), [["111_1", "Giải đáp"], ["111_3", "Sửa bài"]], "chưa đọc xong vẫn giao clip và câu hỏi");
+  assert.equal(W.so()["111_2"].tt, "doc");
+  W.d.goiAI = goc; cho.forEach((r) => r()); await new Promise((r) => setTimeout(r, 1500));
+  const x = W.xem(G1);
+  assert.deepEqual([x.giu[0].conv, x.giu[0].nhom, x.giu[0].loai], ["111_1", "gap", "Xử lý vấn đề"]);
+  assert.ok(x.giu.some((v) => v.conv === "111_2"));
+  W.H.don();
+});
+
+test("AI đọc Đồng hành trước, rồi tin mới nhất trước; quá 40 ca thì tự đọc tiếp tới hết, không chờ vòng sau", async () => {
+  const W = await dung({ ca: [["G1", 120]], ai: true }), thuTu = [];
+  const goc = W.d.goiAI; W.d.goiAI = async (viec, lenh, o) => { thuTu.push(lenh.match(/tin của (111_\d+)/)?.[1]); return goc(viec, lenh, o); };
+  for (let i = 1; i <= 45; i++) { W.ai["111_" + i] = '{"cac":["giai-dap"],"gap":false,"lydo":"hỏi"}'; W.hv(i, [[100 - i, "hv", "tin"]]); }
+  W.H.ghi("dong-hanh/duoc-len.json", { tag: 189, ma: ["A99003"] });
+  await W.chay(); await new Promise((r) => setTimeout(r, 1800));
+  assert.equal(thuTu[0], "111_3"); assert.deepEqual(thuTu.slice(1, 4), ["111_45", "111_44", "111_43"]);
+  assert.equal(new Set(thuTu).size, 45); assert.equal(Object.values(W.so()).filter((v) => v.tt === "doc").length, 0);
+  W.H.don();
+});
