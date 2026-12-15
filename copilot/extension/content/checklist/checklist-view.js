@@ -60,30 +60,49 @@ function nameCell(row, info) {
 }
 const awayClass = (row) => (isAway(row) ? " is-away" : "");
 
-// Countdown to the deadline (15/12 thầy: like the bot). Under 10 minutes it shows seconds; a ticker refreshes only these spans.
+// 15/12 thầy: "đồng hồ đếm ngược real time". The clock ticks every second as mm:ss (h:mm:ss past an hour), from the deadline the
+// server sent; past it, "quá hạn" + how long. Only the text of these spans changes, so typing, scrolling and the ⋯ menu stay put.
+const clockText = (seconds) => {
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+};
 export function formatLeft(deadline, now = Date.now()) {
   const left = Math.ceil((deadline - now) / 1000);
-  if (left <= 0) return "quá hạn";
-  if (left >= 600) return `còn ${Math.ceil(left / 60)} phút`;
-  return `còn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return left > 0 ? clockText(left) : `quá hạn ${clockText(Math.floor((now - deadline) / 1000))}`;
+}
+const URGENT = 5 * 60e3;
+export function tickClocks(spans, now = Date.now()) {
+  for (const span of spans) {
+    if (!span.getClientRects?.().length) continue; // panel hidden: nothing to count
+    const deadline = Number(span.dataset.han);
+    const text = formatLeft(deadline, now);
+    if (span.textContent !== text) span.textContent = text;
+    span.classList.toggle("is-urgent", deadline - now <= URGENT);
+  }
 }
 let ticker = null;
+const stopCountdown = () => {
+  clearInterval(ticker);
+  ticker = null;
+};
 function startCountdown() {
-  if (ticker) return;
+  if (ticker || globalThis.document?.hidden) return;
   ticker = setInterval(() => {
     const spans = queryPanelAll(".cl-time[data-han]");
-    if (!spans.length) {
-      clearInterval(ticker);
-      ticker = null;
-      return;
-    }
-    for (const span of spans) {
-      const deadline = Number(span.dataset.han);
-      span.textContent = formatLeft(deadline);
-      span.classList.toggle("is-urgent", deadline - Date.now() <= 5 * 60e3);
-    }
+    if (!spans.length) return stopCountdown();
+    tickClocks(spans);
   }, 1000);
 }
+// Tab not shown: stop; shown again: catch up at once and go on.
+globalThis.document?.addEventListener?.("visibilitychange", () => {
+  if (document.hidden) return stopCountdown();
+  const spans = queryPanelAll(".cl-time[data-han]");
+  if (spans.length) {
+    tickClocks(spans);
+    startCountdown();
+  }
+});
 export function formatWait(ms) {
   const minutes = Math.max(0, Math.round(ms / 60e3));
   if (minutes < 60) return `${minutes} phút`;
@@ -123,7 +142,7 @@ function renderTask(task, kind) {
     return `<div class="cl-row is-done${awayClass(task)}"><span class="cl-box" aria-label="Đã xong">✓</span>${nameCell(task, info)}<span class="cl-time">${clock(task.luc)}</span></div>`;
   const time = task.hoi
     ? `<span class="cl-time">đang hỏi ý</span>`
-    : `<span class="cl-time${task.han - now <= 5 * 60e3 ? " is-urgent" : ""}" data-han="${Number(task.han)}" title="${task.qua ? "Quá hạn, chưa có người khác trong ca" : `Hạn ${clock(task.han)}. Quá hạn thì máy chuyển ca cho người khác.`}">${formatLeft(task.han, now)}</span>`;
+    : `<span class="cl-time${task.han - now <= URGENT ? " is-urgent" : ""}" style="font-variant-numeric:tabular-nums" data-han="${Number(task.han)}" title="${task.qua ? "Quá hạn, chưa có người khác trong ca" : `Hạn ${clock(task.han)}. Quá hạn thì máy chuyển ca cho người khác.`}">${formatLeft(task.han, now)}</span>`;
   return `<div class="cl-row${task.conv === appState.activeConvId ? " is-open" : ""}${awayClass(task)}"><span class="cl-box" title="Máy tự tick khi thấy đã trả lời trên Pancake"></span>
     ${nameCell(task, info)}
     ${time}

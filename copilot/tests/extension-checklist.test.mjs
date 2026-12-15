@@ -50,10 +50,12 @@ test("another GV is on the open conversation ⇒ notice; my own or a trial run �
 });
 
 // 15/12 thầy: countdown like the bot, rows moved to someone else are shown, Sales has a one-press level-check button.
-test("countdown: minutes far from the deadline, seconds in the last 10 minutes, then overdue", () => {
-  assert.equal(view.formatLeft(now + 20 * 60e3, now), "còn 20 phút");
-  assert.equal(view.formatLeft(now + 4 * 60e3 + 5e3, now), "còn 4:05");
-  assert.equal(view.formatLeft(now - 1, now), "quá hạn");
+test("countdown: a running clock mm:ss (h:mm:ss past an hour), then quá hạn + how long", () => {
+  assert.equal(view.formatLeft(now + 27 * 60e3 + 41e3, now), "27:41");
+  assert.equal(view.formatLeft(now + 4 * 60e3 + 5e3, now), "04:05");
+  assert.equal(view.formatLeft(now + 3600e3 + 2 * 60e3 + 3e3, now), "1:02:03");
+  assert.equal(view.formatLeft(now - 1, now), "quá hạn 00:00");
+  assert.equal(view.formatLeft(now - 135e3, now), "quá hạn 02:15");
   assert.match(view.renderChecklist(), /data-han="\d+"/);
 });
 
@@ -85,7 +87,7 @@ test("GV: a request taken back leaves the list with who took it back; overdue wi
   checklist.data.giu = [row({ qua: true, han: now - 60e3, nho: { ai: "Sales 1", luc: now, viec: "gap" }, ghi: "Sales 1 nhờ lúc 14:51" })];
   const html = view.renderChecklist();
   assert.match(html, /Đã rút lời nhờ · 1/); assert.match(html, /Khách rút<\/b><span>Check trình độ · Sales 1<\/span>/);
-  assert.match(html, /Sales 1 nhờ lúc 14:51/); assert.match(html, /title="Quá hạn, chưa có người khác trong ca">quá hạn</);
+  assert.match(html, /Sales 1 nhờ lúc 14:51/); assert.match(html, /title="Quá hạn, chưa có người khác trong ca">quá hạn 01:00</);
   assert.equal((html.match(/quá hạn/g) || []).length, 1, "dòng ca chỉ còn một chữ quá hạn (cột giờ)");
   Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" } }); checklist.exit = { conv: "111_1", kind: null, note: "" };
   assert.match(view.renderChecklist(), /data-undo="111_1"[^>]*>Rút lời nhờ của Sales 1/);
@@ -142,4 +144,19 @@ test("Uỷ ban bản 2: lời nhắc tự rà trước khi gửi nằm trên m�
   const html = renderValidationReport([[true, "a"], [false, "b"]]);
   assert.match(html, /<span class="muted">Tự rà cảm xúc, bệnh – thuốc trước khi gửi\.<\/span>$/);
   assert.doesNotMatch(html, /title="[^"]*Tự rà/);
+});
+
+test("15/12 thầy: đồng hồ chạy từng giây chỉ đổi chữ trong ô; dưới 5 phút có màu cam; khung ẩn thì không đếm", () => {
+  const span = (han, shown = true) => {
+    const cls = new Set();
+    return { dataset: { han: String(han) }, textContent: "x", sets: 0, getClientRects: () => (shown ? [1] : []),
+      classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), has: (c) => cls.has(c) } };
+  };
+  const a = span(now + 27 * 60e3 + 41e3), b = span(now + 4 * 60e3), c = span(now + 60e3, false);
+  view.tickClocks([a, b, c], now);
+  assert.deepEqual([a.textContent, b.textContent, c.textContent], ["27:41", "04:00", "x"]);
+  assert.deepEqual([a.classList.has("is-urgent"), b.classList.has("is-urgent")], [false, true]);
+  view.tickClocks([a], now + 1000); assert.equal(a.textContent, "27:40");
+  const html = view.renderChecklist();
+  assert.match(html, /class="cl-time[^"]*" style="font-variant-numeric:tabular-nums" data-han="\d+"/);
 });
