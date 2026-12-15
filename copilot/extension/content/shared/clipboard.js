@@ -28,7 +28,7 @@ export async function copyImageFromProfileSite(url) {
   });
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]);
-    return "Đã chép ảnh phiếu. Bấm vào ô soạn rồi Ctrl+V (Cmd+V).";
+    return "Đã chép ảnh phiếu, dán vào ô soạn.";
   } catch (error) {
     return `Chưa chép được ảnh: ${String(error.message || error).slice(0, 60)}`;
   }

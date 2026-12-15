@@ -112,9 +112,9 @@ function getFreshPendingCode() {
 function renderNoCourses(card) {
   const pending = getFreshPendingCode();
   const pendingHtml = pending
-    ? `<div class="student-warning"><span>Có phải <b>${escapeHtml(pending.ten || "")}</b> · ${escapeHtml(pending.ma)}? (vừa chọn ở web Hồ sơ)</span><button id="fillPendingCodeBtn">Điền mã vào ghi chú</button></div>`
+    ? `<div class="student-warning" title="Vừa chọn ở web Hồ sơ"><span>Có phải <b>${escapeHtml(pending.ten || "")}</b> · ${escapeHtml(pending.ma)}?</span><button id="fillPendingCodeBtn">Điền mã vào ghi chú</button></div>`
     : "";
-  return `<div class="student-card"><span class="muted">Chưa thấy mã khoá của học viên này trong Hồ sơ (ghi chú Pancake chưa có mã, hoặc chưa nối).</span>${pendingHtml}<span class="muted">${escapeHtml(card.msg || "")}</span></div>`;
+  return `<div class="student-card"><span class="muted">Chưa nối hồ sơ: ghi chú chưa có mã khoá.</span>${pendingHtml}<span class="muted">${escapeHtml(card.msg || "")}</span></div>`;
 }
 
 const OPEN_ICON_SVG =
@@ -134,9 +134,7 @@ function renderReservationBlock(course, card, today) {
       ? definitionRow("Bảo lưu", `Gói ${escapeHtml(course.goi)} không cộng ngày bảo lưu`, true)
       : "";
   }
-  if (!periods.length) {
-    return definitionRow("Bảo lưu", `Chưa bảo lưu · còn ${RESERVATION_LIMIT_DAYS} ngày`, true);
-  }
+  if (!periods.length) return ""; // 15/12 thầy "minimal": the Bảo lưu block below already shows the days used
 
   const used = sumReservationDays(course);
   const usageTone = used > RESERVATION_LIMIT_DAYS ? "is-over" : used >= 72 ? "is-near" : "";
@@ -245,17 +243,16 @@ export function renderStudentCard() {
 
   // thầy 28/11: always show every code this person ever had (same Gmail), newest first, to rewrite the Pancake note.
   const allCourses = courses.slice().sort((a, b) => (b.sd ?? b.rd ?? 0) - (a.sd ?? a.rd ?? 0));
-  const singleCourseNote =
-    allCourses.length === 1
-      ? /gia hạn/i.test(main.loai)
-        ? "Sổ ghi là gia hạn nhưng chưa tìm thấy mã trước (Gmail có thể khác)."
-        : "Chỉ có khoá này · đăng ký lần đầu"
+  // 15/12 thầy "minimal": one course ⇒ no list; the renewal-without-earlier-code hint moves to hover.
+  const courseNameTitle =
+    allCourses.length === 1 && /gia hạn/i.test(main.loai)
+      ? "Sổ ghi là gia hạn nhưng chưa tìm thấy mã trước (Gmail có thể khác)."
       : "";
   const missingFromNote = allCourses.filter(
     (course) => (card.data.thieu || []).includes(course.k) && !card.noteFilled,
   );
   const missingHtml = missingFromNote.length
-    ? `<div class="student-warning"><span>Ghi chú Pancake chưa có mã <b>${missingFromNote.map((course) => escapeHtml(course.ma)).join(", ")}</b></span><button id="fillMissingCodeBtn">Điền mã vào ghi chú</button></div>`
+    ? `<div class="student-warning"><span>Ghi chú thiếu <b>${missingFromNote.map((course) => escapeHtml(course.ma)).join(", ")}</b></span><button id="fillMissingCodeBtn">Điền mã vào ghi chú</button></div>`
     : "";
   // 14/12 thầy: no "Chép ghi chú" button; notes hold only the course code. Row shown only when it has something.
   const syncButtonHtml = renderSheetSyncButton();
@@ -273,16 +270,19 @@ export function renderStudentCard() {
           <button class="student-code" id="copyCourseCodeBtn" title="Bấm để chép mã khoá">${escapeHtml(main.ma)}</button>
           <button class="student-open" id="openStudentProfileBtn" data-code="${escapeHtml(main.ma)}" title="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ học viên" aria-label="Mở hồ sơ ${escapeHtml(main.ma)} trên web Hồ sơ">${OPEN_ICON_SVG}</button>${card.data.dongHanh === true ? DONG_HANH_BADGE : ""}
         </div>
-        <div class="student-course-name">${escapeHtml([main.khoa, main.goi].filter(Boolean).join(" · "))}</div>
+        <div class="student-course-name"${courseNameTitle ? ` title="${escapeHtml(courseNameTitle)}"` : ""}>${escapeHtml([main.khoa, main.goi].filter(Boolean).join(" · "))}</div>
       </div>
       <div class="student-status"><span class="status-pill ${statusTone}">${statusLabel}</span>${statusSub ? `<small>${statusSub}</small>` : ""}</div>
     </div>
     <dl class="student-grid">${rows}</dl>
-    <div class="student-courses">
+    ${
+      allCourses.length > 1
+        ? `<div class="student-courses">
       <div class="student-label-muted">CÁC KHOÁ ĐÃ ĐĂNG KÝ · ${allCourses.length}</div>
-      ${allCourses.length > 1 ? renderCourseList(allCourses, main, today) : ""}
-      ${singleCourseNote ? `<div class="pt-2 muted">${singleCourseNote}</div>` : ""}
-    </div>
+      ${renderCourseList(allCourses, main, today)}
+    </div>`
+        : ""
+    }
     ${missingHtml}
     ${actionsHtml}
     ${renderSheetSyncMessage()}

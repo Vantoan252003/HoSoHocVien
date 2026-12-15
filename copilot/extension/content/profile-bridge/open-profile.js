@@ -24,8 +24,8 @@ export function renderOpenProfileButton(session) {
   const busy = session.profileHandoff?.busy;
   const hint = session.profileHandoff?.loi
     ? `<div class="muted error-text">${escapeHtml(session.profileHandoff.loi)}</div>`
-    : `<div class="muted">Tự điền tên, Gmail, SĐT, mã khoá. Kiểm tra lại rồi mới lưu.</div>`;
-  return `<div class="cta-wrap profile-cta"><button class="primary-btn" id="openProfileBtn"${busy ? " disabled" : ""}>${
+    : "";
+  return `<div class="cta-wrap profile-cta"><button class="primary-btn" id="openProfileBtn" title="Tự điền tên, Gmail, SĐT, mã khoá. Kiểm tra lại rồi mới lưu."${busy ? " disabled" : ""}>${
     busy ? "Đang gom thông tin…" : "Điền hồ sơ mới / gia hạn →"
   }</button>${hint}</div>`;
 }

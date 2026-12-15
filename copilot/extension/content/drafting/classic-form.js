@@ -67,7 +67,7 @@ export function renderClassicForm(form, followUpRowHtml) {
           Không đùa lượt này
         </label>
       </div>`
-    : `<div class="field-row"><label class="field-label" for="ghiChu">Ghi chú</label><input id="ghiChu" value="${escapeHtml(form.ghiChu)}" placeholder="Muốn dặn AI thêm gì không"></div>`;
+    : `<div class="field-row"><label class="field-label" for="ghiChu">Ghi chú</label><input id="ghiChu" value="${escapeHtml(form.ghiChu)}" placeholder="Dặn thêm"></div>`;
 
   return flowRow + fieldsHtml + followUpRowHtml + footerRow;
 }

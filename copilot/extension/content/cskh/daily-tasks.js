@@ -85,8 +85,8 @@ export async function loadDailyTasks() {
   if (!response || !Array.isArray(response.ds)) {
     // Route missing on an older server ⇒ a calm message in the tab, the rest of the panel keeps working.
     dailyTasks.loi = /Không có đường này|Lỗi 404/.test(response?.loi || "")
-      ? "Máy chủ Trợ lý đang chạy chưa có phần Việc hôm nay (/api/viec-cskh). Các phần khác vẫn dùng bình thường."
-      : response?.loi || "Không lấy được danh sách việc từ máy chủ Trợ lý.";
+      ? "Máy chủ chưa có Việc hôm nay. Báo quản lý."
+      : response?.loi || "Không lấy được danh sách việc.";
     if (!dailyTasks.ds && getPanelMode() === "cskh" && dailyTasks.boLy == null) requestRender();
     return;
   }

@@ -176,22 +176,18 @@ function renderCoverageWarning(scope) {
   const bgError = scope.loiNen;
   if (!scope.daXemHet) {
     const retryTime = bgError?.thuLaiLuc
-      ? ` Sẽ tự thử lại lúc ${escapeHtml(
+      ? ` Thử lại lúc ${escapeHtml(
           new Date(bgError.thuLaiLuc).toLocaleTimeString("vi-VN", {
             hour: "2-digit",
             minute: "2-digit",
           }),
         )}.`
       : "";
-    return `<div style="background:#FAEEDA;color:#633806;border-radius:6px;padding:5px 7px;margin:2px 0 6px;font-weight:600">⚠ Chưa đọc đủ chat cũ trước ${escapeHtml(scope.chiTietTu)}: có thể còn chuyện quan trọng chưa hiện ở đây.${scope.dangDocCu ? " Trợ lý đang đọc (chạy nền), bấm ↻ sau ít phút." : ""}${bgError ? `<div style="font-weight:400;margin-top:2px">Lần đọc gần nhất bị lỗi: ${escapeHtml(bgError.loi)}${retryTime}</div>` : ""}</div>`;
+    return `<div style="background:#FAEEDA;color:#633806;border-radius:6px;padding:5px 7px;margin:2px 0 6px;font-weight:600">⚠ Chưa đọc chat trước ${escapeHtml(scope.chiTietTu)}.${scope.dangDocCu ? " Đang đọc, bấm ↻ sau ít phút." : ""}${bgError ? `<div style="font-weight:400;margin-top:2px">Lỗi: ${escapeHtml(bgError.loi)}${retryTime}</div>` : ""}</div>`;
   }
-  if (scope.banCu) {
-    const statusText = scope.dangDocCu
-      ? "đang đọc lại bản mới"
-      : bgError
-        ? `đọc lại bản mới chưa được (${escapeHtml(bgError.loi)})`
-        : "sẽ đọc lại bản mới";
-    return `<div class="muted" style="margin:0 0 4px">Chat cũ (đến ${escapeHtml(scope.banCu.denNgay)}) đang dùng bản tóm trước đây; Trợ lý ${statusText}.</div>`;
+  // Old summary still in use while it is re-read: only an error needs a person.
+  if (scope.banCu && bgError && !scope.dangDocCu) {
+    return `<div class="muted" style="margin:0 0 4px" title="Chat tới ${escapeHtml(scope.banCu.denNgay)} đang theo bản tóm cũ">Đọc lại chat cũ lỗi: ${escapeHtml(bgError.loi)}</div>`;
   }
   return "";
 }
@@ -210,11 +206,11 @@ export function renderAttentionNotes(session) {
 
   if (!ordered.length && !unclassifiedSignals.length) {
     if (scope.daXemHet) {
-      return `<div class="note-text" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${escapeHtml(scope.tongTin)} tin (từ ${escapeHtml(scope.tuNgay)}).${renderSelectiveScanNote(scope)}</div>`;
+      return `<div class="note-text" style="padding-top:4px" title="Đã đọc toàn bộ ${escapeHtml(scope.tongTin)} tin">Không có gì cần lưu ý · ${escapeHtml(scope.tongTin)} tin từ ${escapeHtml(scope.tuNgay)}${renderSelectiveScanNote(scope)}</div>`;
     }
     const statusMessage = scope.dangDocCu
-      ? `Trợ lý đang đọc phần chat cũ trước ${escapeHtml(scope.chiTietTu)} (chạy nền, học viên chat dài có thể mất vài phút). Bấm ↻ sau ít phút để xem đủ.`
-      : `Trợ lý chưa xem chat trước ${escapeHtml(scope.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.`;
+      ? `Đang đọc chat trước ${escapeHtml(scope.chiTietTu)}, bấm ↻ sau ít phút.`
+      : `Chưa đọc chat trước ${escapeHtml(scope.chiTietTu)}.`;
     return `<div class="card-block tone-amber" style="cursor:default"><div class="card-label">CHƯA KIỂM HẾT</div>${statusMessage}${scope.loi ? `<div class="card-sub" style="margin-top:3px">${escapeHtml(scope.loi)}</div>` : ""}</div>`;
   }
 
@@ -281,7 +277,7 @@ export function renderAttentionNotes(session) {
 
   const unclassifiedHtml =
     unclassifiedSignals.length && session.showAllNotes
-      ? `<div class="attention-item" data-note-index="signals"><span class="muted">Câu học viên có thể cần lưu ý, Trợ lý chưa xếp loại:</span> ${unclassifiedSignals
+      ? `<div class="attention-item" data-note-index="signals"><span class="muted">Chưa xếp loại:</span> ${unclassifiedSignals
           .map((entry) => `${escapeHtml(entry.ngay)} (${entry.so} câu)`)
           .join(", ")}${
           session.expanded["note-signals"]
@@ -290,7 +286,7 @@ export function renderAttentionNotes(session) {
         }</div>`
       : "";
 
-  const headerSuffix = !recentOrActive.length && ordered.length ? " · 30 ngày qua không có chuyện mới" : "";
+  const headerSuffix = "";
   const blockTone = ordered.length && POSITIVE_MILESTONE_TYPES.has(ordered[0].loai) ? "tone-green" : "tone-red";
   const scanErrorHtml = scope.loiLuuY
     ? `<div class="card-sub" style="color:#854F0B;margin-top:3px">${escapeHtml(scope.loiLuuY)}</div>`

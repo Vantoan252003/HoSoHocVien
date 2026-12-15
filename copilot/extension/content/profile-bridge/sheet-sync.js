@@ -25,7 +25,7 @@ export async function runSheetSync() {
     requestRender();
     return;
   }
-  sheetSyncState.msg = "Đã tải sheet, đang dựng lại dữ liệu (khoảng 1 phút)…";
+  sheetSyncState.msg = "Đang dựng lại dữ liệu…";
   requestRender();
 
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -45,7 +45,7 @@ export async function runSheetSync() {
       ? download.loi
       : status.loi
         ? `Chưa dựng lại được: ${status.loi}`
-        : `Xong: ${status.ketQua?.hoSo || "?"} hồ sơ, sheet ngày ${status.ketQua?.ngaySheet || "?"}; Đăng ký ca cũng đã cập nhật. F5 hai web là thấy.`;
+        : `Xong: ${status.ketQua?.hoSo || "?"} hồ sơ, sheet ngày ${status.ketQua?.ngaySheet || "?"}.`;
     Object.assign(sheetSyncState, {
       running: false,
       isError: Boolean(status.loi || download.loi || shiftError),

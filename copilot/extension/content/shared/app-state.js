@@ -13,7 +13,6 @@ export const appState = {
   render: () => {},
   sessions: new Map(), // conversation id -> AI context card session
   loadConversation: async () => {},
-  openReservation: () => {}, // show the Bảo lưu module of the open conversation
 };
 
 export function queryPanel(selector) {

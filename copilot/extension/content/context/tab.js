@@ -43,7 +43,7 @@ function renderPronounRow(card, quotesHtml) {
   const editLink = code
     ? ` <button type="button" class="link-btn" id="editPronounBtn" data-code="${escapeHtml(code)}" title="Mở hồ sơ để sửa cách gọi">sửa</button>`
     : "";
-  return `<div class="meta-row" data-expand="honorific" title="Bấm để xem câu gốc">Gọi: <b>${escapeHtml(called)}</b>${group} <span class="muted">· ${fromProfile ? "theo hồ sơ" : "máy đoán"}</span>${editLink}${quotesHtml}</div>`;
+  return `<div class="meta-row" data-expand="honorific" title="${fromProfile ? "Theo hồ sơ" : "Máy đoán"} · bấm để xem câu gốc">Gọi: <b>${escapeHtml(called)}</b>${group}${fromProfile ? "" : ` <span class="muted">· máy đoán</span>`}${editLink}${quotesHtml}</div>`;
 }
 
 export function renderContextTab(session, lessonTitle) {
@@ -77,7 +77,7 @@ export function renderContextTab(session, lessonTitle) {
       )
       .join(" · ")}${
       ruleNotes.length
-        ? `<div class="muted" style="margin-top:2px" title="${escapeHtml(ruleNotes.join("\n"))}">Đã áp luật Quy cách: ${escapeHtml(ruleNotes.map((line) => line.split(":")[0]).join(", "))}</div>`
+        ? `<div class="muted" style="margin-top:2px" title="${escapeHtml(ruleNotes.join("\n"))}">Quy cách: ${escapeHtml(ruleNotes.map((line) => line.split(":")[0]).join(", "))}</div>`
         : ""
     }${renderExpandableQuotes(
       "session-tasks",
@@ -124,7 +124,7 @@ export function renderContextTab(session, lessonTitle) {
       ${renderExpandableQuotes("previous-turn", previousTurn.nguon)}
     </div>`;
   } else {
-    html += `<div class="card-block tone-gray" style="cursor:default"><div class="card-label">LẦN TRƯỚC</div><span class="muted">Chưa có lần sửa trước</span></div>`;
+    // no previous turn: nothing to show
   }
 
   if ((card.loi_cu || []).length) {

@@ -76,7 +76,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
   for (const item of ambiguousMatches) {
     const tooltip = item.lua.map((opt) => `${opt.viTri} · ${opt.ten}`).join("\n");
     const namePrefix = exactMatches.length || ambiguousMatches.length > 1 ? `${escapeHtml(item.ten)}: ` : "";
-    rowParts.push(`<span title="${escapeHtml(tooltip)}">${namePrefix}${item.lua.length} vị trí có thể · bấm ✎ chọn</span>`);
+    rowParts.push(`<span title="${escapeHtml(tooltip)}">${namePrefix}${item.lua.length} vị trí có thể</span>`);
   }
   if (!exactMatches.length && !ambiguousMatches.length && !position.ngoai) {
     rowParts.push(`<span class="curriculum-muted">Vị trí giáo trình: chưa xác định</span>`);
@@ -107,7 +107,7 @@ export function renderCurrentLesson(session, lessonTitle, lessonSubtitle) {
           .join("")}
         <optgroup label="Khác">
           <option value="ngoai">Không thuộc giáo trình này</option>
-          ${position.tuThay ? `<option value="bo">Bỏ lựa chọn của thầy (để Trợ lý tự nhận)</option>` : ""}
+          ${position.tuThay ? `<option value="bo">Bỏ lựa chọn của thầy</option>` : ""}
         </optgroup>
       </select>
       ${session.curriculumError ? `<div class="error-text">${escapeHtml(session.curriculumError)}</div>` : ""}

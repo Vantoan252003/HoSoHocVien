@@ -84,25 +84,30 @@ function renderStatusBar(session) {
     ? ` · AI xem chi tiết ${scope.soChiTiet} tin từ ${scope.chiTietTu}${scope.coTomCu ? ", phần trước đó qua bản tóm sự cố" : ""}`
     : "";
 
+  // 15/12 thầy "minimal": a full read says nothing on the panel (hover shows it); only reading, or a partial read, shows.
+  const readText = scope
+    ? `${scope.daXemHet ? `Đã xem toàn bộ ${scope.tongTin} tin (từ ${scope.tuNgay})` : `Chưa xem tin trước ${scope.chiTietTu}`} · ${formatTimeHm(data.luc)}${data.tinMoiNhe ? ` · +${data.tinMoiNhe} tin ngắn, chưa cần đọc lại` : ""}`
+    : `${data.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${data.soTin} tin gần nhất`} · ${formatTimeHm(data.luc)}`;
   const statusText = session.loading
     ? session.silentCheck
       ? "Đang kiểm tin mới…"
       : "Đang đọc lại…"
-    : scope
-      ? `${scope.daXemHet ? `Đã xem toàn bộ ${scope.tongTin} tin (từ ${scope.tuNgay})` : `Chưa xem tin trước ${scope.chiTietTu}`} · ${formatTimeHm(data.luc)}${data.tinMoiNhe ? ` · +${data.tinMoiNhe} tin ngắn, chưa cần đọc lại` : ""}`
-      : `${data.soTin < 240 ? "Đã đọc đủ chat" : `Đã đọc ${data.soTin} tin gần nhất`} · ${formatTimeHm(data.luc)}`;
+    : scope && !scope.daXemHet
+      ? `Chưa xem tin trước ${scope.chiTietTu}`
+      : "";
 
   const hasModelMismatch =
     data.ai?.modelThat &&
     !String(data.ai.modelThat)
       .replace(/^.*\//, "")
       .startsWith(String(data.ai.model).replace(/^.*\//, ""));
+  const modelNote = hasModelMismatch ? ` · Nơi bán AI báo đã chạy ${data.ai.modelThat} (yêu cầu ${data.ai.model})` : "";
 
   const incompleteScopeStyle =
     scope && !scope.daXemHet && !session.loading ? ' style="color:#854F0B;font-weight:600"' : "";
   const incompleteDotStyle = scope && !scope.daXemHet ? ' style="background:#EF9F27"' : "";
 
-  return `<div class="status-bar" title="${escapeHtml(tooltipDetails + scopeSuffix)}">
+  return `<div class="status-bar" title="${escapeHtml(`${readText}\n${tooltipDetails}${scopeSuffix}${modelNote}`)}">
       <span class="status-dot${session.loading ? " is-busy" : ""}"${incompleteDotStyle}></span>
       <span${incompleteScopeStyle}>${escapeHtml(statusText)}</span>
       <select id="sessionTaskSelect" title="Loại phiên này (Trợ lý đoán, thầy đổi được)">
@@ -112,11 +117,6 @@ function renderStatusBar(session) {
         ).join("")}
       </select>
     </div>
-    ${
-      hasModelMismatch
-        ? `<div class="status-bar" style="color:#854F0B">Nơi bán AI báo đã chạy ${escapeHtml(data.ai.modelThat)} (yêu cầu ${escapeHtml(data.ai.model)})</div>`
-        : ""
-    }
     ${session.error ? `<div class="status-bar error-text">${escapeHtml(session.error)}</div>` : ""}`;
 }
 
@@ -133,7 +133,6 @@ function bootstrap() {
     version: chrome.runtime.getManifest().version,
     render: () => render(),
     loadConversation: (...args) => loadConversation(...args),
-    openReservation: () => showReservation(),
   });
 
   function showReservation() {
@@ -252,13 +251,13 @@ function bootstrap() {
     }
 
     if (!activeConvId) {
-      panelEl.innerHTML = `${headerHtml}<p class="note-text">Bấm vào một hội thoại học viên để Trợ lý đọc lịch sử.</p>`;
+      panelEl.innerHTML = `${headerHtml}<p class="note-text">Chọn một hội thoại học viên.</p>`;
       bindTeacherHeader(activeTab);
       return;
     }
 
     if (session?.loading && !session.data) {
-      panelEl.innerHTML = `${headerHtml}<p class="note-text">Đang đọc lịch sử chat và tóm tắt… <b id="loadingTimer">0 giây</b><br>Thường mất 10–20 giây. Học viên có lịch sử rất dài thì lần đầu lâu hơn.</p>${renderCalibrationWidget(session)}`;
+      panelEl.innerHTML = `${headerHtml}<p class="note-text">Đang đọc chat… <b id="loadingTimer">0 giây</b></p>${renderCalibrationWidget(session)}`;
       bindTeacherHeader(activeTab);
       bindCalibrationEvents(root, session, getActiveId, render);
       return;
@@ -339,7 +338,7 @@ function bootstrap() {
     const activeSession = appState.activeConvId && sessions.get(appState.activeConvId);
     if (timerEl && activeSession?.loading) {
       const elapsedSec = Math.round((Date.now() - activeSession.startedAt) / 1000);
-      timerEl.textContent = `${elapsedSec} giây${elapsedSec > 30 ? " · AI bên bán đang chậm hơn thường lệ" : ""}`;
+      timerEl.textContent = `${elapsedSec} giây`;
     }
 
     // Signed out: read no conversation at all.

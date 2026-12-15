@@ -102,7 +102,7 @@ test("Nhắc trả bài: check ok ⇒ filled; check failed ⇒ nothing filled an
   await pass(autoFillOnArrival, 20);
   assert.equal(composer.value, "");
   const html = card();
-  assert.match(html, /Chưa kiểm được tin mới.*Pancake trả lời quá lâu.*Máy chưa điền/s);
+  assert.match(html, /Chưa kiểm được tin mới.*Pancake trả lời quá lâu/s);
   assert.match(html, /data-reminder="recheck">Kiểm lại/);
   assert.match(html, /data-reminder="fill-anyway">Đã đọc, vẫn điền/);
   assert.equal(calls.filter((call) => call.body?.kiem).length, 1 + 1); // no retry storm against Pancake

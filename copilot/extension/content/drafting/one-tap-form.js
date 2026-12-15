@@ -93,7 +93,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
       ${
         previousTurn
           ? `<div>Giao: ${escapeHtml(previousTurn.giao || "(không rõ)")}${previousTurn.khen ? ` · Khen: ${escapeHtml(previousTurn.khen)}` : ""}</div>`
-          : `<div class="muted">Chưa thấy phiên sửa nào trước đó.</div>`
+          : ""
       }
       ${oldErrors
         .map(
@@ -113,9 +113,9 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
           </div>`,
         )
         .join("")}
-      ${oldErrors.length ? `<div class="muted">Lỗi cũ còn hay hết phải do thầy bấm, không bấm thì tool không nhắc.</div>` : ""}
+
     </div>
-    <div class="group-heading">Phương án nhanh (bấm một cái, tool điền sẵn)</div>
+    <div class="group-heading">Phương án nhanh</div>
     <div class="preset-grid">
       ${presets
         .map(
@@ -139,7 +139,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   if (!form.kq) {
     return (
       html +
-      `<p class="muted" style="margin:0">Chọn phương án hoặc kết quả, bấm lỗi và ghi vị trí. Tool chọn câu thật của các thầy theo đúng điều thầy bấm.</p>`
+      ""
     );
   }
 
@@ -147,7 +147,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
     const isFailed = form.kq === "con_loi";
     const locationSuggestions = suggestLocationsFromCard(card);
 
-    html += `<div class="group-heading">${isFailed ? "Lỗi thầy thấy trong clip (lỗi nặng nhất bấm trước)" : "Lưu ý thầy thấy trong clip"}</div>
+    html += `<div class="group-heading">${isFailed ? "Lỗi thầy thấy trong clip" : "Lưu ý thầy thấy trong clip"}</div>
       <div class="chip-grid">${catalog.dsLoi
         .map(
           (item) =>
@@ -165,7 +165,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
     const hasMultipleErrors = isFailed && orderedErrors.length >= 2;
 
     if (autoPromotedHandError) {
-      html += `<div class="muted">Tool đưa lỗi về tay lên làm lỗi chính (kỹ thuật gốc sửa trước). Muốn lỗi khác làm lỗi chính thì bấm “Đặt làm lỗi chính” ở lỗi đó.</div>`;
+      // the hand error is moved up as the main one; the "Đặt làm lỗi chính" button says the rest
     }
 
     html += orderedErrors
@@ -197,7 +197,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
           }
           ${
             errorClips.length
-              ? `<div class="muted">Clip Gallery cho lỗi này (bấm để gửi kèm, cả lượt tối đa 2 clip):</div>
+              ? `<div class="muted">Clip Gallery (tối đa 2 clip):</div>
                  <div class="chip-grid">${errorClips.map((c) => renderGalleryClipButton(c, form.clipGallery)).join("")}</div>`
               : ""
           }
@@ -205,13 +205,13 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
       })
       .join("");
   } else {
-    html += `<p class="muted" style="margin:0">Qua bài: khen theo điểm tốt thầy bấm, giao phần mới, kèm một câu về bài đó nếu kho có.</p>`;
+
   }
 
   // Piece-level gallery clips
   const pieceClips = getGalleryClipsByPiece([card.dang_tap?.bai, form.baiMoi]);
   if (pieceClips.length) {
-    html += `<div class="group-heading">Clip Gallery theo bài (bấm để gửi kèm, cả lượt tối đa 2 clip)</div>
+    html += `<div class="group-heading">Clip Gallery theo bài (tối đa 2 clip)</div>
       <div class="chip-grid">${pieceClips.map((c) => renderGalleryClipButton(c, form.clipGallery)).join("")}</div>`;
   }
 
@@ -227,7 +227,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   const clipCount = Math.min(6, Number(session.data.luotClip) || 0);
   if (clipCount >= 2) {
     form.clipGhi = Array.from({ length: clipCount }, (_, i) => (form.clipGhi || [])[i] || "");
-    html += `<div class="group-heading">Học viên gửi ${clipCount} clip lượt này · ghi nhận từng clip (ô bỏ trống thì không nói riêng clip đó)</div>
+    html += `<div class="group-heading">Học viên gửi ${clipCount} clip lượt này </div>
       ${form.clipGhi
         .map(
           (note, idx) => `<div class="field-row">
@@ -241,7 +241,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
   }
 
   // Praise chips (max 4)
-  html += `<div class="group-heading">Điểm tốt thầy thấy trong clip (bấm tối đa 4; không bấm thì không khen)</div>
+  html += `<div class="group-heading">Điểm tốt thầy thấy trong clip (tối đa 4)</div>
     <div class="chip-grid">${(catalog.diemTot || [])
       .map(
         (item) =>
@@ -250,7 +250,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
       .join("")}</div>
     <div class="field-row">
       <label class="field-label" for="khen">Khen thêm</label>
-      <input id="khen" value="${escapeHtml(form.khen)}" placeholder="Điểm tốt khác, ghi cụ thể (không bắt buộc)">
+      <input id="khen" value="${escapeHtml(form.khen)}" placeholder="Điểm tốt khác">
     </div>`;
 
   if (form.kq !== "con_loi") {
@@ -287,7 +287,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
     </div>
     <div class="field-row" style="align-items:start">
       <label class="field-label" for="ghiChu" style="padding-top:5px">Ghi thêm</label>
-      <textarea id="ghiChu" rows="2" placeholder="Gõ đúng câu muốn gửi học viên, tool đưa nguyên văn vào nháp">${escapeHtml(form.ghiChu)}</textarea>
+      <textarea id="ghiChu" rows="2" placeholder="Câu gửi nguyên văn">${escapeHtml(form.ghiChu)}</textarea>
     </div>`;
 
   return html;

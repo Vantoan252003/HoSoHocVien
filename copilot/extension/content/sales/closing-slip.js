@@ -150,7 +150,7 @@ function renderClosedSlip(form, closed) {
   ].filter(([, value]) => String(value || "").trim());
   return `<div class="draft-form">${rows.map(([label, value]) => row(label, `<b>${escapeHtml(value)}</b>`)).join("")}
     <div class="handover-done">✓ Đã chốt phiếu${closed?.luc ? ` lúc ${formatVnTime(closed.luc)}` : ""}${closed?.nguoi ? ` · ${escapeHtml(closed.nguoi)}` : ""}</div>
-    <div class="muted">${closed?.daNoi ? "Phiếu này đã dùng để tạo hồ sơ ở Page lớn." : "Khách sang Page lớn, bấm Tạo hồ sơ là máy tự điền các ô này."}</div>
+    ${closed?.daNoi ? `<div class="muted">Đã tạo hồ sơ ở Page lớn</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
     ${closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button>`}</div>`;
 }
@@ -189,23 +189,22 @@ function renderSlipForm(form, proposal, closed) {
         `<select id="slipRegionSelect">${REGIONS.map((region) => `<option value="${region}"${(form.khuVuc || "") === region ? " selected" : ""}>${region || "—"}</option>`).join("")}</select>`,
       );
   return `<div class="draft-form">
-    <div class="muted">Máy soạn sẵn từ hội thoại. Xem lại, sửa chỗ sai rồi bấm Chốt.</div>
     ${row("Ở đâu", `<div class="segmented" id="slipAbroadSeg"><button data-abroad="0" aria-pressed="${!form.nuocNgoai}">Trong nước</button><button data-abroad="1" aria-pressed="${Boolean(form.nuocNgoai)}">Nước ngoài</button></div>`)}
     ${row("SĐT", input("slipPhoneInput", form.sdt, phonePlaceholder(form, proposal), ' inputmode="tel"') + chips(proposal.sdt, "phone"))}
     ${row("Gmail", input("slipGmailInput", form.gmail, "gmail học viên") + chips(proposal.gmail, "gmail"))}
     ${row("Xưng hô", renderPronounField(form), "xung", form.nhacXung ? pronounReminder(form) : "")}
     ${address}
-    ${proposal.khacNlcb ? `<div class="error-text">Sales đang báo giá lớp videocall / trực tiếp trong hội thoại này. Phiếu chốt chỉ dùng cho khoá NLCB online.</div>` : ""}
-    ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá trên web Hồ sơ. Gõ tay học phí, sách và tiền sách.</div>` : ""}
+    ${proposal.khacNlcb ? `<div class="error-text">Lớp videocall / trực tiếp: phiếu chốt chỉ cho NLCB online.</div>` : ""}
+    ${createCatalog.priceListMissing ? `<div class="error-text">Chưa đọc được bảng giá. Gõ tay học phí, sách, tiền sách.</div>` : ""}
     ${comboRow}
     ${row("Khoá", packages)}
-    ${row("Học phí", input("slipFeeInput", form.hocPhi, "chọn gói để máy điền", ' inputmode="numeric"'))}
+    ${row("Học phí", input("slipFeeInput", form.hocPhi, "", ' inputmode="numeric"'))}
     ${row("Sách", renderBookChoices("slipBookMenu", form.sach))}
     ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "gõ tiền sách" : "0", ' inputmode="numeric"'))}
     ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b>`)}
     ${row("Nhận tiền", `<select id="slipBankSelect"><option value="">— chọn —</option>${banks.map((bank) => `<option${form.nganHang === bank ? " selected" : ""}>${escapeHtml(bank)}</option>`).join("")}</select>`)}
     ${row("Ghi chú", `<textarea id="slipNoteInput" rows="2" placeholder="vd người nhận là Dung, khách khó tính">${escapeHtml(form.ghiChu || "")}</textarea>`)}
-    ${missing.length ? `<div class="muted">Còn thiếu: ${missing.join(", ")}. Vẫn chốt được, bổ sung sau bằng Sửa phiếu.</div>` : ""}
+    ${missing.length ? `<div class="muted" title="Vẫn chốt được, bổ sung sau bằng Sửa phiếu">Còn thiếu: ${missing.join(", ")}</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
     <button class="primary-btn" id="closeSlipBtn"${form.dang ? " disabled" : ""}>${form.dang ? "Đang lưu…" : closed ? "Lưu lại phiếu" : "Chốt"}</button>${closed ? `<button id="cancelSlipEditBtn">Thôi</button>` : ""}
   </div>`;
@@ -255,12 +254,11 @@ export function renderClosingSlip(panelEl, conversationId) {
   const summary = `<div class="card-block ${form.buoc === "xong" ? "tone-green" : "tone-gray"}">
     <div class="card-label">PHIẾU CHỐT · ${escapeHtml(data.nguon)}</div>
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
-    <div class="card-sub">Ở đây chỉ lập phiếu. Tạo hồ sơ và gửi tài liệu làm ở Page lớn, máy tự nhận lại phiếu này.</div>
   </div>${renderAskGv()}`;
   let body;
   if (form.buoc === "cho") {
-    body = `<div class="card-block tone-gray"><div class="card-label">CHƯA THẤY CHỐT</div><div class="card-sub">Chưa thấy Sales xin thông tin, báo học phí hay gửi số tài khoản trong hội thoại này.</div></div>
-      <p class="pt-0 note-text"><button class="link-btn" id="openSlipBtn">Vẫn lập phiếu</button></p>`;
+    // 15/12 thầy: minimal ⇒ no "chưa thấy chốt" block, only the button (the reason is on hover)
+    body = `<p class="pt-0 note-text"><button class="link-btn" id="openSlipBtn" title="Chưa thấy xin thông tin, báo học phí hay gửi số tài khoản">Lập phiếu</button></p>`;
   } else if (form.buoc === "xong") {
     body = renderClosedSlip(form, closed);
   } else {

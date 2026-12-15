@@ -41,7 +41,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
   if (!form.kq) {
     return (
       html +
-      `<p class="muted" style="margin:0">Chọn kết quả để tool gợi ý các dòng thầy thường kê, xếp theo 6 bước: Chào → Khen → Chê → Lý do phải tập → Sửa → Hẹn.</p>`
+      ""
     );
   }
 
@@ -137,7 +137,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
       )
       .join("");
 
-    const emptyHint = `<p class="muted" style="margin:0">Chọn ${isFailed ? "lỗi" : "lưu ý"} ở bước 3 trước. Rê chuột lên một dòng để xem ca nguồn.</p>`;
+    const emptyHint = `<p class="muted" style="margin:0">Chọn ${isFailed ? "lỗi" : "lưu ý"} ở bước 3 trước.</p>`;
 
     html += renderStepHeading(4, "Lý do phải tập", "vì sao phải sửa") + (selectedErrors.length ? renderStepBlocks("ly_do") : emptyHint);
     html +=
@@ -160,7 +160,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
       </div>`;
     }
   } else {
-    html += `<p class="muted" style="margin:0">Qua bài: không có bước Chê, Lý do phải tập, Sửa.</p>`;
+
   }
 
   // Step 6: Follow-up & next assignment
@@ -207,7 +207,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
     if (matchedPiece) {
       const pieceMeta = [
         matchedPiece.vi_tri,
-        matchedPiece.kiem === "sach" ? "đã đối chiếu sách" : "chưa đối chiếu sheet",
+
       ]
         .filter(Boolean)
         .join(" · ");
@@ -226,9 +226,9 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
       </div>`;
     } else if (String(form.baiMoi || "").trim()) {
       const hint = findPieceInBook(form.baiMoi, true)
-        ? "Tên này trùng nhiều bài (vd Passacaglia, Cánh rừng buồn): chọn đúng bài trong danh sách gợi ý."
-        : "Bài này chưa có trong bảng chỗ khó nên tool không gợi ý chỗ khó.";
-      html += `<p class="muted" style="margin:0">${hint}</p>`;
+        ? "Tên trùng nhiều bài: chọn đúng bài trong gợi ý."
+        : "";
+      if (hint) html += `<p class="muted" style="margin:0">${hint}</p>`;
     }
 
     html += `<div class="field-row" style="align-items:start">
@@ -259,7 +259,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
   html += followUpRowHtml;
   html += `<div class="field-row" style="align-items:start">
     <label class="field-label" for="ghiChu" style="padding-top:5px">Ghi thêm</label>
-    <textarea id="ghiChu" rows="2" placeholder="Điều sổ chưa có mà thầy muốn nói (không bắt buộc)">${escapeHtml(form.ghiChu)}</textarea>
+    <textarea id="ghiChu" rows="2" placeholder="Điều sổ chưa có">${escapeHtml(form.ghiChu)}</textarea>
   </div>`;
 
   return html;

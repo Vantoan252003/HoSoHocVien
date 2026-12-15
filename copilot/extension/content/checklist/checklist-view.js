@@ -175,7 +175,7 @@ function renderOldRows() {
   const list = checklist.showOld
     ? rows.map((row) => `<div class="cl-row"><button class="cl-name" data-open-task="${escapeHtml(row.conv)}"><b>${escapeHtml(row.ten)}</b><span>chờ ${formatWait(Date.now() - row.tu)}</span></button></div>`).join("")
     : "";
-  return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày, máy không tự giao ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
+  return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
 }
 
 function renderManagerBar() {
@@ -191,23 +191,23 @@ function renderManagerBar() {
 export function renderChecklist() {
   const data = checklist.data;
   const notices = [
-    data.thu ? "Bản chạy thử: chưa giao cho GV nào, bot vẫn chạy như cũ." : "",
+    data.thu ? "Chạy thử, chưa giao GV." : "",
     data.dung ? `${data.dung.ai} tạm dừng giao việc từ ${clock(data.dung.luc)}.` : "",
-    data.cu ? "Máy chưa đọc được tin mới trên Pancake nên tạm chưa giao thêm." : "",
+    data.cu ? "Chưa đọc được Pancake, tạm ngưng giao." : "",
     data.loi ? `${data.loi}, tạm chưa giao thêm.` : "",
     checklist.error,
     checklist.msg,
   ].filter(Boolean);
   const head = `${notices.map((text) => `<p class="cl-note">${escapeHtml(text)}</p>`).join("")}${renderManagerBar()}${renderHandedOver()}`;
-  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : `<p class="note-text">Bạn đang ngoài ca. Vào ca thì việc tự hiện ở đây.</p>`}</div>`;
+  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : `<p class="note-text">Bạn đang ngoài ca.</p>`}</div>`;
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
-  const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút nên ca kéo dài tới ${clock(ca.den)}.</p>` : "";
+  const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>` : "";
   startCountdown();
   return `<div class="cl">${head}
     <div class="cl-shift"><b>Ca ${clock(ca.tu)} – ${clock(ca.den)}</b><span>${decimal(ca.wu)} / ${ca.dich} WU</span></div>
     <div class="cl-bar" role="progressbar" aria-valuenow="${Math.round(share)}" aria-valuemin="0" aria-valuemax="100" aria-label="Khẩu phần ca"><i style="width:${share}%"></i></div>${late}
-    <div class="cl-head">Đang giữ</div>${giu.length ? giu.map((task) => renderTask(task, "now")).join("") : `<p class="note-text">Chưa có ca nào.</p>`}
+    ${giu.length ? `<div class="cl-head">Đang giữ</div>${giu.map((task) => renderTask(task, "now")).join("")}` : ""}
     ${renderPassedOn()}
     ${renderPulled()}
     ${ke.length ? `<div class="cl-head">Kế tiếp</div>${ke.map((task) => renderTask(task, "next")).join("")}` : ""}
@@ -311,7 +311,7 @@ function askGvHtml() {
   const form = !conv
     ? ""
     : ask
-      ? `<div class="cl-exit">${kinds}<input id="askNote" maxlength="300" placeholder="Dặn GV (không bắt buộc)" value="${escapeHtml(ask.note)}"><button class="primary-btn" id="askSend"${ask.kind && !checklist.busy ? "" : " disabled"}>${sales ? "Nhờ trả lời gấp" : "Nhờ GV"}</button><button class="link-btn" id="askCancel">Thôi</button></div>`
+      ? `<div class="cl-exit">${kinds}<input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(ask.note)}"><button class="primary-btn" id="askSend"${ask.kind && !checklist.busy ? "" : " disabled"}>${sales ? "Nhờ trả lời gấp" : "Nhờ GV"}</button><button class="link-btn" id="askCancel">Thôi</button></div>`
       : sales
         ? `<div class="cl-ask">${check}<button id="askOpen">Nhờ GV trả lời gấp</button>${asked ? "" : holder}</div>`
         : `<div class="cl-ask"><button id="askOpen">Nhờ GV</button>${holder}</div>`;

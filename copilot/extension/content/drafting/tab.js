@@ -110,12 +110,8 @@ function renderFollowUpRow(form) {
 function renderStaleCardNotice(output) {
   const summaryText =
     output.soTinHv == null
-      ? `Có ${output.soTinMoi === "nhiều" ? "nhiều" : escapeHtml(output.soTinMoi)} tin mới sau khi Trợ lý đọc`
-      : `Học viên vừa nhắn thêm ${escapeHtml(output.soTinHv)} tin sau khi Trợ lý đọc${
-          output.soTinMoi > output.soTinHv
-            ? ` (cả hội thoại có ${escapeHtml(output.soTinMoi)} tin mới)`
-            : ""
-        }`;
+      ? `Có ${output.soTinMoi === "nhiều" ? "nhiều" : escapeHtml(output.soTinMoi)} tin mới`
+      : `Học viên nhắn thêm ${escapeHtml(output.soTinHv)} tin`;
 
   const previewHtml = (output.tinHv || []).length
     ? `<div class="muted" style="margin-top:4px">${output.tinHv
@@ -127,7 +123,7 @@ function renderStaleCardNotice(output) {
     : "";
 
   return `<div class="card-block tone-amber" style="cursor:default">
-    ${summaryText}. Trợ lý chưa viết để tránh trả lời thiếu ý.
+    ${summaryText}
     ${previewHtml}
     <div class="actions-row" style="margin-top:6px">
       <button class="primary-btn" style="width:auto" id="refreshAndGenerateBtn">Cập nhật rồi viết</button>
@@ -145,27 +141,16 @@ function renderDraftOutput(session) {
   const visibleVariants = getVisibleVariants(session);
   const parts = [];
 
+  // 15/12 thầy: "lược hết" notes on how the writer worked ⇒ kept, but folded into one closed "Chi tiết".
+  const details = [];
   if (visibleVariants.length > 1) {
     const sampleNote = output.caMau?.length ? ` · ca mẫu ${escapeHtml(output.caMau.join(", "))}` : "";
-    parts.push(
-      `<div class="muted" style="margin-bottom:4px">Nháp bản ${escapeHtml(DRAFT_VARIANT_LABELS[output.ban] || output.ban || "A")}${sampleNote}</div>`,
-    );
-  }
-
-  if (output.noiDung) {
-    const summaryLabel = output.cauThat
-      ? "Nguồn từng câu (câu thật của thầy nào, phiên nào)"
-      : output.ban === "T"
-        ? "Tủ thuốc đã gửi cho AI"
-        : "Nội dung thầy đã chọn (gửi cho AI)";
-    parts.push(
-      `<details class="muted" style="margin-bottom:6px"><summary style="cursor:pointer">${summaryLabel}</summary><div style="white-space:pre-wrap;margin-top:4px">${escapeHtml(output.noiDung)}</div></details>`,
-    );
+    details.push(`Nháp bản ${escapeHtml(DRAFT_VARIANT_LABELS[output.ban] || output.ban || "A")}${sampleNote}`);
   }
 
   if (output.ban === "T" && output.giong?.ten) {
-    parts.push(
-      `<div class="muted" style="margin-bottom:6px">Giọng lượt này: <b>${escapeHtml(output.giong.ten)}</b> · ${escapeHtml(output.giong.nguon || "")}${output.giong.viSao ? ` (${escapeHtml(output.giong.viSao)})` : ""}. Chưa hợp thì bấm mức khác ở hàng Giọng rồi viết lại.</div>`,
+    details.push(
+      `Giọng lượt này: <b>${escapeHtml(output.giong.ten)}</b> · ${escapeHtml(output.giong.nguon || "")}${output.giong.viSao ? ` (${escapeHtml(output.giong.viSao)})` : ""}`,
     );
   }
 
@@ -176,20 +161,26 @@ function renderDraftOutput(session) {
     const reasonLine = output.chao.lyDo
       ? `<br>Tool dò lượt này: ${output.chao.kemKhac ? "<b>khác bình thường</b>" : "bình thường"} (${escapeHtml(output.chao.lyDo)})`
       : "";
+    details.push(`Câu chào bám theo: <b>${escapeHtml(output.chao.ten)}</b>${evidenceText}${reasonLine}`);
+  }
+
+  if (output.ban === "T" && output.loiChinh?.tuDua) {
+    details.push(`Lỗi chính: <b>${escapeHtml(output.loiChinh.ten)}</b> · lỗi về tay lên trước`);
+  }
+
+  if (output.noiDung) {
+    const summaryLabel = output.cauThat ? "Nguồn từng câu" : output.ban === "T" ? "Tủ thuốc đã gửi cho AI" : "Nội dung gửi cho AI";
+    details.push(`${summaryLabel}:<div style="white-space:pre-wrap;margin-top:2px">${escapeHtml(output.noiDung)}</div>`);
+  }
+  if (details.length) {
     parts.push(
-      `<div class="muted" style="margin-bottom:6px">Câu chào bám theo: <b>${escapeHtml(output.chao.ten)}</b>${evidenceText}${reasonLine}</div>`,
+      `<details class="muted" style="margin-bottom:6px"><summary style="cursor:pointer">Chi tiết</summary>${details.map((line) => `<div style="margin-top:4px">${line}</div>`).join("")}</details>`,
     );
   }
 
   if (output.thieu?.length) {
     parts.push(
-      `<div class="card-block tone-amber" style="cursor:default;margin-bottom:6px">Kho chưa có câu thật cho: ${escapeHtml(output.thieu.join("; "))}. Thầy tự gõ thêm nếu cần.</div>`,
-    );
-  }
-
-  if (output.ban === "T" && output.loiChinh?.tuDua) {
-    parts.push(
-      `<div class="muted" style="margin-bottom:6px">Lỗi chính: <b>${escapeHtml(output.loiChinh.ten)}</b> · tool đưa lỗi về tay lên trước. Muốn lỗi khác làm lỗi chính thì bấm “Đặt làm lỗi chính” ở lỗi đó rồi viết lại.</div>`,
+      `<div class="card-block tone-amber" style="cursor:default;margin-bottom:6px">Kho chưa có câu thật cho: ${escapeHtml(output.thieu.join("; "))}</div>`,
     );
   }
 
@@ -197,11 +188,11 @@ function renderDraftOutput(session) {
     const clipList = output.clipGallery
       .map(
         (clip) =>
-          `<b>${escapeHtml(clip.nhan)}</b> (bong bóng ${clip.o + 1}${clip.tuThem ? ", tool tự thêm link vì AI không đặt chỗ" : ""})`,
+          `<b>${escapeHtml(clip.nhan)}</b> (bong bóng ${clip.o + 1})`,
       )
       .join(" · ");
     parts.push(
-      `<div class="muted" style="margin-bottom:6px">Clip Gallery gửi kèm: ${clipList}. Link do tool chèn; thầy bấm thử link trước khi gửi.</div>`,
+      `<div class="muted" style="margin-bottom:6px" title="Link do máy chèn, bấm thử trước khi gửi">Clip gửi kèm: ${clipList}</div>`,
     );
   }
 
@@ -211,7 +202,7 @@ function renderDraftOutput(session) {
       : "";
     parts.push(
       `<details class="muted prescription-summary" open>
-        <summary style="cursor:pointer"><b>Đơn AI kê</b> · AI không xem clip, thầy soát lại</summary>
+        <summary style="cursor:pointer" title="AI không xem clip, thầy soát lại"><b>Đơn AI kê</b></summary>
         ${output.ke
           .map(
             (item) =>
@@ -253,7 +244,7 @@ export function renderDraftingTab(session, lessonTitle, onReloadBook) {
   let html = `<div class="context-summary">${escapeHtml(lessonTitle || "Chưa rõ tên bài")}${oldErrorsSummary}</div>`;
 
   if (!/Sửa bài/.test(form.tacVu)) {
-    html += `<p class="note-text">Bản thử nghiệm mới hỗ trợ soạn cho phiên có Sửa bài. Đổi “Phiên này” ở trên nếu Trợ lý đoán sai.</p>`;
+    html += `<p class="note-text">Chỉ soạn cho phiên Sửa bài.</p>`;
   } else {
     const visibleVariants = getVisibleVariants(session);
     if (!visibleVariants.includes(form.ban)) form.ban = visibleVariants[0];

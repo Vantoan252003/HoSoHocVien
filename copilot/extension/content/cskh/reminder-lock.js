@@ -60,8 +60,8 @@ function renderGmailLock(row) {
   }
 
   return `<div class="reminder-lock">
-    <b>✉ TIN KHÔNG GỬI TỚI · LIÊN HỆ QUA GMAIL</b>
-    <div class="muted">${escapeHtml(lock.lydo || "")}${lock.lydo ? " · " : ""}${escapeHtml(lock.ai || "")} ${formatTimestampDayMonthVN(lock.luc)} · không nhắc trả bài ở đây, học viên nhắn lại thì máy tự đưa về</div>
+    <b title="Không nhắc trả bài ở đây, học viên nhắn lại thì máy tự đưa về">✉ TIN KHÔNG GỬI TỚI · LIÊN HỆ QUA GMAIL</b>
+    <div class="muted">${escapeHtml(lock.lydo || "")}${lock.lydo ? " · " : ""}${escapeHtml(lock.ai || "")} ${formatTimestampDayMonthVN(lock.luc)}</div>
     ${status}${actions}
   </div>`;
 }
@@ -76,11 +76,11 @@ export function renderLock(row) {
     lock.nguon === "gc"
       ? "Theo ghi chú Pancake"
       : lock.nguon === "may"
-        ? "Máy tự ngưng, học viên nhắn lại thì tự mở"
+        ? "Máy tự ngưng"
         : `${escapeHtml(lock.ai || "")} · ${formatTimestampDayMonthVN(lock.luc)}`;
   const actions = work.moKhoa
     ? `<span class="muted">Mở khoá để nhắc lại người này?</span><button class="primary-btn" data-reminder="unlock-confirm">Mở khoá</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
-    : `<button data-reminder="unlock">Mở khoá</button>${lock.loai === "tam" ? `<span class="muted">tới ngày tự mở</span>` : ""}`;
+    : `<button data-reminder="unlock">Mở khoá</button>`;
   return `<div class="reminder-lock${lock.loai === "tam" ? " is-paused" : ""}"><b>${title}</b>
     <div class="muted">${byWhom}${lock.lydo ? ` · ${escapeHtml(lock.lydo)}` : ""}</div>
     <div class="reminder-actions">${actions}</div>
@@ -97,7 +97,7 @@ export function renderLockControls(row) {
     return `<div class="reminder-inline-form"><span class="muted">Mở lại ngày</span>${renderDateField({ id: "lockUntilInput", min: addDaysIso(todayIsoVN(), 1) })}<input id="lockReasonInput" placeholder="Lý do (không bắt buộc)"><button class="primary-btn" data-reminder="pause-confirm">Lưu</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   if (work.dat === "gmtay") {
-    return `<div class="reminder-inline-form"><span class="muted">Facebook báo tin không gửi tới người này (xoá tài khoản, chặn trang)?</span><button class="primary-btn" data-reminder="gmail-manual-confirm">Đúng, liên hệ qua Gmail</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
+    return `<div class="reminder-inline-form"><span class="muted" title="Xoá tài khoản, chặn trang">Tin không gửi tới người này?</span><button class="primary-btn" data-reminder="gmail-manual-confirm">Đúng, liên hệ qua Gmail</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
   // "Gửi không tới?": manual fallback when Pancake's failure text was not recognised automatically.
   return `<button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button><button class="link-btn" data-reminder="pause">Tạm ngưng tới ngày…</button>${
@@ -110,15 +110,15 @@ export function renderLockControls(row) {
 export function renderSpacedNotice(row) {
   const spaced = row.gian;
   if (!spaced) return "";
-  const source = spaced.nguon === "tag" ? "theo tag NTB cũ trên Pancake" : `${escapeHtml(spaced.ai || "")} · ${formatTimestampDayMonthVN(spaced.luc)}`;
+  const source = spaced.nguon === "tag" ? "tag NTB cũ" : `${escapeHtml(spaced.ai || "")} · ${formatTimestampDayMonthVN(spaced.luc)}`;
   let state;
-  if (spaced.gn === "nay") state = "Cuối tuần này cần nhắc: chưa gửi bài từ 5 ngày.";
+  if (spaced.gn === "nay") state = "Cuối tuần này cần nhắc.";
   else if (spaced.gn === "ton") state = `Cuối tuần trước chưa nhắc (tồn ${spaced.tre} ngày).`;
   else if (spaced.gn === "da") state = `Đã nhắc cuối tuần này (${escapeHtml(spaced.nhacCuoi || "")}).`;
   else if (spaced.gn === "bo") {
     state = `Không cần nhắc tuần này${spaced.baiCuoi ? ` · bài cuối ${escapeHtml(spaced.baiCuoi)}` : spaced.nhacCuoi ? ` · vừa nhắc ${escapeHtml(spaced.nhacCuoi)}` : ""}.`;
   } else state = `Chờ cuối tuần${spaced.baiCuoi ? ` · bài cuối ${escapeHtml(spaced.baiCuoi)}` : ""}.`;
-  return `<div class="reminder-alert is-amber"><b>GIÃN · chỉ nhắc thứ 7, chủ nhật</b> (${source}). ${state} <button class="link-btn" data-reminder="unspace">Bỏ giãn</button></div>`;
+  return `<div class="reminder-alert is-amber"><b title="Chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày">GIÃN</b> (${source}). ${state} <button class="link-btn" data-reminder="unspace">Bỏ giãn</button></div>`;
 }
 
 export function renderChangeHistory(row) {

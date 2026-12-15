@@ -149,9 +149,11 @@ test("student message is the GV sentence of the web, with the new course end", (
 });
 
 test("tag wording: report-only tells the person to do it; unknown results never claim success", () => {
-  assert.match(form.describeTag("dinhGan"), /gắn tag Bảo lưu tay/);
-  for (const result of ["chua", "tenLa"]) assert.match(form.describeTag(result), /Chưa xét được tag.*vẫn đã lưu/);
-  for (const result of [null, "khong"]) assert.equal(form.describeTag(result), ""); // nothing to do ⇒ say nothing
+  assert.equal(form.describeTag("dinhGan"), "Gắn tag Bảo lưu tay.");
+  assert.equal(form.describeTag("dinhGo"), "Gỡ tag Bảo lưu tay.");
+  for (const result of ["chua", "tenLa"]) assert.equal(form.describeTag(result), "Kiểm tra tag Bảo lưu tay.");
+  // 15/12 thầy "minimal": nothing for the person to do ⇒ say nothing (also when the machine will tag later)
+  for (const result of [null, "khong", "hen", "cho"]) assert.equal(form.describeTag(result), "");
   for (const result of ["gan", "san", "go", "hen", "cho"]) assert.doesNotMatch(form.describeTag(result), /tay/);
   assert.match(form.describeTag("bo"), /tay/);
 });

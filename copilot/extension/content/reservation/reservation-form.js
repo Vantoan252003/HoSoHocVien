@@ -94,12 +94,12 @@ const TAG_TEXTS = {
   gan: "Đã có tag Bảo lưu.",
   san: "Đã có tag Bảo lưu.",
   go: "Đã gỡ tag Bảo lưu.",
-  hen: "Tới ngày bắt đầu mới gắn tag Bảo lưu.",
+  hen: "",
   khong: "", // no period running and no tag to remove
-  cho: "Máy đang xét tag Bảo lưu, sẽ tự làm tiếp.",
-  dinhGan: "Máy chưa tự gắn tag: gắn tag Bảo lưu tay nhé.",
-  dinhGo: "Máy chưa tự gỡ tag: gỡ tag Bảo lưu tay nhé.",
-  bo: "Hội thoại chưa nối với hồ sơ nên máy không đổi được tag: kiểm tra tag Bảo lưu tay.",
+  cho: "",
+  dinhGan: "Gắn tag Bảo lưu tay.",
+  dinhGo: "Gỡ tag Bảo lưu tay.",
+  bo: "Kiểm tra tag Bảo lưu tay.",
 };
 
 // 15/12 thầy: a student often tells of a death or an illness without saying "bảo lưu"; the teacher then proposes it,
@@ -170,5 +170,5 @@ export function buildProposal(pronoun) {
 
 export function describeTag(result) {
   if (result == null) return "";
-  return TAG_TEXTS[result] ?? "Chưa xét được tag Bảo lưu, kiểm tra tag tay. Bảo lưu vẫn đã lưu.";
+  return TAG_TEXTS[result] ?? "Kiểm tra tag Bảo lưu tay.";
 }

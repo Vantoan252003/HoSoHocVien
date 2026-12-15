@@ -22,8 +22,8 @@ export function renderCalibrationWidget(session) {
   const isEditing = !currentLabel || session.editingCalibration;
 
   const heading = calibration.blind
-    ? `BLIND TEST ${escapeHtml(calibration.blind)} · gán theo cảm nhận, Claude đã khoá dự đoán`
-    : "HIỆU CHUẨN CHEMISTRY · chỉ máy quản lý";
+    ? `BLIND TEST ${escapeHtml(calibration.blind)}`
+    : "HIỆU CHUẨN CHEMISTRY";
 
   const bodyHtml = isEditing
     ? `<div class="segmented calibration-seg">${Object.entries(CALIBRATION_LABELS)
@@ -32,14 +32,13 @@ export function renderCalibrationWidget(session) {
             `<button type="button" data-calibration="${key}" aria-pressed="${currentLabel?.mau === key}">${label}</button>`,
         )
         .join("")}</div>
-      <input id="calibrationReason" style="margin-top:5px" placeholder="Lý do ngắn (không bắt buộc), bấm màu để lưu" value="${escapeHtml(session.calibrationReason ?? currentLabel?.lyDo ?? "")}">
+      <input id="calibrationReason" style="margin-top:5px" placeholder="Lý do ngắn" value="${escapeHtml(session.calibrationReason ?? currentLabel?.lyDo ?? "")}">
       ${session.calibrationError ? `<div class="error-text">${escapeHtml(session.calibrationError)}</div>` : ""}`
     : `<div class="card-sub">Ông đã gán <b>${escapeHtml(CALIBRATION_LABELS[currentLabel.mau])}</b> lúc ${escapeHtml(formatTimeAndDate(currentLabel.luc))}${currentLabel.lyDo ? ` · ${escapeHtml(currentLabel.lyDo)}` : ""} <button type="button" class="icon-btn" id="editCalibrationBtn" style="min-height:20px">Gán lại</button></div>`;
 
   return `<div class="calibration-box">
     <div class="card-label" title="${escapeHtml(countSummary)}">${heading} · đã gán ${escapeHtml(calibration.daGan)}/${escapeHtml(calibration.mucTieu)}</div>
     ${bodyHtml}
-    <div class="muted" style="margin-top:4px">Gán theo cảm nhận của ông (Framework Chemistry v0.3). Trợ lý chưa chấm màu, nên ông không bị dẫn dắt.</div>
   </div>`;
 }
 

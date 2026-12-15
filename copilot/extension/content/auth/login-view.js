@@ -15,7 +15,7 @@ export function renderSignedOutPanel(headerHtml) {
   const disabled = authState.submitting ? " disabled" : "";
   return `${headerHtml}
     <form class="login-form" id="loginForm">
-      <div class="field-label">Mã đăng nhập (dùng chung mã Đăng ký ca)</div>
+      <div class="field-label" title="Dùng chung mã Đăng ký ca">Mã đăng nhập</div>
       <input id="loginCodeInput" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"${disabled}>
       ${authState.error ? `<div class="error-text">${escapeHtml(authState.error)}</div>` : ""}
       <button class="primary-btn"${disabled}>${authState.submitting ? "Đang kiểm…" : "Vào"}</button>

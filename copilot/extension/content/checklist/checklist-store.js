@@ -129,7 +129,7 @@ export async function submitAnswer(result) {
 export async function submitUndo(conv = openConv()) {
   if (!conv) return;
   const answer = await send("rut", { conv });
-  if (answer && !answer.loi) checklist.msg = answer.gvGiu ? `Đã rút lời nhờ. ${answer.gvGiu} thấy ca đã được rút.` : "Đã rút lời nhờ.";
+  if (answer && !answer.loi) checklist.msg = "Đã rút lời nhờ.";
   else if (answer?.loi) checklist.msg = answer.loi;
   lastShown = "";
   await loadChecklist();
@@ -141,7 +141,7 @@ export async function submitAsk(studentName) {
   const answer = await send("nho", { conv, viec: kind, ghi: note, ten: studentName });
   if (answer && !answer.loi) {
     checklist.ask = null;
-    checklist.msg = answer.dangGiu ? `Đã nhờ. ${answer.dangGiu} đang giữ ca này.` : "Đã nhờ. GV đang trực sẽ nhận.";
+    checklist.msg = ""; // the status line under the form already says who holds it
   }
   lastShown = "";
   if (answer && !answer.loi) await loadChecklist();
@@ -153,7 +153,7 @@ export async function submitAsk(studentName) {
 export async function submitCheck(studentName, conv = openConv()) {
   if (!conv) return;
   const answer = await send("nho", { conv, viec: "check", ghi: "", ten: studentName });
-  if (answer && !answer.loi) checklist.msg = answer.dangGiu ? `Đã nhờ check trình độ. ${answer.dangGiu} đang giữ ca này.` : "Đã nhờ check trình độ. GV trực check sẽ nhận.";
+  if (answer && !answer.loi) checklist.msg = "";
   lastShown = "";
   if (answer && !answer.loi) await loadChecklist();
   checklist.redraw();

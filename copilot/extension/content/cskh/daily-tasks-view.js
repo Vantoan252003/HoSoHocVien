@@ -45,7 +45,7 @@ function renderSteps(task) {
   return steps
     .map((step, index) =>
       index === work.b && work.dien && !work.msg && !work.chuaDoi && !done
-        ? `<div class="filled-note">${escapeHtml(getStepLabel(step))} đã nằm trong ô soạn. <b>Đọc lại rồi bấm Gửi.</b></div>`
+        ? `<div class="filled-note">${escapeHtml(getStepLabel(step))} · đã điền</div>`
         : `<div class="task-step ${index === work.b && !done ? "is-current" : ""}">${done || index < work.b ? "✓" : "○"} ${escapeHtml(getStepLabel(step))}</div>`,
     )
     .join("");
@@ -70,7 +70,7 @@ const renderNoSentence = (task) =>
 
 function renderSheetImages(task) {
   if (task.loai !== "l2" || isTaskDone(task)) return "";
-  if (!task.phieu?.length) return `<div class="muted">Chưa có ảnh phiếu đánh giá.</div>`;
+  if (!task.phieu?.length) return "";
   return `<div class="reminder-actions">${task.phieu
     .map((url, index) => `<button data-sheet-image="${escapeHtml(url)}">Chép ảnh phiếu${task.phieu.length > 1 ? ` ${index + 1}` : ""}</button>`)
     .join("")}</div>`;
@@ -85,23 +85,23 @@ function renderRunBanner() {
   const fillAnyway = task.trong ? "" : `<button data-task-run="fill-anyway">Đã đọc, vẫn điền</button>`; // no approved sentence ⇒ nothing to fill
   let state = "";
   if (task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) {
-    state = `<div class="muted">Đang đợi Pancake mở đúng hội thoại…</div>${
-      Date.now() - (dailyTasks.choLuc || 0) > 8000 ? `<div class="muted">Lâu hơn thường lệ. <button class="link-btn" data-task-run="reopen">Mở lại</button></div>` : ""
-    }`;
+    state = `<div class="muted">Đang mở hội thoại…${
+      Date.now() - (dailyTasks.choLuc || 0) > 8000 ? ` <button class="link-btn" data-task-run="reopen">Mở lại</button>` : ""
+    }</div>`;
   } else if (!check || check.tt === "dang") {
-    state = `<div class="muted">Đang kiểm tin mới hôm nay…</div>`;
+    state = `<div class="muted">Đang kiểm tin mới…</div>`;
   } else if (check.tt === "loi" && !work.dien && !isTaskDone(task)) {
-    state = `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(check.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-task-run="recheck">Kiểm lại</button>${fillAnyway}</div></div>`;
+    state = `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(check.ly)})<div class="reminder-actions"><button data-task-run="recheck">Kiểm lại</button>${fillAnyway}</div></div>`;
   } else if (check.tt === "xet" && !work.dien && !isTaskDone(task)) {
-    state = `<div class="student-warning is-block">Cần xét lại: hôm nay học viên đã nhắn ${check.hv} tin${check.bai ? ` (có ${check.bai} bài/ảnh)` : ""}. Đọc lại hội thoại trước khi nhắc.${fillAnyway && `<div class="reminder-actions">${fillAnyway}</div>`}</div>`;
+    state = `<div class="student-warning is-block"><b>Hôm nay học viên đã nhắn ${check.hv} tin</b>${check.bai ? ` (${check.bai} bài/ảnh)` : ""}${fillAnyway && `<div class="reminder-actions">${fillAnyway}</div>`}</div>`;
   }
-  if (check && check.nv && check.tt !== "dang") state += `<div class="muted">Hôm nay nhân viên đã nhắn ${check.nv} tin trong hội thoại này.</div>`;
+  if (check && check.nv && check.tt !== "dang") state += `<div class="muted">Nhân viên đã nhắn ${check.nv} tin hôm nay</div>`;
 
   const leaveForm =
     dailyTasks.boLy != null
-      ? `<div class="student-warning is-block is-red">Chưa ghi nhận tin nhắc được gửi. Để lại thì người này vẫn nằm trong Còn tồn.
-          <input id="leaveReasonInput" placeholder="Lý do (bắt buộc), vd: học viên vừa xin bảo lưu" value="${escapeHtml(dailyTasks.boLy)}" class="full-width mt-6">
-          <div class="reminder-actions"><button class="primary-btn" data-task-run="leave-confirm">Để lại</button><button data-task-run="back">Quay lại</button></div></div>`
+      ? `<div class="student-warning is-block is-red">Chưa thấy tin nhắc được gửi.
+          <input id="leaveReasonInput" placeholder="Lý do" value="${escapeHtml(dailyTasks.boLy)}" class="full-width mt-6">
+          <div class="reminder-actions"><button class="primary-btn" data-task-run="leave-confirm" title="Người này vẫn nằm trong Còn tồn">Để lại</button><button data-task-run="back">Quay lại</button></div></div>`
       : "";
   const buttons = `<div class="reminder-actions">${
     isTaskDone(task) ? `<button class="primary-btn" data-task-run="next">Người tiếp theo</button>` : `<button data-task-run="leave">Để lại người này</button>`
@@ -111,7 +111,6 @@ function renderRunBanner() {
     <div class="mt-4"><b>${escapeHtml(task.ten || task.ma)}</b> <span class="muted">${escapeHtml(task.ma)}${task.xung ? ` · xưng "${escapeHtml(task.xung)}"` : ""}</span></div>
     <div class="muted">${escapeHtml(task.txt)}</div>${state}${renderNoSentence(task)}${renderVariantSwitch(task)}${renderSteps(task)}${renderNotRewritten(task, work)}${renderSheetImages(task)}
     ${work.msg ? `<div class="muted error-text">${escapeHtml(work.msg)}</div>` : ""}
-    ${dailyTasks.tuBo ? `<div class="muted">Máy bỏ qua ${dailyTasks.tuBo} người đã xong.</div>` : ""}
     ${leaveForm || buttons}</div>`;
 }
 
@@ -133,8 +132,8 @@ function renderOpenPersonTasks() {
         <div class="reminder-actions">${
           work.dien
             ? work.chuaDoi
-              ? `<span class="muted">Sửa câu trong ô soạn rồi bấm Gửi trên Pancake, hoặc xoá chữ rồi điền lại.</span>`
-              : `<span class="muted">Câu nhắc đang nằm trong ô soạn. Bấm Gửi trên Pancake, hoặc xoá chữ nếu không gửi.</span>`
+              ? ""
+              : `<span class="muted">Đã điền</span>`
             : task.trong
               ? ""
               : `<button class="primary-btn" data-task-fill="${escapeHtml(task.id)}">${runTask ? "Làm luôn" : "Điền sẵn"}</button>`
@@ -146,11 +145,11 @@ function renderOpenPersonTasks() {
 // 14/12: show the day of the profile data itself, not the minute the server computed the list
 // (a failed sheet sync looked fresh). Data from the day before is normal until the morning sync.
 function renderDataDay() {
-  if (!Number.isFinite(dailyTasks.nguon)) return `<div class="mt-8 muted">Chưa rõ ngày dữ liệu hồ sơ · máy chỉ điền sẵn, người bấm gửi.</div>`;
+  if (!Number.isFinite(dailyTasks.nguon)) return `<div class="mt-8 muted">Chưa rõ ngày dữ liệu hồ sơ</div>`;
   const day = formatDayNumberShort(dailyTasks.nguon);
   return todayVietnamDayNumber() - dailyTasks.nguon > 1
-    ? `<div class="mt-8 error-text"><b>Dữ liệu hồ sơ đang dừng ở ngày ${day}.</b> Danh sách có thể thiếu hoặc thừa người, báo quản lý.</div>`
-    : `<div class="mt-8 muted">Dữ liệu hồ sơ ngày ${day} · máy chỉ điền sẵn, người bấm gửi.</div>`;
+    ? `<div class="mt-8 error-text"><b>Dữ liệu hồ sơ đang dừng ở ngày ${day}.</b> Báo quản lý.</div>`
+    : `<div class="mt-8 muted">Dữ liệu hồ sơ ngày ${day}</div>`;
 }
 
 export function renderDailyTasksTab() {
@@ -168,7 +167,7 @@ export function renderDailyTasksTab() {
     const doable = open.filter((task) => task.conv);
     const expanded = dailyTasks.mo[key];
     const action =
-      doable.length && !taskRun.chay ? `<button data-task-group-run="${key}">Làm</button>` : !tasks.length ? `<small>không có</small>` : "";
+      doable.length && !taskRun.chay ? `<button data-task-group-run="${key}">Làm</button>` : "";
     const rows = expanded
       ? tasks
           .map((task) => {
@@ -193,7 +192,7 @@ export function renderDailyTasksTab() {
       ? taskRun.ids.slice(taskRun.i).map(findTask).filter((task) => task && task.conv && !isTaskDone(task)).length
       : 0;
   const paused = pausedLeft
-    ? `<div class="run-banner"><b>ĐÃ DỪNG LƯỢT · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))}</b><div class="muted">Còn ${pausedLeft} người chưa làm. Máy không điền thêm gì cho tới khi bấm Làm tiếp.</div><div class="reminder-actions"><button class="primary-btn" data-task-run="resume">Làm tiếp</button><button class="link-btn" data-task-run="drop">Thôi lượt này</button></div></div>`
+    ? `<div class="run-banner"><b>ĐÃ DỪNG LƯỢT · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))}</b><div class="muted">Còn ${pausedLeft} người</div><div class="reminder-actions"><button class="primary-btn" data-task-run="resume">Làm tiếp</button><button class="link-btn" data-task-run="drop">Thôi lượt này</button></div></div>`
     : "";
 
   return `<div class="reminder-panel">${renderRunBanner()}${paused}${renderOpenPersonTasks()}
@@ -219,7 +218,7 @@ export function bindDailyTasksTab() {
     if (!task) return;
     const work = getTaskWork(task);
     if (work.dien) {
-      work.msg = "Câu cũ còn trong ô soạn. Xoá chữ trong ô soạn (đợi vài giây) rồi đổi kiểu.";
+      work.msg = "Xoá chữ trong ô soạn rồi đổi kiểu.";
       requestRender();
       return;
     }

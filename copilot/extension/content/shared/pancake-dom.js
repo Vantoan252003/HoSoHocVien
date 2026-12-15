@@ -28,7 +28,7 @@ export function insertIntoReplyComposer(text) {
   nativeSetter.call(textarea, textarea.value ? `${textarea.value}\n${text}` : text);
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
   textarea.focus();
-  return "Đã chèn vào ô chat. Đọc lại rồi tự bấm gửi.";
+  return "Đã chèn vào ô chat.";
 }
 
 export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
@@ -128,7 +128,7 @@ export function createOverlayController(host, panelEl, fabEl, onDockChanged) {
 // ---------------------------------------------------------------------------
 
 export const FRAME_MISMATCH_MESSAGE =
-  "Khung tin bên phải chưa phải hội thoại này (Pancake còn đang tải). Máy không điền, đợi mở xong rồi bấm lại.";
+  "Pancake chưa mở xong hội thoại này. Đợi chút rồi bấm lại.";
 
 let frameMismatchListener = () => {};
 

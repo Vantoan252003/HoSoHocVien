@@ -8,7 +8,7 @@ import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { bindDateField, renderDateField, writeDateField } from "../shared/date-field.js";
 import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
-import { buildHomeworkQuestion, buildProposal, readReturnDate, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
+import { buildHomeworkQuestion, buildProposal, formatFull, formatShort, listOpenPeriods, updateForm } from "./reservation-form.js";
 import {
   UNDO_SECONDS,
   askConfirm,
@@ -42,17 +42,15 @@ const errorLine = (text) => (text ? `<p class="error-text resv-line" role="alert
 function renderHomeworkNotice(item) {
   const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
   if (item.giu) {
-    return `<div class="resv-kept muted">Học viên giữ kỳ bảo lưu ${period}. <button class="link-btn" data-resv-unkeep="${escapeHtml(item.k)}">Báo lại</button></div>`;
+    return `<div class="resv-kept muted">Giữ kỳ bảo lưu ${period}. <button class="link-btn" data-resv-unkeep="${escapeHtml(item.k)}">Báo lại</button></div>`;
   }
-  const advice = item.huy
-    ? `Mới nghỉ ${item.sau} ngày: hỏi học viên có muốn huỷ kỳ không.`
-    : "Đề nghị học viên kết thúc bảo lưu hôm nay.";
+  // 15/12 thầy "minimal": the buttons say what to do; the advice moves to hover.
+  const advice = item.huy ? `Mới nghỉ ${item.sau} ngày: hỏi học viên có muốn huỷ kỳ không.` : "Đề nghị học viên kết thúc bảo lưu hôm nay.";
   return `<div class="resv-notice">
     <b>Đang bảo lưu ${period} mà đã gửi bài ${formatShort(item.gui)}</b>
-    <div>${advice}</div>
     <div class="resv-actions">
       <button data-resv-ask="${escapeHtml(item.k)}" title="Câu nháp, đọc lại trước khi gửi">Điền câu hỏi (nháp)</button>
-      <button class="resv-strong" data-resv-agree="${escapeHtml(item.k)}">${item.huy ? "Huỷ kỳ bảo lưu" : "Kết thúc hôm nay"}</button>
+      <button class="resv-strong" data-resv-agree="${escapeHtml(item.k)}" title="${escapeHtml(advice)}">${item.huy ? "Huỷ kỳ bảo lưu" : "Kết thúc hôm nay"}</button>
       <button data-resv-keep="${escapeHtml(item.k)}">Giữ kỳ</button>
     </div>
   </div>`;
@@ -97,18 +95,18 @@ function renderUndo(state) {
 function renderDone(state) {
   const { done } = state;
   if (done.undone) {
-    return `<div class="resv-done" role="status"><b>Đã hoàn tác</b><div>Hồ sơ trở lại như trước.</div>${
+    return `<div class="resv-done" role="status"><b>Đã hoàn tác</b>${
       done.maybeSent ? `<div class="resv-warn">Câu báo học viên không còn trong ô trả lời. Nếu đã gửi thì nhắn lại cho học viên.</div>` : ""
     }${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
   }
   if (done.pending) {
-    return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày nên hạn khoá chưa đổi. Duyệt xong hãy báo học viên.</div>${renderUndo(state)}</div>`;
+    return `<div class="resv-done is-pending" role="status"><b>Chờ quản lý duyệt</b><div>Vượt ${getCourse(state)?.toiDa} ngày. Duyệt xong mới báo học viên.</div>${renderUndo(state)}</div>`;
   }
   const endLine = done.courseEnd ? `<div>Hạn khoá mới: <b>${escapeHtml(done.courseEnd)}</b></div>` : "";
   const messageHtml = !done.message
     ? ""
     : done.filled
-      ? `<div>Đã điền câu báo học viên vào ô trả lời. Đọc lại rồi bấm gửi.</div>`
+      ? `<div>Đã điền câu báo vào ô trả lời.</div>`
       : `<div class="error-text">${escapeHtml(done.fill)}</div><pre class="resv-message">${escapeHtml(done.message)}</pre>
         <div class="resv-actions"><button id="resvFillBtn">Điền vào ô trả lời</button><button id="resvCopyBtn">${done.copied ? "Đã chép" : "Chép câu"}</button></div>`;
   return `<div class="resv-done" role="status"><b>✓ ${DONE_TITLES[done.kind]}${done.kind === "chot" ? ` ${done.days} ngày` : ""}</b>${endLine}${messageHtml}${renderUndo(state)}${done.tag ? `<div class="muted">${escapeHtml(done.tag)}</div>` : ""}</div>`;
@@ -118,11 +116,7 @@ function renderSuggestion(state, course) {
   const suggestion = state.data.deXuat;
   if (!suggestion || suggestion.khoa !== course.id || (state.done && !state.done.undone) || state.editing) return "";
   const quote = suggestion.ai ? escapeHtml(suggestion.cau) : `“${escapeHtml(suggestion.cau)}”`;
-  const hint = suggestion.gvDaBao
-    ? "Đã báo học viên ngày bảo lưu nhưng hồ sơ chưa có đợt này. Điền đúng ngày đã báo."
-    : suggestion.soNgay || readReturnDate(suggestion.cau, state.data.ngay)
-      ? "Máy điền sẵn theo tin này, kiểm lại."
-      : "";
+  const hint = suggestion.gvDaBao ? "Đã báo học viên nhưng hồ sơ chưa có đợt này." : "";
   return `<div class="resv-quote"><span class="muted">${escapeHtml(suggestion.t)}</span> ${quote}${hint ? `<div class="muted">${hint}</div>` : ""}</div>`;
 }
 
@@ -183,7 +177,7 @@ function renderPeriods(state, course) {
 function renderCourseChoice(state, course) {
   const open = state.data.khoa.filter((item) => !item.chan);
   if (open.length < 2) return "";
-  return `<div class="resv-choice"><div>${course ? "Khoá" : "Hội thoại có nhiều khoá. Chọn đúng khoá cần bảo lưu:"}</div><div class="chip-grid">${open
+  return `<div class="resv-choice"><div>${course ? "Khoá" : "Chọn khoá:"}</div><div class="chip-grid">${open
     .map((item) => `<button data-resv-course="${item.id}" aria-pressed="${item.id === course?.id}">${escapeHtml(item.ma)} · ${escapeHtml(item.ten)}</button>`)
     .join("")}</div></div>`;
 }
@@ -219,12 +213,12 @@ export function renderReservationPanel({ suggested = false, quiet = false } = {}
   loadReservation(conversationId);
 
   if (!state.data) {
-    if (!state.error) return `<section class="resv muted">Bảo lưu: đang đọc hồ sơ…</section>`;
+    if (!state.error) return "";
     return `<section class="resv"><span class="error-text">Bảo lưu: ${escapeHtml(state.error)}</span> <button class="link-btn" id="resvReloadBtn">Tải lại</button></section>`;
   }
   if (!state.data.khoa.length) {
     if (!state.open) return ""; // the student card already says the course code is missing
-    return `<section class="resv is-open"><b>Bảo lưu</b> <button class="link-btn" id="resvReloadBtn">Tải lại</button><p class="error-text resv-line" role="alert">Chưa nối được hội thoại này với hồ sơ nào nên chưa bảo lưu được. Ghi mã khoá vào ghi chú khách rồi bấm Tải lại.</p></section>`;
+    return `<section class="resv is-open"><b>Bảo lưu</b> <button class="link-btn" id="resvReloadBtn">Tải lại</button><p class="error-text resv-line" role="alert">Chưa nối hồ sơ: ghi mã khoá vào ghi chú khách rồi bấm Tải lại.</p></section>`;
   }
 
   const course = getCourse(state);

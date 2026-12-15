@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // 14/12 thầy: "Tạo hồ sơ" on the main page works like a Google form (empty required field ⇒ red + reminder);
 // books = compact multi-choice drop-down with ticks and no helper text. No real customer data.
 import { test } from "node:test";
@@ -165,4 +166,23 @@ test("15/12: an item closed on the slip goes to the main-page form; dropping the
   assert.deepEqual([flow.goi, flow.mon, flow.monTen], ["20W", 2, "Món Hai"]);
   dropSlip(flow);
   assert.deepEqual([flow.goi, flow.mon, flow.monTen], ["20W", null, ""]);
+});
+
+// 15/12 thầy: "lược hết đi. Để giao diện minimal cho nhân viên làm việc" ⇒ these explanations must not come back on the Sales panel.
+test("15/12: Sales panel keeps no machine-explanation text", () => {
+  const dir = new URL("../extension/content/sales/", import.meta.url);
+  const source = ["panel.js", "closing-slip.js", "handover-flow.js"].map((file) => fs.readFileSync(new URL(file, dir), "utf8")).join("\n");
+  for (const gone of [
+    "Ở đây chỉ lập phiếu",
+    "CHƯA THẤY CHỐT",
+    "Máy soạn sẵn từ hội thoại",
+    "máy tự điền các ô này",
+    "CHƯA CÓ VIỆC TẠO HỒ SƠ",
+    "Không có phiếu chốt nào đang chờ",
+    "(BƯỚC 1/2)",
+    "(BƯỚC 2/2)",
+    "CSKH sẽ nhắc kích hoạt",
+    "tải lại hội thoại để thấy",
+    "Bấm vào hội thoại của học viên vừa chuyển khoản",
+  ]) assert.equal(source.includes(gone), false, gone);
 });

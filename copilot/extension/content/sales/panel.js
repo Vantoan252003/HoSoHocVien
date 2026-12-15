@@ -57,25 +57,19 @@ import { detectHandoverKind, lessonLabel, PACKAGE_DAYS } from "./templates.js";
 const previousCourseEnd = (flow) =>
   flow.cu?.den ? ` · hết hạn ${escapeHtml(flow.cu.den)}` : flow.cu?.chuaKH ? " · chưa kích hoạt" : "";
 
+// 15/12 thầy "lược hết… minimal": no "chưa có việc" block (the course code is on the student card); the reason is on hover.
 function renderNoHandover(profile, flow) {
-  const courseLine = flow.cu
-    ? `Mã ${escapeHtml(flow.cu.ma)}${previousCourseEnd(flow)}`
-    : "Chưa có mã khoá trong ghi chú";
   const reason = profile.ck?.daGui
-    ? "Đã gửi tài liệu / xác nhận gia hạn sau lần chuyển khoản gần nhất."
+    ? "Đã gửi tài liệu / xác nhận gia hạn sau lần chuyển khoản gần nhất"
     : profile.ck
-      ? "Có chuyển khoản nhưng chưa thấy nói chuyện gia hạn."
-      : "Chưa thấy học viên chuyển khoản.";
-  // 13/12 20:10 thầy: a slip closed on the small page / Zalo must show here, not only after "Vẫn tạo hồ sơ".
-  const slips =
-    flow.phTim === "dang" && !flow.phLai
-      ? `<p class="pt-0 note-text">Đang tìm phiếu chốt ở Page nhỏ / Zalo…</p>`
-      : (flow.phCho || []).length
-        ? `<div class="draft-form"><div class="card-label">CÓ PHIẾU CHỐT ĐANG CHỜ</div><div class="muted">Máy chưa chắc phiếu nào là của khách này. Đúng khách nào thì bấm:</div>${renderSlipChoices(flow)}</div>`
-        : `<p class="pt-0 note-text">Không có phiếu chốt nào đang chờ ở Page nhỏ / Zalo.</p>`;
-  return `<div class="card-block tone-gray"><div class="card-label">CHƯA CÓ VIỆC TẠO HỒ SƠ</div><div class="card-sub">${courseLine}</div><div class="card-sub">${reason}</div></div>
-    ${slips}
-    <p class="pt-0 note-text"><button class="link-btn" id="manualHandoverBtn">Vẫn tạo hồ sơ</button></p>`;
+      ? "Có chuyển khoản nhưng chưa thấy nói chuyện gia hạn"
+      : "Chưa thấy chuyển khoản";
+  // 13/12 20:10 thầy: a slip closed on the small page / Zalo must show here, not only after "Tạo hồ sơ".
+  const slips = (flow.phCho || []).length
+    ? `<div class="draft-form"><div class="card-label" title="Máy chưa chắc phiếu nào của khách này: bấm đúng phiếu">PHIẾU CHỐT ĐANG CHỜ</div>${renderSlipChoices(flow)}</div>`
+    : "";
+  return `${slips}
+    <p class="pt-0 note-text"><button class="link-btn" id="manualHandoverBtn" title="${escapeHtml(reason)}">Tạo hồ sơ</button></p>`;
 }
 
 // Waiting slips as buttons (data-slip-index ⇒ applySlip with "Sales chọn").
@@ -130,7 +124,7 @@ function renderReviewForm(profile, flow) {
     startRows =
       row(
         "Bắt đầu",
-        `<input id="handoverStartInput" value="${escapeHtml(flow.sdGo ?? isoToDmy(flow.sd))}" placeholder="dd/mm/yyyy" inputmode="numeric"${flow.sdCau ? ` title="đọc từ tin: ${escapeHtml(flow.sdCau)}"` : ""}><div class="muted">${
+        `<input id="handoverStartInput" value="${escapeHtml(flow.sdGo ?? isoToDmy(flow.sd))}" placeholder="dd/mm/yyyy" inputmode="numeric"${flow.sdCau ? ` title="${escapeHtml(flow.sdCau)}"` : ""}><div class="muted">${
           flow.sdCau ? `<button class="link-btn" id="startTomorrowBtn">dùng ngày đăng ký +1</button> ·` : ""
         } <button class="link-btn" id="noStartDateBtn">khách chưa hẹn ngày</button></div>`,
         "batDau",
@@ -157,7 +151,7 @@ function renderReviewForm(profile, flow) {
   const regionSelect = `<select id="handoverRegionSelect">${["", "Miền Bắc", "Miền Trung", "Miền Nam", "Nước ngoài"]
     .map((region) => `<option value="${region}"${(flow.khuVuc || "") === region ? " selected" : ""}>${region || "—"}</option>`)
     .join("")}</select>`;
-  const moreFields = `<details id="handoverMoreFields"${flow.moThem ? " open" : ""}><summary class="muted">Sách, SĐT, địa chỉ (không bắt buộc)</summary><div class="draft-form handover-more-fields">
+  const moreFields = `<details id="handoverMoreFields"${flow.moThem ? " open" : ""}><summary class="muted">Sách, SĐT, địa chỉ</summary><div class="draft-form handover-more-fields">
       ${row("SĐT", input("handoverPhoneInput", flow.sdt ?? (profile.sdt?.[0] || ""), "số điện thoại", ' inputmode="tel"'))}
       ${row("Sách", renderBookChoices("handoverBookMenu", flow.sach))}
       ${row("Tiền sách", input("handoverBookPriceInput", flow.tienSach, "0", ' inputmode="numeric"'))}
@@ -166,22 +160,18 @@ function renderReviewForm(profile, flow) {
       ${row("Ghi chú", `<textarea id="handoverOrderNoteInput" rows="2" placeholder="ghi chú đơn">${escapeHtml(flow.ghiChu || "")}</textarea>`)}
     </div></details>`;
 
-  const checkLine = flow.kqDang
-    ? `<div class="muted">Đang kiểm với Hồ sơ…</div>`
-    : check.ma && !appErrors.length
-      ? `<div class="muted">Mã khoá sẽ cấp: <b>${escapeHtml(check.ma)}</b></div>`
-      : "";
+  const checkLine = !flow.kqDang && check.ma && !appErrors.length ? `<div class="muted">Mã mới: <b>${escapeHtml(check.ma)}</b></div>` : "";
   const actions = flow.canhBaoTao
     ? `<button class="primary-btn" id="acceptWarningsBtn">Vẫn tạo hồ sơ</button><button id="editAfterWarningBtn">Sửa lại</button>`
     : `<button class="primary-btn" id="confirmHandoverBtn"${flow.taoDang ? " disabled" : ""}>${flow.taoDang ? "Đang tạo…" : "Tạo hồ sơ"}</button><button id="postponeHandoverBtn">Để sau</button>`;
   const oldProfile = flow.gh ? `<div class="muted">hồ sơ cũ: ${escapeHtml(flow.prevMa || (check.cu?.length ? "…" : "chưa tìm thấy trong Hồ sơ"))}${flow.prevMa ? previousCourseEnd(flow) : ""}</div>` : "";
 
   const slipLine = flow.phieu
-    ? `<div class="muted">✓ Đã nhận phiếu chốt từ <b>${escapeHtml(flow.phieu.nguon)}</b>${flow.phieu.nguoi ? ` · ${escapeHtml(flow.phieu.nguoi)}` : ""} · ${formatVnTime(flow.phieu.luc)}${
-        flow.phieu.cach ? ` · khớp theo ${escapeHtml(flow.phieu.cach)}` : ""
-      } · <button class="link-btn" id="dropSlipBtn">không phải khách này</button></div>`
+    ? `<div class="muted"${flow.phieu.cach ? ` title="khớp theo ${escapeHtml(flow.phieu.cach)}"` : ""}>✓ Phiếu chốt <b>${escapeHtml(flow.phieu.nguon)}</b>${
+        flow.phieu.nguoi ? ` · ${escapeHtml(flow.phieu.nguoi)}` : ""
+      } · ${formatVnTime(flow.phieu.luc)} · <button class="link-btn" id="dropSlipBtn">không phải khách này</button></div>`
     : (flow.phCho || []).length
-      ? `<div class="muted">Phiếu chốt đang chờ (bấm để lấy lại / chọn đúng khách):</div>${renderSlipChoices(flow)}`
+      ? `<div class="muted">Phiếu chốt đang chờ:</div>${renderSlipChoices(flow)}`
       : "";
 
   return `<div class="draft-form">
@@ -203,8 +193,7 @@ function renderReviewForm(profile, flow) {
 }
 
 function renderCreateCountdown(endsAt) {
-  const seconds = Math.ceil(Math.max(0, endsAt - Date.now()) / 1000);
-  return `<div class="countdown-ring-row">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}<div class="muted">Đang tạo hồ sơ… bấm Hoàn tác trong ${seconds} giây nếu muốn dừng.</div></div>`;
+  return `<div class="countdown-ring-row" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(endsAt, CREATE_COUNTDOWN_SECONDS)}</div>`;
 }
 
 // Step 2 of 2 (13/12 thầy): summary to confirm, then a 10-second countdown that can still be undone.
@@ -227,7 +216,7 @@ function renderConfirmStep(profile, flow) {
     ? `${renderCreateCountdown(flow.dem.endsAt)}<button class="primary-btn danger-btn" id="undoCreateBtn">Hoàn tác</button>`
     : `<button class="primary-btn" id="confirmCreateBtn">${warnings.length ? "Vẫn xác nhận tạo" : "Xác nhận tạo"}</button><button id="backToFormBtn">Sửa lại</button>`;
   return `<div class="draft-form">
-    <div class="card-label">${flow.dem ? "ĐANG TẠO HỒ SƠ" : "XÁC NHẬN TẠO HỒ SƠ (BƯỚC 2/2)"}</div>
+    <div class="card-label">${flow.dem ? "ĐANG TẠO HỒ SƠ" : "XÁC NHẬN TẠO HỒ SƠ"}</div>
     ${rows.map(([label, value]) => `<div class="field-row"><div class="field-label">${label}</div><div><b>${escapeHtml(value || "")}</b></div></div>`).join("")}
     ${warnings.map((text) => `<div class="error-text">⚠ ${escapeHtml(text)}</div>`).join("")}
     ${actions}
@@ -245,25 +234,20 @@ function buildTaskList(flow) {
   const profileTask = {
     k: "hs",
     t: "Hồ sơ học viên",
-    m: `Đã lưu vào Hồ sơ · mã ${flow.maMoi}${created.daCo ? " (đã tạo lúc nãy, không tạo thêm)" : ""}.`,
+    m: `Mã ${flow.maMoi}${created.daCo ? " · đã tạo trước đó" : ""}`,
     xong: true,
   };
 
   let noteTask;
   if (flow.gcTT === "luu") {
-    const savedMessage =
-      flow.gcMay === "ghi"
-        ? "Máy đã tự ghi lên Pancake (tải lại hội thoại để thấy)."
-        : flow.gcMay === "co"
-          ? "Ghi chú đã có mã này, máy không ghi thêm."
-          : "Đã lưu ghi chú.";
+    const savedMessage = flow.gcMay === "co" ? "Đã có sẵn" : "Đã ghi";
     noteTask = { k: "gc", t: "Ghi chú Pancake", m: savedMessage, dong: flow.gcDong, xong: true };
   } else {
-    const failReason = flow.gcLy ? `Máy chưa ghi được (${flow.gcLy}). ` : "";
+    const failReason = flow.gcLy ? `Chưa ghi được (${flow.gcLy}). ` : "";
     noteTask = {
       k: "gc",
       t: "Ghi chú Pancake",
-      m: failReason + (flow.xong.gc ? "Đã điền sẵn vào ô ghi chú. Nhấn Enter ở ô đó để lưu." : "Bấm Điền sẵn rồi nhấn Enter ở ô ghi chú."),
+      m: failReason + (flow.xong.gc ? "Nhấn Enter ở ô ghi chú." : "Điền sẵn rồi nhấn Enter ở ô ghi chú."),
       dong: flow.gcDong,
       nut: flow.xong.gc ? "Điền lại" : "Điền sẵn",
       phu: "Chép",
@@ -274,10 +258,10 @@ function buildTaskList(flow) {
   const tagResultText = ({ tagDa = [], tagDaCo = [], tagCoSan, tagBao }) => {
     const done = tagDa.length ? tagDa : tagCoSan ? [] : ["HỌC VIÊN"];
     const lines = [];
-    if (done.length) lines.push(`Máy đã gắn tag ${done.join(", ")}.`);
-    if (tagDaCo.length) lines.push(`Hội thoại đã có tag ${tagDaCo.join(", ")}, máy không gắn thêm.`);
+    if (done.length) lines.push(`Đã gắn ${done.join(", ")}`);
+    if (tagDaCo.length) lines.push(`Đã có sẵn ${tagDaCo.join(", ")}`);
     if (tagBao) lines.push(tagBao);
-    return lines.join(" ");
+    return lines.join(" · ");
   };
 
   // BÍ THƯ 13/12: on error say clearly "Sales gắn tay"; the machine does not retry (no "Gắn lại" button).
@@ -289,36 +273,36 @@ function buildTaskList(flow) {
         ? tagResultText(flow)
         : flow.tagTT === "loi"
           ? flow.tagLy
-          : "Máy đang gắn tag HỌC VIÊN…",
+          : "Đang gắn…",
     xong: flow.tagTT === "ok",
   };
 
   const order = created.donSales;
-  const orderTask = { k: "ds", t: "Web Sales (mô phỏng)", m: order?.ok ? `Đã gửi đơn ${order.maDon}.` : "Chưa gửi được đơn.", xong: Boolean(order?.ok), phu: "Xuất Excel" };
+  const orderTask = { k: "ds", t: "Web Sales (mô phỏng)", m: order?.ok ? `Đơn ${order.maDon}` : "Chưa gửi được", xong: Boolean(order?.ok), phu: "Xuất Excel" };
   const account = created.nenTang;
   const accountTask = {
     k: "nt",
     t: "Tài khoản nền tảng (mô phỏng)",
     m: account?.ok
-      ? `Gmail ${account.gmail} · ${account.chuaKichHoat ? "mở khi khách báo ngày học" : `mở từ ${isoToDmy(account.moTu)}`}.${account.canhBao ? ` ⚠ ${account.canhBao}` : ""}`
-      : "Chưa tạo được.",
+      ? `${account.gmail} · ${account.chuaKichHoat ? "chưa kích hoạt" : `mở từ ${isoToDmy(account.moTu)}`}${account.canhBao ? ` ⚠ ${account.canhBao}` : ""}`
+      : "Chưa tạo được",
     xong: Boolean(account?.ok),
   };
 
   let messageTask;
   if (notActivated) {
-    messageTask = { k: "tin", t: "Tin cho học viên: không gửi", m: "Khách chưa hẹn ngày học. CSKH sẽ nhắc kích hoạt.", xong: true };
+    messageTask = { k: "tin", t: "Tin cho học viên", m: "Không gửi: khách chưa hẹn ngày học", xong: true };
   } else if (flow.guiBuoc === "loi") {
     // Machine unsure, or sending stopped: the rest is filled one by one, the person sends.
-    const shortcutHint = current?.anh ? ` (phím tắt /${current.ma}: chọn phím tắt kèm ảnh trong Pancake)` : "";
+    const shortcutHint = current?.anh ? ` (ảnh: phím tắt /${current.ma})` : "";
     messageTask = {
       k: "tin",
-      t: "Tin cho học viên: gửi tay phần còn lại",
+      t: "Tin cho học viên: gửi tay",
       m: !hasMoreMessages
-        ? "Đã gửi hết các tin."
+        ? "Đã gửi hết"
         : flow.dien
-          ? `Tin ${flow.tin + 1}/${messages.length} đã điền sẵn${shortcutHint}. Đọc lại rồi bấm gửi.`
-          : `Tin ${flow.tin + 1}/${messages.length}: /${current.ma}. Bấm Điền.`,
+          ? `Tin ${flow.tin + 1}/${messages.length} đã điền sẵn${shortcutHint}`
+          : `Tin ${flow.tin + 1}/${messages.length}: /${current.ma}`,
       nut: hasMoreMessages ? (flow.dien ? "Điền lại" : "Điền") : "",
       phu: hasMoreMessages && flow.dien ? "Đã gửi" : "",
       xong: !hasMoreMessages,
@@ -326,19 +310,17 @@ function buildTaskList(flow) {
   } else {
     const missingImages = messages.filter((message) => message.anh && !createCatalog.hasImages[message.ma]);
     const missingText = missingImages.length
-      ? ` Còn ${missingImages.map((message) => `/${message.ma}`).join(", ")} (máy chưa có ảnh): gửi tay bằng phím tắt.`
+      ? ` Gửi tay bằng phím tắt: ${missingImages.map((message) => `/${message.ma}`).join(", ")}`
       : "";
     messageTask = {
       k: "tin",
       t: "Tin cho học viên",
       m:
         flow.guiBuoc === "xong"
-          ? `Máy đã gửi ${(flow.daGuiTin || []).length} tin.${missingText}`
+          ? `Đã gửi ${(flow.daGuiTin || []).length} tin.${missingText}`
           : flow.guiBuoc === "dang"
-            ? "Máy đang gửi…"
-            : flow.guiBuoc === "xn"
-              ? "Đọc lại lần cuối rồi bấm Gửi tự động."
-              : "Đọc các tin bên dưới, sửa nếu cần, rồi bấm Xác nhận.",
+            ? "Đang gửi…"
+            : "",
       xong: flow.guiBuoc === "xong" && !missingImages.length,
     };
   }
@@ -352,9 +334,9 @@ function renderMessageReview(flow) {
   const items = flowMessages(flow)
     .map((message, index) => {
       if (message.anh) {
-        const what = message.ma === "gtl4" ? "6 ảnh" : "Ảnh";
-        const source = createCatalog.hasImages[message.ma] ? "máy gửi kèm" : "máy chưa có ảnh này, gửi tay sau";
-        return `<div class="muted">${index + 1}. ${what} của phím tắt /${message.ma} · ${source}</div>`;
+        const what = message.ma === "gtl4" ? "6 ảnh" : "ảnh";
+        const source = createCatalog.hasImages[message.ma] ? "" : " · gửi tay";
+        return `<div class="muted">${index + 1}. /${message.ma} · ${what}${source}</div>`;
       }
       const body = editable
         ? `<textarea class="handover-message-edit" data-edit-message="${message.ma}" rows="${Math.min(8, Math.ceil(message.t.length / 48) + 1)}">${escapeHtml(message.t)}</textarea>`
@@ -367,7 +349,7 @@ function renderMessageReview(flow) {
     : flow.guiBuoc === "xn"
       ? `<button class="primary-btn danger-btn" id="sendMessagesBtn">Gửi tự động</button><button id="backToMessagesBtn">Quay lại</button>`
       : `<div class="handover-countdown">Máy đang gửi…</div>`;
-  return `<div class="card-label handover-message-title">${editable ? "TIN SẼ GỬI (BƯỚC 1/2)" : "GỬI TIN (BƯỚC 2/2)"}</div>${items}${actions}`;
+  return `<div class="card-label handover-message-title">${editable ? "TIN SẼ GỬI" : "GỬI TIN"}</div>${items}${actions}`;
 }
 const needsMessagesShown = (flow) => !(!flow.gh && flow.chuaKH) && ["xem", "xn", "dang"].includes(flow.guiBuoc);
 
@@ -386,7 +368,7 @@ function renderTaskList(flow) {
         (task.phu ? `<button data-handover-task="${task.k}-alt" class="secondary-btn">${task.phu}</button>` : "");
       return `<div class="handover-task${done ? " is-done" : ""}">
         <span class="handover-task-icon">${done ? "✓" : index + 1}</span>
-        <div><b>${task.t}</b><div class="muted">${escapeHtml(task.m)}</div>${task.dong ? `<div class="handover-note-line">${escapeHtml(task.dong)}</div>` : ""}</div>
+        <div><b>${task.t}</b>${task.m ? `<div class="muted">${escapeHtml(task.m)}</div>` : ""}${task.dong ? `<div class="handover-note-line">${escapeHtml(task.dong)}</div>` : ""}</div>
         ${buttons}
       </div>`;
     })
@@ -437,7 +419,7 @@ export function renderSalesPanel(panelEl) {
   };
 
   if (!conversationId) {
-    panelEl.innerHTML = `${header}<p class="note-text">Bấm vào hội thoại của học viên vừa chuyển khoản.</p>`;
+    panelEl.innerHTML = header;
     finish();
     return;
   }
@@ -494,10 +476,10 @@ export function renderSalesPanel(panelEl) {
     profile.gmail.length ? "có gmail" : "chưa thấy gmail",
     flow.cu ? `đã có mã ${flow.cu.ma}` : "ghi chú chưa có mã khoá",
   ].join(" · ");
-  const summary = `<div class="card-block ${detected ? "tone-green" : "tone-gray"}">
-    <div class="card-label">${flow.gh ? "TẠO HỒ SƠ GIA HẠN" : "TẠO HỒ SƠ MỚI"}</div>
+  // 15/12 thầy "minimal": why the machine thinks so is on hover, not on the card.
+  const summary = `<div class="card-block ${detected ? "tone-green" : "tone-gray"}" title="${escapeHtml(reason)}">
+    <div class="card-label">TẠO HỒ SƠ</div>
     <div class="lesson-title">${flow.gh ? `Gia hạn · mã cũ ${escapeHtml(flow.cu.ma)}` : "Học viên mới"}</div>
-    <div class="card-sub">${escapeHtml(reason)}</div>
   </div>`;
 
   let body;

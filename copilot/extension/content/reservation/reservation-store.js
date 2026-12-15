@@ -123,7 +123,7 @@ export function getReservationReason(state) {
   return readReason(request) || readReason(notes.map((item) => item.tom_tat).join(". "));
 }
 
-// Open the module on purpose (header button, or "Phiên này" changed to Bảo lưu), whether or not the student asked.
+// Open the module on purpose ("Phiên này" changed to Bảo lưu), whether or not the student asked.
 export function openReservation(conversationId) {
   const state = getReservationState(conversationId);
   Object.assign(state, { open: true, bringIntoView: true });

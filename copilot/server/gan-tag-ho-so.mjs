@@ -90,11 +90,10 @@ export async function ganTag(b, ai) {
       da.push(t.ten);
     }
     const dsDH = dongHanh ? trongDsDH(ma) : true;
+    // 15/12 thầy "lược hết… minimal": only what Sales must know or do. List unreadable ⇒ say nothing (the morning read adds it anyway).
     const baoDH = taoLuc.dongHanh === null
-      ? "Lúc tạo hồ sơ máy chưa đọc được bảng món, nên chưa biết khoá này có phải Đồng hành. Nếu phải, Sales gắn tag Đồng hành tay."
-      : dsDH === true ? "" : dsDH === false
-      ? `Khoá ${ma} chưa có trong danh sách Đồng hành. Lượt đọc tag Đồng hành buổi sáng sẽ thêm, sau đó web Hồ sơ mới hiện huy hiệu.`
-      : `Chưa đọc được danh sách Đồng hành nên chưa biết khoá ${ma} đã có huy hiệu chưa.`;
+      ? "Chưa rõ có phải khoá Đồng hành. Nếu phải, gắn tay tag Đồng hành."
+      : dsDH === false ? "Huy hiệu Đồng hành hiện trên web Hồ sơ từ sáng mai." : "";
     nhatKy({ ok: true, ai: ai.id, conv, ma, da, coSan, ...(dongHanh ? { dongHanh, dsDH } : {}) });
     return { ok: true, da, coSan, deLai, ...(baoDH ? { baoDH } : {}) };
   } catch (e) {

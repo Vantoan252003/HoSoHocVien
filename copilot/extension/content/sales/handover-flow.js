@@ -405,7 +405,7 @@ export async function tagNewProfile(flow, conversationId) {
   flow.tagDa = response.ok ? response.da || [] : [];
   flow.tagDaCo = response.ok ? response.coSan || [] : [];
   flow.tagBao = response.ok ? response.baoDH || "" : ""; // 15/12: khoá Đồng hành chưa có trong danh sách huy hiệu
-  flow.tagLy = response.ok ? "" : response.loi || "Máy chưa gắn được tag HỌC VIÊN. Sales gắn tay.";
+  flow.tagLy = response.ok ? "" : response.loi || "Chưa gắn được tag HỌC VIÊN. Gắn tay.";
   if (conversationId === appState.activeConvId) requestRender();
 }
 
@@ -452,7 +452,7 @@ export async function sendMessagesAutomatically(flow, conversationId) {
   const unsure = unsureFields(flow);
   if (unsure.length) {
     flow.guiBuoc = "loi";
-    flow.msg = `Máy chưa chắc ${unsure.join(", ")}: không gửi tự động, điền sẵn để sửa rồi gửi tay.`;
+    flow.msg = `Chưa chắc ${unsure.join(", ")}: điền sẵn, gửi tay.`;
     flow.tin = 0;
     return requestRender();
   }

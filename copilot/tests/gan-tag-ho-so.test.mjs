@@ -101,10 +101,10 @@ test("15/12: khoá Đồng hành chưa có trong danh sách huy hiệu ⇒ báo 
   const truoc = fs.readFileSync(DH + "duoc-len.json", "utf8");
   const r = await M.ganTag(VAO(), AI);
   assert.equal(r.ok, true); assert.deepEqual(r.da, ["HỌC VIÊN", "Đồng hành"]);
-  assert.match(r.baoDH, /Khoá A09999 chưa có trong danh sách Đồng hành/);
+  assert.equal(r.baoDH, "Huy hiệu Đồng hành hiện trên web Hồ sơ từ sáng mai.");
   assert.equal(fs.readFileSync(DH + "duoc-len.json", "utf8"), truoc);
   fs.rmSync(DH + "duoc-len.json");
-  assert.match((await M.ganTag(VAO(), AI)).baoDH, /Chưa đọc được danh sách Đồng hành/);
+  assert.equal((await M.ganTag(VAO(), AI)).baoDH, undefined, "không đọc được danh sách ⇒ không báo (lượt sáng tự thêm)");
 });
 
 test("15/12: khoá thường (không có dấu Đồng hành lúc tạo) ⇒ không gắn, không báo gì về Đồng hành", async () => {
@@ -125,5 +125,5 @@ test("15/12: hội thoại đã có tag Đồng hành ⇒ không gửi lệnh ta
 test("15/12: lúc tạo không đọc được bảng món (dongHanh null) ⇒ chỉ gắn HỌC VIÊN và báo Sales xem lại", async () => {
   fs.writeFileSync(D + "nhat-ky.jsonl", JSON.stringify({ khoaTrung: `${CONV}|hv@gmail.com|2026-12-15`, ma: "A09999", dongHanh: null }) + "\n");
   const r = await M.ganTag(VAO(), AI);
-  assert.deepEqual(r.da, ["HỌC VIÊN"]); assert.match(r.baoDH, /chưa biết khoá này có phải Đồng hành.*Sales gắn tag Đồng hành tay/);
+  assert.deepEqual(r.da, ["HỌC VIÊN"]); assert.match(r.baoDH, /Chưa rõ có phải khoá Đồng hành.*gắn tay tag Đồng hành/);
 });

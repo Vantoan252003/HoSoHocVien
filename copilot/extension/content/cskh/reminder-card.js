@@ -66,13 +66,13 @@ function renderReviewCase(row, work) {
 
   let sourceHtml = "";
   if (signals.length) {
-    if (source.tt === "dang") sourceHtml = `<div class="mt-5 muted">Đang đọc câu học viên đã nói…</div>`;
+    if (source.tt === "dang") sourceHtml = `<div class="mt-5 muted">Đang đọc tin…</div>`;
     else if (source.tt === "loi") sourceHtml = `<div class="mt-5 muted">Chưa đọc được tin: ${escapeHtml(source.ly)}</div>`;
     else if (sentences.length) {
       sourceHtml = sentences
         .map((message) => `<div class="source-sentence"><span class="muted">${escapeHtml(message.ai)} · ${message.n ? `${message.n} ngày trước` : "hôm nay"}</span> ${highlightRanges(message.t, message.hl)}</div>`)
         .join("");
-    } else sourceHtml = `<div class="mt-5 muted">Câu gốc nằm ngoài 40 tin gần nhất.</div>`;
+    }
   }
 
   let actions;
@@ -107,13 +107,13 @@ function renderTemplateChooser(row, work) {
   // 14/12: why the machine chose this sentence; a sentence picked by hand shows its position instead.
   const reason = getShortcut(work) === row.cau.ma ? row.cau.vi : work.k ? "" : `câu ${work.i}/${SERIES_LENGTH}`;
   const buttons = work.dien
-    ? `<div class="filled-note">${work.mau ? `Câu /${shortcut} kèm ảnh đã nằm trong ô soạn.` : `Đã gõ /${shortcut}: chọn phím tắt trong Pancake (kèm ảnh).`} <b>Đọc lại rồi bấm Gửi.</b></div>
+    ? `<div class="filled-note">${work.mau ? `/${shortcut} · đã điền` : `Đã gõ /${shortcut}: chọn phím tắt trong Pancake.`}</div>
       <div class="reminder-actions"><button class="link-btn" data-reminder="fill-template">Điền lại</button><button class="link-btn" data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`
     : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-template">Điền /${shortcut}</button><button data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`;
   return `<div class="series-chips">${Object.keys(series)
     .map((code) => `<button data-series="${escapeHtml(code)}" aria-pressed="${work.s === code}">${escapeHtml(series[code].split(" · ")[0])}</button>`)
     .join("")}</div>
-    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b>/${shortcut}</b>${reason ? ` · ${escapeHtml(reason)}` : ""} <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
+    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b title="${escapeHtml(reason || "")}">/${shortcut}</b> <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
     ${buttons}`;
 }
 
@@ -121,11 +121,11 @@ function renderCustomSentence(row, work) {
   const drafting = work.soan === "dang";
   const draftLabel = drafting ? "Đang soạn…" : work.txt ? "Máy soạn lại" : "Máy soạn";
   // 01/12: reminded 5 times without reply ⇒ custom sentence in the teacher's voice.
-  return `${row.cr ? `<div class="reminder-alert is-amber">Đã nhắc ${row.lien} lần chưa đáp: lần này dùng câu riêng, không dùng câu mẫu.</div>` : ""}
+  return `${row.cr ? `<div class="reminder-alert is-amber">Nhắc ${row.lien} lần chưa đáp: dùng câu riêng</div>` : ""}
     <textarea id="reminderTextInput" placeholder="${drafting ? "Máy đang soạn câu riêng…" : "Câu nhắc riêng cho học viên này"}"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>
     ${
       work.dien
-        ? `<div class="filled-note">Câu đã nằm trong ô soạn. <b>Đọc lại rồi bấm Gửi.</b></div>
+        ? `<div class="filled-note">Đã điền</div>
           <div class="reminder-actions"><button class="link-btn" data-reminder="fill-custom">Điền lại</button><button class="link-btn" data-reminder="draft"${drafting ? " disabled" : ""}>${drafting ? "Đang soạn…" : "Máy soạn lại"}</button><button class="link-btn" data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
         : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-custom"${drafting ? " disabled" : ""}>Điền vào ô soạn</button><button data-reminder="draft"${drafting ? " disabled" : ""}>${draftLabel}</button><button data-reminder="mark-done-custom">Đã nhắc</button><button class="link-btn" data-reminder="template">Dùng phím tắt</button></div>`
     }`;
@@ -135,10 +135,12 @@ export function renderReminderCard(row) {
   const work = getWorkState(row);
   const [label, tone] = getReminderLabel(row);
   const meta = [
-    `im lặng ${row.im} ngày`,
-    row.hvCuoi ? `học viên nhắn lần cuối ${row.hvCuoi}` : "chưa thấy học viên nhắn",
-    row.truoc ? `lần nhắc trước: /${row.truoc.ma || row.cau.s + row.truoc.i} (${row.truoc.ngay})` : "chưa thấy lần nhắc nào",
-  ].join(" · ");
+    `im ${row.im} ngày`,
+    row.hvCuoi ? `nhắn cuối ${row.hvCuoi}` : "",
+    row.truoc ? `nhắc trước /${row.truoc.ma || row.cau.s + row.truoc.i} (${row.truoc.ngay})` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const rows = reminderState.ds?.ds;
   let html = `<div class="reminder-card"><div class="reminder-card-title"><b>${escapeHtml(row.ten || row.ma.join(", "))}</b><span class="muted">${escapeHtml(row.ma.join(" · "))}</span><span class="status-pill ${tone}">${label}</span></div><div class="mt-3 muted">${escapeHtml(meta)}</div>`;
 
@@ -155,21 +157,21 @@ export function renderReminderCard(row) {
   const liveCheck = reminderState.kiem?.conv === row.conv && getWebRunItem()?.conv !== row.conv ? reminderState.kiem : null;
   // 14/12: the check failed ⇒ nothing was filled; the person checks again, or reads the chat and decides.
   if (liveCheck?.tt === "loi" && isDue(row) && !work.dien) {
-    html += `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(liveCheck.ly)}). Máy chưa điền.<div class="reminder-actions"><button data-reminder="recheck">Kiểm lại</button>${
+    html += `<div class="reminder-alert is-amber"><b>Chưa kiểm được tin mới</b> (${escapeHtml(liveCheck.ly)})<div class="reminder-actions"><button data-reminder="recheck">Kiểm lại</button>${
       isWaitingForReview(row) ? "" : `<button data-reminder="fill-anyway">Đã đọc, vẫn điền</button>`
     }</div></div>`;
   }
-  if (liveCheck?.tt === "dang" && isDue(row) && !work.dien) html += `<div class="mt-3 muted">Đang kiểm tin mới của người này…</div>`;
+  if (liveCheck?.tt === "dang" && isDue(row) && !work.dien) html += `<div class="mt-3 muted">Đang kiểm tin mới…</div>`;
   const check = liveCheck?.tt === "xet" ? liveCheck : null;
   if (check) {
-    html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}. Máy chưa điền.${
+    html += `<div class="reminder-alert is-amber"><b>Vừa có tin mới:</b> ${describeNewMessages(check)}${
       isWaitingForReview(row) ? "" : ` <button class="link-btn" data-reminder="fill-anyway">Vẫn điền</button>`
     }</div>`;
   }
   html += renderSpacedNotice(row);
 
   if (row.nhom === "chua") {
-    return `${html}${row.gian ? "" : `<div class="mt-6 muted">Chưa tới hạn nhắc: còn ${row.han - row.im} ngày. Lần tới gửi /${escapeHtml(row.cau.ma)}.</div>`}<div class="reminder-actions">${renderLockControls(row)}</div>${renderChangeHistory(row)}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
+    return `${html}${row.gian ? "" : `<div class="mt-6 muted">còn ${row.han - row.im} ngày · lần tới /${escapeHtml(row.cau.ma)}</div>`}<div class="reminder-actions">${renderLockControls(row)}</div>${renderChangeHistory(row)}${work.msg ? `<div class="muted">${escapeHtml(work.msg)}</div>` : ""}</div>`;
   }
   if (row.nhom === "da") {
     html += `<div class="reminder-actions"><span class="muted">Đã nhắc hôm nay${row.kq?.ai ? ` · ${escapeHtml(row.kq.ai)}` : ""}.</span>${row.kq?.tuMay ? "" : `<button class="link-btn" data-reminder="mark-undone">Chưa nhắc</button>`}${
@@ -288,7 +290,7 @@ async function handleGmailAction(action, row, work) {
       return true;
     }
     delete work.gm;
-    work.msg = response.canh || `Đã gửi thư từ thayminhpiano@gmail.com.${response.con != null ? ` Hôm nay còn gửi được ${response.con} thư.` : ""}`;
+    work.msg = response.canh || `Đã gửi thư.${response.con != null ? ` Hôm nay còn gửi được ${response.con} thư.` : ""}`;
     reminderState.luc = 0;
     await loadReminders();
     requestRender();
