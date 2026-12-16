@@ -132,6 +132,8 @@ function fillShortcut(code, parts, values, packageCode) {
   if (variable) return { loi: `phím tắt /${code} có chỗ ${variable[0]} máy không điền được` };
   let filled = texts;
   if (code === "gtl1") {
+    // a half-filled range ("20/12/2026 – ") must never go to a customer
+    if (!values.start || !values.end) return { loi: "chưa có ngày bắt đầu hoặc ngày hết hạn để điền vào /gtl1" };
     const index = texts.findIndex((text) => /thời hạn/i.test(text));
     const line = index < 0 ? null : fillLine(texts[index], /thời hạn/i, [values.start, values.end], /thời hạn là\s*$/i);
     if (!line) return { loi: "chưa nhận ra chỗ điền ngày bắt đầu – hết hạn trong /gtl1" };
@@ -142,6 +144,7 @@ function fillShortcut(code, parts, values, packageCode) {
     }
   }
   if (code === "gtl3") {
+    if (!values.lesson) return { loi: "chưa chọn bài bắt đầu để điền vào /gtl3" };
     const count = (joined.match(LESSON_BLANK) || []).length;
     if (count !== 1) return { loi: "chưa nhận ra chỗ điền bài bắt đầu trong /gtl3" };
     filled = texts.map((text) => text.replace(LESSON_BLANK, values.lesson));
@@ -176,7 +179,7 @@ export function listHandoverMessages(flow, todayIso = todayIsoVN(), lessons = []
     start: isoToDmy(flow.sd),
     // 13/12: end date as the Hồ sơ app computed it when the profile was created (flow.het), else start + package
     end: flow.het || (flow.sd && PACKAGE_DAYS[flow.goi] ? isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi])) : ""),
-    lesson: lessonLabel(flow.bai, lessons),
+    lesson: flow.bai ? lessonLabel(flow.bai, lessons) : "",
     today: isoToDmy(todayIso),
     weeks: PACKAGE_DAYS[flow.goi] ? PACKAGE_DAYS[flow.goi] / 7 : "",
   };

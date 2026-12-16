@@ -85,6 +85,8 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   // Ctrl+Z hoàn tác
   useEffect(() => {
     const f = (e: globalThis.KeyboardEvent) => {
+      const o = e.target as HTMLElement | null
+      if (o && (o.tagName === 'TEXTAREA' || o.tagName === 'INPUT' || o.isContentEditable)) return // đang gõ trong ô chữ: Cmd+Z là của ô chữ (Uỷ ban 16/12)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && nho.undo.length && (nho.doiGio || (!khoa && !(nho.tt === 'gui' && !nho.suaLai)))) {
         e.preventDefault(); setWs(nho.undo.pop()!); changed(); veLai(); toast('Đã hoàn tác.')
       }

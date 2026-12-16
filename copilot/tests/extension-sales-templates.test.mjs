@@ -98,6 +98,12 @@ test("15/12 tối: a quick reply the machine cannot read or fill ⇒ no made-up 
     const entry = listHandoverMessages(flow, "2026-12-12", [], { ...FAKE, [code]: [{ text, photos: 0 }] }).find((m) => m.ma === code);
     assert.deepEqual([entry.tay, entry.t, entry.loi], [true, `/${code}`, why], text);
   }
+  // 16/12: no end date (package not chosen) or no lesson ⇒ never a half-filled sentence
+  const noPackage = listHandoverMessages({ gh: false, goi: "", sd: "2026-12-14", bai: 0 }, "2026-12-12", [], FAKE);
+  assert.deepEqual(noPackage.filter((m) => m.tay).map((m) => [m.ma, m.loi]), [
+    ["gtl1", "chưa có ngày bắt đầu hoặc ngày hết hạn để điền vào /gtl1"],
+    ["gtl3", "chưa chọn bài bắt đầu để điền vào /gtl3"],
+  ]);
   const renewal = listHandoverMessages({ gh: true, goi: "20W" }, "2026-12-12", [], { txn: [{ text: "thầy xác nhận gia hạn nha", photos: 0 }] });
   assert.deepEqual([renewal[0].tay, renewal[0].loi], [true, "chưa nhận ra chỗ điền ngày, số tuần trong /txn"]);
   // the old fixed sentences are gone from the Sales code

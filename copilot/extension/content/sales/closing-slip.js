@@ -389,8 +389,10 @@ function bindSlip(state, form, conversationId) {
   for (const selector of ["#slipFeeInput", "#slipBookPriceInput"]) {
     const moneyInput = queryPanel(selector);
     if (!moneyInput) continue;
-    moneyInput.oninput = () => {
-      const { value: pretty, caret } = formatMoneyInput(moneyInput.value, moneyInput.selectionStart ?? undefined);
+    let shown = moneyInput.value; // what the box showed before this keystroke (for Backspace over a dot)
+    moneyInput.oninput = (event) => {
+      const { value: pretty, caret } = formatMoneyInput(moneyInput.value, moneyInput.selectionStart ?? undefined, shown, event?.inputType || "");
+      shown = pretty;
       moneyInput.value = pretty;
       try {
         moneyInput.setSelectionRange(caret, caret);

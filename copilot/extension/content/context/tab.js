@@ -158,7 +158,7 @@ export function renderContextTab(session, lessonTitle) {
   html += `<hr>
     <div class="quick-ask" style="margin-top:8px">
       <form id="quickAskForm">
-        <input id="quickAskInput" placeholder="Hỏi về ${isPronounFromProfile(card) ? escapeHtml(pronoun) : `${escapeHtml(pronoun || "học viên")} này`}…" value="${escapeHtml(session.ask?.question || "")}">
+        <input id="quickAskInput" placeholder="Hỏi về ${isPronounFromProfile(card) ? escapeHtml(pronoun) : `${escapeHtml(pronoun || "học viên")} này`}…" value="${escapeHtml(session.askDraft ?? session.ask?.question ?? "")}">
         <button>Hỏi</button>
       </form>
       <div class="suggestion-chips">
@@ -212,6 +212,7 @@ export function bindContextTabEvents(root, session, getActiveId, onRender) {
 
   const submitQuestion = async (question) => {
     if (!question.trim()) return;
+    session.askDraft = undefined;
     session.ask = { question, loading: true };
     onRender();
     const response = await callCopilotApi(
@@ -224,6 +225,9 @@ export function bindContextTabEvents(root, session, getActiveId, onRender) {
   };
 
   const askForm = root.querySelector("#quickAskForm");
+  // UỶ BAN 16/12 (3b): the question being typed is kept on every keystroke, so a redraw never puts the old question back
+  const askInput = root.querySelector("#quickAskInput");
+  if (askInput) askInput.addEventListener("input", () => (session.askDraft = askInput.value));
   if (askForm) {
     askForm.onsubmit = (event) => {
       event.preventDefault();

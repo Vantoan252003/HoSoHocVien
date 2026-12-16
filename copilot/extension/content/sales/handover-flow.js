@@ -285,8 +285,25 @@ export const formatMoney = (value) => {
 // A money box after a key press, paste or delete: the formatted text and where the caret goes. The caret stays after the
 // same number of digits as before formatting (never counted from the end: "đ" is attached since 15/12, the old "length − 2"
 // put it one place too far left and 3100000 typed key by key became 1.000.003đ). Leading zeros are dropped, as formatMoney does.
-export function formatMoneyInput(value, caret = String(value ?? "").length) {
-  const text = String(value ?? "");
+// 16/12 Uỷ ban ô gõ, mục 4b: Backspace right after a dot (or Delete right before one) only removed the dot, which came
+// straight back ⇒ the person had to press twice. `previous` = the box before this keystroke, `inputType` = the event's
+// inputType: when a key deleted only a separator, the digit next to it goes too, as one expects.
+export function formatMoneyInput(value, caret = String(value ?? "").length, previous = null, inputType = "") {
+  let text = String(value ?? "");
+  const digits = (string) => String(string ?? "").replace(/\D/g, "");
+  if (previous != null && /^delete/.test(inputType) && digits(text) === digits(previous) && text.length < String(previous).length) {
+    if (inputType === "deleteContentForward") {
+      const at = text.slice(caret).search(/\d/);
+      if (at >= 0) text = text.slice(0, caret + at) + text.slice(caret + at + 1);
+    } else {
+      const before = text.slice(0, caret);
+      const at = before.search(/\d\D*$/);
+      if (at >= 0) {
+        text = text.slice(0, at) + text.slice(at + 1);
+        caret -= 1;
+      }
+    }
+  }
   const pretty = formatMoney(text);
   const leadingZeros = (text.replace(/\D/g, "").match(/^0*/) || [""])[0].length;
   const digitsBefore = Math.max(0, text.slice(0, caret).replace(/\D/g, "").length - leadingZeros);

@@ -67,6 +67,9 @@ export function createInitialForm(session) {
   };
 }
 
+// Every field syncFormFromDom reads (ids, error locations, clip notes).
+const TYPED_FIELDS = "#khen, #loiMoi, #canTap, #extra, #ghiChu, #ghiChuGV, #khongDua, #guiLaiO, #baiMoi, [data-error-location], [data-clip-note]";
+
 export function syncFormFromDom(root, session) {
   const form = session.form;
   if (!form) return;
@@ -328,6 +331,11 @@ export const insertFeedbackTone = (result) =>
 export function bindDraftingTabEvents(root, session, { getActiveId, reloadConversation, onRender }) {
   const boundConv = getActiveId(); // this tab was drawn for the conversation open now
   const sync = (s) => syncFormFromDom(root, s);
+  // UỶ BAN 16/12 (3a): what is typed goes into this session's form on every keystroke. Before, it was copied only on a
+  // button press or a tab change, so any redraw (a student card saved elsewhere, the reservation block loading, a notice)
+  // emptied the fields the GV had already left (Khen typed, then on to Lỗi mới: Khen came back empty).
+  // Bound to the session this tab was drawn for, so another open conversation never receives these words.
+  root.querySelectorAll(TYPED_FIELDS).forEach((field) => field.addEventListener(field.type === "checkbox" ? "change" : "input", () => sync(session)));
 
   root.querySelectorAll("#flowSegment button").forEach((button) => {
     button.onclick = () => {

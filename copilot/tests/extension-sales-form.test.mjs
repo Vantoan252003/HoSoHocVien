@@ -330,7 +330,7 @@ test("15/12 Uỷ ban: money boxes keep the caret before đ — typing, deleting,
   // all three boxes use it: Thành tiền (Tạo hồ sơ), Học phí and Tiền sách (phiếu chốt); none counts from the end any more
   const read = (file) => fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
   assert.match(read("panel.js"), /formatMoneyInput\(amountInput\.value, amountInput\.selectionStart/);
-  assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"\]\)[\s\S]{0,200}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
+  assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"\]\)[\s\S]{0,400}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
   for (const file of ["panel.js", "closing-slip.js"]) assert.equal(/pretty\.length - 2/.test(read(file)), false, file);
 });
 
@@ -718,4 +718,82 @@ test("15/12 tối: the quick replies are read from Pancake (GET only); unreadabl
   }
   const source = fs.readFileSync(new URL("../extension/content/sales/handover-flow.js", import.meta.url), "utf8");
   assert.match(source, /const manual = manualShortcuts\(flow\);\s*if \(manual\.length\) \{[\s\S]{0,200}flow\.guiBuoc = "loi"/, "Gửi tự động refuses and goes by hand");
+});
+
+// 16/12 Uỷ ban ô gõ, mục 3c: the Sales message edit boxes had no id, so after a redraw the caret left the box (typing went
+// nowhere). A tiny stand-in for the shadow root: each draw builds new boxes from the panel's own HTML, as innerHTML does.
+test("16/12 Uỷ ban ô gõ: editing a message, a redraw keeps the text, the caret and the selection in the same box", async () => {
+  const { renderMessageReview } = await import("../extension/content/sales/panel.js");
+  const { rememberTyping } = await import("../extension/content/shared/typing-guard.js");
+  shortcutState.texts = FAKE_SHORTCUTS;
+  try {
+    const flow = createHandoverFlow({ ma: [], gmail: [], goi: "20W", ten: "Khách Giả" });
+    Object.assign(flow, { goi: "20W", sd: "2026-12-20", bai: 1, xung: "chị", guiBuoc: "xem" });
+    const root = { activeElement: null, boxes: new Map() };
+    const draw = () => {
+      root.boxes = new Map();
+      for (const [, id, code] of renderMessageReview(flow).matchAll(/<textarea [^>]*id="([^"]+)" data-edit-message="([^"]+)"/g)) {
+        const box = { id, tagName: "TEXTAREA", value: flowMessages(flow).find((m) => m.ma === code).t, selectionStart: 0, selectionEnd: 0 };
+        box.focus = () => (root.activeElement = box);
+        box.setSelectionRange = (start, end) => Object.assign(box, { selectionStart: start, selectionEnd: end });
+        root.boxes.set(id, box);
+      }
+      root.activeElement = null; // innerHTML replaced: nothing is focused any more
+    };
+    root.getElementById = (id) => root.boxes.get(id) || null;
+    root.querySelector = (selector) => root.boxes.get(selector.replace(/^#/, "")) || null;
+    draw();
+    assert.ok(root.boxes.size >= 5, "every text message has its own box with an id");
+    assert.equal(new Set(root.boxes.keys()).size, root.boxes.size, "ids are unique");
+    // type in the 3rd box, select a word, then the panel redraws
+    const [, , third] = [...root.boxes.values()];
+    third.focus();
+    third.value = `${third.value} thêm chữ`;
+    (flow.sua ??= {})[third.id.replace("handoverMessage-", "")] = third.value; // what the box's oninput does
+    Object.assign(third, { selectionStart: 3, selectionEnd: 9 });
+    const restore = rememberTyping(root);
+    draw();
+    restore();
+    const again = root.activeElement;
+    assert.ok(again && again !== third, "a new box after the redraw…");
+    assert.equal(again.id, third.id, "…and it is the same message's box that has the focus");
+    assert.ok(again.value.endsWith(" thêm chữ"), "the typed text is still there");
+    assert.deepEqual([again.selectionStart, again.selectionEnd], [3, 9], "the caret and the selected part are back");
+  } finally {
+    shortcutState.texts = null;
+  }
+});
+
+// 16/12 Uỷ ban ô gõ, mục 4b: Backspace right after a dot only removed the dot, which came straight back.
+test("16/12 Uỷ ban ô gõ: Backspace after a dot / Delete before a dot remove the digit in one press", () => {
+  // what the browser leaves in the box for each key, then what the box shows
+  const key = (shown, caretBefore, inputType) => {
+    const value = inputType === "deleteContentBackward" ? shown.slice(0, caretBefore - 1) + shown.slice(caretBefore) : shown.slice(0, caretBefore) + shown.slice(caretBefore + 1);
+    const caret = inputType === "deleteContentBackward" ? caretBefore - 1 : caretBefore;
+    return formatMoneyInput(value, caret, shown, inputType);
+  };
+  // "1.700.000đ", caret right after the first dot (position 2): Backspace removes the 1
+  assert.deepEqual(key("1.700.000đ", 2, "deleteContentBackward"), { value: "700.000đ", caret: 0 });
+  // caret after the second dot: Backspace removes the second 0 of 700 ⇒ 170.000đ
+  assert.deepEqual(key("1.700.000đ", 6, "deleteContentBackward"), { value: "170.000đ", caret: 3 });
+  // caret right before a dot: Delete removes the digit after it
+  assert.deepEqual(key("1.700.000đ", 1, "deleteContentForward"), { value: "100.000đ", caret: 1 });
+  // a normal Backspace on a digit is unchanged
+  assert.deepEqual(key("1.700.000đ", 9, "deleteContentBackward"), { value: "170.000đ", caret: 7 });
+  // typing is unchanged
+  assert.deepEqual(formatMoneyInput("1.700.0005đ", 10, "1.700.000đ", "insertText"), { value: "17.000.005đ", caret: 10 });
+  const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
+  const slip = fs.readFileSync(new URL("../extension/content/sales/closing-slip.js", import.meta.url), "utf8");
+  for (const source of [panel, slip]) assert.match(source, /formatMoneyInput\([^)]*, shown, event\?\.inputType \|\| ""\)/);
+});
+
+// 16/12 Uỷ ban ô gõ, mục 4c: a redraw right after a space glued the next word on ("chịLan").
+test("16/12 Uỷ ban ô gõ: the typed pronoun keeps its trailing space through a redraw", async () => {
+  const { typedPronoun } = await import("../extension/content/sales/form-fields.js");
+  const form = { xung: "chị", xungKhac: true, xungGo: "chị " };
+  assert.equal(typedPronoun(form), "chị ", "the box is redrawn with the space, so the next word lands after it");
+  assert.match(renderPronounField(form), /id="pronounCustomInput" value="chị "/);
+  assert.equal(typedPronoun({ xung: "chị", xungGo: "Chị" }), "Chị", "typed capital kept in the box (stored lower case)");
+  assert.equal(typedPronoun({ xung: "anh", xungGo: "chị " }), "anh", "chosen from the list since ⇒ the list's value");
+  assert.equal(typedPronoun({ xung: "em" }), "em");
 });

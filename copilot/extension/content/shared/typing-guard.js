@@ -68,29 +68,46 @@ export function drawKeepingCaret(root, draw) {
 }
 
 /** Trả về hàm vẽ đã có chặn. `getRoot()` = shadow root của khung, `draw()` = hàm vẽ cả khung. */
-export function createGuardedRender(getRoot, draw, { holdMs = TYPING_HOLD_MS, now = () => Date.now() } = {}) {
+export const COMPOSE_MAX_MS = 10e3;
+export function createGuardedRender(getRoot, draw, { holdMs = TYPING_HOLD_MS, composeMaxMs = COMPOSE_MAX_MS, now = () => Date.now() } = {}) {
   let lastTypedAt = 0;
   let timer = null;
-  const isTyping = () => Boolean(getEditableInPanel(getRoot())) && now() - lastTypedAt < holdMs;
-  const wait = () => Math.max(20, holdMs - (now() - lastTypedAt) + 20);
+  // 16/12: a word still being composed by the Vietnamese IME (Telex "u"+"w" before it is committed). Redrawing under a
+  // composition swaps the field mid-word and the IME commits the word a second time ("loư" → "loưư").
+  // TRUNG ƯƠNG: some IMEs never send compositionend ⇒ a composition counts for at most COMPOSE_MAX_MS, and leaving the
+  // field (focusout) or a redraw that loses the field ends it, so countdowns and lists never freeze.
+  let composingSince = 0;
+  const composing = () => composingSince > 0 && now() - composingSince < composeMaxMs;
+  const isTyping = () => Boolean(getEditableInPanel(getRoot())) && (composing() || now() - lastTypedAt < holdMs);
+  const wait = () => (composing() ? Math.max(20, Math.min(holdMs, composeMaxMs - (now() - composingSince)) + 20) : Math.max(20, holdMs - (now() - lastTypedAt) + 20));
   function run() {
     timer = null;
     if (isTyping()) {
       timer = setTimeout(run, wait());
       return;
     }
+    composingSince = 0; // drawn: whatever was being composed is over
     drawKeepingCaret(getRoot(), draw);
   }
   function render() {
     if (timer) return; // đã có một lần vẽ đang chờ
     if (isTyping()) timer = setTimeout(run, wait());
-    else drawKeepingCaret(getRoot(), draw);
+    else {
+      composingSince = 0;
+      drawKeepingCaret(getRoot(), draw);
+    }
   }
   render.noteTyping = () => {
     lastTypedAt = now();
   };
+  // compositionstart: hold; compositionend: counts as a keystroke, so the usual 1.5 s wait follows
+  render.noteComposing = (on) => {
+    composingSince = on ? now() : 0;
+    lastTypedAt = now();
+  };
   // Rời ô: vẽ lần đang chờ ngay (focusout chạy trước khi ô mới được chọn, nên đợi một nhịp).
   render.flush = () => {
+    composingSince = 0;
     if (!timer) return;
     clearTimeout(timer);
     timer = setTimeout(run, 0);
@@ -102,5 +119,7 @@ export function createGuardedRender(getRoot, draw, { holdMs = TYPING_HOLD_MS, no
 /** Gắn vào khung: mọi lần gõ trong khung đều được ghi nhận. */
 export function installTypingGuard(root, render) {
   root.addEventListener("input", () => render.noteTyping(), true);
+  root.addEventListener("compositionstart", () => render.noteComposing?.(true), true);
+  root.addEventListener("compositionend", () => render.noteComposing?.(false), true);
   root.addEventListener("focusout", () => render.flush(), true);
 }

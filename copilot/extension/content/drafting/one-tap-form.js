@@ -183,7 +183,7 @@ export function renderOneTapForm(session, followUpRowHtml, onReloadBook) {
             <b>${isFailed ? `${idx + 1}.` : `${String.fromCharCode(97 + idx)})`} ${escapeHtml(meta.ten)}</b>
             ${primaryBadgeOrBtn}
           </div>
-          <input data-error-location="${escapeHtml(meta.ma)}" value="${escapeHtml(entry.viTri || "")}" placeholder="Ở đâu, bị sao" title="vd ô 9–12, chỗ chuyển tay trái">
+          <input id="viTri-${escapeHtml(meta.ma)}" data-error-location="${escapeHtml(meta.ma)}" value="${escapeHtml(entry.viTri || "")}" placeholder="Ở đâu, bị sao" title="vd ô 9–12, chỗ chuyển tay trái">
           ${
             locationSuggestions.length
               ? `<div class="chip-grid">${locationSuggestions

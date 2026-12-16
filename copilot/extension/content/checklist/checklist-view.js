@@ -453,7 +453,11 @@ export function bindChecklist() {
   const note = queryPanel("#exitNote");
   if (note) {
     note.oninput = () => checklist.exit && (checklist.exit.note = note.value);
-    note.onkeydown = (event) => event.key === "Enter" && !event.isComposing && submitExit();
+    note.onkeydown = (event) => {
+      // 16/12 12:36: never return a value here. An on… handler that returns false cancels the key, so every key but Enter
+      // (Backspace, arrows, letters typed without the Vietnamese IME) was swallowed; only IME letters got through.
+      if (event.key === "Enter" && !event.isComposing) submitExit();
+    };
   }
   onPanelClick("#exitSend", () => submitExit());
   onPanelClick("#checklistPause", () => setPaused(!checklist.data.dung));
@@ -482,7 +486,11 @@ export function bindChecklist() {
       checklist.focusNote = false;
       startNote.focus();
     }
-    startNote.onkeydown = (event) => event.key === "Enter" && !event.isComposing && submitStart();
+    startNote.onkeydown = (event) => {
+      // 16/12 12:36: never return a value here. An on… handler that returns false cancels the key, so every key but Enter
+      // (Backspace, arrows, letters typed without the Vietnamese IME) was swallowed; only IME letters got through.
+      if (event.key === "Enter" && !event.isComposing) submitStart();
+    };
   }
   onPanelClick("#startNow", () => submitStart());
   onPanelClick("#startAlways", () => askAlways());
@@ -636,7 +644,11 @@ export function bindAskGv(getStudentName = () => "") {
   const note = queryPanel("#askNote");
   if (note) {
     note.oninput = () => checklist.ask && (checklist.ask.note = note.value);
-    note.onkeydown = (event) => event.key === "Enter" && !event.isComposing && sendGap();
+    note.onkeydown = (event) => {
+      // 16/12 12:36: never return a value here. An on… handler that returns false cancels the key, so every key but Enter
+      // (Backspace, arrows, letters typed without the Vietnamese IME) was swallowed; only IME letters got through.
+      if (event.key === "Enter" && !event.isComposing) sendGap();
+    };
   }
   onPanelClick("#askSend", () => sendGap());
   // Undo already on press-down (the safe side): a redraw before the release can no longer let the request through.

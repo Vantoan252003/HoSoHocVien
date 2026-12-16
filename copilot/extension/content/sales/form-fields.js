@@ -29,7 +29,7 @@ export function scrollToField(element) {
 // `reminder` = the red line under the field; when it shows, the grey hint is not repeated (15/12 Uỷ ban).
 export function renderPronounField(form, reminder = "") {
   const field = isCustomPronoun(form)
-    ? `<div class="pronoun-custom"><input id="pronounCustomInput" value="${escapeHtml(form.xung || "")}" maxlength="20" placeholder="gõ cách xưng hô"><button id="pronounListBtn" title="Chọn từ danh sách" aria-label="Chọn từ danh sách">▾</button></div>`
+    ? `<div class="pronoun-custom"><input id="pronounCustomInput" value="${escapeHtml(typedPronoun(form))}" maxlength="20" placeholder="gõ cách xưng hô"><button id="pronounListBtn" title="Chọn từ danh sách" aria-label="Chọn từ danh sách">▾</button></div>`
     : `<select id="pronounSelect"><option value="">— chọn —</option>${PRONOUNS.map(
         (pronoun) => `<option value="${pronoun}"${form.xung === pronoun ? " selected" : ""}>${pronoun}</option>`,
       ).join("")}<option value="khác">khác</option></select>`;
@@ -75,6 +75,7 @@ export function bindPronounField(form, readInputs) {
   if (input) {
     input.oninput = () => {
       setPronoun(normalizePronoun(input.value), true);
+      form.xungGo = input.value; // as typed, trailing space included (16/12 Uỷ ban ô gõ, mục 4c)
       const hint = queryPanel("#pronounHint"); // no re-render while typing
       if (hint) hint.innerHTML = renderPronounHint(form);
     };
@@ -89,6 +90,10 @@ export function bindPronounField(form, readInputs) {
 // 15/12 Uỷ ban đợt 2: keepTyped / rememberTyping were made here first; they now live in shared/typing-guard.js for every panel.
 export { keepTyped, rememberTyping } from "../shared/typing-guard.js";
 
+// 16/12 Uỷ ban ô gõ, mục 4c: the box was redrawn from the cleaned pronoun ("chị", no trailing space), so a redraw right
+// after a space glued the next word on ("chịLan"). The box shows what was typed as long as it still means the same pronoun.
+export const typedPronoun = (form) =>
+  form.xungGo != null && normalizePronoun(form.xungGo) === (form.xung || "") ? form.xungGo : form.xung || "";
 export const isTypingPronoun = () => appState.root?.activeElement?.id === "pronounCustomInput";
 export function focusPronounInput() {
   const input = queryPanel("#pronounCustomInput");

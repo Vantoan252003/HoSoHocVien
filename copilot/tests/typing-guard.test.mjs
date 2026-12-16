@@ -56,3 +56,24 @@ test("keepTyped: mỗi lần gõ ghi ngay vào bộ nhớ của khung, kể cả
   assert.equal(form.diaChi, "12 Lê Lợi ");
   assert.equal(seen, "12 Lê Lợi ");
 });
+
+test("16/12 chữ đang ghép (Telex): ghép quá 1,5 giây vẫn không vẽ; compositionend xong chờ 1,5 giây mới vẽ; rời ô thì vẽ ngay; ghép quá trần thì thôi chờ", async () => {
+  const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
+  const root = fakeRoot(); root.put("o", "lo").focus();
+  let draws = 0;
+  const render = createGuardedRender(() => root, () => draws++, { holdMs: 40, composeMaxMs: 400 });
+  render.noteComposing(true); render();
+  await ngu(120); assert.equal(draws, 0, "đang ghép quá thời gian chờ gõ: chưa vẽ");
+  render.noteComposing(false);
+  await ngu(15); assert.equal(draws, 0, "vừa ghép xong: vẫn chờ như một lần gõ");
+  await ngu(100); assert.equal(draws, 1, "ghép xong qua thời gian chờ: vẽ, không bỏ lần nào");
+
+  render.noteComposing(true); render();
+  await ngu(60); assert.equal(draws, 1);
+  root.activeElement = null; render.flush(); // rời ô giữa lúc ghép (focusout)
+  await ngu(20); assert.equal(draws, 2, "rời ô: vẽ ngay");
+
+  root.els.o.focus(); render.noteComposing(true); render(); // bộ gõ không gửi compositionend
+  await ngu(250); assert.equal(draws, 2);
+  await ngu(300); assert.equal(draws, 3, "ghép quá trần: coi như hết ghép, khung không đứng hình");
+});

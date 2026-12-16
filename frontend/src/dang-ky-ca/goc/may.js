@@ -1367,12 +1367,21 @@ function hieuUngTien(lost,truoc){
   });
 }
 // ---- vẽ (bản gốc: render) ----
+// 16/12 Uỷ ban (ô gõ): dữ liệu tuần nạp lại 60–120 giây một lần thì vẽ lại cả trang; ô đang gõ phải giữ con trỏ.
+// Chữ đã lưu mỗi lần gõ nên vẽ lại vẫn đúng chữ; chỉ cần đặt lại con trỏ. Đang ghép chữ (bộ gõ tiếng Việt) thì hoãn vẽ tới khi ghép xong.
+let ghepDo=false,veHoan=false;
+document.addEventListener("compositionstart",()=>{ghepDo=true;},true);
+document.addEventListener("compositionend",()=>{ghepDo=false;if(veHoan){veHoan=false;setTimeout(render,0);}},true);
+const oGo=a=>a instanceof HTMLTextAreaElement||(a instanceof HTMLInputElement&&/^(text|search|tel|email|url|number|)$/.test(a.type));
 function render(){
+  const a=document.activeElement,giu=oGo(a)&&a.id?{a,id:a.id,s:a.selectionStart,e:a.selectionEnd,top:a.scrollTop}:null;
+  if(giu&&ghepDo){veHoan=true;return;}
   H.doi();
   if(!app)return;
   if(role==="gv"){if(gvTab==="lich")renderLich(ME);else if(gvTab==="kq")renderKQ(ME);}
   else if(qlTab==="lich")renderLich(null);else if(qlTab==="td")renderKQ(null);else if(qlTab==="vp")renderVP();else if(qlTab==="cb")renderCB();
   if(role==="ql"&&qlTab!=="cb"){const nh=cbNhac();if(nh)app.insertAdjacentHTML("afterbegin",nh);}
+  if(giu&&!giu.a.isConnected){const b=document.getElementById(giu.id);if(oGo(b)){b.focus({preventScroll:true});const n=b.value.length;try{b.setSelectionRange(Math.min(giu.s??n,n),Math.min(giu.e??n,n));}catch(_){}b.scrollTop=giu.top;}}
 }
 
 appOn("click",e=>{

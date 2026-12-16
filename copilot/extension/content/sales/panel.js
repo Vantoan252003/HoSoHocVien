@@ -361,7 +361,9 @@ function buildTaskList(flow) {
 }
 
 // 13/12 thầy: the drafted messages, step 1 editable ("Xác nhận"), step 2 read-only ("Gửi tự động").
-function renderMessageReview(flow) {
+// 16/12 Uỷ ban ô gõ, mục 3c: each edit box has a fixed id (from the message code), so the shared typing guard finds it
+// again after a redraw and puts back the caret and the selection; the text itself is kept in flow.sua on every keystroke.
+export function renderMessageReview(flow) {
   if (!needsMessagesShown(flow)) return "";
   const editable = flow.guiBuoc === "xem";
   const items = flowMessages(flow)
@@ -374,7 +376,7 @@ function renderMessageReview(flow) {
         return `<div class="muted">${index + 1}. /${message.ma} · ${what}${source}</div>`;
       }
       const body = editable
-        ? `<textarea class="handover-message-edit" data-edit-message="${message.ma}" rows="${Math.min(8, Math.ceil(message.t.length / 48) + 1)}">${escapeHtml(message.t)}</textarea>`
+        ? `<textarea class="handover-message-edit" id="handoverMessage-${message.ma}" data-edit-message="${message.ma}" rows="${Math.min(8, Math.ceil(message.t.length / 48) + 1)}">${escapeHtml(message.t)}</textarea>`
         : `<div class="handover-message-text">${escapeHtml(message.t)}</div>`;
       // 15/12 Uỷ ban: text pieces (gtl2a, gtl4b…) are not Pancake shortcuts ⇒ number only; the text is shown in full
       return `<div class="muted" title="${message.ma}">${index + 1}.</div>${body}`;
@@ -767,8 +769,10 @@ function bindHandover(state, profile, conversationId) {
   }
   const amountInput = queryPanel("#handoverAmountInput");
   if (amountInput) {
-    amountInput.oninput = () => {
-      const { value: pretty, caret } = formatMoneyInput(amountInput.value, amountInput.selectionStart ?? undefined);
+    let shown = amountInput.value; // what the box showed before this keystroke (for Backspace over a dot)
+    amountInput.oninput = (event) => {
+      const { value: pretty, caret } = formatMoneyInput(amountInput.value, amountInput.selectionStart ?? undefined, shown, event?.inputType || "");
+      shown = pretty;
       amountInput.value = pretty;
       flow.tien = pretty;
       try {

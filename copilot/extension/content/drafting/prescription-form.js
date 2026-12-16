@@ -131,7 +131,7 @@ export function renderPrescriptionForm(session, followUpRowHtml, onReloadBook) {
       .map(
         (selected) => `<div class="error-card">
           <b>${indexLabel(selected.index)} ${escapeHtml(selected.meta.ten)}</b>
-          <input data-error-location="${escapeHtml(selected.meta.ma)}" value="${escapeHtml(selected.entry.viTri || "")}" placeholder="Cụ thể: ô nào, tay nào, bị sao (vd cổ tay trái thấp, ô 9–12)">
+          <input id="viTri-${escapeHtml(selected.meta.ma)}" data-error-location="${escapeHtml(selected.meta.ma)}" value="${escapeHtml(selected.entry.viTri || "")}" placeholder="Cụ thể: ô nào, tay nào, bị sao (vd cổ tay trái thấp, ô 9–12)">
           ${renderGroupsForStep(selected, "che")}
         </div>`,
       )
