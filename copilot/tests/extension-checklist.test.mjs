@@ -656,3 +656,76 @@ test("Xác nhận bắt đầu, không Hoàn tác: chưa gửi gì trước 10 g
   assert.equal(checklist.startWait, null);
   Object.assign(checklist, { startNote: "", confirmEarly: false });
 });
+
+// ---- 16/12 thầy: "Đóng ca lập tức" trong lúc vào sớm, trước giờ ca đăng ký
+const earlyShift = (extra = {}) => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  const tu = Date.now() + 20 * 60e3;
+  checklist.data = { ...checklist.data, ca: { id: "G1", ten: "GV giả", tu, den: tu + 3 * 3600e3, tre: 0, batDau: Date.now() - 10 * 60e3, dongDuoc: true, wu: 0, dich: 30, ...extra }, giu: [row()], ke: [], xong: [] };
+  Object.assign(checklist, { confirmClose: false, closeWait: null });
+  fakeChrome(xemTra(checklist.data)); sent.length = 0;
+};
+
+test("Đóng ca lập tức: nút đỏ dưới 'Vào sớm từ'; bấm thì xác nhận tại chỗ; Quay lại thì về như cũ", () => {
+  earlyShift();
+  let html = view.renderChecklist();
+  assert.match(html, /Vào sớm từ \d\d:\d\d<\/p><div class="cl-ask"[^>]*><span hidden data-han="\d+" data-vao="1"><\/span><button class="primary-btn danger-btn" id="closeNow"[^>]*>Đóng ca lập tức<\/button>/);
+  store.askClose();
+  html = view.renderChecklist();
+  assert.match(html, /Đóng ca sớm: việc đang giữ chuyển cho GV khác\.<\/p>\s*<div class="cl-ask"[^>]*><span hidden[^>]*><\/span><button class="primary-btn danger-btn" id="closeYes"[^>]*>Xác nhận đóng ca<\/button><button class="link-btn" id="closeBack">Quay lại<\/button>/);
+  assert.equal(sent.length, 0, "chưa gửi gì");
+  checklist.confirmClose = false;
+  assert.match(view.renderChecklist(), /id="closeNow"/);
+});
+
+test("Đóng ca lập tức: không có nút khi Quản lý đã duyệt (máy chủ không gửi dongDuoc), và khi đã tới giờ ca", () => {
+  earlyShift({ dongDuoc: undefined });
+  assert.doesNotMatch(view.renderChecklist(), /closeNow|Đóng ca lập tức/);
+  earlyShift({ tu: Date.now() - 1000 });
+  assert.doesNotMatch(view.renderChecklist(), /closeNow|Đóng ca lập tức/, "tới giờ ca: nút mất");
+});
+
+test("Đóng ca lập tức: xác nhận rồi 10 giây Hoàn tác; nhấn giữ Hoàn tác qua mốc 10 giây thì không đóng, ca vẫn chạy", async () => {
+  earlyShift(); checklist.confirmClose = true;
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    let ticks = 0; const keep = checklist.tickClose; checklist.tickClose = (w) => (ticks++, keep(w));
+    store.confirmClose();
+    const html = view.renderChecklist();
+    assert.match(html, /id="closeRing"[^>]*><svg[^]*<text[^>]*>10<\/text>[^]*<span>Đóng ca<\/span><button class="primary-btn danger-btn" id="closeUndo"[^>]*>Hoàn tác<\/button>/);
+    for (let i = 0; i < 12; i++) mock.timers.tick(250);
+    assert.ok(ticks >= 11, "mỗi nhịp chỉ đổi vòng tròn");
+    const el = fakeRoot(); const undo = el("#closeUndo");
+    view.bindChecklist();
+    undo.onpointerdown({ button: 0 });
+    for (let i = 0; i < 40; i++) mock.timers.tick(250);
+    undo.onclick?.();
+    checklist.tickClose = keep;
+  } finally { mock.timers.reset(); appState.root = null; }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/dongSom")).length, 0, "Hoàn tác: không đóng");
+  assert.deepEqual([checklist.closeWait, checklist.confirmClose], [null, false]);
+  assert.match(view.renderChecklist(), /id="closeNow"/, "ca vẫn chạy, nút vẫn đó");
+});
+
+test("Đóng ca lập tức: không Hoàn tác thì đúng 10 giây mới gửi lệnh đóng ca", async () => {
+  earlyShift(); checklist.confirmClose = true;
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.confirmClose();
+    mock.timers.tick(9_750);
+    assert.equal(sent.length, 0, "chưa tới 10 giây");
+    mock.timers.tick(500);
+  } finally { mock.timers.reset(); }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/dongSom")).length, 1);
+  assert.deepEqual([checklist.closeWait, checklist.confirmClose], [null, false]);
+});
+
+test("Quản lý thấy dòng vào sớm đã đóng: ai đóng, lúc mấy giờ, trả mấy việc", () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  Object.assign(checklist.data, { ca: null, gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, som: [{ ten: "GV giả", ca: Date.UTC(2026, 11, 16, 7), luc: Date.UTC(2026, 11, 16, 6, 30), ly: "rảnh", luon: false, dong: { luc: Date.UTC(2026, 11, 16, 6, 40), ai: "GV giả", tra: 3 } }] });
+  checklist.showEarly = true;
+  assert.match(view.renderChecklist(), /bắt đầu 13:30 · ca 14:00 · rảnh · GV giả đóng ca lúc 13:40, trả 3 việc/);
+  checklist.showEarly = false;
+});

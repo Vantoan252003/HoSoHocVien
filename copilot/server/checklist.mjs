@@ -213,7 +213,9 @@ async function vong(d) {
  *  Chỉ trong ngày có ca đã đăng ký. Việc làm lúc vào sớm tính vào ca đó; giờ đăng ký, mục tiêu WU, giờ hết ca giữ nguyên. */
 export const SOM_TOI_DA = 6 * GIO;
 export const SOM_HOI = 45 * PHUT;
-const batDauSom = (S, g) => S.som.find((x) => x.id === g.id && x.ca === g.tu) || null;
+const batDauSom = (S, g) => S.som.find((x) => x.id === g.id && x.ca === g.tu && !x.dong) || null;
+/** Lần vào sớm sớm nhất của ca, kể cả đã đóng: việc đã xong lúc vào sớm vẫn tính vào ca (luật 16/12). */
+const somNhat = (S, g) => Math.min(g.tu, ...S.som.filter((x) => x.id === g.id && x.ca === g.tu).map((x) => x.luc));
 // Ngày vận hành như web Đăng ký ca: từ 3 giờ sáng, ca 0–3h thuộc ngày hôm trước (ca Khuya 00:00 vào sớm được từ tối hôm trước).
 const ngayVN = (ms) => new Date(ms + 7 * GIO - 3 * GIO).toISOString().slice(0, 10);
 /** Ca kế tiếp hôm nay của người này (chưa tới giờ, chưa bấm bắt đầu sớm). */
@@ -239,6 +241,27 @@ export function batDau(b, ai) {
   if (luon && !b.luon) return { loi: "Vào sớm hơn 45 phút: chọn Bắt đầu luôn hoặc Gửi Quản lý duyệt", hoiLai: true };
   S.som.push({ id: ai.id, ten: ai.ten, ca: g.tu, den: g.den, luc: now, ly, ...(luon ? { luon: true } : {}), ...(duyet ? { duyet: true } : {}) });
   luu(); return { ok: true };
+}
+/** 16/12 thầy: "trong khoảng 30p này luôn hiện nút Đóng ca lập tức màu đỏ, để GV có thể cancel và lượng hv sẽ đẩy phân bổ
+ *  sang kẻ khác liền. Nhưng việc này sẽ lưu lại vết. Còn quản lý đã duyệt thì ko đc đóng nữa".
+ *  Chỉ trước giờ ca đăng ký. Việc đang giữ trả về hàng chờ như hết ca (đang hỏi Quản lý thì Quản lý giữ); việc đã xong giữ nguyên.
+ *  Đóng rồi vẫn vào sớm lại được (mỗi lần một dòng S.som). */
+// Đã duyệt lúc vào ca, hoặc Quản lý duyệt SAU khi GV đã "Bắt đầu luôn" lúc yêu cầu còn chờ (TRUNG ƯƠNG soát 16/12).
+const daDuyet = (S, x) => !!x.duyet || xinCua(S, x.id, x.ca)?.tt === "ok";
+export function dongSom(b, ai) {
+  const S = moSo(), now = Date.now();
+  const x = S.som.find((y) => y.id === ai.id && !y.dong && now < y.ca && now - y.luc < NGAY);
+  if (!x) return { loi: "Không còn ca vào sớm nào để đóng" };
+  if (daDuyet(S, x)) return { loi: "Quản lý đã duyệt thêm giờ, không đóng sớm được" };
+  let tra = 0;
+  for (const v of dangGiu(S, ai.id)) {
+    ls(v, ai.ten, "đóng ca sớm, trả lại", v.giu.ten);
+    if (v.giu.hoi) { v.tt = "ql"; v.chuyen = v.giu.hoi; delete v.giu; } else traLai(v);
+    tra++;
+  }
+  x.dong = { luc: now, ai: ai.ten, tra };
+  delete S.vao[`${ai.id}|${x.ca}`]; // vào ca thật thì tính lại từ đầu
+  luu(); return { ok: true, tra };
 }
 const isoVN = (ms) => new Date(ms + 7 * GIO).toISOString().slice(0, 19);
 /** "Gửi Quản lý duyệt": yêu cầu đăng ký thêm giờ từ lúc bấm tới giờ vào ca, vào luồng "Yêu cầu đổi giờ" của web Đăng ký ca. */
@@ -446,7 +469,7 @@ export function xem(b, ai) {
     ra.ai = che.ai ? { usd: Math.round((S.ai.usd || 0) * 100) / 100, luot: S.ai.luot || 0 } : null;
     ra.lau = [...lau].sort((a, c) => c.tu - a.tu).map((x) => ({ ...x, ...trangVa(x) }));
     // 15/12 21:55 thầy: GV báo ca gửi sai thẩm quyền ⇒ lịch sử ai gửi, ai báo, lúc nào, Quản lý quyết gì.
-    ra.som = [...S.som].filter((x) => now - x.luc < 7 * NGAY).sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ ten: x.ten, ca: x.ca, luc: x.luc, ly: x.ly, luon: !!x.luon }));
+    ra.som = [...S.som].filter((x) => now - x.luc < 7 * NGAY).sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ ten: x.ten, ca: x.ca, luc: x.luc, ly: x.ly, luon: !!x.luon, ...(x.dong ? { dong: x.dong } : {}) }));
     ra.bao = [...S.bao].sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, gui: x.gui, guiLuc: x.guiLuc, viec: x.viec, bao: x.bao, luc: x.luc, ghi: x.ghi, quyet: x.quyet || null }));
   }
   const g = gvs[ql ? b.gv || ra.gvs[0]?.id : ai.id];
@@ -456,8 +479,10 @@ export function xem(b, ai) {
     return { ...ra, ca: null, sap: sap ? { tu: sap.tu, den: sap.den, tuSom: sap.tu - SOM_TOI_DA, hoiTu: sap.tu - SOM_HOI,
       xin: xin ? { tt: xin.tt, tu: xin.tu, den: xin.den, ai: xin.ai || "", ly: xin.lyDo || "" } : null } : null };
   }
-  const tu = Math.min(g.tu, g.batDau ?? g.tu);
-  ra.ca = { id: g.id, ten: g.ten, tu: g.tu, den: g.den, tre: g.tre || 0, ...(g.batDau ? { batDau: g.batDau } : {}), dich: Math.round(((g.den - g.tu) / GIO) * K.WU_MOI_GIO), muc: muc(S, gvs), daGiao: daGiao(S, g.id) };
+  const tu = Math.min(somNhat(S, g), g.batDau ?? g.tu);
+  const som = g.batDau && now < g.tu ? batDauSom(S, g) : null;
+  ra.ca = { id: g.id, ten: g.ten, tu: g.tu, den: g.den, tre: g.tre || 0, ...(g.batDau ? { batDau: g.batDau } : {}),
+    ...(som && !daDuyet(S, som) && !ql ? { dongDuoc: true } : {}), dich: Math.round(((g.den - g.tu) / GIO) * K.WU_MOI_GIO), muc: muc(S, gvs), daGiao: daGiao(S, g.id) };
   ra.giu = dangGiu(S, g.id).sort((a, c) => K.soSanh(a, c, g, now)).map((v) => gon(v, g, now));
   ra.ke = keTiep(S, gvs, now)[g.id].map((v) => gon(v, g, now));
   // Một học viên nhắn qua nhắn lại trong ca chỉ tính một lần cho mỗi loại việc.
@@ -612,11 +637,11 @@ export async function xuLy(viec, b, ai, d) {
     }
     return [200, xem(b, ai)];
   }
-  const quyen = { thoat: ["gv", "ql"], mo: ["gv", "ql"], nhan: ["ql", "sales"], nho: ["sales", "cskh", "ql"], rut: ["sales", "cskh", "ql"], dung: ["ql"], batDau: ["gv"], xinGio: ["gv"] }[viec];
+  const quyen = { thoat: ["gv", "ql"], mo: ["gv", "ql"], nhan: ["ql", "sales"], nho: ["sales", "cskh", "ql"], rut: ["sales", "cskh", "ql"], dung: ["ql"], batDau: ["gv"], xinGio: ["gv"], dongSom: ["gv"] }[viec];
   if (!quyen) return [404, { loi: "Không có việc này" }];
   if (!quyen.includes(ai.vai) || (ai.vai !== "ql" && cheDo().che !== "that")) return [403, { loi: "Bạn chưa dùng được phần này" }];
   if (dangChay) await dangChay;
-  const r = await { thoat, mo, nhan, nho, rut, dung, batDau, xinGio }[viec](b, ai, d);
+  const r = await { thoat, mo, nhan, nho, rut, dung, batDau, xinGio, dongSom }[viec](b, ai, d);
   if (r.ok && viec !== "mo" && !r.daNho) { d.log?.(`checklist: ${ai.ten} ${viec} ${b.kieu || b.kq || b.viec || ""}`); await capNhat(d, true); }
   return [r.loi ? 400 : 200, r];
 }

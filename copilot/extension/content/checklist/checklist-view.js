@@ -19,6 +19,9 @@ import {
   submitStart,
   submitAskHours,
   askAlways,
+  askClose,
+  confirmClose,
+  cancelCloseWait,
   confirmAlways,
   cancelStartWait,
   START_SECONDS,
@@ -243,7 +246,7 @@ function renderEarlyStarts() {
   const day = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(5, 10).split("-").reverse().join("/");
   const list = checklist.showEarly
     ? rows
-        .map((row) => `<div class="cl-row"><span class="cl-name"><b>${escapeHtml(row.ten)}</b><span>bắt đầu ${clock(row.luc)} · ca ${clock(row.ca)}${row.luon ? " · giờ vào sớm chưa cộng vào ca" : ""} · ${escapeHtml(row.ly)}</span></span><span class="cl-time">${day(row.luc)}</span></div>`)
+        .map((row) => `<div class="cl-row"><span class="cl-name"><b>${escapeHtml(row.ten)}</b><span>bắt đầu ${clock(row.luc)} · ca ${clock(row.ca)}${row.luon ? " · giờ vào sớm chưa cộng vào ca" : ""} · ${escapeHtml(row.ly)}${row.dong ? ` · ${escapeHtml(row.dong.ai)} đóng ca lúc ${clock(row.dong.luc)}, trả ${row.dong.tra} việc` : ""}</span></span><span class="cl-time">${day(row.luc)}</span></div>`)
         .join("")
     : "";
   return `<button class="link-btn" id="earlyBtn" aria-expanded="${!!checklist.showEarly}">${rows.length} lần bắt đầu ca sớm ${checklist.showEarly ? "▾" : "▸"}</button>${list}`;
@@ -339,6 +342,19 @@ function renderOffShift(next) {
   return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}<button class="primary-btn" id="startNow" style="${EARLY.main}"${off}>Bắt đầu ca ngay</button></div>`;
 }
 
+// 16/12 thầy: "Đóng ca lập tức" while in a shift started early, until the registered start. A hidden clock on the
+// registered start asks the server again then, and the button is gone.
+function renderCloseEarly(ca) {
+  if (!ca.dongDuoc || Date.now() >= ca.tu) return "";
+  const clockAt = `<span hidden data-han="${Number(ca.tu)}" data-vao="1"></span>`;
+  if (checklist.closeWait)
+    return `<div class="cl-ask" style="padding:6px 0 0">${clockAt}<div class="countdown-ring-row" id="closeRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(checklist.closeWait.endsAt, START_SECONDS)}</div><span>Đóng ca</span><button class="primary-btn danger-btn" id="closeUndo" style="${EARLY.main}">Hoàn tác</button></div>`;
+  if (checklist.confirmClose)
+    return `<p style="${EARLY.line};padding-top:4px">Đóng ca sớm: việc đang giữ chuyển cho GV khác.</p>
+      <div class="cl-ask" style="padding:6px 0 0">${clockAt}<button class="primary-btn danger-btn" id="closeYes" style="${EARLY.main}"${checklist.busy ? " disabled" : ""}>Xác nhận đóng ca</button><button class="link-btn" id="closeBack">Quay lại</button></div>`;
+  return `<div class="cl-ask" style="padding:6px 0 0">${clockAt}<button class="primary-btn danger-btn" id="closeNow" style="${EARLY.main}"${checklist.busy ? " disabled" : ""}>Đóng ca lập tức</button></div>`;
+}
+
 export function renderChecklist() {
   const data = checklist.data;
   const notices = [
@@ -354,7 +370,7 @@ export function renderChecklist() {
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
   const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>`
-    : ca.batDau && ca.batDau < ca.tu ? `<p style="${EARLY.fyi};padding-top:4px">Vào sớm từ ${clock(ca.batDau)}</p>` : "";
+    : ca.batDau && ca.batDau < ca.tu ? `<p style="${EARLY.fyi};padding-top:4px">Vào sớm từ ${clock(ca.batDau)}</p>${renderCloseEarly(ca)}` : "";
   startCountdown();
   return `<div class="cl">${head}
     <div class="cl-shift"><b>Ca ${clock(ca.tu)} – ${clock(ca.den)}</b><span>${decimal(ca.wu)} / ${ca.dich} WU</span></div>
@@ -446,6 +462,19 @@ export function bindChecklist() {
   onPanelClick("#startNow", () => submitStart());
   onPanelClick("#startAlways", () => askAlways());
   onPanelClick("#startAlwaysYes", () => confirmAlways());
+  onPanelClick("#closeNow", () => askClose());
+  onPanelClick("#closeYes", () => confirmClose());
+  onPanelClick("#closeBack", () => {
+    checklist.confirmClose = false;
+    requestRender();
+  });
+  const closeUndo = queryPanel("#closeUndo");
+  if (closeUndo)
+    closeUndo.onpointerdown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (cancelCloseWait()) requestRender();
+    };
+  onPanelClick("#closeUndo", () => cancelCloseWait() && requestRender());
   // Hoàn tác on press-down, like "Gửi yêu cầu cho GV": holding it past the 10 seconds never starts the shift
   const startUndo = queryPanel("#startUndo");
   if (startUndo)
@@ -516,6 +545,10 @@ export function renderAskStatus(open = checklist.data?.moi) {
 
 const ringHtml = (pending) =>
   `<div class="countdown-ring-row" id="askRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(pending.endsAt, ASK_SECONDS)}</div>`;
+checklist.tickClose = (wait) => {
+  const ring = queryPanel("#closeRing");
+  if (ring) ring.innerHTML = renderCountdownRing(wait.endsAt, START_SECONDS);
+};
 checklist.tickStart = (wait) => {
   const ring = queryPanel("#startRing");
   if (ring) ring.innerHTML = renderCountdownRing(wait.endsAt, START_SECONDS);

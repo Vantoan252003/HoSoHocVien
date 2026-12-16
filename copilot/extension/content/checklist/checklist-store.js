@@ -25,6 +25,8 @@ export const checklist = {
   focusNote: false, // put the cursor in the reason box on the next draw
   confirmAlways: false, // "Bắt đầu luôn" pressed: one more step, "Xác nhận bắt đầu" or "Quay lại"
   startWait: null, // { endsAt, timer } 10 seconds after "Xác nhận bắt đầu" to Hoàn tác: nothing sent yet
+  confirmClose: false, // "Đóng ca lập tức" pressed: one more step, "Xác nhận đóng ca" or "Quay lại"
+  closeWait: null, // { endsAt, timer } 10 seconds after "Xác nhận đóng ca" to Hoàn tác: nothing sent yet
   showOld: false, // manager: rows waiting over 3 days are unfolded
   busy: false,
   msg: "",
@@ -57,7 +59,7 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending || checklist.startWait) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending || checklist.startWait || checklist.closeWait) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
@@ -289,6 +291,42 @@ export function cancelStartWait() {
   return true;
 }
 
+// 16/12 thầy: early in the shift (before the registered start) "luôn hiện nút Đóng ca lập tức màu đỏ … lưu lại vết".
+// Same pattern as "Bắt đầu luôn": one confirm step, then 10 seconds to Hoàn tác, sent only when they are over.
+export function askClose() {
+  checklist.confirmClose = true;
+  checklist.redraw();
+}
+export function confirmClose() {
+  if (checklist.closeWait || checklist.busy) return;
+  const wait = { endsAt: Date.now() + START_SECONDS * 1000 };
+  wait.timer = setInterval(() => {
+    if (checklist.closeWait !== wait) return clearInterval(wait.timer);
+    if (Date.now() >= wait.endsAt) {
+      clearInterval(wait.timer);
+      Object.assign(checklist, { closeWait: null, confirmClose: false });
+      return submitClose();
+    }
+    checklist.tickClose?.(wait);
+  }, 250);
+  checklist.closeWait = wait;
+  checklist.redraw();
+}
+/** Hoàn tác during the 10 seconds: the shift goes on, nothing sent. True when a countdown was running. */
+export function cancelCloseWait() {
+  if (!checklist.closeWait) return false;
+  clearInterval(checklist.closeWait.timer);
+  Object.assign(checklist, { closeWait: null, confirmClose: false });
+  return true;
+}
+async function submitClose() {
+  const answer = await send("dongSom", {});
+  if (!answer) return;
+  lastShown = "";
+  await loadChecklist();
+  checklist.redraw();
+}
+
 export async function submitStart(always = false) {
   if (needNote()) return;
   if (always) checklist.confirmAlways = false;
@@ -334,6 +372,7 @@ export function startChecklistPolling() {
       lastShown = "";
       cancelAsk(); // another person signed in: a countdown of the previous one never sends
       cancelStartWait();
+      cancelCloseWait();
       Object.assign(checklist, { data: null, open: false, viewGv: null, exit: null, answer: null, ask: null, msg: "" });
       if (userId) loadChecklist();
       return;

@@ -646,3 +646,56 @@ test("UBKT 16/12: ca Khuya 00:00 tính theo ngày vận hành (0–3h thuộc h�
   assert.match((await V.lam("batDau", { ly: "tới sớm", luon: true }, G1)).loi, /chưa có ca đăng ký/);
   V.H.don();
 });
+
+// ---- 16/12 thầy: "trong khoảng 30p này luôn hiện nút Đóng ca lập tức màu đỏ, để GV có thể cancel và lượng hv sẽ đẩy phân bổ sang kẻ khác liền. Nhưng việc này sẽ lưu lại vết. Còn quản lý đã duyệt thì ko đc đóng nữa"
+test("Đóng ca lập tức: việc đang giữ về hàng chờ, chia ngay cho GV trong ca; việc đã xong vẫn tính; lưu vết; vào sớm lại được; tới giờ ca thì hết nút", async () => {
+  const W = await dung({ ca: [["G1", 150, { vao: -30 }], ["G2", 150, { vao: -200 }]] });
+  W.hv(1, [[30, "hv", "clip"]]); W.hv(2, [[25, "hv", "clip"]]); await W.chay();
+  assert.ok((await W.lam("batDau", { ly: "tới sớm" }, G1)).ok);
+  let x = W.xem(G1);
+  assert.equal(x.ca.dongDuoc, true, "vào sớm, chưa tới giờ ca: có nút");
+  const giu = x.giu.map((v) => v.conv); assert.ok(giu.length >= 2, "giữ cả hai việc");
+  // GV xong một việc lúc vào sớm
+  W.hoi["111_1"].ev.push({ ms: Date.now() + 10e3, ai: "gv", k: "tin" }); W.tin["111_1"] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Giả Một" }];
+  W.qua(4 * P); await W.chay();
+  assert.equal(W.xem(G1).ca.wu, 1);
+  W.ca[1].vao = 0; // G2 đang trong ca
+  const r = await W.lam("dongSom", {}, G1);
+  assert.deepEqual([r.ok, r.tra], [true, 1]);
+  x = W.xem(G1);
+  assert.equal(x.ca, null, "ra khỏi ca sớm"); assert.ok(x.sap && Math.abs(x.sap.tu - (W.goc + 30 * P)) < 1000, "về đếm ngược tới giờ ca");
+  assert.deepEqual(W.xem(G2).giu.map((v) => v.conv), ["111_2"], "việc trả chia ngay cho GV trong ca");
+  assert.ok(W.so()["111_2"].ls.some((l) => l.viec === "đóng ca sớm, trả lại" && l.them === "Giả Một"), "mỗi việc trả có dòng lịch sử");
+  const som = W.xem(QL).som.find((v) => v.ten === "Giả Một");
+  assert.deepEqual([som.dong.ai, som.dong.tra, Math.abs(som.dong.luc - Date.now()) < 2000, Math.abs(som.luc - (W.goc)) < 2000], ["Giả Một", 1, true, true], "Quản lý thấy ai đóng, lúc nào, vào sớm từ mấy giờ, trả mấy việc");
+  assert.match((await W.lam("dongSom", {}, G1)).loi, /Không còn ca vào sớm/, "đóng rồi thì không đóng lần nữa");
+  // vào sớm lại: dòng mới; việc đã xong lúc vào sớm lần trước vẫn tính vào ca
+  assert.ok((await W.lam("batDau", { ly: "quay lại làm" }, G1)).ok);
+  assert.equal(W.xem(QL).som.filter((v) => v.ten === "Giả Một").length, 2, "mỗi lần một dòng");
+  assert.equal(W.xem(G1).ca.wu, 1, "việc đã xong vẫn tính");
+  W.qua(27 * P); await W.chay();
+  x = W.xem(G1);
+  assert.ok(x.ca && !x.ca.dongDuoc, "tới giờ ca: hết nút"); assert.equal(x.ca.wu, 1);
+  assert.match((await W.lam("dongSom", {}, G1)).loi, /Không còn ca vào sớm/, "máy chủ cũng không cho");
+  W.H.don();
+});
+
+test("Đóng ca lập tức: Quản lý đã duyệt thêm giờ thì không có nút, máy chủ không cho đóng", async () => {
+  const W = await dung({ ca: [["G1", 150, { vao: -90 }]] }); const { quyet } = webGia(W); await W.chay();
+  await W.lam("xinGio", { ly: "lớp đông" }, G1); quyet("ok", "Quản Lý"); await W.chay();
+  assert.ok((await W.lam("batDau", { ly: "lớp đông" }, G1)).ok);
+  assert.equal(W.xem(G1).ca.dongDuoc, undefined);
+  assert.match((await W.lam("dongSom", {}, G1)).loi, /đã duyệt thêm giờ/);
+  W.H.don();
+});
+
+test("Đóng ca lập tức: Quản lý duyệt SAU khi GV đã Bắt đầu luôn (yêu cầu còn chờ) thì hết nút, máy chủ chặn", async () => {
+  const W = await dung({ ca: [["G1", 150, { vao: -90 }]] }); const { quyet } = webGia(W); await W.chay();
+  await W.lam("xinGio", { ly: "lớp đông" }, G1);
+  assert.ok((await W.lam("batDau", { ly: "lớp đông", luon: true }, G1)).ok);
+  assert.equal(W.xem(G1).ca.dongDuoc, true, "còn chờ duyệt: vẫn đóng được");
+  quyet("ok", "Quản Lý"); await W.chay();
+  assert.equal(W.xem(G1).ca.dongDuoc, undefined);
+  assert.match((await W.lam("dongSom", {}, G1)).loi, /đã duyệt thêm giờ/);
+  W.H.don();
+});
