@@ -54,6 +54,10 @@ test("countdown: a running clock mm:ss (h:mm:ss past an hour), then quá hạn +
   assert.equal(view.formatLeft(now + 27 * 60e3 + 41e3, now), "27:41");
   assert.equal(view.formatLeft(now + 4 * 60e3 + 5e3, now), "04:05");
   assert.equal(view.formatLeft(now + 3600e3 + 2 * 60e3 + 3e3, now), "1:02:03");
+  // Uỷ ban 16/12: ca xa nhiều ngày ghi "16 ngày 17:25:20", không "401:25:20"; dưới 24 tiếng giữ như cũ
+  assert.equal(view.formatLeft(now + (401 * 3600 + 25 * 60 + 20) * 1e3, now), "16 ngày 17:25:20");
+  assert.equal(view.formatLeft(now + (24 * 3600 + 5) * 1e3, now), "1 ngày 00:00:05");
+  assert.equal(view.formatLeft(now + (23 * 3600 + 59 * 60 + 59) * 1e3, now), "23:59:59");
   assert.equal(view.formatLeft(now - 1, now), "quá hạn 00:00");
   assert.equal(view.formatLeft(now - 135e3, now), "quá hạn 02:15");
   assert.match(view.renderChecklist(), /data-han="\d+"/);
@@ -459,15 +463,43 @@ test("ngoài ca: 'Vào ca HH:MM · còn …'; tới giờ được vào sớm c�
   checklist.data = { ...checklist.data, ca: null, sap: { tu: Date.now() + 15 * 60e3 + 500, den: Date.now() + 3 * 3600e3, tuSom: Date.now() - 15 * 60e3 } };
   checklist.startNote = "";
   let html = view.renderChecklist();
-  assert.match(html, /<div class="cl-head">Vào ca \d\d:\d\d · còn <span [^>]*data-vao="1">15:0\d<\/span><\/div>/);
+  assert.match(html, /<div class="cl-head">Vào ca \d\d:\d\d( \d\d\/\d\d)? · còn <span [^>]*data-vao="1">15:0\d<\/span><\/div>/);
   assert.match(html, /id="startNote"[^>]*placeholder="Lý do vào sớm"[^>]*><\/div><button class="primary-btn" id="startNow" style="[^"]*">Bắt đầu ca ngay/, "12:10 thầy: nút xanh lá, không mờ khi ô trống");
   assert.doesNotMatch(html, /bạn/i, "không xưng hô");
   checklist.data.sap.tuSom = Date.now() + 10 * 60e3;
   html = view.renderChecklist();
-  assert.match(html, /Vào ca \d\d:\d\d · còn/); assert.doesNotMatch(html, /startNow/, "chưa tới giờ được vào sớm: chỉ đếm ngược");
+  assert.match(html, /Vào ca \d\d:\d\d( \d\d\/\d\d)? · còn/); assert.doesNotMatch(html, /startNow/, "chưa tới giờ được vào sớm: chỉ đếm ngược");
   checklist.data.sap = null;
   assert.match(view.renderChecklist(), /Đang ngoài ca</);
   checklist.startNote = "";
+});
+
+// ---- 16/12 14:27 thầy: "ông luon cho đếm ngược tới thời điểm vào ca tiếp tới"
+test("hết ca hôm nay: đếm ngược tới ca đăng ký kế tiếp, kèm ngày (dd/mm, khác năm đủ năm), không nút; không còn ca: 'chưa đăng ký ca tới'", () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  const vn = (ms) => new Date(ms + 7 * 3600e3);
+  const at = (days, h, m = 0) => { const d = vn(Date.now()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days, h - 7, m); };
+  const dm = (ms) => vn(ms).toISOString().slice(5, 10).split("-").reverse().join("/");
+  checklist.startNote = "";
+  const mai = at(1, 8);
+  checklist.data = { ...checklist.data, ca: null, sap: null, caToi: { tu: mai, den: mai + 3 * 3600e3 } };
+  let html = view.renderChecklist();
+  assert.match(html, new RegExp(`<div class="cl-head">Vào ca 08:00 ${dm(mai)} · còn <span [^>]*data-han="${mai}" data-vao="1">(\\d+ ngày )?\\d+:\\d\\d:\\d\\d<\\/span><\\/div>`), "ví dụ thầy: Vào ca 08:00 17/12 · còn 17:32:10");
+  assert.doesNotMatch(html, /startNow|startNote|Đang ngoài ca/, "ngoài cửa sổ vào sớm: chỉ đếm ngược");
+  const xa = at(400, 14);
+  checklist.data.caToi = { tu: xa, den: xa + 3600e3 };
+  assert.match(view.renderChecklist(), new RegExp(`Vào ca 14:00 ${dm(xa)}/${vn(xa).getUTCFullYear()} · còn`), "khác năm: đủ năm");
+  checklist.data.caToi = null;
+  assert.match(view.renderChecklist(), /Đang ngoài ca · chưa đăng ký ca tới</);
+  delete checklist.data.caToi; // máy chủ chưa có lịch các ngày tới: không nói "chưa đăng ký" sai
+  html = view.renderChecklist();
+  assert.match(html, /Đang ngoài ca</); assert.doesNotMatch(html, /chưa đăng ký/);
+  // còn ca hôm nay thì đếm theo ca hôm nay, không theo ca ngày tới
+  const nay = Date.now() + 20 * 60e3;
+  checklist.data = { ...checklist.data, sap: { tu: nay, den: nay + 3600e3, tuSom: Date.now() + 60e3 }, caToi: null };
+  html = view.renderChecklist();
+  assert.match(html, new RegExp(`data-han="${nay}"`)); assert.doesNotMatch(html, /chưa đăng ký/);
+  checklist.data.sap = null; delete checklist.data.caToi;
 });
 
 test("hết đếm ngược thì hỏi máy chủ ngay, một lần cho mỗi giờ vào ca", () => {

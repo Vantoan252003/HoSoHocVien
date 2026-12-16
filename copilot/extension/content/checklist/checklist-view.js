@@ -2,6 +2,7 @@
 
 import { appState, getPanelMode, isManager, onPanelClick, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
 import { renderCountdownRing } from "../shared/countdown-ring.js";
+import { formatDisplayIso } from "../shared/dates.js";
 import { escapeHtml } from "../shared/dom.js";
 import { getActiveConversationId, getActiveZaloConversationId } from "../shared/pancake-dom.js";
 import {
@@ -46,6 +47,9 @@ const HANDED = { hoi: "hỏi ý", ql: "chuyển Quản lý", sales: "chuyển Sa
 const ASK_NAME = { check: "Check trình độ", gap: "Phản hồi gấp" };
 
 const clock = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(11, 16);
+// a shift start on another calendar day carries its date (15/12 rule: dd/mm this year, dd/mm/yyyy another year)
+const dayVN = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+const startAt = (ms, now = Date.now()) => (dayVN(ms) === dayVN(now) ? clock(ms) : `${clock(ms)} ${formatDisplayIso(dayVN(ms), dayVN(now))}`);
 
 // 15/12 thầy: one shared list on every page; rows of another page are marked and open in a new tab, never here.
 const PAGE_NAME = { LON: "Page lớn", NHO: "Page nhỏ", ZALO: "Zalo" };
@@ -77,9 +81,11 @@ const awayClass = (row) => (isAway(row) ? " is-away" : "");
 
 // 15/12 thầy: "đồng hồ đếm ngược real time". The clock ticks every second as mm:ss (h:mm:ss past an hour), from the deadline the
 // server sent; past it, "quá hạn" + how long. Only the text of these spans changes, so typing, scrolling and the ⋯ menu stay put.
+// Uỷ ban 16/12: a shift many days away read "còn 401:25:20" ⇒ past 24 hours "16 ngày 17:25:20", the seconds still run.
 const clockText = (seconds) => {
-  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
+  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   const two = (n) => String(n).padStart(2, "0");
+  if (d) return `${d} ngày ${two(h)}:${two(m)}:${two(s)}`;
   return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 };
 export function formatLeft(deadline, now = Date.now()) {
@@ -336,10 +342,18 @@ function noteField() {
   return `<div style="flex:1 1 180px;min-width:0"><input id="startNote" maxlength="300" placeholder="${NOTE_PLACEHOLDER}" value="${escapeHtml(checklist.startNote)}" style="width:100%${bad ? `;${EARLY.bad}` : ""}"${bad ? ' aria-invalid="true" aria-describedby="startNoteErr"' : ""}>${bad ? `<p class="error-text" id="startNoteErr" style="${EARLY.err}">Cần ghi lý do</p>` : ""}</div>`;
 }
 
-function renderOffShift(next) {
-  if (!next) return `<p style="${EARLY.line};padding:4px 0">Đang ngoài ca</p>`;
+// 16/12 14:27 thầy: "ông luon cho đếm ngược tới thời điểm vào ca tiếp tới" ⇒ no shift left today: count down to the next
+// registered one (caToi, any later day), no button; starting early stays within the shift's own day and 6 hours.
+// caToi undefined = the web does not send the next shifts yet ⇒ the old plain line, never "chưa đăng ký" by mistake.
+const startHead = (tu) => `<div class="cl-head">Vào ca ${startAt(tu)} · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(tu)}" data-vao="1">${formatLeft(tu)}</span></div>`;
+function renderOffShift(next, later) {
+  if (!next && later) {
+    startCountdown();
+    return startHead(later.tu);
+  }
+  if (!next) return `<p style="${EARLY.line};padding:4px 0">${later === null ? "Đang ngoài ca · chưa đăng ký ca tới" : "Đang ngoài ca"}</p>`;
   startCountdown();
-  const head = `<div class="cl-head">Vào ca ${clock(next.tu)} · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(next.tu)}" data-vao="1">${formatLeft(next.tu)}</span></div>`;
+  const head = startHead(next.tu);
   if (Date.now() < next.tuSom) return head;
   const off = checklist.busy ? " disabled" : "";
   const xin = next.xin;
@@ -396,7 +410,7 @@ export function renderChecklist() {
     checklist.msg,
   ].filter(Boolean);
   const head = `${notices.map((text) => `<p class="cl-note">${escapeHtml(text)}</p>`).join("")}${renderManagerBar()}${renderHandedOver()}`;
-  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : renderOffShift(data.sap)}</div>`;
+  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : renderOffShift(data.sap, data.caToi)}</div>`;
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
   const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>`

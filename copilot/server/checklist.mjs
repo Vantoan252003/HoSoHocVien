@@ -30,7 +30,7 @@ const doc = (f, mac) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); }
 const ghi = (f, o) => { fs.mkdirSync(duong("checklist"), { recursive: true }); fs.writeFileSync(f + ".tam", JSON.stringify(o)); fs.renameSync(f + ".tam", f); };
 const chuoi = (s, n = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-let so = null, dangChay = null, dangDoc = null, lanChay = 0, lau = [], truc = { ds: [], sap: [], luc: 0, loi: null, nguon: null }, hong = 0;
+let so = null, dangChay = null, dangDoc = null, lanChay = 0, lau = [], truc = { ds: [], sap: [], ke: [], luc: 0, loi: null, nguon: null }, hong = 0;
 function moSo() {
   if (so) return so;
   const f = doc(F_SO, {});
@@ -104,7 +104,8 @@ async function vong(d) {
   const coAI = !!(che.ai && d.doanChat && d.goiAI) && !(S.ai.chan > Date.now());
   const t = await d.truc().catch(() => null);
   const gio = (x) => ({ ...x, tu: Date.parse(x.tu + "+07:00"), den: Date.parse(x.den + "+07:00") });
-  if (t?.ds) truc = { ds: t.ds.map(gio), sap: (t.sap || []).map(gio), luc: Date.now(), nguon: t.nguon, loi: null };
+  // ke: ca kế tiếp của mỗi GV ngoài hôm nay (14 ngày tới), chỉ để đếm ngược (16/12 14:27 thầy)
+  if (t?.ds) truc = { ds: t.ds.map(gio), sap: (t.sap || []).map(gio), ke: (t.ke || []).map(gio), coKe: Array.isArray(t.ke), luc: Date.now(), nguon: t.nguon, loi: null };
   else truc.loi = "Chưa hỏi được lịch trực";
   const ns = (await d.nhanSu()) || [];
 
@@ -221,6 +222,11 @@ const ngayVN = (ms) => new Date(ms + 7 * GIO - 3 * GIO).toISOString().slice(0, 1
 /** Ca kế tiếp hôm nay của người này (chưa tới giờ, chưa bấm bắt đầu sớm). */
 function caSap(S, id, now) {
   return [...truc.ds, ...truc.sap].filter((g) => g.id === id && g.tu > now && ngayVN(g.tu) === ngayVN(now) && !batDauSom(S, g)).sort((a, c) => a.tu - c.tu)[0] || null;
+}
+/** 16/12 14:27 thầy: "ông luon cho đếm ngược tới thời điểm vào ca tiếp tới". Hôm nay hết ca thì lấy ca đăng ký kế tiếp
+ *  (web trả `ke`, 14 ngày tới). Chỉ để đếm ngược: vào sớm vẫn chỉ trong ngày có ca (caSap), luật 6 tiếng / 45 phút giữ nguyên. */
+function caKe(id, now) {
+  return truc.ke.filter((g) => g.id === id && g.tu > now).sort((a, c) => a.tu - c.tu)[0] || null;
 }
 const xinCua = (S, id, ca) => S.xin.findLast((x) => x.id === id && x.ca === ca) || null;
 /** Chung cho "Bắt đầu ca ngay" và "Gửi Quản lý duyệt": lý do, ca hôm nay, không sớm quá 6 tiếng. */
@@ -476,8 +482,11 @@ export function xem(b, ai) {
   if (!g) {
     const sap = ql ? null : caSap(S, ai.id, now);
     const xin = sap && xinCua(S, ai.id, sap.tu);
+    // caToi (không phải "ke": "ke" là các việc Kế tiếp): ca đăng ký kế tiếp ngoài hôm nay, chỉ của chính người hỏi
+    const toi = ql || sap ? null : caKe(ai.id, now);
     return { ...ra, ca: null, sap: sap ? { tu: sap.tu, den: sap.den, tuSom: sap.tu - SOM_TOI_DA, hoiTu: sap.tu - SOM_HOI,
-      xin: xin ? { tt: xin.tt, tu: xin.tu, den: xin.den, ai: xin.ai || "", ly: xin.lyDo || "" } : null } : null };
+      xin: xin ? { tt: xin.tt, tu: xin.tu, den: xin.den, ai: xin.ai || "", ly: xin.lyDo || "" } : null } : null,
+      ...(ql || !truc.coKe ? {} : { caToi: toi ? { tu: toi.tu, den: toi.den } : null }) }; // web chưa gửi ke: không nói "chưa đăng ký"
   }
   const tu = Math.min(somNhat(S, g), g.batDau ?? g.tu);
   const som = g.batDau && now < g.tu ? batDauSom(S, g) : null;

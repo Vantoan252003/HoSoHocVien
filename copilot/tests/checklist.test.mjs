@@ -23,7 +23,8 @@ async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, v
   // như web thật (16/12): "ds" = người đang trực, "sap" = quãng còn lại trong ngày, bắt đầu sau lúc hỏi
   const lich = () => W.ca.map((g) => ({ id: g.id, ten: g.ten, tu: iso(W.goc - (g.vao ?? vao) * P), den: iso(W.goc + g.con * P), check: !!g.check, quyenCheck: !!g.quyenCheck }));
   const sau = (x) => Date.parse(x.tu + "+07:00") > Date.now();
-  W.d = { truc: async () => ({ nguon: "giả", ds: lich().filter((x) => !sau(x)), sap: lich().filter(sau) }),
+  W.ke = []; // như web (16/12 14:27): ca kế tiếp của mỗi GV ngoài hôm nay
+  W.d = { truc: async () => ({ nguon: "giả", ds: lich().filter((x) => !sau(x)), sap: lich().filter(sau), ke: W.ke }),
     nhanSu: async () => NS, tinMoi: async (c) => (W.goiTin++, W.tin[c] || []), pageLon: (c) => c.startsWith("111_"),
     doanChat: async (c) => [{ ms: Date.now() - 9 * P, vai: "hv", nguoi: "HV", text: "tin của " + c }],
     goiAI: async (viec, lenh) => { W.goiAI++; const c = Object.keys(W.ai).find((k) => new RegExp("tin của " + k + "\\b").test(lenh)); return { text: c ? W.ai[c] : '{"cac":["khong-can"],"gap":false,"lydo":"không rõ"}', usd: 0.01 }; } };
@@ -645,6 +646,50 @@ test("UBKT 16/12: ca Khuya 00:00 tính theo ngày vận hành (0–3h thuộc h�
   assert.equal(V.xem(G1).sap, null, "02:00 không đếm ca 04:00 (ngày vận hành sau)");
   assert.match((await V.lam("batDau", { ly: "tới sớm", luon: true }, G1)).loi, /chưa có ca đăng ký/);
   V.H.don();
+});
+
+// ---- 16/12 14:27 thầy: "ông luon cho đếm ngược tới thời điểm vào ca tiếp tới"
+test("hôm nay hết ca: trả ca đăng ký kế tiếp (ke) của chính người hỏi để đếm ngược; vào sớm vẫn chỉ trong ngày có ca", async () => {
+  const W = await dung({ ca: [["G2", 60]] });
+  const ca = (id, gio, dai) => ({ id, ten: NS.find((p) => p.id === id).ten, tu: iso(W.goc + gio * 60 * P), den: iso(W.goc + (gio + dai) * 60 * P) });
+  W.ke = [ca("G1", 20, 3), ca("G2", 30, 3)];
+  await W.chay();
+  let x = W.xem(G1);
+  assert.equal(x.ca, null); assert.equal(x.sap, null, "hôm nay không còn ca");
+  assert.deepEqual(x.caToi, { tu: Date.parse(W.ke[0].tu + "+07:00"), den: Date.parse(W.ke[0].den + "+07:00") }, "đếm ngược tới ca kế tiếp");
+  assert.match((await W.lam("batDau", { ly: "muốn vào sớm", luon: true }, G1)).loi, /chưa có ca đăng ký/, "luật vào sớm giữ nguyên");
+  assert.ok(!("caToi" in W.xem(QL)), "Quản lý không nhận lịch ai qua trường này");
+  W.ke = [ca("G2", 30, 3)]; await W.chay();
+  assert.equal(W.xem(G1).caToi, null, "không còn ca đăng ký nào: không đếm, không lấy ca người khác");
+  W.ke = undefined; await W.chay(); // web chưa gửi ke
+  assert.ok(!("caToi" in W.xem(G1)), "web chưa có lịch các ngày tới: không báo 'chưa đăng ký' sai");
+  W.H.don();
+  // còn ca trong hôm nay thì vẫn đếm theo sap như cũ, không dùng ke
+  const V = await dung({ ca: [["G1", 60, { vao: -90 }]] });
+  V.ke = [{ id: "G1", ten: "Giả Một", tu: iso(V.goc + 20 * 3600e3), den: iso(V.goc + 23 * 3600e3) }];
+  await V.chay();
+  x = V.xem(G1);
+  const cungNgay = new Date(V.goc + 90 * P + 4 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  if (cungNgay) { assert.ok(x.sap); assert.equal(x.caToi, null, "có ca hôm nay: đếm theo ca hôm nay"); }
+  V.H.don();
+});
+
+test("web thật (SXD 16/12): 'ke' tính từ hôm nay nên trùng ca trong sap: không hiện trùng, không sai; vào sớm rồi thì là ca đang chạy", async () => {
+  // ca G1 bắt đầu sau 40 phút (trong sap); web cũng trả đúng quãng đó trong "ke"
+  const W = await dung({ ca: [["G1", 120, { vao: -40 }]] });
+  const lich = () => ({ id: "G1", ten: "Giả Một", tu: iso(W.goc + 40 * P), den: iso(W.goc + 120 * P) });
+  W.ke = [lich()];
+  await W.chay();
+  const cungNgay = new Date(W.goc + 40 * P + 4 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  let x = W.xem(G1);
+  if (cungNgay) {
+    assert.equal(x.sap.tu, Date.parse(lich().tu + "+07:00"), "đếm theo ca hôm nay");
+    assert.equal(x.caToi, null, "không có thêm dòng ca tới trùng ca hôm nay");
+    assert.ok((await W.lam("batDau", { ly: "tới sớm" }, G1)).ok, "40 phút: vào thẳng");
+    x = W.xem(G1);
+    assert.ok(x.ca, "đang trong ca"); assert.ok(!("caToi" in x), "trong ca: không đếm ca tới"); assert.equal(x.sap, undefined);
+  }
+  W.H.don();
 });
 
 // ---- 16/12 thầy: "trong khoảng 30p này luôn hiện nút Đóng ca lập tức màu đỏ, để GV có thể cancel và lượng hv sẽ đẩy phân bổ sang kẻ khác liền. Nhưng việc này sẽ lưu lại vết. Còn quản lý đã duyệt thì ko đc đóng nữa"

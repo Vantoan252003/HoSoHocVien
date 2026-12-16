@@ -95,17 +95,47 @@ def ca_ngay(lam: dict[str, set[int]], ck: dict[int, str], luc: dt.datetime) -> t
     return dang, sap
 
 
-@router.get("/ca-truc")
-def ca_truc(req: Request, db: Session = Depends(get_db)):
-    auth.kiem_khoa_tro_ly(req)
+KE_NGAY = 14  # thầy 16/12 14:27: "ông luon cho đếm ngược tới thời điểm vào ca tiếp tới"; tìm hôm nay và 14 ngày vận hành sau
+
+
+def ca_ke(db: Session, gvs: list[CM.Staff], luc: dt.datetime, so_ngay: int = KE_NGAY) -> list[dict]:
+    """Mỗi GV một ca kế tiếp: quãng làm liền mạch đầu tiên BẮT ĐẦU sau giờ hiện tại (giờ đang làm dở không tính), từ hôm nay tới
+    hết `so_ngay` ngày vận hành sau. Mỗi ngày đọc cùng nguồn như ca trực (web nếu tuần đủ người gửi, không thì sheet buổi sáng);
+    tuần chưa chốt thì là lần gửi gần nhất, còn đổi được; ngày nào đọc hỏng thì bỏ qua ngày đó. Không có ca thì GV không có dòng.
+    Trả id, ten, tu, den (SỞ GIÁO DỤC xin 16/12; Trợ lý chỉ đưa GV dòng của chính người đó)."""
+    ids = {p.name: p.id for p in gvs}
+    con, ra = set(ids), []
+    hom_nay = (luc - dt.timedelta(hours=3)).date()
+    for i in range(so_ngay + 1):
+        ngay = hom_nay + dt.timedelta(days=i)
+        try:
+            lam, _, _ = gio_lam(db, ngay, gvs)
+        except Exception:  # noqa: BLE001 — một ngày đọc hỏng (vd file sheet lỗi) không làm mất cả danh sách
+            continue
+        moc = luc if i == 0 else dt.datetime.combine(ngay, dt.time(3))  # 3 giờ sáng = đầu ngày vận hành, chưa có ca nào
+        for x in ca_ngay(lam, {}, moc)[1]:
+            if x["ten"] in con:
+                con.discard(x["ten"])
+                ra.append({"id": ids[x["ten"]], "ten": x["ten"], "tu": x["tu"], "den": x["den"]})
+        if not con:
+            break
+    return sorted(ra, key=lambda x: (x["tu"], x["id"]))
+
+
+def tra_ca_truc(db: Session, luc: dt.datetime) -> dict:
     gvs = list(db.scalars(select(CM.Staff).where(CM.Staff.shift_role == "gv", CM.Staff.active.is_(True))))
-    luc = dt.datetime.now()
     lam, ck, nguon = gio_lam(db, (luc - dt.timedelta(hours=3)).date(), gvs)
     ids = {p.name: p.id for p in gvs}
     duoc = set(db.scalars(select(M.CaQuyen.staff_id).where(M.CaQuyen.task == "check", M.CaQuyen.on.is_(True))))
     dang, sap = ca_ngay(lam, ck, luc)
     goi = lambda ds: [{"id": ids[x["ten"]], **x, "quyenCheck": ids[x["ten"]] in duoc} for x in ds if x["ten"] in ids]  # noqa: E731
-    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": goi(dang), "sap": goi(sap)}
+    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": goi(dang), "sap": goi(sap), "ke": ca_ke(db, gvs, luc)}
+
+
+@router.get("/ca-truc")
+def ca_truc(req: Request, db: Session = Depends(get_db)):
+    auth.kiem_khoa_tro_ly(req)
+    return tra_ca_truc(db, dt.datetime.now())
 
 
 # ---------------------------------------------------------------- 16/12 vào ca sớm (thầy): hơn 45 phút thì xin thêm giờ, quản lý duyệt
