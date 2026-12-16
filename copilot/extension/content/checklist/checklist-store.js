@@ -19,6 +19,8 @@ export const checklist = {
   answer: null, // { conv, note } manager / Sales answering a handed-over row
   ask: null, // { conv, kind, note } "Phản hồi gấp" form of Sales / CSKH, open before the countdown
   pending: null, // { conv, kind, note, name, endsAt, timer } 10-second countdown: nothing sent yet
+  startNote: "", // reason typed for "Bắt đầu ca ngay"
+  confirmEarly: false, // more than 45 minutes early: "Bắt đầu luôn" or "Gửi Quản lý duyệt" asked first
   showOld: false, // manager: rows waiting over 3 days are unfolded
   busy: false,
   msg: "",
@@ -64,6 +66,16 @@ export function dropStale(data = checklist.data || {}) {
 /** The conversation open now: Facebook (Page lớn / Page nhỏ), else the personal Zalo one Sales has open (15/12: Request Check on Zalo too). */
 export const openConv = () => appState.activeConvId || appState.zaloConvId || null;
 
+// 16/12 (Uỷ ban): at the minute the shift starts, ask at once whatever tab is in front (the work used to show 15–30 s late).
+let startTimer = null, startAt = 0;
+function atShiftStart(at) {
+  if (!at || at === startAt || at <= Date.now() || at - Date.now() > 6 * 3600e3) return;
+  clearTimeout(startTimer);
+  startAt = at;
+  startTimer = setTimeout(() => loadChecklist(), at - Date.now() + 300);
+  startTimer?.unref?.(); // Node (tests): a timer hours away must not keep the process alive
+}
+
 export async function loadChecklist() {
   if (!appState.user) return;
   const ticket = ++sequence;
@@ -79,6 +91,7 @@ export async function loadChecklist() {
     checklist.error = "";
   }
   if (!hasChecklist()) checklist.open = false;
+  atShiftStart(checklist.data?.sap?.tu);
   dropStale();
   const shown = fingerprint([checklist.data, checklist.error]);
   if (shown === lastShown) return;
@@ -229,6 +242,36 @@ export async function setPaused(paused) {
   checklist.redraw();
 }
 
+// 16/12 thầy: "Bắt đầu ca ngay bây giờ kèm lý do bắt buộc". Done ⇒ ask at once, the work shows right away.
+// 16/12 thầy (lần 2): up to 6 hours early; more than 45 minutes ⇒ ask first: "Bắt đầu luôn" (no extra hours) or "Gửi Quản lý duyệt".
+export async function submitStart(always = false) {
+  const note = checklist.startNote.trim();
+  if (note.length < 3) return;
+  const next = checklist.data?.sap;
+  if (!always && next && Date.now() < next.hoiTu && next.xin?.tt !== "ok") {
+    checklist.confirmEarly = !checklist.confirmEarly;
+    return checklist.redraw();
+  }
+  const answer = await send("batDau", { ly: note, luon: always });
+  if (!answer) return;
+  if (answer.hoiLai) Object.assign(checklist, { confirmEarly: true, msg: "" });
+  else if (!answer.loi) Object.assign(checklist, { startNote: "", confirmEarly: false });
+  lastShown = "";
+  await loadChecklist();
+  checklist.redraw();
+}
+
+export async function submitAskHours() {
+  const note = checklist.startNote.trim();
+  if (note.length < 3) return;
+  const answer = await send("xinGio", { ly: note });
+  if (!answer) return;
+  if (!answer.loi) checklist.confirmEarly = false;
+  lastShown = "";
+  await loadChecklist();
+  checklist.redraw();
+}
+
 export function viewGv(id, name = "") {
   Object.assign(checklist, { viewGv: id || null, viewGvName: name, exit: null, answer: null });
   lastShown = "";
@@ -260,4 +303,8 @@ export function startChecklistPolling() {
   setInterval(() => {
     if (appState.user && !document.hidden && (hasChecklist() || Date.now() - lastAsked > HIDDEN_POLL_MS)) loadChecklist();
   }, POLL_MS);
+  // 16/12 (Uỷ ban): the Pancake tab comes back to front ⇒ ask at once instead of waiting for the next 15-second turn.
+  document.addEventListener?.("visibilitychange", () => {
+    if (!document.hidden && appState.user && hasChecklist()) loadChecklist();
+  });
 }

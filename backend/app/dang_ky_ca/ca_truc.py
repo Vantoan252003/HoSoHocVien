@@ -8,7 +8,8 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,8 +17,11 @@ from ..core import auth
 from ..core import models as CM
 from ..core.config import get_settings
 from ..core.db import get_db
+from ..core.deps import real_today
 from . import models as M
 from .luat import SLOTS, key, thu_hai
+
+VAO_SOM_TOI_DA = 6  # thầy 16/12: vào ca sớm tối đa 6 tiếng
 
 router = APIRouter(prefix="/api/tro-ly", tags=["Đăng ký ca"])
 IT_NHAT = 3  # web có ít nhất chừng này người gửi lịch thì tuần đó lấy theo web
@@ -40,10 +44,15 @@ def _sheet(ngan: dict[str, str]) -> tuple[dict, dt.date, str] | None:
 def gio_lam(db: Session, ngay: dt.date, gvs: list[CM.Staff]) -> tuple[dict[str, set[int]], dict[int, str], str]:
     """(GV → các giờ làm, giờ → GV trực check, nguồn) của một ngày vận hành."""
     tuan, thu = thu_hai(ngay), ngay.weekday()
-    regs = [r for r in db.scalars(select(M.CaReg).where(M.CaReg.week == tuan)) if r.sel_gui]
+    # 16/12: tuần đã chốt thì đọc `sel` (lịch chính thức, gồm giờ quản lý duyệt đổi và tăng ca, đúng như lưới cả đội và phân check);
+    # tuần chưa chốt thì `sel` còn là nháp, đọc lần gửi gần nhất `sel_gui`.
+    wk = db.get(M.CaWeek, tuan)
+    chot = bool(wk and wk.locked_at)
+    regs = [(r, r.sel if chot else r.sel_gui) for r in db.scalars(select(M.CaReg).where(M.CaReg.week == tuan))]
+    regs = [(r, s) for r, s in regs if s]
     ten = {p.id: p.name for p in gvs}
     if len(regs) >= IT_NHAT:
-        lam = {ten[r.staff_id]: {s["h"] for i, s in enumerate(SLOTS) if key(thu, i) in set(r.sel_gui)} for r in regs if r.staff_id in ten}
+        lam = {ten[r.staff_id]: {x["h"] for i, x in enumerate(SLOTS) if key(thu, i) in set(s)} for r, s in regs if r.staff_id in ten}
         ck = {SLOTS[c.k % 100]["h"]: ten.get(c.staff_id, "") for c in db.scalars(select(M.CaCheck).where(M.CaCheck.week == tuan)) if c.k // 100 == thu}
         return lam, ck, "web"
     s = _sheet({p.name: p.short_name for p in gvs if p.short_name})
@@ -53,24 +62,37 @@ def gio_lam(db: Session, ngay: dt.date, gvs: list[CM.Staff]) -> tuple[dict[str, 
     return {n: set(h) for n, h in x["gv"].items()}, x["ck"], "sheet " + s[2]
 
 
+def _quang(g: set[int]) -> list[tuple[int, int]]:
+    """Các quãng làm liền mạch [a, b] (giờ của ngày vận hành, 24–26 = 0–2h sáng hôm sau)."""
+    ra, hs = [], sorted(g)
+    for h in hs:
+        if ra and ra[-1][1] == h - 1:
+            ra[-1][1] = h
+        else:
+            ra.append([h, h])
+    return [(a, b) for a, b in ra]
+
+
 def ca_luc(lam: dict[str, set[int]], ck: dict[int, str], luc: dt.datetime) -> list[dict]:
     """Ai đang trực lúc `luc`, kèm giờ bắt đầu và hết quãng làm liền mạch."""
+    return ca_ngay(lam, ck, luc)[0]
+
+
+def ca_ngay(lam: dict[str, set[int]], ck: dict[int, str], luc: dt.datetime) -> tuple[list[dict], list[dict]]:
+    """(đang trực lúc `luc`, các quãng còn lại trong ngày vận hành bắt đầu sau `luc`). 16/12: Trợ lý cần ca sắp tới để đếm ngược vào ca."""
     ngay = (luc - dt.timedelta(hours=3)).date()
     goc = dt.datetime.combine(ngay, dt.time())
     so = luc.hour + (24 if luc.date() > ngay else 0)  # 0–2h sáng = giờ 24–26 của ngày vận hành
-    ra = []
+    dang, sap = [], []
     for ten, gio in lam.items():
-        g = {h + 24 if h < 3 else h for h in gio}
-        if so not in g:
-            continue
-        a = b = so
-        while a - 1 in g:
-            a -= 1
-        while b + 1 in g:
-            b += 1
-        ra.append({"ten": ten, "tu": (goc + dt.timedelta(hours=a)).isoformat(), "den": (goc + dt.timedelta(hours=b + 1)).isoformat(),
-                   "check": ck.get(luc.hour) == ten})
-    return ra
+        for a, b in _quang({h + 24 if h < 3 else h for h in gio}):
+            x = {"ten": ten, "tu": (goc + dt.timedelta(hours=a)).isoformat(), "den": (goc + dt.timedelta(hours=b + 1)).isoformat()}
+            if a <= so <= b:
+                dang.append({**x, "check": ck.get(luc.hour) == ten})
+            elif a > so:
+                sap.append({**x, "check": ck.get(a % 24) == ten})
+    sap.sort(key=lambda x: (x["tu"], x["ten"]))
+    return dang, sap
 
 
 @router.get("/ca-truc")
@@ -81,4 +103,94 @@ def ca_truc(req: Request, db: Session = Depends(get_db)):
     lam, ck, nguon = gio_lam(db, (luc - dt.timedelta(hours=3)).date(), gvs)
     ids = {p.name: p.id for p in gvs}
     duoc = set(db.scalars(select(M.CaQuyen.staff_id).where(M.CaQuyen.task == "check", M.CaQuyen.on.is_(True))))
-    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": [{"id": ids[x["ten"]], **x, "quyenCheck": ids[x["ten"]] in duoc} for x in ca_luc(lam, ck, luc) if x["ten"] in ids]}
+    dang, sap = ca_ngay(lam, ck, luc)
+    goi = lambda ds: [{"id": ids[x["ten"]], **x, "quyenCheck": ids[x["ten"]] in duoc} for x in ds if x["ten"] in ids]  # noqa: E731
+    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": goi(dang), "sap": goi(sap)}
+
+
+# ---------------------------------------------------------------- 16/12 vào ca sớm (thầy): hơn 45 phút thì xin thêm giờ, quản lý duyệt
+# bằng luồng "Yêu cầu đổi giờ" có sẵn (BÍ THƯ chốt). Trợ lý gửi thay GV đã đăng nhập Trợ lý; yêu cầu ghi nguồn "tro-ly".
+class XinThemGioIn(BaseModel):
+    sid: str
+    tu: str  # lúc GV bấm
+    den: str  # giờ vào ca
+    ly: str = ""
+
+
+def _gv(db: Session, sid: str) -> CM.Staff:
+    p = db.get(CM.Staff, (sid or "").strip())
+    if not p or not p.active or p.shift_role != "gv":
+        raise HTTPException(404, "Không thấy GV này trong Đăng ký ca.")
+    return p
+
+
+def _gio(s: str) -> dt.datetime:
+    try:
+        return dt.datetime.fromisoformat(s.strip()).replace(tzinfo=None)
+    except ValueError:
+        raise HTTPException(400, "Giờ không đúng dạng.")
+
+
+def o_them(tu: dt.datetime, den: dt.datetime) -> tuple[dt.date, list[int], dt.datetime, dt.datetime]:
+    """(tuần, các ô giờ thêm, giờ bắt đầu, giờ vào ca) đã làm tròn. Đăng ký ca tính theo ô 1 tiếng tròn:
+    lúc bấm làm tròn xuống đầu giờ (đang làm trong giờ đó), giờ vào ca làm tròn lên. Chỉ lấy ô liền trước giờ vào ca, cùng ngày vận hành."""
+    den = den.replace(minute=0, second=0, microsecond=0) + (dt.timedelta(hours=1) if den.minute or den.second else dt.timedelta())
+    tu = tu.replace(minute=0, second=0, microsecond=0)
+    if den - tu > dt.timedelta(hours=VAO_SOM_TOI_DA):
+        raise HTTPException(400, f"Vào ca sớm tối đa {VAO_SOM_TOI_DA} tiếng.")
+    ngay = (den - dt.timedelta(hours=3, minutes=1)).date()  # ngày vận hành của giờ ngay trước giờ vào ca
+    o, h = [], den - dt.timedelta(hours=1)
+    while h >= tu:
+        si = next((i for i, x in enumerate(SLOTS) if x["h"] == h.hour), None)
+        if si is None or (h - dt.timedelta(hours=3)).date() != ngay:
+            break
+        o.append(key(ngay.weekday(), si))
+        h -= dt.timedelta(hours=1)
+    if not o:
+        raise HTTPException(400, "Không có giờ đăng ký nào trước giờ vào ca để xin thêm.")
+    return thu_hai(ngay), sorted(o), h + dt.timedelta(hours=1), den
+
+
+@router.post("/xin-them-gio")
+def xin_them_gio(body: XinThemGioIn, req: Request, db: Session = Depends(get_db)):
+    auth.kiem_khoa_tro_ly(req)
+    from .api import ghi, khoa  # api.py nạp sau ca_truc trong main
+    p = _gv(db, body.sid)
+    tu, den = _gio(body.tu), _gio(body.den)
+    if den <= tu:
+        raise HTTPException(400, "Giờ vào ca phải sau lúc bắt đầu.")
+    w, them, tu_r, den_r = o_them(tu, den)
+    if not khoa(db, w):
+        raise HTTPException(409, "Lịch tuần này chưa chốt, chưa xin thêm giờ được.")
+    r = db.get(M.CaReg, (w, p.id))
+    if not r or not r.sel:
+        raise HTTPException(409, "Lịch đã chốt chưa có ca nào của GV này trong tuần.")
+    co = set(r.sel)
+    gio_vao = den_r.hour
+    si_vao = next((i for i, x in enumerate(SLOTS) if x["h"] == gio_vao), None)
+    if si_vao is None or key(((den_r - dt.timedelta(hours=3)).date()).weekday(), si_vao) not in co:
+        raise HTTPException(409, f"Lịch đã chốt không có ca bắt đầu lúc {den_r:%H:%M}.")
+    if r.yc:
+        raise HTTPException(409, "Đang có một yêu cầu đổi giờ chờ Quản lý duyệt.")
+    them = [k for k in them if k not in co]
+    if not them:
+        raise HTTPException(409, "Các giờ này đã có trong lịch.")
+    ly = body.ly.strip()
+    r.yc = {"them": them, "bo": [], "ly": ("Vào ca sớm: " + ly if ly else "Vào ca sớm")[:300], "at": dt.datetime.now().isoformat(timespec="minutes"),
+            "nguon": "tro-ly", "tu": tu_r.isoformat(), "den": den_r.isoformat()}
+    r.yc_kq = None
+    ghi(db, real_today(), f"{p.name} · {p.id}", f"Xin thêm giờ vào ca sớm qua Trợ lý: {tu_r:%H:%M}–{den_r:%H:%M} ({len(them)}h)")
+    db.commit()
+    return {"ok": True, "tu": tu_r.isoformat(), "den": den_r.isoformat()}
+
+
+@router.get("/them-gio")
+def them_gio(req: Request, sid: str = Query(...), db: Session = Depends(get_db)):
+    """Yêu cầu đổi giờ của GV ở tuần đang chạy: yc còn chờ, hoặc kq lần quyết gần nhất {tt, ai, ly}. nguon "tro-ly" = vào ca sớm."""
+    auth.kiem_khoa_tro_ly(req)
+    p = _gv(db, sid)
+    w = thu_hai((dt.datetime.now() - dt.timedelta(hours=3)).date())
+    r = db.get(M.CaReg, (w, p.id))
+    kq = r.yc_kq if r and r.yc_kq else None
+    return {"yc": r.yc if r and r.yc else None, "kq": {"ly": "", **kq} if kq else None}
+

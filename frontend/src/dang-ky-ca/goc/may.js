@@ -963,9 +963,6 @@ const mauNX=v=>`var(--m-${LOP_NX[mucNX(v)]})`;
 const bacNX=v=>MUC_NX.length-1-MUC_NX.findIndex(([nguong])=>v>=nguong); // 0 = F … 11 = SSS+, cho đường lên xuống
 // 15/12 thầy: "khi GV đạt điểm A+ trở lên thì đống note phía sau hoàn toàn đổi theo màu đc thể hiện theo chữ rank, cho tới SSS+ … kiểu luxury, hân hoan hơn"
 const LUX_NX=new Set(["a3","s1","s2","s3"]);
-// Xem thử (chỉ quản lý, không lưu gì): chọn một mức thì thẻ hiện như đạt mức đó. "" = mức thật
-let nxThu="";
-const MUC_THU=[...MUC_NX].reverse().map(([nguong,m])=>[m,nguong<0?3:nguong]); // F … SSS+, điểm đại diện = ngưỡng
 const NX_MAU=[
   ["T3","Rõ bệnh, rõ thuốc","Ô 7 tay trái em nhấc sớm, giữ đủ 2 phách nốt trắng rồi mới chuyển nhé.","Chỉ đúng ô và cách sửa, học viên làm theo được ngay."],
   ["T5","Khen có căn cứ","Đoạn cuối em thay pedal rất sạch, không còn nhoè tiếng nữa.","Khen gắn với động tác cụ thể nên học viên tin và nhớ."],
@@ -984,13 +981,12 @@ function theNhanXet(n){
   const ngays=[...new Set(scCua(n).map(x=>x[0]))].sort((a,b)=>a-b);
   if(!ngays.length)return `<section class="card board nx"><div class="board-head"><h2>Nhận xét theo ngày</h2></div><p class="muted" style="margin:0">Sổ cái ${dmI(SC.tu)}–${dmI(SC.den)} chưa có việc nào của ${esc(n)}.</p></section>`;
   const d=ngays.includes(scNgay)?scNgay:ngays[ngays.length-1];
-  const r=scTrong(n,d,d),mau=xemMau(),thu=mau&&nxThu?MUC_THU.find(([m])=>m===nxThu):null,diem=thu?thu[1]:scDiem(n,d);
+  const r=scTrong(n,d,d),mau=xemMau(),diem=scDiem(n,d);
   const caCo=[...new Set(r.map(x=>x[1]))].sort();
-  const diemCa=caCo.map(c=>`<span class="nx-ca">${SC.ca[c]} ${mucHtml(thu?diem:Math.max(5,Math.min(9.8,Math.round((diem+(scHash(n+d+"c"+c)-.5)*.8)*10)/10)),true)}</span>`).join("");
+  const diemCa=caCo.map(c=>`<span class="nx-ca">${SC.ca[c]} ${mucHtml(Math.max(5,Math.min(9.8,Math.round((diem+(scHash(n+d+"c"+c)-.5)*.8)*10)/10)),true)}</span>`).join("");
   const lop=LOP_NX[mucNX(diem)],lux=mau&&LUX_NX.has(lop)?` lux lux-${lop}`:"";
-  const oThu=mau?`<span class="nx-thu"><span class="pill">Xem thử</span><button type="button" data-nxthu="-1" aria-label="Mức thấp hơn">‹</button><select id="nx-thu" aria-label="Xem thử mức"><option value="">Mức thật</option>${MUC_THU.map(([m])=>`<option${m===nxThu?" selected":""}>${m}</option>`).join("")}</select><button type="button" data-nxthu="1" aria-label="Mức cao hơn">›</button></span>`:"";
   // đường điểm: tối đa 14 ngày gần nhất có việc
-  const dd=ngays.slice(-14),ds0=dd.map(x=>x===d?diem:scDiem(n,x)),vs=ds0.map(bacNX),W=300,H=54,px=i=>dd.length<2?W/2:8+i*(W-16)/(dd.length-1),py=v=>H-8-v/11*(H-16);
+  const dd=ngays.slice(-14),ds0=dd.map(x=>scDiem(n,x)),vs=ds0.map(bacNX),W=300,H=54,px=i=>dd.length<2?W/2:8+i*(W-16)/(dd.length-1),py=v=>H-8-v/11*(H-16);
   const duong=`<svg class="nx-duong" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${vs.map((v,i)=>px(i)+","+py(v)).join(" ")}" fill="none" stroke="${lux?"var(--lx)":"var(--accent)"}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>${vs.map((v,i)=>`<circle cx="${px(i)}" cy="${py(v)}" r="${dd[i]===d?4:2.6}" fill="${mauNX(ds0[i])}"${dd[i]===d?' stroke="var(--fg)" stroke-width="1.2"':""}/>`).join("")}</svg>`;
   const chon=`<div class="nx-ngay">${dd.map((x,i)=>`<button data-scngay="${x}" aria-pressed="${x===d}"><small>${thuI(x)}</small>${dmI(x).slice(0,2)}</button>`).join("")}</div>`;
   const k=Math.floor(scHash(n+"#"+d)*NX_MAU.length),hay=[NX_MAU[k],NX_MAU[(k+2)%NX_MAU.length]];
@@ -1003,7 +999,7 @@ function theNhanXet(n){
   const soi=truoc.length?`<div class="nx-soi"><span class="muted">Soi lại ${scNgayTxt(ngays[iTruoc])}:</span> ${maTruoc.map(m=>`<span class="${lap.includes(m)?"lap":"het"}">${m==="_"?"bị nhắc":SC_MA[m]||m} ${lap.includes(m)?"· còn lặp":"· hôm nay không lặp ✓"}</span>`).join("")}</div>`:"";
   const nhanMau='<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg)">Mẫu, chưa có dữ liệu thật</span>';
   return `<section class="card board nx${lux}" aria-label="Nhận xét theo ngày">
-    <div class="board-head"><h2>Nhận xét theo ngày</h2>${scToi()}${oThu}</div>
+    <div class="board-head"><h2>Nhận xét theo ngày</h2>${scToi()}</div>
     ${chon}
     ${mau?`<h3 class="nx-h">Mức ${nhanMau}</h3>
     <div class="nx-diem"><div>${mucHtml(diem)}<span>${scNgayTxt(d)}</span></div><span class="nx-cas">${diemCa}</span></div>
@@ -1386,7 +1382,6 @@ appOn("click",e=>{
   const lm=e.target.closest("[data-lich]");if(lm){lichMode=lm.dataset.lich;render();return;}
   const st=e.target.closest("[data-sort]");if(st){kqSort=st.dataset.sort;render();return;}
   const sn=e.target.closest("[data-scngay]");if(sn){scNgay=+sn.dataset.scngay;render();return;}
-  const nt=e.target.closest("[data-nxthu]");if(nt){const ds=["",...MUC_THU.map(([m])=>m)],i=ds.indexOf(nxThu)+ +nt.dataset.nxthu;nxThu=ds[Math.max(0,Math.min(ds.length-1,i))];render();return;}
   const sl=e.target.closest("[data-scloc]");if(sl){scLoc=sl.dataset.scloc;render();return;}
   const sk=e.target.closest("[data-sck]");if(sk){scKhung=sk.dataset.sck;render();return;}
   const sd=e.target.closest("[data-scdi]");if(sd&&!sd.disabled){scMoc=+sd.dataset.scdi;render();return;}
@@ -1405,7 +1400,7 @@ appOn("click",e=>{
   const kh=e.target.closest("[data-kh]");if(kh){datKhoang(kh.dataset.kh);kqVuaMo=true;render();return;}
 });
 appOn("input",e=>{if(e.target.id==="vp-gc")vpF.ghi=e.target.value;});
-appOn("change",e=>{if(e.target.id==="sc-ai"){scAi=e.target.value;scNgay=null;render();return;}if(e.target.id==="nx-thu"){nxThu=e.target.value;render();return;}if(e.target.id==="vp-ngay"){const v=iTuChu(e.target.value);if(v!=null)vpF.ngay=Math.max(0,Math.min(HOM_NAY_I,v));render();return;}if(e.target.id==="vp-ph"){vpF.ph=e.target.value;render();return;}if(e.target.id==="kq-tu"||e.target.id==="kq-den"){const v=iTuChu(e.target.value);if(v==null)return;const c=x=>Math.max(0,Math.min(SO_NGAY-1,x));
+appOn("change",e=>{if(e.target.id==="sc-ai"){scAi=e.target.value;scNgay=null;render();return;}if(e.target.id==="vp-ngay"){const v=iTuChu(e.target.value);if(v!=null)vpF.ngay=Math.max(0,Math.min(HOM_NAY_I,v));render();return;}if(e.target.id==="vp-ph"){vpF.ph=e.target.value;render();return;}if(e.target.id==="kq-tu"||e.target.id==="kq-den"){const v=iTuChu(e.target.value);if(v==null)return;const c=x=>Math.max(0,Math.min(SO_NGAY-1,x));
     if(e.target.id==="kq-tu")kqTu=c(v);else kqDen=c(v);if(kqTu>kqDen)[kqTu,kqDen]=[kqDen,kqTu];kqVuaMo=true;render();return;}});
 // ---- Hỏi nhanh cho quản lý: gõ lệnh để thêm GV tăng ca, xem ai trực, giờ nào thiếu. Chạy trên máy, không gọi AI. (GV có bản riêng: traLoiGV)
 const BOT={mo:false,ls:[],ai:""};

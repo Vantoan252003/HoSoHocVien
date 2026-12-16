@@ -278,6 +278,7 @@ class DuyetIn(BaseModel):
     sid: str
     ok: bool
     hs: str = "tu"
+    ly: str = ""  # 16/12: lý do từ chối, người xin thấy
 
 
 @router.post("/duyet-doi")
@@ -307,8 +308,11 @@ def duyet_doi(body: DuyetIn, db: Session = Depends(get_db), me: Me = Depends(ql_
         ghi(db, T, me.label, f"{txt} cho {n}")
     else:
         txt = "Từ chối"
-        r.yc_kq = {"tt": "no", "ai": me.name}
-        ghi(db, T, me.label, f"Từ chối yêu cầu đổi giờ của {n}")
+        ly = body.ly.strip()[:300]
+        r.yc_kq = {"tt": "no", "ai": me.name, "ly": ly}
+        ghi(db, T, me.label, f"Từ chối yêu cầu đổi giờ của {n}" + (f": {ly}" if ly else ""))
+    if r.yc.get("nguon"):  # 16/12: kết quả yêu cầu từ Trợ lý (vào ca sớm) mang theo nguồn và giờ, để Trợ lý báo đúng yêu cầu
+        r.yc_kq = {**r.yc_kq, "nguon": r.yc["nguon"], "tu": r.yc.get("tu"), "den": r.yc.get("den")}
     r.yc = None
     db.add(M.CaChange(week=w, staff_id=body.sid, txt=txt))
     db.commit()

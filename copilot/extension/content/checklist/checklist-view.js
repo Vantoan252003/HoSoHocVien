@@ -16,6 +16,9 @@ import {
   openTask,
   setPaused,
   startAsk,
+  submitStart,
+  submitAskHours,
+  loadChecklist,
   submitAnswer,
   submitExit,
   submitUndo,
@@ -87,6 +90,14 @@ export function tickClocks(spans, now = Date.now()) {
   }
 }
 let ticker = null;
+let askedAtStart = 0;
+/** 16/12: the "Ca của bạn bắt đầu …" countdown reached 0 ⇒ true once for that start time. */
+export function shiftStarted(spans, now = Date.now()) {
+  const start = spans.find((span) => span.dataset.vao)?.dataset.han;
+  if (!start || Number(start) > now || askedAtStart === Number(start)) return false;
+  askedAtStart = Number(start);
+  return true;
+}
 const stopCountdown = () => {
   clearInterval(ticker);
   ticker = null;
@@ -97,6 +108,7 @@ function startCountdown() {
     const spans = queryPanelAll("[data-han]");
     if (!spans.length) return stopCountdown();
     tickClocks(spans);
+    if (shiftStarted(spans)) loadChecklist();
   }, 1000);
 }
 // Tab not shown: stop; shown again: catch up at once and go on.
@@ -221,6 +233,18 @@ function renderOldRows() {
   return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
 }
 
+function renderEarlyStarts() {
+  const rows = checklist.data.som || [];
+  if (!rows.length) return "";
+  const day = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(5, 10).split("-").reverse().join("/");
+  const list = checklist.showEarly
+    ? rows
+        .map((row) => `<div class="cl-row"><span class="cl-name"><b>${escapeHtml(row.ten)}</b><span>bắt đầu ${clock(row.luc)} · ca ${clock(row.ca)}${row.luon ? " · giờ vào sớm chưa cộng vào ca" : ""} · ${escapeHtml(row.ly)}</span></span><span class="cl-time">${day(row.luc)}</span></div>`)
+        .join("")
+    : "";
+  return `<button class="link-btn" id="earlyBtn" aria-expanded="${!!checklist.showEarly}">${rows.length} lần bắt đầu ca sớm ${checklist.showEarly ? "▾" : "▸"}</button>${list}`;
+}
+
 const VERDICT = { giu: "giữ", huy: "huỷ" };
 function renderReports() {
   const rows = checklist.data.bao || [];
@@ -246,7 +270,7 @@ function renderManagerBar() {
     ? `<select id="checklistGv" aria-label="Xem checklist của">${goneOption}${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
     : `<span class="muted">Chưa có GV trong ca</span>`;
   const reading = data.doc ? ` title="${data.doc} ca đang đọc"` : "";
-  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderReports()}`;
+  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderReports()}${renderEarlyStarts()}`;
 }
 
 function renderLostExit(giu) {
@@ -254,6 +278,37 @@ function renderLostExit(giu) {
   if (!exit?.err || !exit.row || giu.some((row) => row.conv === exit.conv)) return "";
   const row = exit.row;
   return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box"></span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)}</span>`)}<button class="cl-more" data-exit="${escapeHtml(row.conv)}" aria-expanded="true" aria-label="Đóng" title="Đóng">⋯</button></div>${renderExit(row)}`;
+}
+
+// 16/12 thầy: "Đếm ngược giờ vào ca … có button cho bật 'Bắt đầu ca ngay bây giờ' kèm lý do bắt buộc".
+// 16/12 thầy (lần 2): from 6 hours before a shift registered today. More than 45 minutes early asks first:
+// "Bắt đầu luôn" (warned: no extra hours) or "Gửi Quản lý duyệt" (an extra-hours request on the Đăng ký ca web).
+function renderOffShift(next) {
+  if (!next) return `<p class="note-text">Đang ngoài ca.</p>`;
+  startCountdown();
+  const line = `<p class="note-text">Ca của bạn bắt đầu ${clock(next.tu)} · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(next.tu)}" data-vao="1">${formatLeft(next.tu)}</span></p>`;
+  if (Date.now() < next.tuSom) return line;
+  const off = checklist.startNote.trim().length >= 3 && !checklist.busy ? "" : " disabled";
+  const xin = next.xin;
+  const hours = xin ? `${clock(xin.tu)}–${clock(xin.den)}` : "";
+  const waiting = xin?.tt === "cho";
+  const status =
+    waiting ? `<p class="note-text">Chờ Quản lý duyệt thêm giờ ${hours}</p>`
+    : xin?.tt === "no" ? `<p class="cl-note">Quản lý ${escapeHtml(xin.ai)} không duyệt thêm giờ ${hours}${xin.ly ? `: ${escapeHtml(xin.ly)}` : ""}</p>`
+    : xin?.tt === "ok" ? `<p class="note-text">Quản lý ${escapeHtml(xin.ai)} đã duyệt thêm giờ ${hours}</p>`
+    : "";
+  const early = Date.now() < next.hoiTu && xin?.tt !== "ok";
+  // 16/12 thầy: not "Không tính thêm giờ" ("nghe rất sắc lạnh"): a soft FYI in small grey text under the buttons.
+  // While a request is waiting, "Gửi Quản lý duyệt" is already done, so only the first sentence.
+  const always = `<button id="startAlways"${off}>Bắt đầu luôn</button>`;
+  const fyi = `<p class="note-text">Phần giờ vào sớm chưa được cộng vào giờ ca.${waiting ? "" : " Cần cộng thì chọn Gửi Quản lý duyệt."}</p>`;
+  const ask = early && (checklist.confirmEarly || waiting)
+    ? waiting
+      ? `<div class="cl-exit">${always}</div>${fyi}`
+      : `<p class="note-text">Vào sớm hơn 45 phút là đăng ký thêm giờ, cần Quản lý duyệt. Bạn chắc chứ?</p><div class="cl-exit">${always}<button class="primary-btn" id="askHours"${off}>Gửi Quản lý duyệt</button></div>${fyi}`
+    : "";
+  const start = waiting ? "" : `<button class="primary-btn" id="startNow"${off}>Bắt đầu ca ngay</button>`;
+  return `${line}${status}<div class="cl-exit"><input id="startNote" maxlength="300" placeholder="Lý do vào ca sớm" value="${escapeHtml(checklist.startNote)}">${start}</div>${ask}`;
 }
 
 export function renderChecklist() {
@@ -267,7 +322,7 @@ export function renderChecklist() {
     checklist.msg,
   ].filter(Boolean);
   const head = `${notices.map((text) => `<p class="cl-note">${escapeHtml(text)}</p>`).join("")}${renderManagerBar()}${renderHandedOver()}`;
-  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : `<p class="note-text">Đang ngoài ca.</p>`}</div>`;
+  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : renderOffShift(data.sap)}</div>`;
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
   const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>` : "";
@@ -338,6 +393,25 @@ export function bindChecklist() {
   });
   onPanelClick("#reportsBtn", () => {
     checklist.showReports = !checklist.showReports;
+    requestRender();
+  });
+  const startNote = queryPanel("#startNote");
+  if (startNote) {
+    // typing only enables the button; nothing is redrawn under the hands
+    startNote.oninput = () => {
+      checklist.startNote = startNote.value;
+      for (const id of ["#startNow", "#startAlways", "#askHours"]) {
+        const button = queryPanel(id);
+        if (button) button.disabled = checklist.startNote.trim().length < 3 || checklist.busy;
+      }
+    };
+    startNote.onkeydown = (event) => event.key === "Enter" && !event.isComposing && submitStart();
+  }
+  onPanelClick("#startNow", () => submitStart());
+  onPanelClick("#startAlways", () => submitStart(true));
+  onPanelClick("#askHours", () => submitAskHours());
+  onPanelClick("#earlyBtn", () => {
+    checklist.showEarly = !checklist.showEarly;
     requestRender();
   });
   const select = queryPanel("#checklistGv");

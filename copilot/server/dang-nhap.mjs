@@ -57,6 +57,20 @@ async function dsNhanSu() {
 /** 15/12 (checklist): mọi người đang làm, và ai đang trực giờ này theo web Đăng ký ca. */
 export const nhanSu = async () => ((await dsNhanSu()) || []).map(nguoi);
 export async function caTruc() { const r = await hoi("/api/tro-ly/ca-truc"); if (r?.st !== 200) throw new Error("chưa hỏi được lịch trực"); return r.b; }
+/** 16/12 thầy: GV vào sớm hơn 45 phút bấm "Gửi Quản lý duyệt" ⇒ một yêu cầu thêm giờ trong luồng "Yêu cầu đổi giờ" của web Đăng ký ca.
+ *  Web chưa có cửa này (404) thì báo rõ, không giả là đã gửi. */
+export async function xinThemGio({ sid, tu, den, ly }) {
+  const r = await hoi("/api/tro-ly/xin-them-gio", { method: "POST", body: JSON.stringify({ sid, tu, den, ly }) });
+  if (!r) return { loi: "Web Hồ sơ chưa chạy. Thử lại sau ít phút." };
+  if (r.st === 404) return { loi: "Web Đăng ký ca chưa nhận yêu cầu thêm giờ từ Trợ lý" };
+  if (r.st !== 200) return { loi: r.b?.detail || "Chưa gửi được yêu cầu lên web Đăng ký ca" };
+  return { ok: true, tu: r.b.tu, den: r.b.den };
+}
+/** Kết quả yêu cầu thêm giờ: { yc } còn chờ; { kq: { tt: "ok" | "no", ai, ly } } đã duyệt / từ chối. */
+export async function ketQuaGio(sid) {
+  const r = await hoi(`/api/tro-ly/them-gio?sid=${encodeURIComponent(sid)}`);
+  return r?.st === 200 ? r.b : null;
+}
 
 /** Người đang giữ phiên, hoặc null. `doDuoc` = false khi không hỏi được ai (app tắt, chưa có bản lưu). */
 export async function kiemPhien(phien) {

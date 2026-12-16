@@ -305,7 +305,7 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
   }
   return (
     <section className="card panel" aria-label="Đổi giờ"><h3>Đổi giờ</h3>
-      {kq && <div className="warn" style={{ marginBottom: 10 }}><div className={kq.tt === 'ok' ? 'ok' : ''}>{kq.tt === 'ok' ? `${kq.ai} đã đồng ý yêu cầu đổi giờ${kq.f ? `, giờ thêm tính x${kq.f.toFixed(1)}` : ''}. Lịch bên trái đã cập nhật.` : `${kq.ai} chưa đồng ý yêu cầu đổi giờ. Lịch giữ như cũ.`}</div></div>}
+      {kq && <div className="warn" style={{ marginBottom: 10 }}><div className={kq.tt === 'ok' ? 'ok' : ''}>{kq.tt === 'ok' ? `${kq.ai} đã đồng ý yêu cầu đổi giờ${kq.f ? `, giờ thêm tính x${kq.f.toFixed(1)}` : ''}. Lịch bên trái đã cập nhật.` : `${kq.ai} chưa đồng ý yêu cầu đổi giờ${kq.ly ? `: ${kq.ly}` : ''}. Lịch giữ như cũ.`}</div></div>}
       <p className="note" style={{ margin: '0 0 10px' }}>Lịch đã chốt.</p>
       <button className="btn pri" id="yc-mo" onClick={moXin}>Xin đổi giờ</button>{tang}
     </section>

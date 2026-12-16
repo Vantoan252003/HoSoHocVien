@@ -4,8 +4,8 @@ import { api, ApiError } from '../core/api/client'
 import type { TT } from './luat'
 import { toast } from './toast'
 
-export interface YeuCau { them: number[]; bo: number[]; ly: string; luc: string }
-export interface KetQuaYc { tt: 'ok' | 'no'; ai: string; f?: number | null }
+export interface YeuCau { them: number[]; bo: number[]; ly: string; luc: string; nguon?: string }
+export interface KetQuaYc { tt: 'ok' | 'no'; ai: string; f?: number | null; ly?: string }
 export interface LichGv {
   tt: Exclude<TT, 'chot'>
   sel: number[]

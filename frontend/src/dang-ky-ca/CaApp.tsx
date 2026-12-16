@@ -42,7 +42,8 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
   const laQl = user?.shiftRole === 'ql'
   useMayDoi()
   const hangTab = useCuonToiTab<HTMLDivElement>(cur)
-  const soYc = laQl ? (q?.ds || []).filter((x) => x.yc).length : 0
+  const qNay = useTuan(laQl && q && q.tuanNay !== q.tuan ? q.tuanNay : tuan).data // 16/12: yêu cầu vào ca sớm nằm ở tuần đang chạy
+  const soYc = laQl ? (q?.ds || []).filter((x) => x.yc).length + (qNay && q && qNay.tuan !== q.tuan ? (qNay.ds || []).filter((x) => x.yc).length : 0) : 0
   const soCb = laQl ? soViecCB() : 0
   const doiTuan = (n: number) => {
     if (!q) return

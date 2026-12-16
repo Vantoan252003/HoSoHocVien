@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 import fs from "node:fs";
+import * as K from "../server/khung-phan-cong.mjs";
 
 const CO_DH = fs.existsSync(new URL("../lib/dong-hanh.mjs", import.meta.url)); // nguồn huy hiệu Đồng hành của app Hồ sơ
 
@@ -19,7 +20,10 @@ async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, v
   const M = await H.nap("server/checklist.mjs");
   W.goc = Date.now(); // giờ vào ca, ra ca cố định như lịch thật
   W.ai = {}; W.goiAI = 0; // W.ai[conv] = câu AI giả trả lời
-  W.d = { truc: async () => ({ nguon: "giả", ds: W.ca.map((g) => ({ id: g.id, ten: g.ten, tu: iso(W.goc - (g.vao ?? vao) * P), den: iso(W.goc + g.con * P), check: !!g.check, quyenCheck: !!g.quyenCheck })) }),
+  // như web thật (16/12): "ds" = người đang trực, "sap" = quãng còn lại trong ngày, bắt đầu sau lúc hỏi
+  const lich = () => W.ca.map((g) => ({ id: g.id, ten: g.ten, tu: iso(W.goc - (g.vao ?? vao) * P), den: iso(W.goc + g.con * P), check: !!g.check, quyenCheck: !!g.quyenCheck }));
+  const sau = (x) => Date.parse(x.tu + "+07:00") > Date.now();
+  W.d = { truc: async () => ({ nguon: "giả", ds: lich().filter((x) => !sau(x)), sap: lich().filter(sau) }),
     nhanSu: async () => NS, tinMoi: async (c) => (W.goiTin++, W.tin[c] || []), pageLon: (c) => c.startsWith("111_"),
     doanChat: async (c) => [{ ms: Date.now() - 9 * P, vai: "hv", nguoi: "HV", text: "tin của " + c }],
     goiAI: async (viec, lenh) => { W.goiAI++; const c = Object.keys(W.ai).find((k) => new RegExp("tin của " + k + "\\b").test(lenh)); return { text: c ? W.ai[c] : '{"cac":["khong-can"],"gap":false,"lydo":"không rõ"}', usd: 0.01 }; } };
@@ -313,7 +317,7 @@ test("bên trung gian AI trả 429: dừng hẳn AI checklist tới giờ họ b
   assert.equal(bi, 1, "gặp 429 là dừng, không thử lại"); assert.ok(log.some((x) => /429.*dừng AI checklist tới .* 07:40|429.*dừng AI checklist tới/.test(x)), log.join(" | "));
   assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.loai]), [["111_2", "Giải đáp"]]); assert.equal(W.so()["111_1"], undefined, "tin chữ thường: cách cũ không giao");
   W.qua(30 * 60e3); await W.chay(); await W.cho(100); assert.equal(bi, 1, "chưa tới giờ: không gọi");
-  W.d.goiAI = goc; W.qua(864e5); W.hv(1, [[50, "hv", "tin"]]); await W.chay(); await W.cho(100);
+  W.d.goiAI = goc; W.qua(2 * 864e5); W.hv(1, [[50, "hv", "tin"]]); await W.chay(); await W.cho(100);
   assert.equal(W.so()["111_1"]?.tt, "cho", "hết giờ chặn: AI đọc lại"); W.H.don();
 });
 
@@ -468,5 +472,156 @@ test("đợt 4 · 6+8: chuyển Quản lý nằm ở 'Đã chuyển' tới hết
   assert.ok(W.xem(SA, { conv: "111_80" }).moi.coRut, "Sales vẫn rút được");
   x = W.xem(G1).chuyenDi.find((v) => v.conv === "111_80");
   assert.equal(x, undefined, "ca đã về lại tay GV: không hiện ở 'Đã chuyển'");
+  W.H.don();
+});
+
+// ---- 16/12 thầy duyệt: đếm ngược giờ vào ca, "Bắt đầu ca ngay" kèm lý do, việc hiện ngay lúc vào ca
+test("vào sớm 15 phút: thấy giờ ca, bấm được; chưa gõ lý do thì không; bấm xong vào ca ngay, có việc, không tính trễ, việc làm sớm tính vào ca", async () => {
+  const W = await dung({ ca: [["G1", 120, { vao: -15 }]] }); W.hv(1, [[30, "hv", "clip"]]); await W.chay();
+  let x = W.xem(G1);
+  assert.equal(x.ca, null); assert.equal(x.giu, undefined);
+  assert.ok(Math.abs(x.sap.tu - (W.goc + 15 * P)) < 1000); assert.ok(x.sap.tuSom <= Date.now(), "trong 30 phút: bấm được");
+  assert.match((await W.lam("batDau", { ly: "" }, G1)).loi, /Ghi lý do/);
+  assert.equal(W.xem(G1).ca, null, "chưa gõ lý do: vẫn ngoài ca");
+  assert.ok((await W.lam("batDau", { ly: "rảnh sớm, vào trước" }, G1)).ok);
+  x = W.xem(G1);
+  assert.ok(x.ca && x.ca.batDau, "vào ca từ lúc bấm"); assert.equal(x.ca.tre, 0);
+  assert.deepEqual(x.giu.map((v) => v.conv), ["111_1"], "có việc ngay, không chờ lượt sau");
+  assert.ok(Math.abs(x.ca.den - (W.goc + 120 * P)) < 1000, "hết ca giữ như đăng ký");
+  // trả lời lúc còn trước giờ ca: tính vào ca đó
+  W.hoi["111_1"].ev.push({ ms: Date.now() + 10e3, ai: "gv", k: "tin" }); W.tin["111_1"] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Giả Một" }];
+  W.qua(4 * P); await W.chay();
+  assert.equal(W.xem(G1).ca.wu, 1); W.qua(15 * P); await W.chay(); assert.equal(W.xem(G1).ca.wu, 1, "qua giờ ca vẫn tính");
+  assert.match((await W.lam("batDau", { ly: "bấm lại" }, G1)).loi, /đang trong ca/);
+  W.H.don();
+});
+
+test("16/12 lần 2: sớm 30 phút bấm thẳng; sớm 46 phút phải chọn Bắt đầu luôn (không tính thêm giờ, giờ ca và mục tiêu giữ nguyên); sớm 6 tiếng 1 phút bị chặn; Quản lý thấy dòng ghi", async () => {
+  const W = await dung({ ca: [["G1", 90, { vao: -30 }], ["G2", 106, { vao: -46 }]] }); await W.chay(); // cả hai ca dài 60 phút
+  assert.ok((await W.lam("batDau", { ly: "kẹt xe nên tới sớm" }, G1)).ok, "30 phút: không hỏi lại");
+  const r = W.xem(QL).som[0];
+  assert.deepEqual([r.ten, r.ly, r.luon, Math.abs(r.ca - (W.goc + 30 * P)) < 1000], ["Giả Một", "kẹt xe nên tới sớm", false, true]);
+  const hoi = await W.lam("batDau", { ly: "rảnh sớm" }, G2);
+  assert.match(hoi.loi, /sớm hơn 45 phút/); assert.equal(hoi.hoiLai, true); assert.equal(W.xem(G2).ca, null, "chưa chọn: vẫn ngoài ca");
+  assert.ok(Math.abs(W.xem(G2).sap.hoiTu - (W.goc + 1 * P)) < 1000, "hỏi lại khi còn hơn 45 phút");
+  assert.ok((await W.lam("batDau", { ly: "rảnh sớm", luon: true }, G2)).ok);
+  const x = W.xem(G2);
+  assert.ok(Math.abs(x.ca.den - (W.goc + 106 * P)) < 1000, "giờ hết ca không đổi"); assert.equal(x.ca.dich, W.xem(G1).ca.dich, "mục tiêu WU theo giờ đăng ký (cùng ca 60 phút như người vào sớm 30 phút)");
+  assert.ok(Math.abs(x.ca.tu - (W.goc + 46 * P)) < 1000, "giờ đăng ký giữ nguyên"); assert.equal(x.ca.tre, 0);
+  assert.equal(W.xem(QL).som.find((v) => v.ten === "Giả Hai").luon, true, "Quản lý thấy: không tính thêm giờ");
+  W.H.don();
+  const V = await dung({ ca: [["G1", 60, { vao: -361 }]] }); await V.chay();
+  const ngay = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10), cungNgay = ngay(V.goc + 361 * P) === ngay(Date.now());
+  const chan = cungNgay ? /Chỉ bắt đầu sớm được từ \d\d:\d\d/ : /chưa có ca đăng ký/;
+  assert.match((await V.lam("batDau", { ly: "vào sớm", luon: true }, G1)).loi, chan, "6 tiếng 1 phút: chặn cả Bắt đầu luôn");
+  assert.match((await V.lam("xinGio", { ly: "vào sớm" }, G1)).loi, chan, "và cả Gửi Quản lý duyệt");
+  if (cungNgay) assert.ok(V.xem(G1).sap.tuSom > Date.now(), "chưa tới 6 tiếng: chỉ đếm ngược");
+  V.H.don();
+});
+
+/** Web Đăng ký ca giả, đúng dạng SỞ XÂY DỰNG làm 16/12: làm tròn `tu` xuống đầu giờ; yc/kq mang nguon "tro-ly" và giờ đã làm tròn. */
+function webGia(W) {
+  const gui = [], web = { yc: null, kq: null };
+  W.d.xinThemGio = async (x) => {
+    gui.push(x);
+    if (web.yc) return { loi: "Đang có một yêu cầu đổi giờ chờ Quản lý duyệt." };
+    web.yc = { nguon: "tro-ly", tu: x.tu.slice(0, 14) + "00:00", den: x.den }; web.kq = null;
+    return { ok: true, tu: web.yc.tu, den: web.yc.den };
+  };
+  W.d.ketQuaGio = async () => ({ yc: web.yc, kq: web.kq });
+  const quyet = (tt, ai, ly = "") => { web.kq = { tt, ai, ly, nguon: "tro-ly", tu: web.yc.tu, den: web.yc.den }; web.yc = null; };
+  return { gui, web, quyet };
+}
+
+test("16/12 lần 2: Gửi Quản lý duyệt → chờ → duyệt thì thành giờ đăng ký thật; Gửi duyệt → từ chối thì thấy tên, lý do, quay về đếm ngược", async () => {
+  const W = await dung({ ca: [["G1", 150, { vao: -90 }]] }); // ca 60 phút, còn 90 phút nữa
+  const { gui, quyet } = webGia(W);
+  await W.chay();
+  assert.match((await W.lam("xinGio", { ly: "" }, G1)).loi, /Ghi lý do/);
+  assert.ok((await W.lam("xinGio", { ly: "lớp đông, vào phụ" }, G1)).ok);
+  assert.deepEqual([gui.length, gui[0].sid, gui[0].ly, gui[0].den], [1, "G1", "lớp đông, vào phụ", new Date(W.goc + 90 * P + 7 * 3600e3).toISOString().slice(0, 19)]);
+  let s = W.xem(G1).sap;
+  assert.equal(s.xin.tt, "cho"); assert.equal(W.xem(G1).ca, null);
+  assert.match((await W.lam("xinGio", { ly: "gửi lại" }, G1)).loi, /đang chờ Quản lý duyệt/, "không gửi trùng");
+  // trong lúc chờ vẫn bắt đầu luôn được (không tính thêm giờ) — kiểm ở bài khác; ở đây chờ Quản lý
+  await W.chay(); assert.equal(W.xem(G1).sap.xin.tt, "cho", "web còn yc tro-ly: vẫn chờ");
+  quyet("ok", "Quản Lý"); await W.chay();
+  s = W.xem(G1).sap; assert.deepEqual([s.xin.tt, s.xin.ai], ["ok", "Quản Lý"]);
+  assert.ok((await W.lam("batDau", { ly: "lớp đông, vào phụ" }, G1)).ok, "đã duyệt: không hỏi lại");
+  assert.equal(W.xem(QL).som[0].luon, false, "giờ thêm đã duyệt: được tính");
+  // web Đăng ký ca ghi giờ thêm vào lịch: ca của GV bắt đầu sớm hơn, mục tiêu theo giờ mới
+  W.ca[0].vao = 0; await W.chay();
+  const ca = W.xem(G1).ca; assert.ok(Math.abs(ca.tu - W.goc) < 1000 && ca.dich > Math.round(60 / 60 * K.WU_MOI_GIO), "ca tính từ giờ thêm, mục tiêu tính cả giờ thêm");
+  W.H.don();
+
+  const V = await dung({ ca: [["G1", 150, { vao: -90 }]] }); webGia(V);
+  await V.chay();
+  await V.lam("xinGio", { ly: "rảnh" }, G1);
+  assert.ok((await V.lam("batDau", { ly: "rảnh", luon: true }, G1)).ok, "đang chờ duyệt vẫn Bắt đầu luôn được");
+  V.H.don();
+
+  const T = await dung({ ca: [["G1", 150, { vao: -90 }]] }); const tw = webGia(T);
+  await T.chay(); await T.lam("xinGio", { ly: "rảnh" }, G1);
+  tw.quyet("no", "Quản Lý", "đủ người rồi"); await T.chay();
+  const n = T.xem(G1);
+  assert.equal(n.ca, null, "quay về đếm ngược");
+  assert.deepEqual([n.sap.xin.tt, n.sap.xin.ai, n.sap.xin.ly], ["no", "Quản Lý", "đủ người rồi"]);
+  assert.equal((await T.lam("batDau", { ly: "rảnh" }, G1)).hoiLai, true, "bị từ chối: lại phải chọn");
+  T.H.don();
+
+  const O = await dung({ ca: [["G1", 150, { vao: -90 }]] }); const ow = webGia(O); await O.chay();
+  ow.web.yc = { them: [1], bo: [] }; // GV đang có yêu cầu đổi giờ thường trên web
+  assert.match((await O.lam("xinGio", { ly: "rảnh" }, G1)).loi, /Đang có một yêu cầu đổi giờ chờ Quản lý duyệt/, "lỗi web hiện nguyên câu");
+  ow.web.yc = null; await O.lam("xinGio", { ly: "rảnh" }, G1);
+  ow.web.yc = null; ow.web.kq = { tt: "no", ai: "Quản Lý", ly: "", nguon: undefined }; await O.chay(); // yêu cầu khác ghi đè kết quả
+  assert.equal(O.xem(G1).sap.xin, null, "không nói 'không duyệt' cho yêu cầu khác; GV gửi lại được");
+  O.H.don();
+
+  const U = await dung({ ca: [["G1", 150, { vao: -90 }]] }); await U.chay(); delete U.d.xinThemGio;
+  assert.match((await U.lam("xinGio", { ly: "rảnh" }, G1)).loi, /chưa nhận yêu cầu thêm giờ/, "web chưa có cửa: báo rõ, không giả đã gửi");
+  U.H.don();
+});
+
+test("việc hiện ngay đúng giờ ca: GV vừa vào ca, chưa giữ việc nào thì lượt xem chờ vòng giao xong rồi mới trả", async () => {
+  const W = await dung({ ca: [["G1", 60, { vao: -0.05 }]] }); W.hv(1, [[20, "hv", "clip"]]);
+  await W.chay(); // ca bắt đầu 3 giây nữa: vòng này chưa có ai để giao
+  assert.equal(W.so()["111_1"].tt, "cho");
+  W.qua(5000); // đã tới giờ ca; vòng vừa chạy 5 giây trước nên thường phải chờ thêm 5 giây
+  const x = await W.lam("xem", {}, G1);
+  assert.deepEqual(x.giu.map((v) => v.conv), ["111_1"]);
+  W.H.don();
+});
+
+// ---- 16/12 thầy: "Giờ hết ca ko giữ như đăng ký, mà giữ tương quan với mức độ vào ca trễ như luật chạy bot hiện tại. Vào ca sớm thì KHÔNG xảy ra theo chiều ngược lại"
+test("cuối ca theo luật bot: trễ 10 phút (chưa quá 15) không lùi; trễ 22 phút lùi đúng 22 phút; bấm sớm 20 phút thì cuối ca đúng giờ đăng ký", async () => {
+  for (const [vao, lui] of [[13, 0], [25, 22]]) {
+    const W = await dung({ ca: [["G1", 60]], vao }); const c = W.hv(1, [[50, "hv", "clip"]]); W.hv(2, [[45, "hv", "clip"]]); await W.chay();
+    const den = W.xem(G1).ca.den;
+    W.hoi[c].ev.push({ ms: Date.now() - 3 * P, ai: "gv", k: "tin" }); W.tin[c] = [{ ms: Date.now() - 3 * P, gv: true, nguoi: "Một Giả" }];
+    await tre(W, 1); const x = xemSau(W, 1, G1);
+    assert.deepEqual([x.ca.tre, x.ca.den], [lui, den + lui * P], `vào trễ ${vao - 3} phút`);
+    W.H.don();
+  }
+  const S = await dung({ ca: [["G1", 60, { vao: -20 }]] }); const c = S.hv(1, [[50, "hv", "clip"]]); S.hv(2, [[45, "hv", "clip"]]); await S.chay();
+  assert.ok((await S.lam("batDau", { ly: "rảnh nên vào sớm" }, G1)).ok);
+  S.hoi[c].ev.push({ ms: Date.now() + 10e3, ai: "gv", k: "tin" }); S.tin[c] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Một Giả" }];
+  S.qua(40 * P); await S.chay(); // qua giờ ca 20 phút
+  const y = S.xem(G1);
+  assert.equal(y.ca.tre, 0, "vào sớm không thành vào trễ");
+  assert.ok(Math.abs(y.ca.den - (S.goc + 60 * P)) < 1000, "cuối ca không lùi sớm lại, đúng giờ đăng ký");
+  S.H.don();
+});
+
+test("còn 14 tiếng mới vào ca: khung chỉ đếm ngược (hay không đếm nếu ca sang ngày mai); gọi thẳng máy chủ cũng bị chặn", async () => {
+  const W = await dung({ ca: [["G1", 60, { vao: -14 * 60 }]] }); await W.chay();
+  const ngay = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+  const cungNgay = ngay(W.goc + 14 * 60 * P) === ngay(Date.now());
+  const x = W.xem(G1);
+  assert.equal(x.ca, null);
+  if (cungNgay) assert.ok(x.sap.tuSom > Date.now(), "chưa tới 30 phút trước ca: khung không có nút");
+  else assert.equal(x.sap, null, "ca sang ngày mai: hôm nay không đếm");
+  const r = await W.lam("batDau", { ly: "muốn vào sớm" }, G1);
+  assert.match(r.loi, cungNgay ? /Chỉ bắt đầu sớm được từ \d\d:\d\d/ : /chưa có ca đăng ký/);
+  assert.equal(W.xem(G1).ca, null, "vẫn ngoài ca"); assert.equal(W.xem(QL).som.length, 0, "không ghi gì");
   W.H.don();
 });
