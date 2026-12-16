@@ -219,7 +219,9 @@ test("15/12 Uỷ ban: removed wording does not come back on the Sales panel", ()
   for (const gone of [
     "Máy đang gửi…", "slipAbroadSeg", "Ở nước ngoài", "gmail học viên", "địa chỉ giao sách", "ghi chú đơn", "vd 3,100,000",
     "Đang tải giáo trình", "Đang tải danh mục sách", "(mở bằng Excel)", "máy đoán từ", "Máy đang đoán",
-    "Ngày bắt đầu gõ kiểu", "XÁC NHẬN TẠO HỒ SƠ", "${index + 1}. /${message.ma}</div>", "ĐANG TẠO HỒ SƠ", "Phiếu chốt đang chờ:", "hồ sơ cũ", "Quay lại",
+    "Ngày bắt đầu gõ kiểu", "XÁC NHẬN TẠO HỒ SƠ", "${index + 1}. /${message.ma}</div>", "ĐANG TẠO HỒ SƠ", "Phiếu chốt đang chờ:", "hồ sơ cũ",
+    // Uỷ ban đợt 1 bỏ nút "Quay lại" thừa ở bước Gửi tự động; 16/12 thầy: nút huỷ "Thôi" đổi thành "Quay lại" khắp nơi.
+    'id="backToMessagesBtn">Quay lại',
   ]) assert.equal(source.includes(gone), false, gone);
 });
 

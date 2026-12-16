@@ -392,7 +392,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
       {vao.length > 0 && troLy && (
         <div className="ntb-chot">{CHOT ? <>
           <span>Chốt lượt <b>{guiDS.length}</b> người: {guiDS.length - nRieng} phím tắt, {nRieng} câu riêng{chua ? ` · ${chua} người chưa chọn sẽ không vào lượt` : ''}.</span>
-          <button className="btn" onClick={chotGui}>Xác nhận chốt</button><button className="lk" onClick={() => { CHOT = false; lam() }}>Thôi</button>
+          <button className="btn" onClick={chotGui}>Xác nhận chốt</button><button className="lk" onClick={() => { CHOT = false; lam() }}>Quay lại</button>
         </> : <>
           <button className="btn" disabled={!guiDS.length} onClick={() => { CHOT = true; lam() }}>{L ? 'Chốt lại lượt' : 'Chốt lượt nhắc'} · {guiDS.length} người</button>
           {chua > 0 && <span className="meta">{chua} người cần xem chưa chọn</span>}

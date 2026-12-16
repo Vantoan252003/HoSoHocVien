@@ -21,6 +21,9 @@ export const checklist = {
   pending: null, // { conv, kind, note, name, endsAt, timer } 10-second countdown: nothing sent yet
   startNote: "", // reason typed for "Bắt đầu ca ngay"
   confirmEarly: false, // more than 45 minutes early: "Bắt đầu luôn" or "Gửi Quản lý duyệt" asked first
+  startErr: false, // pressed with no reason: the reason box shows red until something is typed
+  focusNote: false, // put the cursor in the reason box on the next draw
+  confirmAlways: false, // "Bắt đầu luôn" pressed: one more step, "Xác nhận bắt đầu" or "Quay lại"
   showOld: false, // manager: rows waiting over 3 days are unfolded
   busy: false,
   msg: "",
@@ -244,26 +247,41 @@ export async function setPaused(paused) {
 
 // 16/12 thầy: "Bắt đầu ca ngay bây giờ kèm lý do bắt buộc". Done ⇒ ask at once, the work shows right away.
 // 16/12 thầy (lần 2): up to 6 hours early; more than 45 minutes ⇒ ask first: "Bắt đầu luôn" (no extra hours) or "Gửi Quản lý duyệt".
+function needNote() {
+  if (checklist.startNote.trim().length >= 3) return false;
+  Object.assign(checklist, { startErr: true, focusNote: true });
+  checklist.redraw();
+  return true;
+}
+
+// 16/12 12:10 thầy: "Bắt đầu luôn" asks once more before the shift starts.
+export function askAlways() {
+  if (needNote()) return;
+  checklist.confirmAlways = true;
+  checklist.redraw();
+}
+
 export async function submitStart(always = false) {
+  if (needNote()) return;
+  if (always) checklist.confirmAlways = false;
   const note = checklist.startNote.trim();
-  if (note.length < 3) return;
   const next = checklist.data?.sap;
   if (!always && next && Date.now() < next.hoiTu && next.xin?.tt !== "ok") {
-    checklist.confirmEarly = !checklist.confirmEarly;
+    checklist.confirmEarly = true;
     return checklist.redraw();
   }
   const answer = await send("batDau", { ly: note, luon: always });
   if (!answer) return;
   if (answer.hoiLai) Object.assign(checklist, { confirmEarly: true, msg: "" });
-  else if (!answer.loi) Object.assign(checklist, { startNote: "", confirmEarly: false });
+  else if (!answer.loi) Object.assign(checklist, { startNote: "", confirmEarly: false, startErr: false });
   lastShown = "";
   await loadChecklist();
   checklist.redraw();
 }
 
 export async function submitAskHours() {
+  if (needNote()) return;
   const note = checklist.startNote.trim();
-  if (note.length < 3) return;
   const answer = await send("xinGio", { ly: note });
   if (!answer) return;
   if (!answer.loi) checklist.confirmEarly = false;

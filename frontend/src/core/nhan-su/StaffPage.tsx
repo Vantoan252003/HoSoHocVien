@@ -33,7 +33,7 @@ export function StaffPage() {
                     <button className="btn" disabled={cap.isPending} onClick={() => cap.mutate(p.id, {
                       onSuccess: (r) => { datHoi(null); datVua({ id: p.id, code: r.code }); bao(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) },
                     })}>Cấp mã mới</button>{' '}
-                    <button className="lk" onClick={() => datHoi(null)}>Thôi</button>
+                    <button className="lk" onClick={() => datHoi(null)}>Quay lại</button>
                   </td>
                 </tr>
               )

@@ -44,7 +44,7 @@ function renderGmailLock(row) {
   } else if (isCskh && !work.gm) {
     actions = `<div class="reminder-actions"><button class="primary-btn" data-reminder="gmail-open">${lastMail ? "Gửi thư nhắc lại" : "Liên hệ qua Gmail"}</button>${
       work.moKhoa
-        ? `<span class="muted">Facebook dùng lại được rồi?</span><button data-reminder="unlock-confirm">Đúng, nhắc lại ở đây</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
+        ? `<span class="muted">Facebook dùng lại được rồi?</span><button data-reminder="unlock-confirm">Đúng, nhắc lại ở đây</button><button class="link-btn" data-reminder="unlock-cancel">Quay lại</button>`
         : `<button class="link-btn" data-reminder="unlock">Đã liên lạc lại</button>`
     }</div>`;
   } else if (isCskh && !draft.body) {
@@ -89,7 +89,7 @@ export function renderLock(row) {
         ? "Máy tự ngưng"
         : `${escapeHtml(lock.ai || "")} · ${formatStampText(lock.luc)}`;
   const actions = work.moKhoa
-    ? `<span class="muted">Mở khoá để nhắc lại người này?</span><button class="primary-btn" data-reminder="unlock-confirm">Mở khoá</button><button class="link-btn" data-reminder="unlock-cancel">Thôi</button>`
+    ? `<span class="muted">Mở khoá để nhắc lại người này?</span><button class="primary-btn" data-reminder="unlock-confirm">Mở khoá</button><button class="link-btn" data-reminder="unlock-cancel">Quay lại</button>`
     : `<button data-reminder="unlock">Mở khoá</button>`;
   return `<div class="reminder-lock${lock.loai === "tam" ? " is-paused" : ""}"><b>${title}</b>
     <div class="muted">${lock.nguon === "gc" && lock.lydo ? escapeHtml(lock.lydo) : `${byWhom}${lock.lydo ? ` · ${escapeHtml(lock.lydo)}` : ""}`}</div>

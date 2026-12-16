@@ -18,6 +18,7 @@ import {
   startAsk,
   submitStart,
   submitAskHours,
+  askAlways,
   loadChecklist,
   submitAnswer,
   submitExit,
@@ -214,7 +215,7 @@ function renderHandedOver() {
       const actions = wrong
         ? `<button class="primary-btn" data-answer-send="giu"${off}>Giữ yêu cầu</button><button data-answer-send="huy"${off}>Huỷ yêu cầu</button>`
         : `<button class="primary-btn" data-answer-send="tra"${off}>Trả lại GV</button><button data-answer-send="xong"${off}>Đã lo xong</button>`;
-      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}${sentBy}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span><button data-answer="${escapeHtml(row.conv)}">${answering ? "Thôi" : "Trả lời"}</button></div>${
+      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}${sentBy}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span><button data-answer="${escapeHtml(row.conv)}">${answering ? "Quay lại" : "Trả lời"}</button></div>${
         answering
           ? `<div class="cl-exit"><input id="answerNote" maxlength="300" placeholder="${wrong ? "Ghi chú" : "Dặn GV"}" value="${escapeHtml(checklist.answer.note)}">${actions}</div>`
           : ""
@@ -280,36 +281,57 @@ function renderLostExit(giu) {
   return `<div class="cl-row is-passed${awayClass(row)}"><span class="cl-box"></span>${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.loai)}</span>`)}<button class="cl-more" data-exit="${escapeHtml(row.conv)}" aria-expanded="true" aria-label="Đóng" title="Đóng">⋯</button></div>${renderExit(row)}`;
 }
 
-// 16/12 thầy: "Đếm ngược giờ vào ca … có button cho bật 'Bắt đầu ca ngay bây giờ' kèm lý do bắt buộc".
-// 16/12 thầy (lần 2): from 6 hours before a shift registered today. More than 45 minutes early asks first:
-// "Bắt đầu luôn" (warned: no extra hours) or "Gửi Quản lý duyệt" (an extra-hours request on the Đăng ký ca web).
+// 16/12 thầy: countdown to the shift and "Bắt đầu ca ngay" with a required reason; up to 6 hours early, more than
+// 45 minutes asks first: "Gửi Quản lý duyệt" (extra registered hours) or "Bắt đầu luôn" (early time not added).
+// 16/12 11:45 thầy: "giao diện lõ quá … Kể cả ngôn ngữ" ⇒ one tight block in the size and spacing of the other blocks,
+// no "bạn", one main button at most, and the reason box goes red like a required Google Form field.
+// panel.css belongs to TRUNG ƯƠNG, so the few layout touches live inline here.
+const EARLY = {
+  line: "margin:2px 0 0;font-size:12px;color:#3d434b",
+  fyi: "margin:2px 0 0;font-size:11.5px;color:#7a828c",
+  row: "align-items:flex-start;padding:6px 0 4px",
+  main: "width:auto;min-height:28px;flex:none",
+  bad: "border-color:#c0392b;background:#fdf0ee",
+  err: "margin:3px 0 0;font-size:11.5px",
+};
+const NOTE_PLACEHOLDER = "Lý do vào sớm";
+const FYI_ALWAYS = "Bắt đầu luôn: giờ vào sớm chưa cộng vào ca";
+
+function noteField() {
+  const bad = checklist.startErr;
+  return `<div style="flex:1 1 180px;min-width:0"><input id="startNote" maxlength="300" placeholder="${NOTE_PLACEHOLDER}" value="${escapeHtml(checklist.startNote)}" style="width:100%${bad ? `;${EARLY.bad}` : ""}"${bad ? ' aria-invalid="true" aria-describedby="startNoteErr"' : ""}>${bad ? `<p class="error-text" id="startNoteErr" style="${EARLY.err}">Cần ghi lý do</p>` : ""}</div>`;
+}
+
 function renderOffShift(next) {
-  if (!next) return `<p class="note-text">Đang ngoài ca.</p>`;
+  if (!next) return `<p style="${EARLY.line};padding:4px 0">Đang ngoài ca</p>`;
   startCountdown();
-  const line = `<p class="note-text">Ca của bạn bắt đầu ${clock(next.tu)} · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(next.tu)}" data-vao="1">${formatLeft(next.tu)}</span></p>`;
-  if (Date.now() < next.tuSom) return line;
-  const off = checklist.startNote.trim().length >= 3 && !checklist.busy ? "" : " disabled";
+  const head = `<div class="cl-head">Vào ca ${clock(next.tu)} · còn <span style="font-variant-numeric:tabular-nums" data-han="${Number(next.tu)}" data-vao="1">${formatLeft(next.tu)}</span></div>`;
+  if (Date.now() < next.tuSom) return head;
+  const off = checklist.busy ? " disabled" : "";
   const xin = next.xin;
   const hours = xin ? `${clock(xin.tu)}–${clock(xin.den)}` : "";
   const waiting = xin?.tt === "cho";
   const status =
-    waiting ? `<p class="note-text">Chờ Quản lý duyệt thêm giờ ${hours}</p>`
-    : xin?.tt === "no" ? `<p class="cl-note">Quản lý ${escapeHtml(xin.ai)} không duyệt thêm giờ ${hours}${xin.ly ? `: ${escapeHtml(xin.ly)}` : ""}</p>`
-    : xin?.tt === "ok" ? `<p class="note-text">Quản lý ${escapeHtml(xin.ai)} đã duyệt thêm giờ ${hours}</p>`
+    waiting ? `<p style="${EARLY.line}">Chờ Quản lý duyệt thêm giờ ${hours}</p>`
+    : xin?.tt === "no" ? `<p class="cl-note">${escapeHtml(xin.ai)} không duyệt thêm giờ ${hours}${xin.ly ? ` · ${escapeHtml(xin.ly)}` : ""}</p>`
+    : xin?.tt === "ok" ? `<p style="${EARLY.line}">${escapeHtml(xin.ai)} đã duyệt thêm giờ ${hours}</p>`
     : "";
   const early = Date.now() < next.hoiTu && xin?.tt !== "ok";
-  // 16/12 thầy: not "Không tính thêm giờ" ("nghe rất sắc lạnh"): a soft FYI in small grey text under the buttons.
-  // While a request is waiting, "Gửi Quản lý duyệt" is already done, so only the first sentence.
-  const always = `<button id="startAlways"${off}>Bắt đầu luôn</button>`;
-  const fyi = `<p class="note-text">Phần giờ vào sớm chưa được cộng vào giờ ca.${waiting ? "" : " Cần cộng thì chọn Gửi Quản lý duyệt."}</p>`;
-  const ask = early && (checklist.confirmEarly || waiting)
-    ? waiting
-      ? `<div class="cl-exit">${always}</div>${fyi}`
-      : `<p class="note-text">Vào sớm hơn 45 phút là đăng ký thêm giờ, cần Quản lý duyệt. Bạn chắc chứ?</p><div class="cl-exit">${always}<button class="primary-btn" id="askHours"${off}>Gửi Quản lý duyệt</button></div>${fyi}`
-    : "";
-  // UBKT 16/12: from 45 minutes before the shift no approval is needed, so the button comes back even while a request waits.
-  const start = waiting && early ? "" : `<button class="primary-btn" id="startNow"${off}>Bắt đầu ca ngay</button>`;
-  return `${line}${status}<div class="cl-exit"><input id="startNote" maxlength="300" placeholder="Lý do vào ca sớm" value="${escapeHtml(checklist.startNote)}">${start}</div>${ask}`;
+  const fyi = `<p style="${EARLY.fyi}">${FYI_ALWAYS}</p>`;
+  // 16/12 12:10 thầy: "Bắt đầu luôn" is red, "kiểu một cái nghiêm trọng, và có xác nhận thêm 1 bước nữa" ⇒ one more step in place.
+  const always = `<button class="primary-btn danger-btn" id="startAlways" style="${EARLY.main}"${off}>Bắt đầu luôn</button>`;
+  if (early && checklist.confirmAlways)
+    return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}</div>
+      <p style="${EARLY.line}">Vào ca ngay, giờ vào sớm chưa cộng vào ca.</p>
+      <div class="cl-ask" style="padding:6px 0 0"><button class="primary-btn danger-btn" id="startAlwaysYes" style="${EARLY.main}"${off}>Xác nhận bắt đầu</button><button class="link-btn" id="startAlwaysBack">Quay lại</button></div>`;
+  // UBKT 16/12: from 45 minutes before the shift no approval is needed, so "Bắt đầu ca ngay" comes back even while a request waits.
+  if (early && waiting)
+    return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}${always}</div>${fyi}`;
+  if (early && checklist.confirmEarly)
+    return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}</div>
+      <p style="${EARLY.line}">Sớm hơn 45 phút: tính thêm giờ cần Quản lý duyệt</p>
+      <div class="cl-ask" style="padding:6px 0 0"><button class="primary-btn" id="askHours" style="${EARLY.main}"${off}>Gửi Quản lý duyệt</button>${always}<button class="link-btn" id="startBack">Quay lại</button></div>${fyi}`;
+  return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}<button class="primary-btn" id="startNow" style="${EARLY.main}"${off}>Bắt đầu ca ngay</button></div>`;
 }
 
 export function renderChecklist() {
@@ -326,7 +348,8 @@ export function renderChecklist() {
   if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : renderOffShift(data.sap)}</div>`;
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
-  const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>` : "";
+  const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>`
+    : ca.batDau && ca.batDau < ca.tu ? `<p style="${EARLY.fyi};padding-top:4px">Vào sớm từ ${clock(ca.batDau)}</p>` : "";
   startCountdown();
   return `<div class="cl">${head}
     <div class="cl-shift"><b>Ca ${clock(ca.tu)} – ${clock(ca.den)}</b><span>${decimal(ca.wu)} / ${ca.dich} WU</span></div>
@@ -398,19 +421,35 @@ export function bindChecklist() {
   });
   const startNote = queryPanel("#startNote");
   if (startNote) {
-    // typing only enables the button; nothing is redrawn under the hands
+    // a required field like Google Form: red after a press with no reason, the red goes as soon as something is typed
+    // (in place: nothing is redrawn under the hands)
     startNote.oninput = () => {
       checklist.startNote = startNote.value;
-      for (const id of ["#startNow", "#startAlways", "#askHours"]) {
-        const button = queryPanel(id);
-        if (button) button.disabled = checklist.startNote.trim().length < 3 || checklist.busy;
-      }
+      if (!checklist.startErr) return;
+      checklist.startErr = false;
+      startNote.removeAttribute("aria-invalid");
+      startNote.removeAttribute("aria-describedby");
+      startNote.style.borderColor = startNote.style.background = "";
+      queryPanel("#startNoteErr")?.remove();
     };
+    if (checklist.focusNote) {
+      checklist.focusNote = false;
+      startNote.focus();
+    }
     startNote.onkeydown = (event) => event.key === "Enter" && !event.isComposing && submitStart();
   }
   onPanelClick("#startNow", () => submitStart());
-  onPanelClick("#startAlways", () => submitStart(true));
+  onPanelClick("#startAlways", () => askAlways());
+  onPanelClick("#startAlwaysYes", () => submitStart(true));
+  onPanelClick("#startAlwaysBack", () => {
+    checklist.confirmAlways = false; // the reason typed stays
+    requestRender();
+  });
   onPanelClick("#askHours", () => submitAskHours());
+  onPanelClick("#startBack", () => {
+    checklist.confirmEarly = false;
+    requestRender();
+  });
   onPanelClick("#earlyBtn", () => {
     checklist.showEarly = !checklist.showEarly;
     requestRender();
@@ -487,7 +526,7 @@ function askGvHtml() {
     : pending
       ? `<div class="cl-ask">${ringHtml(pending)}<span>${ASK_NAME[pending.kind]}</span><button class="primary-btn danger-btn" id="askCancelSend">Hoàn tác</button></div>`
       : checklist.ask
-        ? `<div class="cl-exit"><input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(checklist.ask.note)}"><button class="primary-btn" id="askSend"${off}>Gửi</button><button class="link-btn" id="askCancel">Thôi</button></div>`
+        ? `<div class="cl-exit"><input id="askNote" maxlength="300" placeholder="Dặn GV" value="${escapeHtml(checklist.ask.note)}"><button class="primary-btn" id="askSend"${off}>Gửi</button><button class="link-btn" id="askCancel">Quay lại</button></div>`
         : `<div class="cl-ask">${sales && !asked ? `<button data-ask="check"${off}>Check trình độ</button>` : ""}<button data-ask="gap"${off}>Phản hồi gấp</button>${holder}</div>`;
   const head = conv ? `<div class="cl-head">Gửi yêu cầu cho GV</div>` : "";
   const note = checklist.msg ? `<p class="cl-note">${escapeHtml(checklist.msg)}</p>` : "";

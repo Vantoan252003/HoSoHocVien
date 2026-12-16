@@ -62,7 +62,7 @@ export function ProductsPage() {
         </>
       ) : <OTien id="sp-gia" nhan="Giá" v={f.price} dat={(price) => sua({ price })} />}
       <button className="btn" disabled={luu.isPending}>Lưu</button>{' '}
-      <button type="button" className="btn phu" onClick={() => datF(null)}>Thôi</button>
+      <button type="button" className="btn phu" onClick={() => datF(null)}>Quay lại</button>
     </form>
   )
 

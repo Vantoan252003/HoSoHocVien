@@ -33,7 +33,7 @@ createRoot(document.getElementById('root')!).render(
           <BrowserRouter>
             <TroLyProvider>
             <SessionProvider>
-              <ModalsProvider labels={{ confirm: 'Đồng ý', cancel: 'Thôi' }}>
+              <ModalsProvider labels={{ confirm: 'Đồng ý', cancel: 'Quay lại' }}>
                 <Notifications position="bottom-center" limit={3} />
                 <App />
               </ModalsProvider>

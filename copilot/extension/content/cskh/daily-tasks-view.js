@@ -203,7 +203,7 @@ export function renderDailyTasksTab(attention = "") {
       ? taskRun.ids.slice(taskRun.i).map(findTask).filter((task) => task && task.conv && !isTaskDone(task)).length
       : 0;
   const paused = pausedLeft
-    ? `<div class="run-banner"><b>ĐÃ DỪNG LƯỢT · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))}</b><div class="muted">Còn ${pausedLeft} người</div><div class="reminder-actions"><button class="primary-btn" data-task-run="resume">Làm tiếp</button><button class="link-btn" data-task-run="drop">Thôi lượt này</button></div></div>`
+    ? `<div class="run-banner"><b>ĐÃ DỪNG LƯỢT · ${escapeHtml(getTaskGroupLabel(taskRun.nhom))}</b><div class="muted">Còn ${pausedLeft} người</div><div class="reminder-actions"><button class="primary-btn" data-task-run="resume">Làm tiếp</button><button class="link-btn" data-task-run="drop">Bỏ lượt này</button></div></div>`
     : "";
 
   const total = dailyTasks.ds.length;

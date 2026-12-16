@@ -234,7 +234,7 @@ function renderCB(){
       <div class="board-head"><h2>Cấp bậc giáo viên</h2><span class="muted">Đã chốt đủ. Kỳ xếp sau mở ngày ${ngayGon(quyMo(quyChuaChot(nay)))}.</span></div>
       <div class="cb-bang" title="Đổi giữa quý khi cần (ví dụ thăng sớm). Chỉ chọn được từ tháng này trở đi, không tính lùi.">${NAMES.map(n=>s===n?`<div class="cb-dong sua"><span class="ten-ava">${ava(n,22)}${n}</span><div class="seg sm">${CAP_DS.map(c=>`<button data-cbs="${c}" aria-pressed="${cbF.suaCap===c}">${c}</button>`).join("")}</div>
           <select id="cb-sua-tu" aria-label="Tính từ tháng">${Array.from({length:7},(_,i)=>thangCong(tNay,i)).map(t=>`<option value="${t}" ${t===(cbF.suaTu||tNay)?"selected":""}>từ ${thangTxt(t)}</option>`).join("")}</select>
-          <input type="text" id="cb-ly" maxlength="120" placeholder="Lý do (bắt buộc)" value="${esc(cbF.ly)}"><span><button class="btn sm pri" id="cb-luu" ${cbF.suaCap&&cbF.ly.trim()?"":"disabled"}>Lưu</button> <button class="btn sm ghost" id="cb-thoi">Thôi</button></span></div>`
+          <input type="text" id="cb-ly" maxlength="120" placeholder="Lý do (bắt buộc)" value="${esc(cbF.ly)}"><span><button class="btn sm pri" id="cb-luu" ${cbF.suaCap&&cbF.ly.trim()?"":"disabled"}>Lưu</button> <button class="btn sm ghost" id="cb-thoi">Quay lại</button></span></div>`
         :`<div class="cb-dong"><span class="ten-ava">${ava(n,22)}${n}</span><span>${hienTai(n)}</span><span></span><button class="btn sm ghost" data-cbsua="${esc(n)}">Đổi</button></div>`).join("")}</div>
 
     </section>`;
@@ -882,7 +882,7 @@ function veAva(){
     <div class="ava-muc"><b>Kiểu ava</b><div class="ava-kieus">${kieu}</div></div>
     ${than}
     <div class="ava-muc"><b>Màu nền</b><div>${AVA_NEN.map(m=>`<button type="button" class="ava-mau" data-avk="nen" data-avv="${m}" aria-pressed="${nen===m}" aria-label="Màu nền"><i class="ava-o" style="background:${m}"></i></button>`).join("")}</div></div>
-    <div class="ava-cuoi">${AVA_LUU[avaF.ai]?'<button type="button" class="btn sm ghost" id="ava-bo">Bỏ ava</button>':""}<span style="flex:1"></span><button type="button" class="btn" data-ava-dong="1">Thôi</button><button type="button" class="btn pri" id="ava-luu">Lưu</button></div></div>`;
+    <div class="ava-cuoi">${AVA_LUU[avaF.ai]?'<button type="button" class="btn sm ghost" id="ava-bo">Bỏ ava</button>':""}<span style="flex:1"></span><button type="button" class="btn" data-ava-dong="1">Quay lại</button><button type="button" class="btn pri" id="ava-luu">Lưu</button></div></div>`;
 }
 document.addEventListener("click",e=>{
   const mo=e.target.closest("[data-ava-mo]");if(mo){e.preventDefault();moAva(mo.dataset.avaMo);return;}
@@ -1453,7 +1453,7 @@ function traLoiCa(q){
     if(co===ss.length)return`${r.n} đã có đủ các giờ này rồi.`;
     const txt=`${DAYS[d][0]} ${DAYS[d][1]} · ${khoangGio(ss.map(si=>SLOTS[si].h))}`;
     const doPhu=ss.map(si=>`${lbl(SLOTS[si].h)}: ${dem(d,si)}/${CA[SLOTS[si].ci].can}`).join(" · ");
-    return`Thêm <b>${r.n}</b> vào <b>${txt}</b>, ${hsTxt(hs)}.${co?` (${co} giờ ${r.n} đã có sẵn, bỏ qua.)`:""}<div class="muted">Hiện tại: ${doPhu}</div><div class="bot-nut-ls"><button class="btn pri sm" data-botok="${r.n}|${d}|${ss[0]}|${ss.length}|${hs}">Thêm vào lịch</button><button class="btn sm" data-botno="1">Thôi</button></div>`;
+    return`Thêm <b>${r.n}</b> vào <b>${txt}</b>, ${hsTxt(hs)}.${co?` (${co} giờ ${r.n} đã có sẵn, bỏ qua.)`:""}<div class="muted">Hiện tại: ${doPhu}</div><div class="bot-nut-ls"><button class="btn pri sm" data-botok="${r.n}|${d}|${ss[0]}|${ss.length}|${hs}">Thêm vào lịch</button><button class="btn sm" data-botno="1">Quay lại</button></div>`;
   }
   if(/thieu/.test(k)){
     const ngay=d===null?[0,1,2,3,4,5,6]:[d];

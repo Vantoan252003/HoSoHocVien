@@ -35,7 +35,7 @@ export function MaDangNhap() {
           {sapXep.map((p) => {
             if (hoiCap === p.id) return (
               <tr key={p.id} className="hoi"><td colSpan={4}>Cấp mã mới cho {p.name}? Mã cũ hết dùng ngay.</td>
-                <td className="act"><button className="btn danger" disabled={cap.isPending} onClick={() => cap.mutate(p.id, { onSuccess: (r) => { datHoiCap(null); datVua({ id: p.id, code: r.code }); toast(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) } })}>Cấp mã mới</button> <button className="btn" onClick={() => datHoiCap(null)}>Thôi</button></td></tr>
+                <td className="act"><button className="btn danger" disabled={cap.isPending} onClick={() => cap.mutate(p.id, { onSuccess: (r) => { datHoiCap(null); datVua({ id: p.id, code: r.code }); toast(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) } })}>Cấp mã mới</button> <button className="btn" onClick={() => datHoiCap(null)}>Quay lại</button></td></tr>
             )
             const moi = vua?.id === p.id ? vua.code : null
             return (

@@ -211,7 +211,7 @@ function renderSlipForm(form, proposal, closed) {
     ${row("Ghi chú", `<textarea id="slipNoteInput" rows="2" placeholder="vd người nhận là Dung, khách khó tính">${escapeHtml(form.ghiChu || "")}</textarea>`)}
     ${missing.length ? `<div class="muted" title="Vẫn chốt được, bổ sung sau bằng Sửa phiếu">Còn thiếu: ${missing.join(", ")}</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
-    <button class="primary-btn" id="closeSlipBtn"${form.dang ? " disabled" : ""}>${form.dang ? "Đang lưu…" : closed ? "Lưu lại phiếu" : "Chốt"}</button>${closed ? `<button id="cancelSlipEditBtn">Thôi</button>` : ""}
+    <button class="primary-btn" id="closeSlipBtn"${form.dang ? " disabled" : ""}>${form.dang ? "Đang lưu…" : closed ? "Lưu lại phiếu" : "Chốt"}</button>${closed ? `<button id="cancelSlipEditBtn">Quay lại</button>` : ""}
   </div>`;
 }
 

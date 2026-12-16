@@ -121,7 +121,7 @@ function renderConfirm(state) {
     ${errorLine(state.saveError)}
     <div class="resv-actions">
       <button class="resv-strong" id="resvConfirmBtn"${blocked ? " disabled" : ""}>${state.saving ? "Đang lưu…" : ending ? "Kết thúc hôm nay" : "Huỷ đợt bảo lưu"}</button>
-      <button id="resvConfirmCancelBtn"${state.saving ? " disabled" : ""}>Thôi</button>
+      <button id="resvConfirmCancelBtn"${state.saving ? " disabled" : ""}>Quay lại</button>
     </div>
   </div>`;
 }
@@ -235,8 +235,8 @@ function renderForm(state) {
     ${errorLine(state.saveError)}
     <button class="primary-btn" id="resvSubmitBtn" title="${escapeHtml(submit.title)}"${submit.disabled ? " disabled" : ""}>${submit.label}</button>
     <span class="muted" id="resvSubmitWhy">${submit.why}</span>
-    ${editing ? `<button class="link-btn" id="resvStopEditBtn">Thôi sửa</button>` : ""}
-    ${state.addingPeriod && !editing ? `<button class="link-btn" id="resvStopAddBtn">Thôi</button>` : ""}
+    ${editing ? `<button class="link-btn" id="resvStopEditBtn">Quay lại</button>` : ""}
+    ${state.addingPeriod && !editing ? `<button class="link-btn" id="resvStopAddBtn">Quay lại</button>` : ""}
     ${editing || state.addingPeriod || state.data.deXuat ? "" : `<button class="link-btn" id="resvProposeBtn" title="Điền câu hỏi vào ô soạn, chưa lưu gì">Hỏi học viên trước</button>`}
   </div>`;
 }
