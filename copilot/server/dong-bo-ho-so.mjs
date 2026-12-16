@@ -85,7 +85,17 @@ function docTienDoNen(log) {
   if (docTD) return; docTD = true;
   const p = spawn(process.execPath, ["copilot/scripts/ho-so/tien-do-bai.mjs", "--moi"], { cwd: GOC });
   let cuoi = ""; p.stdout.on("data", (d) => { cuoi = String(d).trim().split("\n").pop(); }); p.stderr.on("data", () => {});
-  p.on("close", (c) => { docTD = false; log(c === 0 ? `tiến độ bài: ${cuoi.slice(0, 160)}` : "tiến độ bài: lỗi khi đọc"); });
+  p.on("close", (c) => { docTD = false; log(c === 0 ? `tiến độ bài: ${cuoi.slice(0, 160)}` : "tiến độ bài: lỗi khi đọc"); docTagDHNen(log); });
+}
+// 12/12 thầy: danh sách được lên Khoá Đồng Hành = hội thoại page lớn mang tag Đồng hành. Đọc lại mỗi lượt đồng bộ, sau tiến độ bài
+// (chỉ đọc Pancake, ~15 lượt gọi). Ghi dong-hanh/duoc-len.json + ho-so-hoc-vien/dong-hanh.json; web đọc lại sau 5 phút.
+// Kết quả bất thường (0 mã, tụt hơn nửa) thì máy giữ file cũ và thoát mã 1.
+let docDH = false;
+function docTagDHNen(log) {
+  if (docDH) return; docDH = true;
+  const p = spawn(process.execPath, ["copilot/scripts/ho-so/tag-dong-hanh.mjs", "--tu-icloud"], { cwd: GOC }); // lấy kết quả M1, M1 chưa gửi thì tự đọc
+  let cuoi = ""; p.stdout.on("data", (d) => { cuoi = String(d).trim().split("\n").pop(); }); p.stderr.on("data", () => {});
+  p.on("close", (c) => { docDH = false; log(c === 0 ? `tag Đồng hành: ${cuoi.slice(0, 160)}` : `tag Đồng hành: ${c === 2 ? "trong giờ đêm, bỏ qua" : "giữ danh sách cũ — " + cuoi.slice(0, 140)}`); });
 }
 
 // buf: nội dung .xlsx; ai: ai bấm / "tự động"
