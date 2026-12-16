@@ -214,7 +214,8 @@ async function vong(d) {
 export const SOM_TOI_DA = 6 * GIO;
 export const SOM_HOI = 45 * PHUT;
 const batDauSom = (S, g) => S.som.find((x) => x.id === g.id && x.ca === g.tu) || null;
-const ngayVN = (ms) => new Date(ms + 7 * GIO).toISOString().slice(0, 10);
+// Ngày vận hành như web Đăng ký ca: từ 3 giờ sáng, ca 0–3h thuộc ngày hôm trước (ca Khuya 00:00 vào sớm được từ tối hôm trước).
+const ngayVN = (ms) => new Date(ms + 7 * GIO - 3 * GIO).toISOString().slice(0, 10);
 /** Ca kế tiếp hôm nay của người này (chưa tới giờ, chưa bấm bắt đầu sớm). */
 function caSap(S, id, now) {
   return [...truc.ds, ...truc.sap].filter((g) => g.id === id && g.tu > now && ngayVN(g.tu) === ngayVN(now) && !batDauSom(S, g)).sort((a, c) => a.tu - c.tu)[0] || null;

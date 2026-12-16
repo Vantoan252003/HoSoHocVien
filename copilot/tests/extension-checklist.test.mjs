@@ -556,3 +556,20 @@ test("Quản lý thấy dòng Bắt đầu luôn ghi 'giờ vào sớm chưa c�
   assert.match(view.renderChecklist(), /bắt đầu 12:30 · ca 14:00 · giờ vào sớm chưa cộng vào ca · rảnh/);
   checklist.showEarly = false;
 });
+
+test("UBKT 16/12: đã gửi duyệt, Quản lý chưa trả lời, còn dưới 45 phút: hiện lại ô lý do + Bắt đầu ca ngay, giữ dòng chờ duyệt", async () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  const at = (h, m) => Date.UTC(2026, 11, 16, h - 7, m);
+  const sap = { tu: Date.now() + 40 * 60e3, den: Date.now() + 100 * 60e3, tuSom: Date.now() - 300 * 60e3, hoiTu: Date.now() - 5 * 60e3,
+    xin: { tt: "cho", tu: at(12, 0), den: at(14, 0), ai: "", ly: "" } };
+  checklist.data = { ...checklist.data, ca: null, sap };
+  Object.assign(checklist, { startNote: "lớp đông", confirmEarly: false });
+  const html = view.renderChecklist();
+  assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/);
+  assert.match(html, /id="startNote"[^>]*><button class="primary-btn" id="startNow">Bắt đầu ca ngay/);
+  assert.doesNotMatch(html, /Bạn chắc chứ|askHours/, "dưới 45 phút: không hỏi lại");
+  fakeChrome(xemTra(checklist.data)); sent.length = 0;
+  await store.submitStart();
+  assert.deepEqual(sent.find((x) => x.path.endsWith("/batDau")).body, { ly: "lớp đông", luon: false, phien: "p" }, "bấm là gửi thẳng");
+  Object.assign(checklist, { startNote: "" });
+});

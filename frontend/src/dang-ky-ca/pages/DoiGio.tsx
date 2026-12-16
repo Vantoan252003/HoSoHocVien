@@ -51,9 +51,9 @@ function Bang({ t, chiCho }: { t: Tuan; chiCho?: boolean }) {
                 </div>
                 {tuChoi?.sid === g.id && (
                   <div className="yc-tc">
-                    <textarea rows={2} aria-label="Lý do từ chối" placeholder="Lý do (người xin thấy)" autoFocus value={tuChoi.ly} onChange={(e) => datTuChoi({ sid: g.id, ly: e.currentTarget.value })} />
+                    <textarea rows={2} aria-label="Lý do từ chối" placeholder={y.nguon === 'tro-ly' ? 'Lý do (bắt buộc, GV thấy)' : 'Lý do (người xin thấy)'} autoFocus value={tuChoi.ly} onChange={(e) => datTuChoi({ sid: g.id, ly: e.currentTarget.value })} />
                     <div className="actions">
-                      <button className="btn" disabled={duyet.isPending} onClick={() => duyet.mutate({ tuan: t.tuan, sid: g.id, ok: false, hs: 'tu', ly: tuChoi.ly }, { onSuccess: () => { xong(g.id); toast(`Đã từ chối yêu cầu của ${g.ten}.`) } })}>Từ chối</button>
+                      <button className="btn" disabled={duyet.isPending || (y.nguon === 'tro-ly' && !tuChoi.ly.trim())} title={y.nguon === 'tro-ly' ? 'Yêu cầu từ Trợ lý: ghi lý do mới từ chối được' : undefined} onClick={() => duyet.mutate({ tuan: t.tuan, sid: g.id, ok: false, hs: 'tu', ly: tuChoi.ly }, { onSuccess: () => { xong(g.id); toast(`Đã từ chối yêu cầu của ${g.ten}.`) } })}>Từ chối</button>
                       <button className="btn" onClick={() => datTuChoi(null)}>Huỷ</button>
                     </div>
                   </div>

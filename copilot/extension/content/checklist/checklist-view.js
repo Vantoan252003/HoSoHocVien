@@ -307,7 +307,8 @@ function renderOffShift(next) {
       ? `<div class="cl-exit">${always}</div>${fyi}`
       : `<p class="note-text">Vào sớm hơn 45 phút là đăng ký thêm giờ, cần Quản lý duyệt. Bạn chắc chứ?</p><div class="cl-exit">${always}<button class="primary-btn" id="askHours"${off}>Gửi Quản lý duyệt</button></div>${fyi}`
     : "";
-  const start = waiting ? "" : `<button class="primary-btn" id="startNow"${off}>Bắt đầu ca ngay</button>`;
+  // UBKT 16/12: from 45 minutes before the shift no approval is needed, so the button comes back even while a request waits.
+  const start = waiting && early ? "" : `<button class="primary-btn" id="startNow"${off}>Bắt đầu ca ngay</button>`;
   return `${line}${status}<div class="cl-exit"><input id="startNote" maxlength="300" placeholder="Lý do vào ca sớm" value="${escapeHtml(checklist.startNote)}">${start}</div>${ask}`;
 }
 

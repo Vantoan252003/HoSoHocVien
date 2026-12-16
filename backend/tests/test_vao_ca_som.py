@@ -3,6 +3,7 @@ Cửa cho Trợ lý: ca sắp tới (sap), xin-them-gio, them-gio. Tên giả, S
 import datetime as dt
 
 import pytest
+from fastapi import HTTPException
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -116,6 +117,9 @@ def test_quan_ly_duyet_hoac_tu_choi_co_ly_do_tro_ly_doc_duoc(may):
     r.yc = {"them": [o(1, 19)], "bo": [], "ly": "Vào ca sớm", "at": "2026-12-15T18:40", "nguon": "tro-ly", "tu": "x", "den": "y"}
     db.commit()
     assert c.get("/api/tro-ly/them-gio", headers=H, params={"sid": "NS01"}).json()["yc"]["nguon"] == "tro-ly"
+    with pytest.raises(HTTPException) as e:  # vào ca sớm: từ chối phải có lý do
+        api.duyet_doi(api.DuyetIn(tuan=w.isoformat(), sid="NS01", ok=False, ly="  "), db, QL, 1)
+    assert e.value.status_code == 400 and "lý do" in e.value.detail and db.get(M.CaReg, (w, "NS01")).yc
     api.duyet_doi(api.DuyetIn(tuan=w.isoformat(), sid="NS01", ok=False, ly="ca 19h đủ người"), db, QL, 1)
     kq = c.get("/api/tro-ly/them-gio", headers=H, params={"sid": "NS01"}).json()
     assert kq["yc"] is None and kq["kq"] == {"tt": "no", "ai": "QL giả", "ly": "ca 19h đủ người", "nguon": "tro-ly", "tu": "x", "den": "y"}
@@ -124,3 +128,13 @@ def test_quan_ly_duyet_hoac_tu_choi_co_ly_do_tro_ly_doc_duoc(may):
     api.duyet_doi(api.DuyetIn(tuan=w.isoformat(), sid="NS01", ok=True), db, QL, 1)
     kq = c.get("/api/tro-ly/them-gio", headers=H, params={"sid": "NS01"}).json()["kq"]
     assert kq["tt"] == "ok" and kq["ly"] == "" and o(1, 19) in db.get(M.CaReg, (w, "NS01")).sel
+
+
+def test_yeu_cau_doi_gio_thuong_tu_choi_khong_can_ly_do(may):
+    _, db = may
+    lich(db)
+    r = db.get(M.CaReg, (W, "NS02"))
+    r.yc = {"them": [o(1, 19)], "bo": [], "ly": "", "at": "2026-12-15T18:40"}
+    db.commit()
+    api.duyet_doi(api.DuyetIn(tuan=W.isoformat(), sid="NS02", ok=False), db, QL, 1)
+    assert r.yc is None and r.yc_kq == {"tt": "no", "ai": "QL giả", "ly": ""}

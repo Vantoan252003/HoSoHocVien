@@ -290,6 +290,8 @@ def duyet_doi(body: DuyetIn, db: Session = Depends(get_db), me: Me = Depends(ql_
         raise HTTPException(404, "Không còn yêu cầu này")
     if body.hs not in HS_CHON:
         raise HTTPException(400, "Hệ số không hợp lệ")
+    if not body.ok and r.yc.get("nguon") == "tro-ly" and not body.ly.strip():  # 16/12 BÍ THƯ: từ chối vào ca sớm thì GV phải thấy lý do
+        raise HTTPException(400, "Ghi lý do từ chối. GV thấy lý do này trong Trợ lý.")
     n = p.name
     if body.ok:
         y = r.yc

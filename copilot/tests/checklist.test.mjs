@@ -511,7 +511,7 @@ test("16/12 lần 2: sớm 30 phút bấm thẳng; sớm 46 phút phải chọn 
   assert.equal(W.xem(QL).som.find((v) => v.ten === "Giả Hai").luon, true, "Quản lý thấy: không tính thêm giờ");
   W.H.don();
   const V = await dung({ ca: [["G1", 60, { vao: -361 }]] }); await V.chay();
-  const ngay = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10), cungNgay = ngay(V.goc + 361 * P) === ngay(Date.now());
+  const ngay = (ms) => new Date(ms + 4 * 3600e3).toISOString().slice(0, 10) /* ngày vận hành: từ 3 giờ sáng */, cungNgay = ngay(V.goc + 361 * P) === ngay(Date.now());
   const chan = cungNgay ? /Chỉ bắt đầu sớm được từ \d\d:\d\d/ : /chưa có ca đăng ký/;
   assert.match((await V.lam("batDau", { ly: "vào sớm", luon: true }, G1)).loi, chan, "6 tiếng 1 phút: chặn cả Bắt đầu luôn");
   assert.match((await V.lam("xinGio", { ly: "vào sớm" }, G1)).loi, chan, "và cả Gửi Quản lý duyệt");
@@ -614,7 +614,7 @@ test("cuối ca theo luật bot: trễ 10 phút (chưa quá 15) không lùi; tr�
 
 test("còn 14 tiếng mới vào ca: khung chỉ đếm ngược (hay không đếm nếu ca sang ngày mai); gọi thẳng máy chủ cũng bị chặn", async () => {
   const W = await dung({ ca: [["G1", 60, { vao: -14 * 60 }]] }); await W.chay();
-  const ngay = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+  const ngay = (ms) => new Date(ms + 4 * 3600e3).toISOString().slice(0, 10) /* ngày vận hành: từ 3 giờ sáng */;
   const cungNgay = ngay(W.goc + 14 * 60 * P) === ngay(Date.now());
   const x = W.xem(G1);
   assert.equal(x.ca, null);
@@ -624,4 +624,25 @@ test("còn 14 tiếng mới vào ca: khung chỉ đếm ngược (hay không đ�
   assert.match(r.loi, cungNgay ? /Chỉ bắt đầu sớm được từ \d\d:\d\d/ : /chưa có ca đăng ký/);
   assert.equal(W.xem(G1).ca, null, "vẫn ngoài ca"); assert.equal(W.xem(QL).som.length, 0, "không ghi gì");
   W.H.don();
+});
+
+test("UBKT 16/12: ca Khuya 00:00 tính theo ngày vận hành (0–3h thuộc hôm trước): 23:30 thấy đếm ngược và vào sớm được, không phải 'chưa có ca'", async () => {
+  // đẩy đồng hồ tới 23:30 giờ Việt Nam gần nhất, ca bắt đầu 00:00 (30 phút sau), dài 3 tiếng
+  const vn = (Date.now() + 7 * 3600e3) % 864e5, toi = 23.5 * 3600e3, d = (toi - vn + 864e5) % 864e5 || 864e5;
+  const W = await dung({ ca: [["G1", d / P + 30 + 180, { vao: -(d / P + 30) }]] });
+  W.qua(d); await W.chay();
+  assert.equal(new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16), "23:30");
+  const x = W.xem(G1);
+  assert.equal(x.ca, null); assert.ok(x.sap, "có đếm ngược ca 00:00");
+  assert.equal(new Date(x.sap.tu + 7 * 3600e3).toISOString().slice(11, 16), "00:00"); assert.ok(x.sap.tuSom <= Date.now(), "có nút");
+  assert.ok((await W.lam("batDau", { ly: "tới sớm" }, G1)).ok, "30 phút: vào thẳng");
+  assert.ok(W.xem(G1).ca, "đang trong ca");
+  W.H.don();
+  // 02:00 sáng, ca 04:00 là ngày vận hành sau: không vào sớm được
+  const vn2 = (Date.now() + 7 * 3600e3) % 864e5, d2 = (2 * 3600e3 - vn2 + 864e5) % 864e5 || 864e5;
+  const V = await dung({ ca: [["G1", d2 / P + 120 + 60, { vao: -(d2 / P + 120) }]] });
+  V.qua(d2); await V.chay();
+  assert.equal(V.xem(G1).sap, null, "02:00 không đếm ca 04:00 (ngày vận hành sau)");
+  assert.match((await V.lam("batDau", { ly: "tới sớm", luon: true }, G1)).loi, /chưa có ca đăng ký/);
+  V.H.don();
 });
