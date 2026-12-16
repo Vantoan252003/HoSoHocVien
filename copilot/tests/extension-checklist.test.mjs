@@ -517,14 +517,16 @@ test("sớm hơn 45 phút: bấm Bắt đầu ca ngay thì hỏi lại, có câu
   await store.submitStart();
   assert.equal(sent.length, 0, "chưa gửi gì, chỉ hỏi lại");
   const html = view.renderChecklist();
-  assert.match(html, /Sớm hơn 45 phút: tính thêm giờ cần Quản lý duyệt/);
-  assert.match(html, /<button class="primary-btn" id="askHours"[^>]*>Gửi Quản lý duyệt<\/button><button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><button class="link-btn" id="startBack">Quay lại<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm chưa cộng vào ca<\/p>/, "một hàng; Bắt đầu luôn đỏ; 'Quay lại' thay 'Thôi'");
+  const x = view.extraHours(sap.tu);
+  assert.match(html, new RegExp(`Cộng thêm ${x.gio} giờ \\(\\d\\d:\\d\\d–\\d\\d:\\d\\d\\), cần Quản lý duyệt`), "12:32 thầy: nêu rõ số giờ cộng thêm");
+  assert.doesNotMatch(html, /45 phút/, "không nêu 45 phút");
+  assert.match(html, /<button class="primary-btn" id="askHours"[^>]*>Gửi Quản lý duyệt<\/button><button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><button class="link-btn" id="startBack">Quay lại<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca<\/p>/, "một hàng; Bắt đầu luôn đỏ; 'Quay lại' thay 'Thôi'");
   assert.doesNotMatch(html, /id="startNow"/, "khối hỏi lại thay chỗ nút, không chồng thêm");
   assert.doesNotMatch(html, /Không tính thêm giờ|cl-note|error|bạn|anyway/i, "không câu sắc lạnh, không xưng hô");
   store.askAlways();
   assert.equal(sent.length, 0, "Bắt đầu luôn: chưa vào ca, hỏi thêm một bước");
   let step = view.renderChecklist();
-  assert.match(step, /Vào ca ngay, giờ vào sớm chưa cộng vào ca\.<\/p>\s*<div class="cl-ask"[^>]*><button class="primary-btn danger-btn" id="startAlwaysYes"[^>]*>Xác nhận bắt đầu<\/button><button class="link-btn" id="startAlwaysBack">Quay lại<\/button>/);
+  assert.match(step, /Vào ca ngay, giờ vào sớm KHÔNG cộng vào ca\.<\/p>\s*<div class="cl-ask"[^>]*><button class="primary-btn danger-btn" id="startAlwaysYes"[^>]*>Xác nhận bắt đầu<\/button><button class="link-btn" id="startAlwaysBack">Quay lại<\/button>/);
   assert.match(step, /id="startNote"[^>]*value="lớp đông"/); assert.doesNotMatch(step, /id="startAlways"|askHours/);
   checklist.confirmAlways = false; // Quay lại
   step = view.renderChecklist();
@@ -545,7 +547,7 @@ test("chờ duyệt: 'Chờ Quản lý duyệt thêm giờ HH:MM–HH:MM', vẫn
   checklist.data = { ...checklist.data, ca: null, sap: { ...base, xin: { tt: "cho", tu: at(12, 0), den: at(14, 0), ai: "", ly: "" } } };
   checklist.startNote = "lớp đông";
   let html = view.renderChecklist();
-  assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/); assert.match(html, /<button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm chưa cộng vào ca<\/p>/);
+  assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/); assert.match(html, /<button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca<\/p>/);
   assert.doesNotMatch(html, /askHours|id="startNow"/, "không gửi trùng");
   checklist.data.sap.xin = { tt: "no", tu: at(12, 0), den: at(14, 0), ai: "QL", ly: "đủ người rồi" };
   html = view.renderChecklist();
@@ -553,15 +555,15 @@ test("chờ duyệt: 'Chờ Quản lý duyệt thêm giờ HH:MM–HH:MM', vẫn
   checklist.data.sap.xin = { tt: "ok", tu: at(12, 0), den: at(14, 0), ai: "QL", ly: "" };
   checklist.confirmEarly = true;
   html = view.renderChecklist();
-  assert.match(html, /QL đã duyệt thêm giờ 12:00–14:00/); assert.doesNotMatch(html, /Sớm hơn 45 phút/, "đã duyệt: không hỏi lại");
+  assert.match(html, /QL đã duyệt thêm giờ 12:00–14:00/); assert.doesNotMatch(html, /Cộng thêm/, "đã duyệt: không hỏi lại");
   Object.assign(checklist, { confirmEarly: false, startNote: "" });
 });
 
-test("Quản lý thấy dòng Bắt đầu luôn ghi 'giờ vào sớm chưa cộng vào ca'", () => {
+test("Quản lý thấy dòng Bắt đầu luôn ghi 'giờ vào sớm KHÔNG cộng vào ca'", () => {
   Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
   Object.assign(checklist.data, { ca: null, gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, som: [{ ten: "GV giả", ca: Date.UTC(2026, 11, 16, 7), luc: Date.UTC(2026, 11, 16, 5, 30), ly: "rảnh", luon: true }] });
   checklist.showEarly = true;
-  assert.match(view.renderChecklist(), /bắt đầu 12:30 · ca 14:00 · giờ vào sớm chưa cộng vào ca · rảnh/);
+  assert.match(view.renderChecklist(), /bắt đầu 12:30 · ca 14:00 · giờ vào sớm KHÔNG cộng vào ca · rảnh/);
   checklist.showEarly = false;
 });
 
@@ -575,7 +577,7 @@ test("UBKT 16/12: đã gửi duyệt, Quản lý chưa trả lời, còn dưới
   const html = view.renderChecklist();
   assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/);
   assert.match(html, /id="startNote"[^>]*><\/div><button class="primary-btn" id="startNow" style="[^"]*">Bắt đầu ca ngay/);
-  assert.doesNotMatch(html, /Sớm hơn 45 phút|askHours/, "dưới 45 phút: không hỏi lại");
+  assert.doesNotMatch(html, /Cộng thêm|askHours/, "dưới 45 phút: không hỏi lại");
   fakeChrome(xemTra(checklist.data)); sent.length = 0;
   await store.submitStart();
   assert.deepEqual(sent.find((x) => x.path.endsWith("/batDau")).body, { ly: "lớp đông", luon: false, phien: "p" }, "bấm là gửi thẳng");
@@ -728,4 +730,27 @@ test("Quản lý thấy dòng vào sớm đã đóng: ai đóng, lúc mấy gi�
   checklist.showEarly = true;
   assert.match(view.renderChecklist(), /bắt đầu 13:30 · ca 14:00 · rảnh · GV giả đóng ca lúc 13:40, trả 3 việc/);
   checklist.showEarly = false;
+});
+
+test("12:32 thầy: số giờ cộng thêm làm tròn như web Đăng ký ca (mốc :30, giờ vào ca tròn lên, không có giờ 03:00–08:00)", () => {
+  const at = (h, m) => Date.UTC(2026, 11, 16, h - 7, m);
+  const r = (start, now) => { const x = view.extraHours(start, now); return [x.gio, new Date(x.tu + 7 * 3600e3).toISOString().slice(11, 16), new Date(x.den + 7 * 3600e3).toISOString().slice(11, 16)]; };
+  assert.deepEqual(r(at(16, 0), at(12, 20)), [4, "12:00", "16:00"], "12:20 tròn xuống 12:00");
+  assert.deepEqual(r(at(16, 0), at(12, 30)), [3, "13:00", "16:00"], "12:30 tròn lên 13:00");
+  assert.deepEqual(r(at(16, 0), at(12, 50)), [3, "13:00", "16:00"]);
+  assert.deepEqual(r(at(14, 0), at(13, 10)), [1, "13:00", "14:00"], "46–50 phút sớm: 1 giờ");
+  assert.deepEqual(r(at(10, 0), at(5, 0)), [2, "08:00", "10:00"], "không có giờ 03:00–08:00");
+  assert.deepEqual(r(at(8, 0), at(4, 0))[0], 0, "ca 8:00: không có giờ nào để cộng");
+  assert.deepEqual(r(at(0, 0) + 864e5, at(22, 0)), [2, "22:00", "00:00"], "ca Khuya: qua nửa đêm");
+});
+
+test("không có giờ nào để cộng (ca 8:00 vào sớm từ 4:00): không có dòng cộng thêm, không có Gửi Quản lý duyệt, chỉ Bắt đầu luôn", () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  const H = 3600e3, now = Date.UTC(2026, 11, 17, 5 - 7, 0), tu = Date.UTC(2026, 11, 17, 8 - 7, 0); // 05:00, ca 08:00
+  checklist.data = { ...checklist.data, ca: null, sap: { tu, den: tu + 4 * H, tuSom: now - 60e3, hoiTu: tu - 45 * 60e3, xin: null } };
+  Object.assign(checklist, { startNote: "rảnh", confirmEarly: true });
+  mock.timers.enable({ apis: ["Date"], now });
+  let html; try { html = view.renderChecklist(); } finally { mock.timers.reset(); }
+  assert.doesNotMatch(html, /Cộng thêm|askHours/); assert.match(html, /id="startAlways"/);
+  Object.assign(checklist, { startNote: "", confirmEarly: false });
 });

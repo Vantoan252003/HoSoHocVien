@@ -115,6 +115,10 @@ function startCountdown() {
     const spans = queryPanelAll("[data-han]");
     if (!spans.length) return stopCountdown();
     tickClocks(spans);
+    for (const line of queryPanelAll("[data-them]")) {
+      const text = extraText(Number(line.dataset.them));
+      if (line.textContent !== text) line.textContent = text;
+    }
     if (shiftStarted(spans)) loadChecklist();
   }, 1000);
 }
@@ -246,7 +250,7 @@ function renderEarlyStarts() {
   const day = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(5, 10).split("-").reverse().join("/");
   const list = checklist.showEarly
     ? rows
-        .map((row) => `<div class="cl-row"><span class="cl-name"><b>${escapeHtml(row.ten)}</b><span>bắt đầu ${clock(row.luc)} · ca ${clock(row.ca)}${row.luon ? " · giờ vào sớm chưa cộng vào ca" : ""} · ${escapeHtml(row.ly)}${row.dong ? ` · ${escapeHtml(row.dong.ai)} đóng ca lúc ${clock(row.dong.luc)}, trả ${row.dong.tra} việc` : ""}</span></span><span class="cl-time">${day(row.luc)}</span></div>`)
+        .map((row) => `<div class="cl-row"><span class="cl-name"><b>${escapeHtml(row.ten)}</b><span>bắt đầu ${clock(row.luc)} · ca ${clock(row.ca)}${row.luon ? " · giờ vào sớm KHÔNG cộng vào ca" : ""} · ${escapeHtml(row.ly)}${row.dong ? ` · ${escapeHtml(row.dong.ai)} đóng ca lúc ${clock(row.dong.luc)}, trả ${row.dong.tra} việc` : ""}</span></span><span class="cl-time">${day(row.luc)}</span></div>`)
         .join("")
     : "";
   return `<button class="link-btn" id="earlyBtn" aria-expanded="${!!checklist.showEarly}">${rows.length} lần bắt đầu ca sớm ${checklist.showEarly ? "▾" : "▸"}</button>${list}`;
@@ -301,7 +305,26 @@ const EARLY = {
   err: "margin:3px 0 0;font-size:11.5px",
 };
 const NOTE_PLACEHOLDER = "Lý do vào sớm";
-const FYI_ALWAYS = "Bắt đầu luôn: giờ vào sớm chưa cộng vào ca";
+// 16/12 12:32 thầy: "Bắt đầu luôn" thì KHÔNG cộng vào ca chứ ko phải là "chưa"
+const FYI_ALWAYS = "Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca";
+
+// 16/12 12:32 thầy: "nên nêu rõ luôn số giờ làm đc cộng thêm mà cần quản lý duyệt … ko cần nêu thông tin 45p".
+// Same rounding as the Đăng ký ca web (ca_truc.o_them): the press time rounds to the nearest hour at :30
+// (12:20 → 12:00, 12:30 → 13:00), the shift start rounds up, and Đăng ký ca has no hours from 03:00 to 08:00.
+const HOUR = 3600e3;
+const hourVN = (ms) => new Date(ms + 7 * HOUR).getUTCHours();
+export function extraHours(start, now = Date.now()) {
+  const floor = (ms) => Math.floor((ms + 7 * HOUR) / HOUR) * HOUR - 7 * HOUR;
+  const den = floor(start) < start ? floor(start) + HOUR : floor(start);
+  const tu = floor(now) + (now - floor(now) >= HOUR / 2 ? HOUR : 0);
+  let h = den - HOUR;
+  while (h >= tu && !(hourVN(h) >= 3 && hourVN(h) < 8)) h -= HOUR;
+  return { tu: h + HOUR, den, gio: Math.max(0, (den - h - HOUR) / HOUR) };
+}
+const extraText = (start, now = Date.now()) => {
+  const x = extraHours(start, now);
+  return `Cộng thêm ${x.gio} giờ (${clock(x.tu)}–${clock(x.den)}), cần Quản lý duyệt`;
+};
 
 function noteField() {
   const bad = checklist.startErr;
@@ -330,15 +353,17 @@ function renderOffShift(next) {
     return `${head}${status}<div class="cl-ask" style="padding:6px 0 0"><div class="countdown-ring-row" id="startRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(checklist.startWait.endsAt, START_SECONDS)}</div><span>Bắt đầu luôn</span><button class="primary-btn danger-btn" id="startUndo" style="${EARLY.main}">Hoàn tác</button></div>`;
   if (early && checklist.confirmAlways)
     return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}</div>
-      <p style="${EARLY.line}">Vào ca ngay, giờ vào sớm chưa cộng vào ca.</p>
+      <p style="${EARLY.line}">Vào ca ngay, giờ vào sớm KHÔNG cộng vào ca.</p>
       <div class="cl-ask" style="padding:6px 0 0"><button class="primary-btn danger-btn" id="startAlwaysYes" style="${EARLY.main}"${off}>Xác nhận bắt đầu</button><button class="link-btn" id="startAlwaysBack">Quay lại</button></div>`;
   // UBKT 16/12: from 45 minutes before the shift no approval is needed, so "Bắt đầu ca ngay" comes back even while a request waits.
   if (early && waiting)
     return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}${always}</div>${fyi}`;
+  // no registered hour before the shift to add (03:00–08:00): nothing to send for approval, only "Bắt đầu luôn"
+  const canAdd = extraHours(next.tu).gio > 0;
   if (early && checklist.confirmEarly)
     return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}</div>
-      <p style="${EARLY.line}">Sớm hơn 45 phút: tính thêm giờ cần Quản lý duyệt</p>
-      <div class="cl-ask" style="padding:6px 0 0"><button class="primary-btn" id="askHours" style="${EARLY.main}"${off}>Gửi Quản lý duyệt</button>${always}<button class="link-btn" id="startBack">Quay lại</button></div>${fyi}`;
+      ${canAdd ? `<p style="${EARLY.line}" data-them="${Number(next.tu)}">${extraText(next.tu)}</p>` : ""}
+      <div class="cl-ask" style="padding:6px 0 0">${canAdd ? `<button class="primary-btn" id="askHours" style="${EARLY.main}"${off}>Gửi Quản lý duyệt</button>` : ""}${always}<button class="link-btn" id="startBack">Quay lại</button></div>${fyi}`;
   return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}<button class="primary-btn" id="startNow" style="${EARLY.main}"${off}>Bắt đầu ca ngay</button></div>`;
 }
 
