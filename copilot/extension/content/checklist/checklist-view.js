@@ -19,6 +19,9 @@ import {
   submitStart,
   submitAskHours,
   askAlways,
+  confirmAlways,
+  cancelStartWait,
+  START_SECONDS,
   loadChecklist,
   submitAnswer,
   submitExit,
@@ -320,6 +323,8 @@ function renderOffShift(next) {
   const fyi = `<p style="${EARLY.fyi}">${FYI_ALWAYS}</p>`;
   // 16/12 12:10 thầy: "Bắt đầu luôn" is red, "kiểu một cái nghiêm trọng, và có xác nhận thêm 1 bước nữa" ⇒ one more step in place.
   const always = `<button class="primary-btn danger-btn" id="startAlways" style="${EARLY.main}"${off}>Bắt đầu luôn</button>`;
+  if (checklist.startWait)
+    return `${head}${status}<div class="cl-ask" style="padding:6px 0 0"><div class="countdown-ring-row" id="startRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(checklist.startWait.endsAt, START_SECONDS)}</div><span>Bắt đầu luôn</span><button class="primary-btn danger-btn" id="startUndo" style="${EARLY.main}">Hoàn tác</button></div>`;
   if (early && checklist.confirmAlways)
     return `${head}${status}<div class="cl-exit" style="${EARLY.row}">${noteField()}</div>
       <p style="${EARLY.line}">Vào ca ngay, giờ vào sớm chưa cộng vào ca.</p>
@@ -440,7 +445,15 @@ export function bindChecklist() {
   }
   onPanelClick("#startNow", () => submitStart());
   onPanelClick("#startAlways", () => askAlways());
-  onPanelClick("#startAlwaysYes", () => submitStart(true));
+  onPanelClick("#startAlwaysYes", () => confirmAlways());
+  // Hoàn tác on press-down, like "Gửi yêu cầu cho GV": holding it past the 10 seconds never starts the shift
+  const startUndo = queryPanel("#startUndo");
+  if (startUndo)
+    startUndo.onpointerdown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (cancelStartWait()) requestRender();
+    };
+  onPanelClick("#startUndo", () => cancelStartWait() && requestRender());
   onPanelClick("#startAlwaysBack", () => {
     checklist.confirmAlways = false; // the reason typed stays
     requestRender();
@@ -503,6 +516,10 @@ export function renderAskStatus(open = checklist.data?.moi) {
 
 const ringHtml = (pending) =>
   `<div class="countdown-ring-row" id="askRing" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(pending.endsAt, ASK_SECONDS)}</div>`;
+checklist.tickStart = (wait) => {
+  const ring = queryPanel("#startRing");
+  if (ring) ring.innerHTML = renderCountdownRing(wait.endsAt, START_SECONDS);
+};
 checklist.tickAsk = (pending) => {
   const ring = queryPanel("#askRing");
   if (ring) ring.innerHTML = renderCountdownRing(pending.endsAt, ASK_SECONDS);

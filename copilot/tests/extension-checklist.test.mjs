@@ -607,3 +607,52 @@ test("đã vào sớm, đang trong ca: một dòng nhỏ 'Vào sớm từ HH:MM'
   checklist.data = { ...checklist.data, ca: { id: "G1", ten: "GV giả", tu, den: tu + 3 * 3600e3, tre: 0, batDau, wu: 0, dich: 30 }, giu: [], ke: [], xong: [] };
   assert.match(view.renderChecklist(), /Vào sớm từ 12:44</);
 });
+
+// ---- 16/12 thầy: "bước vào ca anyway nên cho phép hoàn tác 10 giây nhé ông (sau khi xác nhận bước 2)"
+const earlyBlock = () => {
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  checklist.data = { ...checklist.data, ca: null, sap: { tu: Date.now() + 90 * 60e3, den: Date.now() + 150 * 60e3, tuSom: Date.now() - 60e3, hoiTu: Date.now() + 45 * 60e3, xin: null } };
+  Object.assign(checklist, { startNote: "lớp đông", confirmEarly: true, confirmAlways: true, startWait: null, startErr: false });
+  fakeChrome(xemTra(checklist.data)); sent.length = 0;
+};
+
+test("Xác nhận bắt đầu → 10 giây Hoàn tác: vòng đếm, nhấn giữ Hoàn tác qua mốc 10 giây không vào ca, về khối trước, lý do còn nguyên", async () => {
+  earlyBlock();
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    let ticks = 0; const keep = checklist.tickStart; checklist.tickStart = (w) => (ticks++, keep(w));
+    store.confirmAlways();
+    const html = view.renderChecklist();
+    assert.match(html, /id="startRing"[^>]*><svg[^]*<text[^>]*>10<\/text>[^]*<span>Bắt đầu luôn<\/span><button class="primary-btn danger-btn" id="startUndo"[^>]*>Hoàn tác<\/button>/);
+    assert.doesNotMatch(html, /startAlwaysYes|id="startNote"/, "đang đếm: không bấm thêm, không sửa lý do");
+    for (let i = 0; i < 12; i++) mock.timers.tick(250);
+    assert.ok(ticks >= 11, "mỗi nhịp chỉ đổi vòng tròn");
+    const el = fakeRoot(); const undo = el("#startUndo");
+    view.bindChecklist();
+    undo.onpointerdown({ button: 0 }); // nhấn xuống ở giây thứ 3 …
+    for (let i = 0; i < 40; i++) mock.timers.tick(250); // … giữ qua mốc 10 giây
+    undo.onclick?.(); // … rồi mới nhả
+    checklist.tickStart = keep;
+  } finally { mock.timers.reset(); appState.root = null; }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/batDau")).length, 0, "Hoàn tác: không gửi lệnh vào ca");
+  assert.deepEqual([checklist.startWait, checklist.confirmAlways, checklist.confirmEarly, checklist.startNote], [null, false, true, "lớp đông"]);
+  const back = view.renderChecklist();
+  assert.match(back, /id="askHours"/); assert.match(back, /id="startNote"[^>]*value="lớp đông"/, "về khối trước, lý do còn nguyên");
+  Object.assign(checklist, { startNote: "", confirmEarly: false });
+});
+
+test("Xác nhận bắt đầu, không Hoàn tác: chưa gửi gì trước 10 giây, hết 10 giây mới gửi lệnh vào ca (Bắt đầu luôn)", async () => {
+  earlyBlock();
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.confirmAlways();
+    mock.timers.tick(9_750);
+    assert.equal(sent.length, 0, "chưa tới 10 giây: chưa gửi");
+    mock.timers.tick(500);
+  } finally { mock.timers.reset(); }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(sent.find((x) => x.path.endsWith("/batDau")).body, { ly: "lớp đông", luon: true, phien: "p" });
+  assert.equal(checklist.startWait, null);
+  Object.assign(checklist, { startNote: "", confirmEarly: false });
+});

@@ -24,6 +24,7 @@ export const checklist = {
   startErr: false, // pressed with no reason: the reason box shows red until something is typed
   focusNote: false, // put the cursor in the reason box on the next draw
   confirmAlways: false, // "Bắt đầu luôn" pressed: one more step, "Xác nhận bắt đầu" or "Quay lại"
+  startWait: null, // { endsAt, timer } 10 seconds after "Xác nhận bắt đầu" to Hoàn tác: nothing sent yet
   showOld: false, // manager: rows waiting over 3 days are unfolded
   busy: false,
   msg: "",
@@ -56,7 +57,7 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending || checklist.startWait) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
@@ -261,6 +262,33 @@ export function askAlways() {
   checklist.redraw();
 }
 
+// 16/12 thầy: "bước vào ca anyway nên cho phép hoàn tác 10 giây (sau khi xác nhận bước 2)" — same as "Gửi yêu cầu cho GV":
+// each tick only turns the ring, Hoàn tác acts on press-down, the start is sent only when the 10 seconds are over.
+export const START_SECONDS = 10;
+export function confirmAlways() {
+  if (needNote() || checklist.startWait || checklist.busy) return;
+  const wait = { endsAt: Date.now() + START_SECONDS * 1000 };
+  wait.timer = setInterval(() => {
+    if (checklist.startWait !== wait) return clearInterval(wait.timer);
+    if (Date.now() >= wait.endsAt) {
+      clearInterval(wait.timer);
+      checklist.startWait = null;
+      return submitStart(true);
+    }
+    checklist.tickStart?.(wait);
+  }, 250);
+  checklist.startWait = wait;
+  checklist.redraw();
+}
+
+/** Hoàn tác during the 10 seconds: back to the block before, reason kept, nothing sent. True when a countdown was running. */
+export function cancelStartWait() {
+  if (!checklist.startWait) return false;
+  clearInterval(checklist.startWait.timer);
+  Object.assign(checklist, { startWait: null, confirmAlways: false });
+  return true;
+}
+
 export async function submitStart(always = false) {
   if (needNote()) return;
   if (always) checklist.confirmAlways = false;
@@ -305,6 +333,7 @@ export function startChecklistPolling() {
       lastUserId = userId;
       lastShown = "";
       cancelAsk(); // another person signed in: a countdown of the previous one never sends
+      cancelStartWait();
       Object.assign(checklist, { data: null, open: false, viewGv: null, exit: null, answer: null, ask: null, msg: "" });
       if (userId) loadChecklist();
       return;
