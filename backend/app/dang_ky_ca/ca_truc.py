@@ -132,10 +132,11 @@ def _gio(s: str) -> dt.datetime:
 
 
 def o_them(tu: dt.datetime, den: dt.datetime) -> tuple[dt.date, list[int], dt.datetime, dt.datetime]:
-    """(tuần, các ô giờ thêm, giờ bắt đầu, giờ vào ca) đã làm tròn. Đăng ký ca tính theo ô 1 tiếng tròn:
-    lúc bấm làm tròn xuống đầu giờ (đang làm trong giờ đó), giờ vào ca làm tròn lên. Chỉ lấy ô liền trước giờ vào ca, cùng ngày vận hành."""
+    """(tuần, các ô giờ thêm, giờ bắt đầu, giờ vào ca) đã làm tròn. Đăng ký ca tính theo ô 1 tiếng tròn.
+    Thầy 16/12: "tính tròn dưới tròn trên theo mốc :30": lúc bấm phút từ 30 trở lên thì tròn lên giờ sau, dưới 30 thì tròn xuống
+    (12:20 → 12:00, 12:30 và 12:50 → 13:00). Giờ vào ca làm tròn lên. Chỉ lấy ô liền trước giờ vào ca, cùng ngày vận hành."""
     den = den.replace(minute=0, second=0, microsecond=0) + (dt.timedelta(hours=1) if den.minute or den.second else dt.timedelta())
-    tu = tu.replace(minute=0, second=0, microsecond=0)
+    tu = tu.replace(minute=0, second=0, microsecond=0) + (dt.timedelta(hours=1) if tu.minute >= 30 else dt.timedelta())
     if den - tu > dt.timedelta(hours=VAO_SOM_TOI_DA):
         raise HTTPException(400, f"Vào ca sớm tối đa {VAO_SOM_TOI_DA} tiếng.")
     ngay = (den - dt.timedelta(hours=3, minutes=1)).date()  # ngày vận hành của giờ ngay trước giờ vào ca

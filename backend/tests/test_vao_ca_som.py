@@ -82,11 +82,27 @@ def test_xin_them_gio_lam_tron_va_tao_yeu_cau(may):
     lich(db)
     x = c.post("/api/tro-ly/xin-them-gio", headers=H, json={"sid": "NS01", "tu": "2026-12-15T17:40:00", "den": "2026-12-15T20:00:00", "ly": "học viên chờ"})
     assert x.status_code == 200, x.text
-    assert x.json() == {"ok": True, "tu": "2026-12-15T17:00:00", "den": "2026-12-15T20:00:00"}
+    assert x.json() == {"ok": True, "tu": "2026-12-15T18:00:00", "den": "2026-12-15T20:00:00"}
     y = db.get(M.CaReg, (W, "NS01")).yc
-    assert y["them"] == [o(1, 17), o(1, 18), o(1, 19)] and y["bo"] == [] and y["ly"] == "Vào ca sớm: học viên chờ" and y["nguon"] == "tro-ly"
+    assert y["them"] == [o(1, 18), o(1, 19)] and y["bo"] == [] and y["ly"] == "Vào ca sớm: học viên chờ" and y["nguon"] == "tro-ly"
     again = c.post("/api/tro-ly/xin-them-gio", headers=H, json={"sid": "NS01", "tu": "2026-12-15T18:40:00", "den": "2026-12-15T20:00:00"})
     assert again.status_code == 409 and "chờ Quản lý duyệt" in again.json()["detail"]
+
+
+@pytest.mark.parametrize("bam,tu,o_them", [
+    ("12:20", "12:00", [12, 13]),
+    ("12:30", "13:00", [13]),
+    ("12:50", "13:00", [13]),
+    ("13:14", "13:00", [13]),
+])
+def test_lam_tron_theo_moc_30_phut(may, bam, tu, o_them):
+    """Thầy 16/12: "tính tròn dưới tròn trên theo mốc :30". Ca 14:00."""
+    c, db = may
+    lich(db, sel=[o(1, h) for h in (14, 15, 16)])
+    x = c.post("/api/tro-ly/xin-them-gio", headers=H, json={"sid": "NS01", "tu": f"2026-12-15T{bam}:00", "den": "2026-12-15T14:00:00"})
+    assert x.status_code == 200, x.text
+    assert x.json() == {"ok": True, "tu": f"2026-12-15T{tu}:00", "den": "2026-12-15T14:00:00"}
+    assert db.get(M.CaReg, (W, "NS01")).yc["them"] == [o(1, h) for h in o_them]
 
 
 @pytest.mark.parametrize("tu,den,ma,chu", [
