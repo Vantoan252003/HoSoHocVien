@@ -140,7 +140,7 @@ const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // one real key: keyDown (with its text) + keyUp
 async function phim(send, key) {
-  const dac = { Backspace: { code: "Backspace", windowsVirtualKeyCode: 8 }, " ": { code: "Space", windowsVirtualKeyCode: 32, text: " " } };
+  const dac = { Backspace: { code: "Backspace", windowsVirtualKeyCode: 8 }, Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }, " ": { code: "Space", windowsVirtualKeyCode: 32, text: " " } };
   const p = dac[key] || { code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), text: key };
   await send("Input.dispatchKeyEvent", { type: p.text ? "keyDown" : "rawKeyDown", key, ...p });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: p.code, windowsVirtualKeyCode: p.windowsVirtualKeyCode });
@@ -197,6 +197,32 @@ for (const [o, ten, kho] of O)
     assert.equal((await js("trangThai()"))[kho], "lo", "khung nhớ đúng chữ trong ô");
   });
 
+
+// Uỷ ban 16/12: gõ lý do rồi nhấn Enter thì khối hỏi lại chờ ~1,5 giây mới hiện, bấm nút thì hiện ngay ⇒ Enter phải như bấm nút.
+test("gõ phím thật: ô Lý do vào sớm, nhấn Enter: khối hỏi lại (sớm hơn 45 phút) hiện ngay; lý do trống thì đỏ ngay, về lại ô", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("startNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+
+  // lý do trống: Enter ⇒ viền đỏ + "Cần ghi lý do" ngay, ô vẫn được chọn để gõ tiếp
+  await phim(send, "Enter"); await ngu(250);
+  const trong = await js('(() => { const r = document.querySelector("div").shadowRoot; const el = r.getElementById("startNote"); return { err: !!r.getElementById("startNoteErr"), bad: el.getAttribute("aria-invalid"), focus: r.activeElement === el }; })()');
+  assert.deepEqual(trong, { err: true, bad: "true", focus: true }, "lý do trống: đỏ ngay, ô còn được chọn");
+
+  for (const k of "lop dong") await phim(send, k);
+  await js("sent.length = 0");
+  const luc = await js("performance.now()");
+  await phim(send, "Enter");
+  let hien = null;
+  for (let i = 0; i < 40 && !hien; i++) {
+    hien = await js('(() => { const r = document.querySelector("div").shadowRoot; return r.getElementById("startAlways") ? performance.now() : null; })()');
+    if (!hien) await ngu(25);
+  }
+  assert.ok(hien, "Enter: khối hỏi lại có hiện");
+  assert.ok(hien - luc < 600, `Enter: khối hỏi lại hiện ngay như bấm nút (${Math.round(hien - luc)} ms), không chờ 1,5 giây`);
+  assert.deepEqual(await js("sent.filter((p) => p.endsWith('/batDau'))"), [], "sớm hơn 45 phút: Enter chỉ hỏi lại, chưa vào ca");
+  assert.equal(await js('document.querySelector("div").shadowRoot.getElementById("startNote").value'), "lop dong", "lý do còn nguyên");
+});
 
 const bam = async (send, js, id) => {
   const c = await js(`toaDo("${id}")`);

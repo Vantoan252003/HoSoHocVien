@@ -520,7 +520,8 @@ test("sớm hơn 45 phút: bấm Bắt đầu ca ngay thì hỏi lại, có câu
   const x = view.extraHours(sap.tu);
   assert.match(html, new RegExp(`Cộng thêm ${x.gio} giờ \\(\\d\\d:\\d\\d–\\d\\d:\\d\\d\\), cần Quản lý duyệt`), "12:32 thầy: nêu rõ số giờ cộng thêm");
   assert.doesNotMatch(html, /45 phút/, "không nêu 45 phút");
-  assert.match(html, /<button class="primary-btn" id="askHours"[^>]*>Gửi Quản lý duyệt<\/button><button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><button class="link-btn" id="startBack">Quay lại<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca<\/p>/, "một hàng; Bắt đầu luôn đỏ; 'Quay lại' thay 'Thôi'");
+  assert.match(html, /<button class="primary-btn" id="askHours"[^>]*>Gửi Quản lý duyệt<\/button><button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><button class="link-btn" id="startBack">Quay lại<\/button><\/div><p style="[^"]*color:#a32d2d[^"]*">\*Lưu ý: Chọn \[Bắt đầu luôn\]: giờ vào sớm sẽ <span style="white-space:nowrap">KHÔNG được cộng vào ca<\/span><\/p>/, "một hàng; Bắt đầu luôn đỏ; 'Quay lại' thay 'Thôi'");
+  assert.match(html, /<p style="margin:(9|1\d)px[^"]*">\*Lưu ý:/, "14:17 thầy: dòng lưu ý cách ba nút xa hơn chút");
   assert.doesNotMatch(html, /id="startNow"/, "khối hỏi lại thay chỗ nút, không chồng thêm");
   assert.doesNotMatch(html, /Không tính thêm giờ|cl-note|error|bạn|anyway/i, "không câu sắc lạnh, không xưng hô");
   store.askAlways();
@@ -547,7 +548,7 @@ test("chờ duyệt: 'Chờ Quản lý duyệt thêm giờ HH:MM–HH:MM', vẫn
   checklist.data = { ...checklist.data, ca: null, sap: { ...base, xin: { tt: "cho", tu: at(12, 0), den: at(14, 0), ai: "", ly: "" } } };
   checklist.startNote = "lớp đông";
   let html = view.renderChecklist();
-  assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/); assert.match(html, /<button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><\/div><p [^>]*>Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca<\/p>/);
+  assert.match(html, /Chờ Quản lý duyệt thêm giờ 12:00–14:00/); assert.match(html, /<button class="primary-btn danger-btn" id="startAlways" style="[^"]*">Bắt đầu luôn<\/button><\/div><p style="[^"]*color:#a32d2d[^"]*">\*Lưu ý: Chọn \[Bắt đầu luôn\]: giờ vào sớm sẽ <span style="white-space:nowrap">KHÔNG được cộng vào ca<\/span><\/p>/);
   assert.doesNotMatch(html, /askHours|id="startNow"/, "không gửi trùng");
   checklist.data.sap.xin = { tt: "no", tu: at(12, 0), den: at(14, 0), ai: "QL", ly: "đủ người rồi" };
   html = view.renderChecklist();

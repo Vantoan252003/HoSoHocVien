@@ -299,6 +299,8 @@ function renderLostExit(giu) {
 const EARLY = {
   line: "margin:2px 0 0;font-size:12px;color:#3d434b",
   fyi: "margin:2px 0 0;font-size:11.5px;color:#7a828c",
+  // 16/12 14:17 thầy: the "Bắt đầu luôn" note in red (the button's own red, panel.css .danger-btn), a little lower
+  warn: "margin:9px 0 0;font-size:11.5px;color:#a32d2d",
   row: "align-items:flex-start;padding:6px 0 4px",
   main: "width:auto;min-height:28px;flex:none",
   bad: "border-color:#c0392b;background:#fdf0ee",
@@ -306,7 +308,10 @@ const EARLY = {
 };
 const NOTE_PLACEHOLDER = "Lý do vào sớm";
 // 16/12 12:32 thầy: "Bắt đầu luôn" thì KHÔNG cộng vào ca chứ ko phải là "chưa"
-const FYI_ALWAYS = "Bắt đầu luôn: giờ vào sớm KHÔNG cộng vào ca";
+// 16/12 14:17 thầy: "sửa chỗ này lại thành *Lưu ý: Chọn [Bắt đầu luôn]: giờ vào sớm sẽ KHÔNG được cộng vào ca (và chữ
+// màu đỏ) - cho cách xuống dưới chút xíu, hơi sát các buttons"
+// Uỷ ban 16/12: at 360–421px the last word fell alone onto a second line ⇒ the closing phrase stays in one piece.
+const FYI_ALWAYS = '*Lưu ý: Chọn [Bắt đầu luôn]: giờ vào sớm sẽ <span style="white-space:nowrap">KHÔNG được cộng vào ca</span>';
 
 // 16/12 12:32 thầy: "nên nêu rõ luôn số giờ làm đc cộng thêm mà cần quản lý duyệt … ko cần nêu thông tin 45p".
 // Same rounding as the Đăng ký ca web (ca_truc.o_them): the press time rounds to the nearest hour at :30
@@ -346,7 +351,7 @@ function renderOffShift(next) {
     : xin?.tt === "ok" ? `<p style="${EARLY.line}">${escapeHtml(xin.ai)} đã duyệt thêm giờ ${hours}</p>`
     : "";
   const early = Date.now() < next.hoiTu && xin?.tt !== "ok";
-  const fyi = `<p style="${EARLY.fyi}">${FYI_ALWAYS}</p>`;
+  const fyi = `<p style="${EARLY.warn}">${FYI_ALWAYS}</p>`;
   // 16/12 12:10 thầy: "Bắt đầu luôn" is red, "kiểu một cái nghiêm trọng, và có xác nhận thêm 1 bước nữa" ⇒ one more step in place.
   const always = `<button class="primary-btn danger-btn" id="startAlways" style="${EARLY.main}"${off}>Bắt đầu luôn</button>`;
   if (checklist.startWait)
@@ -489,7 +494,12 @@ export function bindChecklist() {
     startNote.onkeydown = (event) => {
       // 16/12 12:36: never return a value here. An on… handler that returns false cancels the key, so every key but Enter
       // (Backspace, arrows, letters typed without the Vietnamese IME) was swallowed; only IME letters got through.
-      if (event.key === "Enter" && !event.isComposing) submitStart();
+      if (event.key === "Enter" && !event.isComposing) {
+        // Uỷ ban 16/12: Enter showed the next step 1.5 s late (the typing guard waits while the field still has focus),
+        // a press on the button at once ⇒ leave the field first, like the press does. A missing reason focuses it again.
+        startNote.blur();
+        submitStart();
+      }
     };
   }
   onPanelClick("#startNow", () => submitStart());
