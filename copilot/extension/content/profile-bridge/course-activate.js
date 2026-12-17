@@ -70,6 +70,15 @@ export function buildActivationMessage({ bdChu, hetChu, choPhepBaoLuu = true, xu
 // Thẻ có hkHet thì hỏi lại web Hồ sơ một lần (chỉ đọc) xem Quản lý đã mở lại chưa.
 const expiredOf = (found, ma) => ({ ma, hetHan: Boolean(found?.hetHanKh), hanChu: found?.hanKhChu || "" });
 
+/** SXD + Uỷ ban 18/12 lượt 5: thẻ dựng buổi sáng; web vừa trả lời (Quản lý mở lại giữa ngày, hay vừa hết hạn) thì
+ *  ô trạng thái, hàng Thời gian và nút đều theo câu trả lời đó. Thẻ gọi khi dựng danh sách khoá mỗi lần vẽ. */
+export function applyActivationProbe(course, convId) {
+  const probe = states.get(convId)?.probe;
+  if (!course || course.sd != null || probe?.ma !== course.ma || typeof probe.hetHan !== "boolean") return course;
+  if (probe.hetHan === Boolean(course.hkHet)) return course;
+  return probe.hetHan ? { ...course, hkHet: true, hkMoLai: false } : { ...course, hkHet: false, hkMoLai: true };
+}
+
 export async function probeActivation(convId, courseCode) {
   const s = getActivationState(convId);
   if (!s || !courseCode || s.probing === courseCode || s.probe?.ma === courseCode) return;

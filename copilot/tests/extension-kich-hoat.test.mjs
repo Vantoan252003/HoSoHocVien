@@ -132,9 +132,16 @@ test("18/12 thầy: khoá Hết hạn kích hoạt (thẻ có hkHet, hk do app t
   // Quản lý mở lại giữa ngày: thẻ sáng còn hkHet, /xem nói hết hạn = false ⇒ nút thường
   act.resetActivationState("555_2");
   traVe = { khoa: [{ ...khoa("A99006", false), moLai: { ngay: "2026-12-18", ai: "QL Giả · NS99", lyDo: "ốm dài", han: "2026-06-01" } }] };
-  act.renderCourseActivation({ ...het, ma: "A99006" }, "555_2");
+  const moLai = { ...het, ma: "A99006" };
+  act.renderCourseActivation(moLai, "555_2");
   await new Promise((r) => setTimeout(r, 20));
-  assert.doesNotMatch(act.renderCourseActivation({ ...het, ma: "A99006" }, "555_2"), /disabled|Hết hạn kích hoạt/);
+  assert.doesNotMatch(act.renderCourseActivation(moLai, "555_2"), /disabled|Hết hạn kích hoạt/);
+  // thẻ dựng lại khoá MỚI mỗi lần vẽ (không sửa trên bản sao): đi qua applyActivationProbe như student-card
+  const veLai = act.applyActivationProbe({ ...moLai }, "555_2");
+  assert.deepEqual(getCourseStatus(veLai, today), ["Chưa kích hoạt", "tt-mute"], "SXD + Uỷ ban lượt 5: ô trạng thái đổi ngay, không chờ sáng mai");
+  assert.deepEqual(getCourseStatus(act.applyActivationProbe({ ...het }, "555_1"), today), ["Hết hạn kích hoạt", "tt-mute"], "web vẫn nói hết hạn: giữ");
+  assert.deepEqual(getCourseStatus(act.applyActivationProbe({ ...het, hkHet: undefined }, "555_1"), today), ["Hết hạn kích hoạt", "tt-mute"], "web nói hết hạn mà thẻ chưa biết: theo web");
+  assert.equal(act.applyActivationProbe({ ...het, ma: "A99999" }, "555_2").hkHet, true, "khoá khác: không đụng");
 
   // /xem lỗi: giữ xám theo thẻ, không hỏi lại liên tục
   act.resetActivationState("555_4");
@@ -155,4 +162,36 @@ test("18/12 thầy: khoá Hết hạn kích hoạt (thẻ có hkHet, hk do app t
   act.startActivationCountdown("555_1");
   assert.equal(s.wait, null, "web chặn thì không đếm ngược, không gửi");
   for (const c of ["555_1", "555_2", "555_3", "555_4"]) act.resetActivationState(c);
+});
+
+// Uỷ ban 18/12 lượt 5: vẽ qua đúng đường của thẻ thật (renderStudentCard dựng khoá mới mỗi lần vẽ)
+test("Uỷ ban lượt 5: thẻ học viên thật: khoá hkHet ghi 'Hết hạn kích hoạt' ở ô trạng thái VÀ hàng Thời gian; Quản lý mở lại giữa ngày (/xem nói chưa hết hạn) thì cả hai đổi ngay theo nút", async () => {
+  const card = await import("../extension/content/profile-bridge/student-card.js");
+  const hk = Math.round(Date.parse("2026-06-01") / 864e5);
+  const course = { k: "A99011", ma: "A99011", goi: "20W", khoa: "NLCB", sd: null, ed: null, rd: hk - 182, bl: [], them: [], hkHet: true, hk, laCuaHoiThoai: true };
+  let moLai = false;
+  globalThis.chrome.runtime.sendMessage = (m, cb) => {
+    if (/\/the-hv$/.test(m.path)) return cb({ ngay: hk + 200, the: [{ ...course }] });
+    if (/\/kich-hoat\/xem$/.test(m.path)) return cb({ khoa: [{ id: 111, ma: "A99011", chuaKichHoat: true, hetHanKh: !moLai, hanKhChu: "01/06/2026" }] });
+    cb({});
+  };
+  // vẽ lần 1 nạp thẻ, lần 2 thấy khoá và hỏi /xem, lần 3 là thứ người dùng thấy
+  const nghi = () => new Promise((r) => setTimeout(r, 30));
+  const ve = async () => { card.renderStudentCard({ hideReceipt: true }); await nghi(); card.renderStudentCard({ hideReceipt: true }); await nghi(); return card.renderStudentCard({ hideReceipt: true }); };
+  Object.assign(appState, { user: { id: "NS16", ten: "Sales 1", vai: "sales" }, activeConvId: "777_1", render: () => {} });
+  act.resetActivationState("777_1");
+  let html = await ve();
+  assert.match(html, /Hết hạn kích hoạt/, "ô trạng thái");
+  assert.match(html, /Thời gian[\s\S]*Hết hạn kích hoạt 01\/06(\/2026)? · đăng ký/, "hàng Thời gian không ghi Chưa kích hoạt (ngày năm nay dd\/mm, theo cách viết chung)");
+  assert.doesNotMatch(html, /Chưa kích hoạt/);
+  assert.match(html, /id="actOpenBtn"[^>]* disabled/);
+  // Quản lý mở lại giữa ngày: hội thoại khác, thẻ sáng vẫn hkHet, /xem nói chưa hết hạn
+  moLai = true;
+  appState.activeConvId = "777_2";
+  act.resetActivationState("777_2");
+  html = await ve();
+  assert.doesNotMatch(html, /Hết hạn kích hoạt/, "ô trạng thái và hàng Thời gian đổi ngay");
+  assert.match(html, /Chưa kích hoạt · đăng ký/);
+  assert.doesNotMatch(html, /id="actOpenBtn"[^>]* disabled/, "nút bật lại");
+  act.resetActivationState("777_1"); act.resetActivationState("777_2");
 });

@@ -11,7 +11,7 @@ import { DAY_MS, formatDisplayDay as formatDayNumber, todayDayNumber } from "../
 import { escapeHtml } from "../shared/dom.js";
 import { getSalesState } from "../sales/handover-flow.js";
 import { fillEmptyCustomerNote } from "../shared/pancake-dom.js";
-import { bindCourseActivation, renderCourseActivation } from "./course-activate.js";
+import { applyActivationProbe, bindCourseActivation, renderCourseActivation } from "./course-activate.js";
 import { bindReceiptLauncher, renderReceiptLauncher } from "../receipt/receipt-panel.js";
 import {
   bindSheetSyncButton,
@@ -102,7 +102,7 @@ export function getStudentCourses(conversationId) {
   const card = cards.get(conversationId);
   if (!card?.data) return [];
   return mergeCourses(card.data, savedCards, conversationCodes[conversationId]).map((course) =>
-    applyLiveCourse(course, liveCourses.get(conversationId)),
+    applyActivationProbe(applyLiveCourse(course, liveCourses.get(conversationId)), conversationId),
   );
 }
 
@@ -244,7 +244,8 @@ export function renderStudentCard({ hideReceipt = false } = {}) {
     main.sd == null
       ? definitionRow(
           "Thời gian",
-          `Chưa kích hoạt${main.rd != null ? ` · đăng ký ${formatDayNumber(main.rd)}` : ""}`,
+          // Uỷ ban 18/12 lượt 5: khoá đã hết hạn kích hoạt thì không ghi "Chưa kích hoạt"
+          `${main.hkHet ? `Hết hạn kích hoạt${main.hk != null ? ` ${formatDayNumber(main.hk)}` : ""}` : "Chưa kích hoạt"}${main.rd != null ? ` · đăng ký ${formatDayNumber(main.rd)}` : ""}`,
           true,
         )
       : definitionRow("Thời gian", `${formatDayNumber(main.sd)} → <b>${formatDayNumber(main.ed)}</b>`);
