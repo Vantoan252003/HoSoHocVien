@@ -115,6 +115,7 @@ def du_lieu(db: Session = Depends(get_db), me: Me = Depends(nguoi_ca), T: int = 
         so_cai = dict(sc.data)
         if not ql:
             so_cai["gv"] = {me.name: so_cai.get("gv", {}).get(me.name, [])}
+            so_cai.pop("lichSu", None)
     vp_all = list(db.scalars(select(M.CaViPham).order_by(M.CaViPham.id)))
     if ql:
         vp = [vp_json(x, ten.get(x.staff_id, x.staff_id), True) for x in vp_all if x.staff_id in ten]

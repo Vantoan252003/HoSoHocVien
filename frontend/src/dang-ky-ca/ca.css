@@ -795,3 +795,29 @@ main:has(.rong){max-width:1720px}.solo.rong{max-width:none}.wrap2.rong{grid-temp
 .qt-tabs{display:inline-flex;margin:8px 0 12px;flex-wrap:wrap}
 .qt-neu.tay>span:first-child{font-weight:400;color:var(--fg-2)}
 @media(max-width:640px){.qt-d{grid-template-columns:26px 1fr}.qt-d .mo{grid-column:2;justify-self:start}.qt-neu{grid-template-columns:1fr;gap:2px}}
+
+/* 17/12 thầy: Nhập sổ cái audit WU hàng ngày (chỉ quản lý, cột phải tab Kết quả đội) */
+.ns .ns-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;margin-top:10px;padding:14px 12px;border:1.5px dashed var(--line-strong);border-radius:10px;background:var(--sunk);cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.ns .ns-drop:hover,.ns .ns-drop.on{border-color:var(--accent);background:var(--accent-bg)}
+.ns .ns-drop b{font-size:13px;color:var(--fg)}
+.ns .ns-drop span{font-size:11.5px}
+.ns-loi{margin:8px 0 0;padding:7px 10px;border-radius:8px;background:var(--danger-bg);color:var(--danger-fg);font-size:12.5px}
+.ns-ok{margin:8px 0 0;padding:7px 10px;border-radius:8px;background:var(--accent-bg);color:var(--ok-fg);font-size:12.5px;font-weight:600}
+.ns-xem{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ns-xem-dau{display:flex;flex-direction:column;gap:5px;margin-bottom:8px;font-size:12.5px}
+.ns-tags{display:flex;flex-wrap:wrap;gap:5px}
+.ns-tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px}
+.ns-tag.moi{background:var(--accent-bg);color:var(--ok-fg)}
+.ns-tag.de{background:var(--warn-bg);color:var(--warn-fg)}
+.ns-so{margin-bottom:6px}.ns-so b{font-size:17px}
+.ns-cb{margin:6px 0;padding:7px 10px 7px 22px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-size:12px;line-height:1.45}
+.ns-gv{margin-top:6px;font-size:12px}.ns-gv summary{cursor:pointer;color:var(--accent);font-weight:600}
+.ns-kd{color:var(--danger-fg);font-weight:600}
+.ns-ls{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
+.ns-ls summary{cursor:pointer;color:var(--fg-2);font-weight:600}
+.ns-ls-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ns-ls-item{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:8px;background:var(--sunk);font-size:12px}
+.ns-ls-act{display:flex;gap:4px;flex:none}
+.ns-xoa,.ns-xoa-xn,.ns-xoa-huy{border:0;background:transparent;cursor:pointer;font-size:11.5px;font-weight:600;padding:2px 5px;border-radius:5px}
+.ns-xoa{color:var(--fg-3)}.ns-xoa:hover{color:var(--danger-fg);background:var(--danger-bg)}
+.ns-xoa-xn{background:var(--danger-bg);color:var(--danger-fg)}.ns-xoa-huy{color:var(--fg-3)}

@@ -1025,7 +1025,7 @@ function theSoCai(n){
     ${tu>kTu||den<kDen?`<p class="muted" style="margin:0 0 8px">Sổ cái hiện có ${dmI(SC.tu)}–${dmI(SC.den)}, số dưới đây tính ${tu===den?dmI(tu):dmI(tu)+"–"+dmI(den)}.</p>`:""}`;
   const dat=r.filter(x=>x[4]),loai=r.filter(x=>!x[4]),nhac=r.filter(x=>x[4]===2);
   const wu=r.reduce((s,x)=>s+x[3],0),soCa=new Set(r.map(x=>x[0]*5+x[1])).size;
-  let wuSheet=0;if(tu<=den)for(let i=tu;i<=den;i++)KQN[n][i].forEach(c=>wuSheet+=c.wu);
+  let wuSheet=0;if(tu<=den)for(let i=tu;i<=den;i++)(KQN[n]?.[i]||[]).forEach(c=>wuSheet+=c.wu);
   const lech=Math.round((wuSheet-wu)*100)/100;
   const theoLoai=SC.loai.map((t,i)=>{const a=r.filter(x=>x[2]===i);return a.length?`<tr><td>${t}</td><td>${a.length}</td><td>${a.filter(x=>x[4]).length}</td><td>${so2(a.reduce((s,x)=>s+x[3],0))}</td></tr>`:"";}).join("");
   const can=r.filter(x=>x[4]!==1).sort((a,b)=>b[0]-a[0]||a[4]-b[4]);
@@ -1179,12 +1179,134 @@ appOn("change",e=>{const id=e.target.id;
   if(id==="xs-tu"||id==="xs-den"){const v=iTuChu(e.target.value);if(v==null)return;if(id==="xs-tu"){XS.tu=v;if(XS.den<v)XS.den=v;}else{XS.den=v;if(XS.tu>v)XS.tu=v;}render();}
   else if(id==="xs-gv"){XS.gv=e.target.value;render();}});
 /*HET_XUAT_SO_CAI*/
+/*NHAP_SO_CAI*/
+// 17/12 thầy: Quản lý nhập file Excel sổ cái audit KQ WU hàng ngày ngay trên web (gộp theo ngày hoặc thay toàn bộ).
+const NS={cheDo:"gop",files:[],xem:null,dang:false,loi:"",kq:"",xoaIdx:-1,keo:false};
+function nsBytesToB64(buf){
+  const u=new Uint8Array(buf);let bin="";const CHUNK=0x8000;
+  for(let i=0;i<u.length;i+=CHUNK)bin+=String.fromCharCode.apply(null,u.subarray(i,i+CHUNK));
+  return btoa(bin);
+}
+async function nsDocFiles(fileList){
+  const ds=[...fileList||[]].filter(f=>f&&/\.xlsx$/i.test(f.name));
+  if(!ds.length){NS.loi="Chỉ nhận file Excel đuôi .xlsx (vd SO_CAI_FINAL_WU_*.xlsx).";render();return;}
+  if(ds.length>31){NS.loi="Tối đa 31 file mỗi lần nhập.";render();return;}
+  NS.dang=true;NS.loi="";NS.kq="";NS.xem=null;render();
+  try{
+    NS.files=await Promise.all(ds.map(async f=>({name:f.name,content_b64:nsBytesToB64(await f.arrayBuffer())})));
+  }catch{
+    NS.dang=false;NS.loi="Không đọc được file Excel vừa chọn.";render();return;
+  }
+  await nsXemTruoc();
+}
+async function nsXemTruoc(){
+  if(!NS.files.length)return;
+  NS.dang=true;NS.loi="";render();
+  const r=await H.goi("/ca/so-cai/xem-truoc",{files:NS.files,cheDo:NS.cheDo});
+  NS.dang=false;
+  if(!r||!r.ok){NS.xem=null;NS.loi="Chưa nhận file này, chưa nhập gì. Lý do (dòng nào sai) hiện ở thông báo vừa bật lên.";render();return;}
+  NS.xem=r;NS.loi="";render();
+}
+async function nsXacNhan(){
+  if(!NS.files.length||NS.dang)return;
+  NS.dang=true;NS.loi="";render();
+  const r=await H.goi("/ca/so-cai/nhap",{files:NS.files,cheDo:NS.cheDo});
+  NS.dang=false;
+  if(!r||!r.ok){render();return;}
+  NS.kq=`Đã nhập ${r.daNhapNgay} · ${so(r.soViec)} việc · ${so2(r.tongWu)} WU.`;
+  NS.files=[];NS.xem=null;NS.xoaIdx=-1;
+  toast(NS.kq);
+  H.lamMoi();
+  render();
+}
+async function nsXoaNgay(ngays){
+  if(!ngays||!ngays.length||NS.dang)return;
+  NS.dang=true;NS.loi="";render();
+  const r=await H.goi("/ca/so-cai/xoa-ngay",{ngays});
+  NS.dang=false;NS.xoaIdx=-1;
+  if(!r||!r.ok){render();return;}
+  toast(`Đã xoá ${so(r.daXoa)} việc khỏi sổ cái.`);
+  H.lamMoi();
+  render();
+}
+function theNhapSC(){
+  if(role!=="ql"||BAN_GV)return "";
+  const trang=SC?`<span class="muted sc-toi">Hiện có ${dmI(SC.tu)}–${dmI(SC.den)}</span>`:'<span class="muted sc-toi">Chưa có sổ cái</span>';
+  const modeSeg=`<div class="xs-hang"><div class="seg sm" role="group" aria-label="Cách nhập sổ cái"><button data-ns-mode="gop" aria-pressed="${NS.cheDo==="gop"}" title="Chỉ thay đúng các ngày có trong file mới, giữ nguyên mọi ngày khác">Gộp theo ngày</button><button data-ns-mode="thay" aria-pressed="${NS.cheDo==="thay"}" title="Xoá sổ cái cũ và thay hoàn toàn bằng file mới">Thay toàn bộ</button></div></div>`;
+  const drop=`<label class="ns-drop${NS.keo?" on":""}" id="ns-drop" for="ns-file">
+    <input type="file" id="ns-file" accept=".xlsx" multiple hidden ${NS.dang?"disabled":""}>
+    <b>${NS.dang?"Đang đọc file Excel…":"Chọn hoặc kéo thả Excel sổ cái (.xlsx)"}</b>
+    <span class="muted">Hỗ trợ nhập 1 ngày hoặc nhiều file SO_CAI_FINAL_WU_*.xlsx cùng lúc</span>
+  </label>`;
+  let xemHtml="";
+  if(NS.xem){
+    const x=NS.xem;
+    const chips=[
+      x.ngayMoi&&x.ngayMoi.length?`<span class="ns-tag moi">+ Mới: ${esc(x.ngayMoi.join(", "))}</span>`:"",
+      x.ngayGhiDe&&x.ngayGhiDe.length?`<span class="ns-tag de">Ghi đè: ${esc(x.ngayGhiDe.join(", "))}</span>`:"",
+    ].filter(Boolean).join("");
+    const cb=(x.canhBao||[]).length?`<ul class="ns-cb">${x.canhBao.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"";
+    const bang=(x.theoGv||[]).length?`<details class="ns-gv"><summary>Chi tiết theo GV (${x.theoGv.length} người)</summary><table class="sc-loai"><thead><tr><th>GV</th><th>Việc</th><th>Đạt</th><th>K.đạt</th><th>WU</th></tr></thead><tbody>${x.theoGv.map(g=>`<tr><td>${esc(g.ten)}</td><td>${g.viec}</td><td>${g.dat}</td><td class="${g.khong?"ns-kd":""}">${g.khong||"–"}</td><td>${so2(g.wu)}</td></tr>`).join("")}</tbody></table></details>`:"";
+    xemHtml=`<div class="ns-xem">
+      <div class="ns-xem-dau"><b>${x.files.length} file · ${x.soNgay===1?esc(x.ngayTu):`${esc(x.ngayTu)} – ${esc(x.ngayDen)}`}</b>${chips?`<div class="ns-tags">${chips}</div>`:""}</div>
+      <div class="sc-so ns-so"><div><b>${so(x.soViec)}</b><span>việc</span></div><div><b class="ok">${so(x.soDat)}</b><span>đạt</span></div><div><b class="${x.soKhong?"loai":""}">${x.soKhong}</b><span>k.đạt</span></div><div><b>${so2(x.tongWu)}</b><span>WU</span></div></div>
+      ${cb}${bang}
+      <div class="xs-cuoi"><button class="btn ghost sm" data-ns-huy="1" ${NS.dang?"disabled":""}>Huỷ</button><button class="btn ${NS.cheDo==="thay"?"danger":"pri"} sm" data-ns-luu="1" ${NS.dang?"disabled":""}>${NS.dang?"Đang lưu…":NS.cheDo==="thay"?"Xác nhận thay toàn bộ":"Xác nhận nhập"}</button></div>
+    </div>`;
+  }
+  const ls=SC&&Array.isArray(SC.lichSu)&&SC.lichSu.length?`<details class="ns-ls"><summary>Lịch sử nhập gần đây (${SC.lichSu.length})</summary><div class="ns-ls-list">${SC.lichSu.slice(0,10).map((it,idx)=>{
+    const laXoa=it.cheDo==="xoa";
+    const nutXoa=!laXoa&&Array.isArray(it.ngays)&&it.ngays.length
+      ?(NS.xoaIdx===idx?`<button class="ns-xoa-xn" data-ns-xoa-ok="${idx}" ${NS.dang?"disabled":""}>Xoá ${esc(it.ngayTxt||"")}?</button><button class="ns-xoa-huy" data-ns-xoa-huy="1">Quay lại</button>`:`<button class="ns-xoa" data-ns-xoa="${idx}" title="Xoá dữ liệu của ngày này khỏi sổ cái">Xoá</button>`)
+      :"";
+    return `<div class="ns-ls-item"><div><b>${esc(it.ngayTxt||"")}</b> <span class="muted">· ${laXoa?`xoá ${Math.abs(it.soViec||0)} việc`:`${so(it.soViec||0)} việc · ${so2(it.tongWu||0)} WU`}</span><div class="muted">${esc(it.luc||"")} · ${esc(it.ai||"")}${it.files&&it.files.length?` · ${esc(it.files[0])}${it.files.length>1?` (+${it.files.length-1})`:""}`:""}</div></div><div class="ns-ls-act">${nutXoa}</div></div>`;
+  }).join("")}</div></details>`:"";
+  return `<section class="card board xs ns" aria-label="Nhập sổ cái audit WU">
+    <div class="board-head"><h2>Nhập sổ cái audit WU</h2>${trang}</div>
+    ${modeSeg}
+    ${drop}
+    ${NS.loi?`<p class="ns-loi" role="alert">${esc(NS.loi)}</p>`:""}
+    ${NS.kq&&!NS.xem?`<p class="ns-ok" role="status">${esc(NS.kq)}</p>`:""}
+    ${xemHtml}
+    ${ls}
+  </section>`;
+}
+appOn("click",e=>{
+  const m=e.target.closest("[data-ns-mode]");if(m){const v=m.dataset.nsMode;if(v!==NS.cheDo){NS.cheDo=v;if(NS.files.length)nsXemTruoc();else render();}return;}
+  if(e.target.closest("[data-ns-huy]")){NS.files=[];NS.xem=null;NS.loi="";render();return;}
+  if(e.target.closest("[data-ns-luu]")){nsXacNhan();return;}
+  const x=e.target.closest("[data-ns-xoa]");if(x){NS.xoaIdx=Number(x.dataset.nsXoa);render();return;}
+  if(e.target.closest("[data-ns-xoa-huy]")){NS.xoaIdx=-1;render();return;}
+  const xok=e.target.closest("[data-ns-xoa-ok]");if(xok){const it=SC?.lichSu?.[Number(xok.dataset.nsXoaOk)];if(it?.ngays)nsXoaNgay(it.ngays);return;}
+});
+appOn("change",e=>{
+  if(e.target&&e.target.id==="ns-file"&&e.target.files&&e.target.files.length){
+    const fs=e.target.files;
+    nsDocFiles(fs);
+    e.target.value="";
+  }
+});
+appOn("dragover",e=>{
+  const z=e.target.closest&&e.target.closest("#ns-drop");if(!z)return;
+  e.preventDefault();if(!NS.keo){NS.keo=true;z.classList.add("on");}
+});
+appOn("dragleave",e=>{
+  const z=e.target.closest&&e.target.closest("#ns-drop");if(!z)return;
+  if(NS.keo&&!z.contains(e.relatedTarget)){NS.keo=false;z.classList.remove("on");}
+});
+appOn("drop",e=>{
+  const z=e.target.closest&&e.target.closest("#ns-drop");if(!z)return;
+  e.preventDefault();NS.keo=false;z.classList.remove("on");
+  if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)nsDocFiles(e.dataTransfer.files);
+});
+/*HET_NHAP_SO_CAI*/
 function cotPhai(me){
   if(me)return `<aside class="kq-phai">${theNhanXet(me)}${theSoCai(me)}</aside>`;
   const ds=NAMES.filter(n=>scCua(n).length);const n=ds.includes(scAi)?scAi:ds[0];
+  const ns=typeof theNhapSC==="function"?theNhapSC():"";
   const xs=typeof theXuatSC==="function"?theXuatSC():""; // quản lý: xuất sổ cái cả team (bộ gửi GV không có)
-  if(!SC||!n)return `<aside class="kq-phai">${xs}${theSoCai(NAMES[0])}</aside>`;
-  return `<aside class="kq-phai">${xs}<section class="card board sc-chon"><label class="muted">Xem nhận xét và sổ cái của <select id="sc-ai">${ds.map(x=>`<option ${x===n?"selected":""}>${esc(x)}</option>`).join("")}</select></label></section>${theNhanXet(n)}${theSoCai(n)}</aside>`;
+  if(!SC||!n)return `<aside class="kq-phai">${ns}${xs}${theSoCai(NAMES[0])}</aside>`;
+  return `<aside class="kq-phai">${ns}${xs}<section class="card board sc-chon"><label class="muted">Xem nhận xét và sổ cái của <select id="sc-ai">${ds.map(x=>`<option ${x===n?"selected":""}>${esc(x)}</option>`).join("")}</select></label></section>${theNhanXet(n)}${theSoCai(n)}</aside>`;
 }
 function renderKQ(me){
   const R={};NAMES.forEach(n=>R[n]=kqKhoang(n,kqTu,kqDen));
