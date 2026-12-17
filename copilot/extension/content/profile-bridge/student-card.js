@@ -11,6 +11,8 @@ import { DAY_MS, formatDisplayDay as formatDayNumber, todayDayNumber } from "../
 import { escapeHtml } from "../shared/dom.js";
 import { getSalesState } from "../sales/handover-flow.js";
 import { fillEmptyCustomerNote } from "../shared/pancake-dom.js";
+import { bindCourseActivation, renderCourseActivation } from "./course-activate.js";
+import { bindReceiptLauncher, renderReceiptLauncher } from "../receipt/receipt-panel.js";
 import {
   bindSheetSyncButton,
   renderSheetSyncButton,
@@ -109,6 +111,11 @@ export function setLiveCourses(conversationId, courses) {
   liveCourses.set(conversationId, courses);
 }
 
+function upsertLiveCourse(conversationId, patch) {
+  const existing = (liveCourses.get(conversationId) || []).filter((item) => item.ma !== patch.ma);
+  liveCourses.set(conversationId, [...existing, patch]);
+}
+
 function getFreshPendingCode() {
   const fresh =
     pendingCode &&
@@ -204,7 +211,7 @@ function renderCourseList(allCourses, mainCourse, today) {
     .join("");
 }
 
-export function renderStudentCard() {
+export function renderStudentCard({ hideReceipt = false } = {}) {
   const conversationId = appState.activeConvId;
   if (!conversationId) return "";
   const card = cards.get(conversationId);
@@ -293,6 +300,8 @@ export function renderStudentCard() {
       <div class="student-status"><span class="status-pill ${statusTone}">${statusLabel}</span>${statusSub ? `<small>${statusSub}</small>` : ""}</div>
     </div>
     <dl class="student-grid">${rows}</dl>
+    ${renderCourseActivation(main, conversationId)}
+    ${hideReceipt ? "" : renderReceiptLauncher(conversationId, { mode: "card" })}
     ${
       allCourses.length > 1
         ? `<div class="student-courses">
@@ -307,7 +316,7 @@ export function renderStudentCard() {
   </div>`;
 }
 
-export function bindStudentCard() {
+export function bindStudentCard({ hideReceipt = false } = {}) {
   bindSheetSyncButton();
   const conversationId = appState.activeConvId;
   const card = conversationId && cards.get(conversationId);
@@ -323,6 +332,22 @@ export function bindStudentCard() {
   const copyWithMessage = async (text, okText, failText, durationMs) => {
     flashMessage(card, (await copyText(text)) ? okText : failText, durationMs);
   };
+
+  const courses = getStudentCourses(conversationId);
+  if (courses.length) {
+    const main = pickMainCourse(courses, todayDayNumber(), card.chosenKey);
+    bindCourseActivation(main, conversationId, (conv, patch) => upsertLiveCourse(conv, patch));
+    if (!hideReceipt) {
+      bindReceiptLauncher(conversationId, () => ({
+        tenKhach: main.ten || "",
+        ma: main.ma || "",
+        khoaHoc: [main.khoa, main.goi].filter(Boolean).join(" · "),
+        thoiHan: main.sd == null ? "Chưa kích hoạt" : `${formatDayNumber(main.sd)} – ${formatDayNumber(main.ed)}`,
+        lienHe: main.gm || "",
+        goi: main.goi || "", // reservation looked up in the package table when the receipt is made (17/12 Uỷ ban)
+      }));
+    }
+  }
 
   onPanelClick("#fillMissingCodeBtn", () => {
     const courses = getStudentCourses(conversationId);

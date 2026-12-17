@@ -4,7 +4,20 @@
 // done on the main page, where the slip is picked up again (findSlip / applySlip in handover-flow.js).
 // Read-only on Pancake: the server only reads the conversation.
 
-import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
+import {
+  bindAskGv,
+  bindFollowHeaderBtn,
+  bindSalesFollowingTab,
+  bindSalesTabs,
+  bindSalesWaitingTab,
+  getSalesTab,
+  renderAskGv,
+  renderFollowHeaderBtn,
+  renderSalesFollowingTab,
+  renderSalesTabs,
+  renderSalesWaitingTab,
+} from "../checklist/checklist-view.js";
+import { bindReceiptLauncher, canUseReceipt, openReceiptDrawer, renderReceiptLauncher } from "../receipt/receipt-panel.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
@@ -138,7 +151,29 @@ export function initialForm(data) {
 const row = fieldRow;
 const input = (id, value, placeholder, extra = "") => `<input id="${id}" value="${escapeHtml(value || "")}" placeholder="${placeholder}"${extra}>`;
 
-function renderClosedSlip(form, closed) {
+function slipReceiptSeed(data, form) {
+  return {
+    tenKhach: data?.ten || "",
+    ma: "",
+    khoaHoc: choiceText(form), // the course name in front comes from the manager's receipt settings
+    thoiHan: "Kích hoạt trong vòng 6 tháng kể từ ngày đăng ký",
+    hocPhi: form.hocPhi || "",
+    sach: form.sach && form.sach !== "Không" ? form.sach : "",
+    tienSach: form.tienSach || "",
+    nganHang: form.nganHang || "",
+    lienHe: [form.sdt, form.gmail].filter(Boolean).join(" · "),
+    goi: form.goi || "", // reservation looked up in the package table when the receipt is made (17/12 Uỷ ban)
+  };
+}
+
+// 17/12: "Xuất biên lai" on a closed slip, and the manager's own link. Binds clicks only; never redraws.
+function bindSlipReceipt(data, form, conversationId) {
+  const getSeed = () => slipReceiptSeed(data, form);
+  onPanelClick("#slipReceiptBtn", () => openReceiptDrawer(conversationId, getSeed()));
+  bindReceiptLauncher(conversationId, getSeed);
+}
+
+function renderClosedSlip(form, closed, conversationId) {
   const book = form.sach + (parseMoney(form.tienSach) ? ` · ${formatMoney(form.tienSach)}` : "");
   const rows = [
     ["SĐT", form.sdt],
@@ -154,11 +189,15 @@ function renderClosedSlip(form, closed) {
     ["Nhận tiền", form.nganHang],
     ["Ghi chú", form.ghiChu],
   ].filter(([, value]) => String(value || "").trim());
+  const receiptBtn = canUseReceipt()
+    ? `<button type="button" id="slipReceiptBtn" style="width:auto;min-height:28px;padding:0 12px;font-size:12px;font-weight:600;border:1px solid #d5b878;background:#faf6ee;color:#8c6520;border-radius:7px;cursor:pointer;flex:none">Xuất biên lai</button>`
+    : "";
   return `<div class="draft-form">${rows.map(([label, value]) => row(label, `<b>${escapeHtml(value)}</b>`)).join("")}
     <div class="handover-done">✓ Đã chốt phiếu${closed?.luc ? ` lúc ${formatVnTime(closed.luc)}` : ""}${closed?.nguoi ? ` · ${escapeHtml(closed.nguoi)}` : ""}</div>
     ${closed?.daNoi ? `<div class="muted">Đã tạo hồ sơ ở Page lớn</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
-    ${closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button>`}</div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${receiptBtn}${closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button>`}</div>
+    ${renderReceiptLauncher(conversationId, { mode: "embedded" })}</div>`;
 }
 
 // 14/12 11:50 thầy: no small helper lines under the fields, here and on the main-page form.
@@ -222,13 +261,22 @@ const phonePlaceholder = (form, proposal) =>
 
 export function renderClosingSlip(panelEl, conversationId) {
   const state = getSalesState(conversationId);
+  const salesTab = getSalesTab();
+  const nonChat = salesTab !== "chat";
+  let syncInputs = null;
   const header = renderPanelHeader({
     mode: "sales",
     badge: "Sales",
-    actionsHtml: state.slip?.data ? `<button class="icon-btn" id="rereadSlipBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>` : "",
+    tabsHtml: renderSalesTabs(),
+    actionsHtml:
+      renderFollowHeaderBtn() +
+      (!nonChat && state.slip?.data ? `<button class="icon-btn" id="rereadSlipBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>` : ""),
   });
+  const studentName = () => state.slip?.data?.ten || "";
   const finish = () => {
     bindPanelHeader();
+    bindFollowHeaderBtn(studentName);
+    bindSalesTabs(() => syncInputs?.());
     onPanelClick("#rereadSlipBtn", () => {
       state.slip = null;
       state.slipForm = null;
@@ -236,14 +284,27 @@ export function renderClosingSlip(panelEl, conversationId) {
     });
   };
 
+  if (nonChat) {
+    panelEl.innerHTML = header + (salesTab === "wait" ? renderSalesWaitingTab() : renderSalesFollowingTab());
+    finish();
+    if (salesTab === "wait") bindSalesWaitingTab();
+    if (salesTab === "follow") bindSalesFollowingTab(studentName);
+    return;
+  }
+
+  // 17/12 thầy: đưa khối "Gửi yêu cầu cho GV" lên đầu khung Hội thoại (trước Phiếu chốt)
+  const askGv = renderAskGv();
   if (!state.slip) loadSlip(conversationId);
   if (!state.slip || state.slip.loading || state.slip.data?.trang === "LON") {
-    panelEl.innerHTML = `${header}<p class="note-text">Đang đọc hội thoại…</p>`;
-    return finish();
+    panelEl.innerHTML = `${header}${askGv}<p class="note-text">Đang đọc hội thoại…</p>`;
+    finish();
+    bindAskGv(() => "");
+    return;
   }
   if (state.slip.error) {
-    panelEl.innerHTML = `${header}<p class="note-text error-text">${escapeHtml(state.slip.error)}</p><p class="note-text"><button id="retrySlipBtn">Thử lại</button></p>`;
+    panelEl.innerHTML = `${header}${askGv}<p class="note-text error-text">${escapeHtml(state.slip.error)}</p><p class="note-text"><button id="retrySlipBtn">Thử lại</button></p>`;
     finish();
+    bindAskGv(() => "");
     onPanelClick("#retrySlipBtn", () => {
       state.slip = null;
       requestRender();
@@ -260,22 +321,24 @@ export function renderClosingSlip(panelEl, conversationId) {
   const summary = `<div class="card-block ${form.buoc === "xong" ? "tone-green" : "tone-gray"}">
     <div class="card-label">PHIẾU CHỐT · ${escapeHtml(data.nguon)}</div>
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
-  </div>${renderAskGv()}`;
+  </div>`;
   let body;
   if (form.buoc === "cho") {
     // 15/12 thầy: minimal ⇒ no "chưa thấy chốt" block, only the button (the reason is on hover)
     body = `<p class="pt-0 note-text"><button class="link-btn" id="openSlipBtn" title="Chưa thấy xin thông tin, báo học phí hay gửi số tài khoản">Lập phiếu</button></p>`;
   } else if (form.buoc === "xong") {
-    body = renderClosedSlip(form, closed);
+    body = renderClosedSlip(form, closed, conversationId);
   } else {
     body = renderSlipForm(form, proposal, closed);
   }
   const typingPronoun = isTypingPronoun(); // a re-render while typing ⇒ keep the caret
+  const managerReceipt = form.buoc !== "xong" ? renderReceiptLauncher(conversationId, { mode: "manager" }) : "";
   const restoreTyping = rememberTyping();
-  panelEl.innerHTML = header + summary + body;
+  panelEl.innerHTML = header + askGv + managerReceipt + summary + body;
   finish();
   bindAskGv(() => data.ten || "");
-  bindSlip(state, form, conversationId);
+  bindSlipReceipt(data, form, conversationId); // binds only, no redraw
+  syncInputs = bindSlip(state, form, conversationId);
   if (typingPronoun) focusPronounInput();
   restoreTyping();
 }
@@ -459,4 +522,5 @@ function bindSlip(state, form, conversationId) {
       requestRender();
     };
   }
+  return readInputs;
 }
