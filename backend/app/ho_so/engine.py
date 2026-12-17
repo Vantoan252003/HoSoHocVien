@@ -38,7 +38,7 @@ from .rules import (
 
 ACTIVE = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu")
 RUNNING = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay")
-STATUS_ORDER = ["Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", "Đã hẹn ngày học", "Chưa kích hoạt", "Đã hết hạn"]
+STATUS_ORDER = ["Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", "Đã hẹn ngày học", "Chưa kích hoạt", "Hết hạn kích hoạt", "Đã hết hạn"]
 TASK_NAMES = {"kh": "Nhắc kích hoạt", "hoc": "Nhắc học", "l1": "Nhắc lần 1", "l2": "Nhắc lần 2", "bl": "Hết bảo lưu"}
 
 
@@ -106,6 +106,8 @@ class Enr:
     pending_requests: int = 0
     deletion: dict | None = None
     merged: bool = False  # gộp vì ghi chú Pancake (khác Gmail)
+    han_kh: int | None = None  # 18/12: hạn kích hoạt (World tính lúc nạp, chỉ khoá chưa kích hoạt)
+    mo_lai: dict | None = None  # 18/12: Quản lý đã mở lại khoá hết hạn kích hoạt {ngay, ai, lyDo, han}
 
     # ---------- tính
     @property
@@ -134,10 +136,14 @@ class Enr:
     def on_res(self, T: int) -> bool:
         return any(not r.pending and r.s <= T < r.e for r in self.res)
 
+    def het_han_kh(self, T: int) -> bool:
+        """18/12 thầy: quá hạn kích hoạt mà chưa học, Quản lý chưa mở lại ⇒ "Hết hạn kích hoạt", không ai kích hoạt được."""
+        return self.sd is None and self.han_kh is not None and T > self.han_kh and self.mo_lai is None
+
     def status(self, T: int) -> tuple[str, str]:
         e = self.end()
         if self.sd is None:
-            return ("Chưa kích hoạt", "mute")
+            return ("Hết hạn kích hoạt", "mute") if self.het_han_kh(T) else ("Chưa kích hoạt", "mute")
         if self.sd > T:
             return ("Đã hẹn ngày học", "moi")
         if self.on_res(T):
@@ -256,6 +262,14 @@ class World:
         for e in self.E.values():
             if e.pk and e.pk[3]:
                 self.by_conv[e.pk[3]].append(e)
+        # 18/12: hạn kích hoạt (cần same_person ⇒ sau khi đã nhóm) + dấu Quản lý mở lại
+        for e in self.E.values():
+            if e.sd is None and e.rd:
+                e.han_kh = self.activation(e)[0]
+        for r in db.execute(select(M.ActivationReopen)).scalars():
+            e = self.E.get(r.enrollment_id)
+            if e:
+                e.mo_lai = {"ngay": d2n(r.reopened_on), "ai": r.reopened_by, "lyDo": r.reason, "han": d2n(r.deadline_on)}
 
         # đèn Pancake
         self.signals: dict[tuple[str, str, int], tuple[bool, bool, int | None, bool]] = {}
@@ -433,7 +447,8 @@ class World:
         out = []
         if h.sd is None and h.rd is not None:
             hk, tu = self.activation(h)
-            if month_start(hk) == D:
+            # 18/12 BÍ THƯ duyệt: qua hạn (Hết hạn kích hoạt) thì bỏ dòng nhắc, kể cả dòng đang ở Còn tồn. viec-cskh.mjs cùng luật.
+            if month_start(hk) == D and T <= hk:
                 out.append({"key": f"kh@{iso(hk)}", "group": "kh",
                             "text": f"Nhắc kích hoạt: hạn {fmt(hk)} (6 tháng từ {kich_hoat.tu_chu(h.rd, tu)})"})
         if h.sd == D and h.sd - h.rd >= 3:

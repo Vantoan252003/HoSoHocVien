@@ -264,6 +264,17 @@ def tro_ly_dong_hanh(req: Request, db: Session = Depends(get_db)):
     return {"ok": True, "ds": sorted(h.code for ds in get_world(db).P.values() if dong_hanh.khoa_dh(ds, ma) for h in ds)}
 
 
+@router.get("/tro-ly/het-han-kich-hoat")
+def tro_ly_het_han_kich_hoat(req: Request, w: World = Depends(world), T: int = Depends(today)):
+    """18/12 (SGD đề nghị): khoá "Hết hạn kích hoạt" cho ô trạng thái thẻ Trợ lý. Phải đọc từ app vì dấu Quản lý mở lại
+    chỉ có ở đây (xuat-the-hv.py đọc cửa này ghi vào the-hoc-vien.json). Chỉ đọc: ds = {mã khoá: hạn kích hoạt yyyy-mm-dd} khoá đang
+    hết hạn, chưa mở lại; moLai = {mã: hạn} khoá chưa kích hoạt Quản lý đã mở lại; mã không có = không hết hạn. Không tên, Gmail, SĐT. Cửa giữa hai máy chủ như trên."""
+    auth.kiem_khoa_tro_ly(req)
+    return {"ok": True, "ds": {h.code: iso(h.han_kh) for h in w.E.values() if h.het_han_kh(T)},
+            # 18/12 BÍ THƯ: kèm cờ đã mở lại (khoá chưa kích hoạt, Quản lý đã mở lại) cho thẻ học viên
+            "moLai": {h.code: iso(h.han_kh) for h in w.E.values() if h.sd is None and h.mo_lai is not None}}
+
+
 @router.get("/tro-ly/bao-luu")
 def tro_ly_bao_luu(req: Request, db: Session = Depends(get_db)):
     """14/12: các đợt bảo lưu ĐÃ CHỐT trong hồ sơ, cho Trợ lý xét tag (gồm cả đợt chỉ nhập trên web, sheet không có).

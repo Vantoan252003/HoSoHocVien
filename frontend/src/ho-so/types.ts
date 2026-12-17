@@ -87,8 +87,8 @@ export interface TaskBoard {
   groups: { kh: Task[]; hoc: Task[]; l1: Task[]; l2: Task[]; bl: Task[] }
   video: { go: VideoItem[]; give: VideoItem[]; keep: VideoItem[] }
   /** fromOld: 12/12, đăng ký khi khoá cũ chưa hết ⇒ hạn tính từ ngày hết hạn khoá cũ */
-  activationCountdown: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null }[]
-  activationOverdue: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null }[]
+  activationCountdown: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null; reopened: boolean; expired: boolean }[]
+  activationOverdue: { enrollment: EnrollmentSummary; deadline: string; left: number; remindOn: string; rd: string; fromOld: string | null; reopened: boolean; expired: boolean }[]
   expiryCountdown: { enrollment: EnrollmentSummary; end: string; left: number; remindedL1: boolean; renewed: boolean }[]
   lights: { read: string | null; from: string | null; to: string | null } | null
   /** Việc CSKH tự đánh dấu mà máy chưa thấy tin trên Pancake (chỉ quản lý xem) */
@@ -229,6 +229,10 @@ export interface EnrollmentDetail extends EnrollmentSummary {
   resMax: number
   renewal: { result: string | null; why: string }
   createdVia: string
+  /** 18/12: hạn kích hoạt (khoá chưa kích hoạt); quá hạn ⇒ "Hết hạn kích hoạt", chỉ Quản lý mở lại */
+  activateBy: string | null
+  activationExpired: boolean
+  reopened: { on: string; by: string; reason: string } | null
 }
 
 export interface PersonDetail {

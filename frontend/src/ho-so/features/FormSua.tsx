@@ -1,7 +1,7 @@
 // Các form sửa nằm ngay trong trang học viên, chép theo bản gốc: formHS, formThem, formGm, formSua.
 // Máy chủ kiểm tra trước (check-…) và báo lỗi bằng đúng câu của bản gốc; form chỉ vẽ và gửi.
 import { useDebouncedValue } from '@mantine/hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePreview, useWrite, useMeta } from '../api'
 import { warnText, type EnrollmentDetail, type ExtraRequest, type PersonDetail, type ReservationView, type Warning } from '../types'
@@ -111,6 +111,64 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
         </div>
       )}
     </div>
+  )
+}
+
+// ------------------------------------------------------------------ Hết hạn kích hoạt (18/12)
+/** Khoá vừa mở lại → giờ hết Hoàn tác (ms); để ngoài component cho khỏi mất khi trang vẽ lại */
+const VUA_MO: Record<number, number> = {}
+const GIU_HOAN_TAC = 10
+
+/** 18/12 thầy: khoá quá hạn kích hoạt thì không ai kích hoạt được; chỉ Quản lý mở lại, bắt buộc lý do.
+ *  BÍ THƯ 18/12: ghi thật vào CSDL ⇒ nút đỏ, thêm một bước xác nhận, và 10 giây Hoàn tác. */
+export function MoLaiKichHoat({ h }: { h: EnrollmentDetail }) {
+  const { role } = useSession()
+  const [ly, datLy] = useState<string | null>(null)
+  const [hoi, datHoi] = useState(false)
+  const [, datNhip] = useState(0)
+  const con = VUA_MO[h.id] ? Math.ceil((VUA_MO[h.id] - Date.now()) / 1000) : 0
+  useEffect(() => {
+    if (con <= 0) return
+    const x = setTimeout(() => datNhip((n) => n + 1), 1000)
+    return () => clearTimeout(x)
+  })
+  const moLai = useWrite<void>(() => ({ path: `/enrollments/${h.id}/mo-kich-hoat`, body: { reason: (ly || '').trim() } }),
+    { ok: `Đã mở lại kích hoạt khoá ${h.code}.` })
+  const hoanTac = useWrite<void>(() => ({ path: `/enrollments/${h.id}/mo-kich-hoat/hoan-tac` }), { ok: `Đã hoàn tác. Khoá ${h.code} vẫn hết hạn kích hoạt.` })
+  if (h.reopened) {
+    return (
+      <div className="meta">
+        {ten1(h.reopened.by)} đã mở lại kích hoạt {fmtS(h.reopened.on)} · Lý do: {h.reopened.reason}
+        {con > 0 && <> <button className="btn phu sm" disabled={hoanTac.isPending} onClick={() => hoanTac.mutate(undefined, { onSuccess: () => { delete VUA_MO[h.id] } })}>Hoàn tác ({con})</button></>}
+      </div>
+    )
+  }
+  if (!h.activationExpired) return null
+  if (con > 0) return <div className="meta">Đang mở lại kích hoạt…</div>  // chờ tải lại hồ sơ sau khi mở
+  const quayLai = () => { datHoi(false); datLy(null) }
+  return (
+    <>
+      <div className="meta" style={{ color: 'var(--danger-fg)' }}>
+        Hết hạn kích hoạt ngày {fmt(h.activateBy)}. Không kích hoạt được nữa{role === 'ql' ? '.' : ', cần Quản lý mở lại.'}
+        {role === 'ql' && ly === null && <> <button className="lk" onClick={() => datLy('')}>Mở lại kích hoạt</button></>}
+      </div>
+      {role === 'ql' && ly !== null && (
+        <div className="soan" style={{ marginTop: 8 }}>
+          <div className="fld" style={{ margin: '0 0 8px' }}>
+            <label htmlFor={'ml-' + h.id}>Lý do mở lại kích hoạt {h.code}</label>
+            <input id={'ml-' + h.id} autoFocus value={ly} disabled={hoi} placeholder="VD: học viên ốm dài ngày, có giấy" onChange={(e) => datLy(e.currentTarget.value)} />
+          </div>
+          {hoi && <div className="canh" style={{ margin: '0 0 8px' }}>Mở lại thì khoá {h.code} không còn hạn kích hoạt, ai cũng kích hoạt được.</div>}
+          <div className="soan-n">
+            {hoi
+              ? <button className="btn danger" disabled={moLai.isPending}
+                  onClick={() => moLai.mutate(undefined, { onSuccess: () => { VUA_MO[h.id] = Date.now() + GIU_HOAN_TAC * 1000; quayLai() } })}>Xác nhận mở lại</button>
+              : <button className="btn danger" disabled={ly.trim().length < 3} onClick={() => datHoi(true)}>Mở lại</button>}
+            <button className="btn phu" onClick={quayLai}>Quay lại</button>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

@@ -1,0 +1,158 @@
+// 17/12 thầy: bài kiểm giao diện tiện ích Chrome cho module KÍCH HOẠT KHOÁ HỌC trong thẻ Hồ sơ học viên.
+import test, { mock } from "node:test";
+import assert from "node:assert/strict";
+
+globalThis.chrome = {
+  storage: { local: { get: async () => ({ phien: "p" }), set: async () => {}, remove: async () => {} }, onChanged: { addListener: () => {} } },
+  runtime: { sendMessage: (_m, cb) => cb({ ok: true }) },
+};
+const { appState } = await import("../extension/content/shared/app-state.js");
+const { applyLiveCourse } = await import("../extension/content/profile-bridge/student-status.js");
+const act = await import("../extension/content/profile-bridge/course-activate.js");
+
+test("tiện ích Kích hoạt khoá: ẩn 0px với khoá đã kích hoạt; khoá chưa kích hoạt có nút, lịch dd/mm/yyyy, đếm ngược 10s Hoàn tác, điền tin đúng xưng hô & gói", async () => {
+  appState.user = { id: "NS16", ten: "Sales 1", vai: "sales" };
+  appState.render = () => {};
+  const activeCourse = { ma: "A99002", sd: 20400, ed: 20568, bl: [] };
+  assert.equal(act.renderCourseActivation(activeCourse, "111_2"), "", "khoá đang học: không chiếm chỗ");
+
+  // Câu báo kích hoạt: đúng xưng hô + chỉ kèm chính sách bảo lưu cho gói cho phép bảo lưu
+  const msgWithBl = act.buildActivationMessage({ bdChu: "17/12/2026", hetChu: "03/06/2027", choPhepBaoLuu: true, xung: "chị" });
+  assert.match(msgWithBl, /Thầy đã kích hoạt khoá học cho chị rồi nha.*17\/12\/2026 – 03\/06\/2027/);
+  assert.match(msgWithBl, /Chính sách BẢO LƯU[\s\S]*Nếu chị có việc bận/);
+  const msgTuHoc = act.buildActivationMessage({ bdChu: "17/12/2026", hetChu: "03/06/2027", choPhepBaoLuu: false, xung: "anh" });
+  assert.match(msgTuHoc, /Thầy đã kích hoạt khoá học cho anh rồi nha/);
+  assert.doesNotMatch(msgTuHoc, /Chính sách BẢO LƯU/, "gói Tự học không kèm chính sách bảo lưu");
+
+  // Khoá chưa kích hoạt: hiện nút Kích hoạt khoá
+  const unact = { ma: "A99001", sd: null, ed: null, rd: 20360, bl: [] };
+  const collapsed = act.renderCourseActivation(unact, "111_1");
+  assert.match(collapsed, /id="actOpenBtn"[^>]*>Kích hoạt khoá<\/button>/);
+
+  // Mở form: dùng date-field (không dùng input type=date), có xem trước thời hạn. 18/12: không còn ô lý do quá hạn
+  const s = act.getActivationState("111_1");
+  Object.assign(s, {
+    open: true,
+    courseCode: "A99001",
+    live: { id: 101, ma: "A99001", goi: "20W", choPhepBaoLuu: true, xung: "chị", hanKh: "2027-04-01", hanKhChu: "01/04/2027", tuChu: "ngày đăng ký 01/10", deXuatNgay: "2026-12-17" },
+    sd: "2027-05-01",
+    reason: "",
+    preview: { loi: null, canhBao: [], bd: "2027-05-01", bdChu: "01/05/2027", het: "2027-10-16", hetChu: "16/10/2027", soNgay: 168 },
+  });
+  const formHtml = act.renderCourseActivation(unact, "111_1");
+  assert.match(formHtml, /id="actStart"/);
+  assert.doesNotMatch(formHtml, /type="date"/, "không dùng input type=date trần");
+  assert.match(formHtml, /01\/05\/2027 → 16\/10\/2027/);
+  assert.doesNotMatch(formHtml, /id="actReason"/, "18/12: bỏ ô lý do quá hạn");
+  assert.doesNotMatch(formHtml, /id="actSubmitBtn"[^>]* disabled/);
+
+  // Bấm Hoàn tác trong 10 giây đếm ngược → huỷ không gửi
+  const called = [];
+  globalThis.chrome.runtime.sendMessage = (m, cb) => {
+    called.push(m);
+    cb({ ok: true, id: 101, ma: "A99001", bd: "2027-05-01", bdChu: "01/05/2027", het: "2027-10-16", hetChu: "16/10/2027", choPhepBaoLuu: true, xung: "chị" });
+  };
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    act.startActivationCountdown("111_1");
+    assert.match(act.renderCourseActivation(unact, "111_1"), /id="actRing"[\s\S]*id="actCancelWaitBtn">Hoàn tác<\/button>/);
+    act.cancelActivationCountdown("111_1");
+    mock.timers.tick(11_000);
+    assert.equal(called.length, 0, "Hoàn tác trong 10 giây: chưa gọi /chot");
+
+    // Chạy hết 10 giây → gọi /chot và gọi callback cập nhật live card
+    let updated = null;
+    act.startActivationCountdown("111_1", (conv, patch) => { updated = { conv, patch }; });
+    mock.timers.tick(10_250);
+    mock.timers.reset();
+    await new Promise((r) => setTimeout(r, 15));
+    // 18/12: thẻ còn tự đọc /xem một lần (hết hạn kích hoạt chưa) — chỉ đếm lệnh ghi
+    const ghi = called.filter((m) => !/\/xem$/.test(m.path));
+    assert.equal(ghi.length, 1, JSON.stringify(called.map((m) => m.path)));
+    assert.match(ghi[0].path, /\/api\/kich-hoat\/chot$/);
+    assert.deepEqual(updated, { conv: "111_1", patch: { ma: "A99001", bd: "2027-05-01", het: "2027-10-16" } });
+    // Sau khi xong hiện dải xác nhận + nút Điền tin báo học viên + Hoàn tác
+    const doneHtml = act.renderCourseActivation({ ...unact, sd: 20574, ed: 20742 }, "111_1");
+    assert.match(doneHtml, /✓ Đã kích hoạt A99001: 01\/05\/2027 → 16\/10\/2027[\s\S]*id="actFillMsgBtn"[\s\S]*id="actUndoSavedBtn"/);
+  } finally {
+    mock.timers.reset();
+    act.resetActivationState("111_1");
+  }
+
+  // applyLiveCourse: cập nhật ngay sang Đang học, và hoàn tác (bd: null, het: null) trả về Chưa kích hoạt
+  const overlaid = applyLiveCourse(unact, [{ ma: "A99001", bd: "2026-12-17", het: "2027-06-03" }]);
+  assert.ok(overlaid.sd != null && overlaid.ed != null);
+  const reverted = applyLiveCourse(overlaid, [{ ma: "A99001", bd: null, het: null }]);
+  assert.equal(reverted.sd, null);
+  assert.equal(reverted.ed, null);
+});
+
+
+test("18/12 thầy: khoá Hết hạn kích hoạt (thẻ có hkHet, hk do app tính lúc dựng thẻ): ô trạng thái 'Hết hạn kích hoạt', nút Kích hoạt xám ngay + dòng hạn; vẫn hỏi /xem một lần vì Quản lý có thể vừa mở lại; khoá thường không hỏi; web chặn thì hiện nguyên câu", async () => {
+  const { getCourseStatus, getCourseRank } = await import("../extension/content/profile-bridge/student-status.js");
+  appState.user = { id: "NS16", ten: "Sales 1", vai: "sales" };
+  appState.render = () => {};
+  const CAU = "Khoá A99005 đã hết hạn kích hoạt ngày 01/06/2026 (6 tháng từ ngày đăng ký 01/12/2025). Không kích hoạt, không đổi ngày đăng ký được nữa. Cần Quản lý mở lại trên web Hồ sơ.";
+  const khoa = (ma, het) => ({ id: 105, ma, chuaKichHoat: true, hetHanKh: het, hanKhChu: "01/06/2026", moLai: null });
+  const hk = Math.round(Date.parse("2026-06-01") / 864e5);
+  let traVe = { khoa: [khoa("A99005", true)] };
+  const goi = [];
+  globalThis.chrome.runtime.sendMessage = (m, cb) => { goi.push(m.path); cb(traVe); };
+  const daHoi = () => goi.filter((p) => /kich-hoat/.test(p)).length;
+  const today = hk + 200;
+
+  // ô trạng thái: theo hkHet; không có trường (app không trả lời lúc dựng thẻ) thì không đoán
+  const het = { ma: "A99005", sd: null, ed: null, rd: hk - 182, bl: [], hkHet: true, hk };
+  assert.deepEqual(getCourseStatus(het, today), ["Hết hạn kích hoạt", "tt-mute"]);
+  assert.deepEqual(getCourseStatus({ ...het, hkHet: undefined }, today), ["Chưa kích hoạt", "tt-mute"]);
+  assert.deepEqual(getCourseStatus({ ...het, hkHet: undefined, hkMoLai: true }, today), ["Chưa kích hoạt", "tt-mute"], "Quản lý đã mở lại: như thường");
+  assert.ok(getCourseRank(het, today) > getCourseRank({ ...het, hkHet: undefined }, today), "khoá hết hạn xếp sau");
+
+  // khoá thường: nút thường, không hỏi gì
+  act.resetActivationState("555_3");
+  assert.match(act.renderCourseActivation({ ...het, ma: "A99007", hkHet: undefined }, "555_3"), /id="actOpenBtn" style="[^"]*">Kích hoạt khoá/);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(daHoi(), 0, "khoá thường: không gọi /xem");
+
+  // thẻ có hkHet: nút xám NGAY lần vẽ đầu, hạn lấy từ hk; rồi hỏi /xem đúng một lần
+  act.resetActivationState("555_1");
+  const html = act.renderCourseActivation(het, "555_1");
+  assert.match(html, /Hết hạn kích hoạt 01\/06\/2026 · cần Quản lý mở lại trên web/);
+  assert.match(html, /id="actOpenBtn"[^>]* disabled[^>]*>Kích hoạt khoá/, "nút xám, tắt ngay");
+  await new Promise((r) => setTimeout(r, 20));
+  act.renderCourseActivation(het, "555_1");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(goi.filter((p) => /kich-hoat/.test(p)), ["/api/kich-hoat/xem"], "hỏi đúng một lần");
+  assert.match(act.renderCourseActivation(het, "555_1"), /id="actOpenBtn"[^>]* disabled/, "web xác nhận vẫn hết hạn: giữ xám");
+  // bấm vào (đường nào đó vẫn mở được form): đọc thấy hết hạn thì về dòng gọn, không mở form
+  await act.openActivation("555_1", "A99005");
+  const s = act.getActivationState("555_1");
+  assert.equal(s.open, false);
+
+  // Quản lý mở lại giữa ngày: thẻ sáng còn hkHet, /xem nói hết hạn = false ⇒ nút thường
+  act.resetActivationState("555_2");
+  traVe = { khoa: [{ ...khoa("A99006", false), moLai: { ngay: "2026-12-18", ai: "QL Giả · NS99", lyDo: "ốm dài", han: "2026-06-01" } }] };
+  act.renderCourseActivation({ ...het, ma: "A99006" }, "555_2");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.doesNotMatch(act.renderCourseActivation({ ...het, ma: "A99006" }, "555_2"), /disabled|Hết hạn kích hoạt/);
+
+  // /xem lỗi: giữ xám theo thẻ, không hỏi lại liên tục
+  act.resetActivationState("555_4");
+  traVe = { loi: "Chưa kết nối được máy chủ Trợ lý." };
+  const truoc = daHoi();
+  act.renderCourseActivation({ ...het, ma: "A99008" }, "555_4");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(act.renderCourseActivation({ ...het, ma: "A99008" }, "555_4"), /id="actOpenBtn"[^>]* disabled/);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(daHoi() - truoc, 1, "lỗi thì chỉ hỏi một lần");
+
+  // form đang mở mà web chặn (vd vừa qua hạn): câu chặn nguyên văn, nút Kích hoạt tắt, không có ô lý do
+  Object.assign(s, { open: true, courseCode: "A99005", live: khoa("A99005", false), sd: "2026-12-18", preview: { loi: CAU } });
+  const form = act.renderCourseActivation({ ...het, hkHet: undefined }, "555_1");
+  assert.ok(form.includes(CAU), "hiện nguyên câu của web");
+  assert.match(form, /id="actSubmitBtn"[^>]* disabled/);
+  assert.doesNotMatch(form, /actReason/);
+  act.startActivationCountdown("555_1");
+  assert.equal(s.wait, null, "web chặn thì không đếm ngược, không gửi");
+  for (const c of ["555_1", "555_2", "555_3", "555_4"]) act.resetActivationState(c);
+});

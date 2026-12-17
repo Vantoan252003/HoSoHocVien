@@ -12,7 +12,7 @@ export function HocVienPage() {
   const n = Object.fromEntries(d.trangThai.map((t) => [t.ten, t.n]))
   const o: [string, number, string?][] = [
     ['Đang học', d.dangHoc, n['Sắp hết hạn'] ? `${so(n['Sắp hết hạn'])} còn 10 ngày trở xuống` : undefined],
-    ['Đang bảo lưu', d.baoLuu], ['Đã hẹn ngày học', n['Đã hẹn ngày học']], ['Chưa kích hoạt', n['Chưa kích hoạt']], ['Đã hết hạn', n['Đã hết hạn']],
+    ['Đang bảo lưu', d.baoLuu], ['Đã hẹn ngày học', n['Đã hẹn ngày học']], ['Chưa kích hoạt', n['Chưa kích hoạt']], ['Hết hạn kích hoạt', n['Hết hạn kích hoạt']], ['Đã hết hạn', n['Đã hết hạn']],
   ]
   const tong = d.lich.reduce((a, x) => a + x.tong, 0)
   const gh = d.lich.reduce((a, x) => a + x.giaHan, 0)

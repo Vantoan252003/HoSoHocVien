@@ -12,7 +12,7 @@ import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } fr
 import { ROLE_TABS } from '../tabs'
 import { Loading } from '../../core/components/bits'
 import { Pill } from '../../core/components/Pill'
-import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot } from '../features/FormSua'
+import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot, MoLaiKichHoat } from '../features/FormSua'
 import { copyText, fmt, fmtS, hienSDT, pancakeUrl } from '../../core/lib/format'
 import { useSession } from '../../core/session'
 import { Ava } from '../../core/shell/Ava'
@@ -219,7 +219,8 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
         {h.legacyBook && <> · <span title={`Lấy từ sổ lưu trữ ${h.legacyBook}`}>sổ {h.legacyBook}</span></>}
         {h.merged && <> · <span title="Khác Gmail, gộp vì ghi chú Pancake nhắc cả hai mã khoá">khác Gmail</span></>}
       </div>
-      <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : 'Chưa kích hoạt'}</div>
+      <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : h.activationExpired ? 'Hết hạn kích hoạt' : 'Chưa kích hoạt'}</div>
+      {!h.sd && <MoLaiKichHoat h={h} />}
       {h.sd && <BangCong h={h} mo={mo} fhs={fhs} />}
       {h.deletion && (
         <div className="meta" style={{ color: 'var(--danger-fg)', marginTop: 6 }}>
@@ -228,7 +229,7 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
       )}
       {!nay && <div className="soan-n" style={{ marginTop: 6 }}>
         {!h.sd
-          ? <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
+          ? !h.activationExpired && <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
           : <button className="lk" onClick={() => mo({ kind: 'them', id: h.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
         <button className="lk" onClick={() => mo({ kind: 'hs', id: h.id })}>Sửa hồ sơ</button>
       </div>}
@@ -379,7 +380,7 @@ export function StudentPage() {
           {coBL && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
           {c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày</button>}
-          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
+          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd || c.activationExpired ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
         </div>
       </div>
       {hop?.kind === 'gm' && (() => {

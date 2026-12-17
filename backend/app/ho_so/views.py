@@ -127,6 +127,9 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
                               "by": b.requested_by, "tagOff": tag_bao_luu.thao_luc(f"{h.code}|{tro_ly.old_key(h, f'bl:{b.id}')}")}
                              for i, b in enumerate(rs)],
             "resUsed": h.tla(), "resMax": RES_MAX, "renewal": {"result": kq, "why": ly}, "createdVia": h.via,
+            # 18/12: hạn kích hoạt, hết hạn kích hoạt (Quản lý mở lại được), dấu đã mở lại
+            "activateBy": iso(h.han_kh), "activationExpired": h.het_han_kh(T),
+            "reopened": {"on": iso(h.mo_lai["ngay"]), "by": h.mo_lai["ai"], "reason": h.mo_lai["lyDo"]} if h.mo_lai else None,
         })
     pk_src = next((x for x in reversed(ds) if x.pk and x.pk[3]), ds[-1])
     phones = []
@@ -282,7 +285,8 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
     # 12/12: đăng ký khi khoá cũ chưa hết ⇒ hạn tính từ ngày hết hạn khoá cũ ("fromOld")
     kh = sorted(((h, *w.activation(h)) for h in w.E.values() if h.sd is None and h.rd is not None), key=lambda x: (x[1], x[0].rd))
     kh_rows = [{"enrollment": w.summary(h, T), "deadline": iso(hk), "left": hk - T, "remindOn": iso(month_start(hk)), "rd": iso(h.rd),
-                "fromOld": iso(tu) if tu is not None and tu > h.rd else None} for h, hk, tu in kh]
+                "fromOld": iso(tu) if tu is not None and tu > h.rd else None, "reopened": h.mo_lai is not None, "expired": h.het_han_kh(T)}
+               for h, hk, tu in kh]
     # Đếm ngược 7 ngày hết hạn
     hh = []
     for h in w.E.values():
@@ -310,8 +314,9 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
         lights = {"read": iso(w.den_read), "from": iso(w.den_from), "to": iso(w.den_to)}
     return {
         "today": iso(T), "overdue": overdue, "groups": {"kh": grp("kh"), "hoc": grp("hoc"), "l1": l1, "l2": l2, "bl": grp("bl")},
-        "video": video, "activationCountdown": [r for r in kh_rows if r["left"] >= 0],
-        "activationOverdue": [r for r in kh_rows if r["left"] < 0], "expiryCountdown": hh, "lights": lights,
+        # 18/12: hết hạn kích hoạt (Quản lý chưa mở lại) tách riêng; đã mở lại thì về danh sách chờ như thường
+        "video": video, "activationCountdown": [r for r in kh_rows if not r["expired"]],
+        "activationOverdue": [r for r in kh_rows if r["expired"]], "expiryCountdown": hh, "lights": lights,
         "selfMarked": self_marked,
     }
 

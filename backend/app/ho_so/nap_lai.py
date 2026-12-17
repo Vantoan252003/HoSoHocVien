@@ -66,7 +66,7 @@ def _baseline_from_db(e: M.Enrollment, res: list, extra: list, rem: list) -> dic
 def _codes_touched_on_web(db: Session) -> set[int]:
     """Hồ sơ có dấu vết làm việc trên web: không tự xoá dù sheet đã bỏ."""
     ids: set[int] = set()
-    for model in (M.Note, M.GmailChange, M.ExtraDayRequest):
+    for model in (M.Note, M.GmailChange, M.ExtraDayRequest, M.ActivationReopen):
         ids |= set(db.scalars(select(model.enrollment_id)))
     ids |= set(db.scalars(select(M.Reservation.enrollment_id).where(or_(M.Reservation.source == "web", M.Reservation.edited.is_(True)))))
     ids |= set(db.scalars(select(M.ExtraDay.enrollment_id).where(M.ExtraDay.source == "web")))
@@ -299,6 +299,7 @@ def cap_nhat(db: Session, D: dict, S: dict | None, nguon: str, now: dt.datetime)
             db.execute(delete(M.Reminder).where(M.Reminder.enrollment_id.in_(ids)))
             db.execute(delete(M.Reservation).where(M.Reservation.enrollment_id.in_(ids)))
             db.execute(delete(M.ReservationRejection).where(M.ReservationRejection.enrollment_id.in_(ids)))
+            db.execute(delete(M.ActivationReopen).where(M.ActivationReopen.enrollment_id.in_(ids)))
             db.execute(delete(M.ExtraDay).where(M.ExtraDay.enrollment_id.in_(ids)))
             db.execute(update(M.Enrollment).where(M.Enrollment.previous_enrollment_id.in_(ids)).values(previous_enrollment_id=None))
             db.execute(delete(M.Enrollment).where(M.Enrollment.id.in_(ids)))

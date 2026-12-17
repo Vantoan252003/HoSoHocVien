@@ -6,8 +6,10 @@
 export const RESERVATION_LIMIT_DAYS = 90;
 
 // Same rules as trangThai() on web Hồ sơ. Returns [label, tone class].
+// 18/12 thầy: "khoá quá 6 tháng chưa học thì chuyển sang 'Hết hạn kích hoạt', chỉ Quản lý mở lại được kèm lý do".
+// hkHet do app tính lúc dựng thẻ (SỞ XÂY DỰNG); không có trường thì không đoán, ghi "Chưa kích hoạt" như cũ.
 export function getCourseStatus(course, today) {
-  if (course.sd == null) return ["Chưa kích hoạt", "tt-mute"];
+  if (course.sd == null) return course.hkHet ? ["Hết hạn kích hoạt", "tt-mute"] : ["Chưa kích hoạt", "tt-mute"];
   if (course.sd > today) return ["Đã hẹn ngày học", "tt-moi"];
   if (course.bl.some(([start, end]) => start <= today && today < end)) return ["Đang bảo lưu", "tt-bl"];
   if (today > course.ed) return ["Đã hết hạn", "tt-mute"];
@@ -28,6 +30,7 @@ const MAIN_COURSE_PRIORITY = [
 // Lower = shown first. Registered >60 days ago and never activated sinks below expired courses.
 export function getCourseRank(course, today) {
   const [status] = getCourseStatus(course, today);
+  if (status === "Hết hạn kích hoạt") return 9; // không làm gì được nữa: xếp sau cùng
   if (status === "Chưa kích hoạt" && (course.rd == null || today - course.rd > 60)) return 8;
   const index = MAIN_COURSE_PRIORITY.indexOf(status);
   return index < 0 ? 7 : index;
@@ -88,15 +91,21 @@ export function mergeCourses(serverData, savedCards, conversationCodes) {
   return courses;
 }
 
-// Overlay what web Hồ sơ says right now (ISO dates from `/api/bao-luu/xem`) on one card course. Pending periods do not count.
+// Overlay what web Hồ sơ says right now (ISO dates from `/api/bao-luu/xem` or `/api/kich-hoat/chot`) on one card course. Pending periods do not count.
 export function applyLiveCourse(course, liveCourses) {
   const live = liveCourses?.find((item) => item.ma === course.ma);
-  if (!live?.bd || !live.het) return course;
+  if (!live) return course;
+  if (live.bd === null && live.het === null) {
+    return { ...course, sd: null, ed: null };
+  }
+  if (!live.bd || !live.het) return course;
   const toDayNumber = (iso) => Math.round(Date.parse(iso) / 864e5);
   return {
     ...course,
     sd: toDayNumber(live.bd),
     ed: toDayNumber(live.het),
-    bl: live.dot.filter((period) => !period.cho).map((period) => [toDayNumber(period.s), toDayNumber(period.e)]),
+    bl: Array.isArray(live.dot)
+      ? live.dot.filter((period) => !period.cho).map((period) => [toDayNumber(period.s), toDayNumber(period.e)])
+      : course.bl,
   };
 }

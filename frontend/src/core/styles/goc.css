@@ -143,6 +143,7 @@ button.chip{cursor:pointer}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.phu{background:var(--surface);color:var(--fg);border-color:var(--line-strong)}
+.btn.danger{background:var(--danger-fg);border-color:var(--danger-fg);color:var(--surface)} /* 18/12: việc nghiêm trọng (Hồ sơ dùng chung với Đăng ký ca) */
 .btn.lon{padding:10px 18px;width:100%;font-size:14px}
 .da{color:var(--ok-fg);font-weight:600;font-size:13px;white-space:nowrap}
 .lk{color:var(--accent);cursor:pointer;font-size:12.5px;font-weight:600;background:none;border:0;padding:0;text-decoration:none}

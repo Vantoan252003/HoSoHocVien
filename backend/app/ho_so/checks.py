@@ -101,6 +101,27 @@ def han_kich_hoat_moi(w: World, rd: int, gmail: str, prev: Enr | None) -> tuple[
     return kich_hoat.han_kich_hoat(rd, tu), tu
 
 
+def chan_kich_hoat(w: World, h: Enr, rd: int | None, sd: int | None, T: int) -> str | None:
+    """18/12 thầy: "khoá quá 6 tháng chưa học thì chuyển sang 'Hết hạn kích hoạt', chỉ Quản lý mở lại được kèm lý do".
+    Một chỗ kiểm cho cả web (sửa hồ sơ) lẫn cửa hẹp Trợ lý (/api/tro-ly/kich-hoat). Trả câu báo lỗi, hoặc None nếu được."""
+    if h.sd is not None or h.mo_lai is not None or h.han_kh is None:
+        return None
+    if h.het_han_kh(T):
+        if sd is None and rd == h.rd:
+            return None  # sửa tên, SĐT… vẫn được
+        tu = w.activate_from(h)
+        return (f"Khoá {h.code} đã hết hạn kích hoạt ngày {fmt(h.han_kh)} (6 tháng từ {kich_hoat.tu_chu(h.rd, tu)}). "
+                "Không kích hoạt, không đổi ngày đăng ký được nữa. Cần Quản lý mở lại trên web Hồ sơ.")
+    if sd is None:
+        return None
+    han = h.han_kh
+    if rd is not None and rd != h.rd:
+        han = kich_hoat.han_kich_hoat(rd, kich_hoat.tu_kich_hoat(_HoSoSapTao(rd, h.id), w.same_person(h).values()))
+    if sd > han:
+        return f"Ngày bắt đầu {fmt(sd)} sau hạn kích hoạt {fmt(han)}. Chọn ngày bắt đầu từ {fmt(han)} trở về trước."
+    return None
+
+
 def check_new(w: World, f: dict, T: int) -> dict:
     err: dict[str, str] = {}
     warn: list[dict] = []
@@ -202,6 +223,8 @@ def check_edit(w: World, h: Enr, f: dict, T: int) -> dict:
         x = overlap(w, sd, h.goi, gm or h.gmail, h, None)
         if x:
             k["error"] = x
+    if not k["error"]:
+        k["error"] = chan_kich_hoat(w, h, rd, sd, T)
     if k["error"]:
         return k
 

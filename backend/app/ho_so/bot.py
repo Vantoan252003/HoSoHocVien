@@ -68,7 +68,9 @@ class Bot:
         c, e = p["cur"], p["e"]
         g = c.pkg
         dl = []
-        if c.sd is None:
+        if c.het_han_kh(T):
+            dl.append(f"Hết hạn kích hoạt ngày <b>{fmt(c.han_kh)}</b>, cần Quản lý mở lại.")
+        elif c.sd is None:
             dl.append("Chưa kích hoạt khoá học.")
         elif c.sd > T:
             dl.append(f"Hẹn bắt đầu học <b>{fmt(c.sd)}</b>.")

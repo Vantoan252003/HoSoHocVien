@@ -174,6 +174,46 @@ def edit(eid: int, body: EditIn, db: Session = Depends(get_db), me: Me = Depends
     return {"ok": True, "endNew": k["endNewText"], "studentId": k.get("mergeInto") or h.sid}
 
 
+# ================================================================ mở lại khoá hết hạn kích hoạt (18/12)
+class MoLaiIn(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
+@router.post("/enrollments/{eid}/mo-kich-hoat")
+def reopen_activation(eid: int, body: MoLaiIn, db: Session = Depends(get_db), me: Me = Depends(require_ql), w: World = Depends(world),
+                      T: int = Depends(today)):
+    """18/12 thầy: khoá "Hết hạn kích hoạt" chỉ Quản lý mở lại, bắt buộc lý do. Mở lại xong khoá về "Chưa kích hoạt",
+    kích hoạt như thường, không tính hạn mới."""
+    h = enr_or_404(w, eid)
+    reason = body.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(422, "Cần ghi lý do mở lại.")
+    if not h.het_han_kh(T):
+        raise HTTPException(409, "Khoá này không ở trạng thái Hết hạn kích hoạt.")
+    db.add(M.ActivationReopen(enrollment_id=eid, deadline_on=n2d(h.han_kh), reopened_by=me.label, reopened_on=n2d(T), reason=reason))
+    log(db, T, me, h.code, "activate-reopen", f"mở lại kích hoạt khoá {h.code} (hết hạn kích hoạt ngày {fmt(h.han_kh)}): {reason}")
+    done(db)
+    return {"ok": True}
+
+
+MO_LAI_HOAN_TAC = dt.timedelta(seconds=30)  # web cho Hoàn tác 10 giây; máy chủ chừa thêm cho đường truyền
+
+
+@router.post("/enrollments/{eid}/mo-kich-hoat/hoan-tac")
+def undo_reopen_activation(eid: int, db: Session = Depends(get_db), me: Me = Depends(require_ql), w: World = Depends(world), T: int = Depends(today)):
+    """18/12 BÍ THƯ: nút Mở lại ghi thật vào CSDL ⇒ xác nhận đỏ + 10 giây Hoàn tác. Chỉ đúng người vừa mở, khoá chưa kích hoạt."""
+    h = enr_or_404(w, eid)
+    r = db.scalar(select(M.ActivationReopen).where(M.ActivationReopen.enrollment_id == eid))
+    if not r:
+        return {"ok": True}
+    if r.reopened_by != me.label or dt.datetime.now() - r.created_at > MO_LAI_HOAN_TAC or h.sd is not None:
+        raise HTTPException(409, "Đã quá thời gian Hoàn tác, hoặc khoá đã được kích hoạt.")
+    db.delete(r)
+    log(db, T, me, h.code, "activate-reopen-undo", f"hoàn tác mở lại kích hoạt khoá {h.code}")
+    done(db)
+    return {"ok": True}
+
+
 # ================================================================ đổi Gmail
 class GmailIn(BaseModel):
     new: str

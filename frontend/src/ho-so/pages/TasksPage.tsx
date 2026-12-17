@@ -168,14 +168,14 @@ function DemKH({ d }: { d: TaskBoard }) {
       <h2>Đang chờ kích hoạt <span className="n">{ds.length}</span><GoiY t="Mọi khoá chưa có ngày bắt đầu, xếp theo hạn gần nhất. Điền ngày bắt đầu trong hồ sơ thì khoá rời khỏi danh sách này." /></h2>
       <div className="list">
         {ds.length ? ds.map((x) => (
-          <DongDem key={x.enrollment.id} e={x.enrollment} phai={x.left <= 31 ? <span className="pill p-warn">còn {x.left} ngày</span> : <span className="meta">còn {x.left} ngày</span>}>
-            Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}{x.fromOld && ` · tính từ hết hạn khoá cũ ${fmtS(x.fromOld)}`}
-            <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>
+          <DongDem key={x.enrollment.id} e={x.enrollment} phai={x.reopened ? <span className="meta">Quản lý đã mở lại</span> : x.left <= 31 ? <span className="pill p-warn">còn {x.left} ngày</span> : <span className="meta">còn {x.left} ngày</span>}>
+            {x.reopened ? <>Hết hạn kích hoạt {fmt(x.deadline)}, đã mở lại · đăng ký {fmtS(x.rd)}</> : <>Hạn kích hoạt <b>{fmt(x.deadline)}</b> · đăng ký {fmtS(x.rd)}{x.fromOld && ` · tính từ hết hạn khoá cũ ${fmtS(x.fromOld)}`}</>}
+            {!x.reopened && <div className="meta">{x.remindOn > T ? 'Nhắc ngày ' + fmtS(x.remindOn) : x.remindOn === T ? 'Nhắc hôm nay' : 'Đã tới tháng nhắc (' + fmtS(x.remindOn) + ')'}</div>}
           </DongDem>
         )) : null}
       </div>
       {qua.length > 0 && (
-        <details className="go-bo"><summary>Đã quá hạn 6 tháng {qua.length} khoá</summary>
+        <details className="go-bo"><summary>Hết hạn kích hoạt {qua.length} khoá</summary>
           <div className="list">{qua.map((x) => (
             <DongDem key={x.enrollment.id} e={x.enrollment} phai={<span className="meta">quá {-x.left} ngày</span>}>Hạn kích hoạt {fmt(x.deadline)} · đăng ký {fmtS(x.rd)}</DongDem>
           ))}</div>

@@ -158,6 +158,21 @@ class ReservationRejection(Base):
     reason: Mapped[str] = mapped_column(String(500), default="")
 
 
+class ActivationReopen(Base):
+    """18/12 thầy: khoá quá hạn kích hoạt (6 tháng chưa học) chuyển "Hết hạn kích hoạt", không ai kích hoạt được;
+    chỉ Quản lý mở lại trên web, bắt buộc lý do. Mở lại một lần là hết hạn luôn (không tính hạn mới).
+    Bảng riêng để nạp sheet hằng ngày (nap_lai) không đụng tới."""
+
+    __tablename__ = "activation_reopens"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), unique=True)
+    deadline_on: Mapped[dt.date] = mapped_column(Date)  # hạn kích hoạt lúc mở lại (để ghi lịch sử)
+    reopened_by: Mapped[str] = mapped_column(String(80))
+    reopened_on: Mapped[dt.date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
 class BulkBatch(Base):
     __tablename__ = "bulk_batches"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
