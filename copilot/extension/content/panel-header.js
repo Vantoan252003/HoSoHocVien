@@ -4,9 +4,13 @@
 import { logout, cycleViewAs } from "./auth/session.js";
 import { renderUserButton } from "./auth/login-view.js";
 import { appState, isManager, onPanelClick } from "./shared/app-state.js";
+import { openConversation } from "./shared/pancake-dom.js";
 // 17/12 BÍ THƯ (bài học 6): one Hoàn tác bar for every 10-second countdown, right under the header on every panel and tab.
 import { bindUndoBar, renderUndoBar } from "./checklist/undo-bar.js";
 import { escapeHtml } from "./shared/dom.js";
+// 18/12 thầy: đánh dấu lại chưa đọc hỏng thì dòng đỏ ngay dưới đầu khung, mọi vai, bấm là quay về hội thoại đó.
+// 18/12 thầy: nút "Đánh dấu đã đọc" (lối để trôi) chỉ hiện khi hội thoại đang mở sẽ bị đánh dấu lại chưa đọc.
+import { letConversationDrift, renderLetDriftButton, renderLetDriftHistory, renderUnreadFailures, returnToFailed } from "./shared/unread-guard.js";
 
 const VIEW_AS_BUTTON = {
   gv: ["Xem như Sales", "Xem khung như Sales thấy"],
@@ -42,7 +46,7 @@ export function renderPanelHeader(options = {}) {
     ${renderUserButton()}
     ${dockControls}
     ${options.tabsHtml || ""}
-  </div>${renderUndoBar()}`;
+  </div>${renderUndoBar()}${renderUnreadFailures()}${renderLetDriftButton()}${renderLetDriftHistory()}`;
 }
 
 export function bindPanelHeader() {
@@ -51,4 +55,7 @@ export function bindPanelHeader() {
   onPanelClick("#viewAsBtn", () => cycleViewAs());
   onPanelClick("#logoutBtn", () => logout());
   bindUndoBar();
+  onPanelClick("[data-unread-return]", (button) => returnToFailed(button.dataset.unreadReturn));
+  onPanelClick("#letDriftBtn", () => letConversationDrift());
+  onPanelClick("[data-drift-open]", (button) => openConversation(button.dataset.driftOpen));
 }

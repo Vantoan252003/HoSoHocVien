@@ -40,6 +40,25 @@ export function getActiveZaloConversationId() {
   return pattern.test(fromUrl) ? fromUrl : null;
 }
 
+// 18/12: dấu chưa đọc của một dòng cột trái (khung div[id] của dòng). true / false, hoặc null khi chưa biết dấu (selector trống).
+export function readRowUnread(rowBox) {
+  const marker = PANCAKE_SELECTORS.unreadRowMarker;
+  if (!marker || !rowBox?.querySelector) return null;
+  try {
+    return Boolean(rowBox.matches?.(marker) || rowBox.querySelector(marker));
+  } catch {
+    return null;
+  }
+}
+
+// 18/12: các dòng đang hiện ở cột trái: [{ conv, unread }]. Chỉ đọc.
+export function scanConversationRows() {
+  return [...document.querySelectorAll(PANCAKE_SELECTORS.conversationListItem)]
+    .map((item) => item.closest("div[id]"))
+    .filter((box) => box?.id)
+    .map((box) => ({ conv: box.id, unread: readRowUnread(box) }));
+}
+
 export function getActiveCustomerName() {
   try {
     // 17/12 BÍ THƯ: no fallback to .personal-info, it can hold a phone number; better no name than a wrong one saved.

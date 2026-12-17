@@ -27,7 +27,7 @@ import { startReminderAutofill } from "./cskh/reminder-autofill.js";
 import { bindReminderCard } from "./cskh/reminder-card.js";
 import { renderTeacherReminderBlock } from "./cskh/reminder-lock.js";
 import { startReminderPolling } from "./cskh/reminder-store.js";
-import { startSendFailureWatch } from "./cskh/send-failure.js";
+import { addSendFailureListener, startSendFailureWatch } from "./cskh/send-failure.js";
 import {
   bindDraftingTabEvents,
   createInitialForm,
@@ -48,7 +48,24 @@ import { appState, getPanelMode } from "./shared/app-state.js";
 import { SESSION_TASKS } from "./shared/constants.js";
 import { formatTimeHm } from "./shared/dates.js";
 import { escapeHtml } from "./shared/dom.js";
-import { createOverlayController, getActiveConversationId, getActiveCustomerName, getActiveZaloConversationId } from "./shared/pancake-dom.js";
+import {
+  createOverlayController,
+  getActiveConversationId,
+  getActiveCustomerName,
+  getActiveZaloConversationId,
+  openConversation,
+  readRowUnread,
+  scanConversationRows,
+} from "./shared/pancake-dom.js";
+import {
+  configureUnreadGuard,
+  isUnreadGuardOn,
+  leaveOnPageHide,
+  noteSendFailure,
+  refreshUnreadGuardSwitch,
+  rememberRowState,
+  trackActiveConversation,
+} from "./shared/unread-guard.js";
 
 const POLL_INTERVAL_MS = 700;
 // 30/11: the server returned a saved card while still reading new messages ⇒ ask again silently.
@@ -358,6 +375,13 @@ function bootstrap() {
     // Signed out: read no conversation at all.
     if (!appState.user) return;
 
+    // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc. Mọi vai. Công tắc máy chủ, mặc định TẮT.
+    refreshUnreadGuardSwitch();
+    if (isUnreadGuardOn()) {
+      trackActiveConversation(getActiveConversationId() || getActiveZaloConversationId(), getActiveCustomerName());
+      for (const row of scanConversationRows()) rememberRowState(row.conv, row.unread);
+    }
+
     // 13/12: Sales closing slip on Zalo. Zalo ids (pzl_u_…) never become activeConvId; Sales mode tracks them here.
     if (getPanelMode() === "sales") {
       const zaloId = getActiveZaloConversationId();
@@ -391,6 +415,29 @@ function bootstrap() {
       loadConversation(detectedId, false, true);
     }
   }
+
+  configureUnreadGuard({
+    api: callCopilotApi,
+    getPhien: async () => (await chrome.storage.local.get("phien")).phien || "",
+    onChange: () => render(),
+    open: (conv) => openConversation(conv),
+    isManager: () => appState.user?.vai === "ql",
+  });
+  // Dấu chưa đọc phải đọc TRƯỚC khi Pancake mở hội thoại (và xoá dấu): bắt lúc bấm dòng ở cột trái, kể cả bấm do công cụ.
+  const noteRowBeforeOpen = (event) => {
+    if (!isUnreadGuardOn()) return;
+    const box = event.target?.closest?.(".conversation-list-item")?.closest?.("div[id]");
+    if (!box?.id) return;
+    rememberRowState(box.id, readRowUnread(box));
+    // Uỷ ban lượt 10: cú bấm dòng (kể cả công cụ tự bấm) là một lần mở luôn, không chờ nhịp 700 ms.
+    // Mở rồi rời trong một nhịp thì trước đây bị sót, không bao giờ được đánh dấu lại.
+    trackActiveConversation(box.id);
+  };
+  document.addEventListener("pointerdown", noteRowBeforeOpen, true);
+  document.addEventListener("click", noteRowBeforeOpen, true);
+  window.addEventListener("pagehide", leaveOnPageHide);
+  // Facebook báo tin không tới: tin đó không tính là đã trả lời khách (SYT 18/12).
+  addSendFailureListener((conv) => noteSendFailure(conv));
 
   render();
   restoreViewAs().then(() => restoreSession());

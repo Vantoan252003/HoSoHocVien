@@ -11,6 +11,7 @@
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
 import { appState, queryPanel, requestRender } from "../shared/app-state.js";
 import { renderCountdownRing } from "../shared/countdown-ring.js";
+import { markConversationHandled } from "../shared/unread-guard.js";
 import { addDaysIso, isoToDmy, todayIsoVN } from "../shared/dates.js";
 import {
   countPageMessages,
@@ -483,6 +484,9 @@ export async function createProfile(flow, profile, acceptWarnings, conversationI
     noteCreateOutcome(conversationId, profile, { kieu: "loi", chu: response.loi });
   } else {
     noteCreateOutcome(conversationId, profile, { kieu: "xong", ma: response.ma || "" });
+    // 18/12 thầy: a conversation handled in the panel is not marked unread again on leaving. Here the profile exists for
+    // real (the 10-second Hoàn tác is over and the server created it), so nothing to take back later.
+    markConversationHandled(conversationId, flow.gh ? "gia-han" : "tao-ho-so");
     flow.kqTao = response;
     flow.buoc = "lam";
     flow.maMoi = response.ma;

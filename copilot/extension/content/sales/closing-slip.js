@@ -21,6 +21,7 @@ import { bindReceiptLauncher, canUseReceipt, openReceiptDrawer, renderReceiptLau
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
+import { markConversationHandled } from "../shared/unread-guard.js";
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
@@ -517,6 +518,7 @@ function bindSlip(state, form, conversationId) {
         form.msg = response.loi;
         return requestRender();
       }
+      markConversationHandled(conversationId, "phieu-chot"); // 18/12 thầy: handled ⇒ not marked unread again on leaving
       state.slip = null; // read again ⇒ shows the closed slip
       state.slipForm = null;
       requestRender();

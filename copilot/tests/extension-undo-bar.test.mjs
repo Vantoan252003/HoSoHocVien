@@ -168,3 +168,65 @@ test("Quản lý trả lời ca GV chuyển: đếm 10 giây trên thanh chung; 
   assert.match(di[0], /"ghi":"gọi lại khách"/);
   assert.deepEqual(keys(), []);
 });
+
+// Thầy 18/12 (đánh dấu lại chưa đọc khi rời hội thoại, TƯ chủ trì): việc trong khung đã xử lý mà không nhắn khách thì báo
+// tầng chung đúng lúc việc thật sự đi (hết 10 giây, máy chủ nhận); Hoàn tác trong 10 giây thì không báo; rút thì bỏ báo.
+test("báo 'đã xử lý' cho tầng chưa đọc: chỉ khi việc thật sự đi; Hoàn tác thì không; rút yêu cầu, gỡ theo dõi thì bỏ đúng nguồn", async () => {
+  const ug = await import("../extension/content/shared/unread-guard.js");
+  ug.resetUnreadGuard();
+  const xong = (c) => ug.isConversationHandled(c);
+  const chay = async (ms) => { for (let i = 0; i < ms / 250; i++) { mock.timers.tick(250); await new Promise((r) => setImmediate(r)); } for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.UTC(2026, 11, 18, 8) });
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1", viewAs: null });
+  checklist.redraw = checklist.redrawSales = () => {};
+  checklist.data = { thu: false, moi: null, giu: [], chuyen: [], guiSales: [], theoDoi: [] };
+  // GV gửi Sales: Hoàn tác trong 10 giây ⇒ không báo
+  store.startAskSales("sach", "", false, "HV", "111_1");
+  await chay(5000);
+  store.cancelAskSales();
+  await chay(6000);
+  assert.equal(xong("111_1"), false, "Hoàn tác: chưa xử lý gì");
+  store.startAskSales("sach", "", false, "HV", "111_1");
+  await chay(9500);
+  assert.equal(xong("111_1"), false, "còn trong 10 giây: chưa báo");
+  await chay(1000);
+  assert.equal(xong("111_1"), true, "hết 10 giây, máy chủ nhận: đã xử lý (gui-sales)");
+  await store.submitUndoSales("111_1");
+  assert.equal(xong("111_1"), false, "rút yêu cầu: bỏ báo");
+  // ⋯ của GV
+  checklist.exit = { conv: "111_2", kind: "khong", note: "không cần trả lời", step: "confirm" };
+  await store.submitExit();
+  assert.equal(xong("111_2"), true, "⋯ (ba-cham)");
+  // Sales/CSKH gửi GV, rồi rút
+  appState.user = { id: "S", ten: "Sales", vai: "sales" };
+  store.startAsk("gap", "khách hỏi lịch", "HV", "111_3");
+  await chay(10_500);
+  assert.equal(xong("111_3"), true, "gửi GV (gui-gv)");
+  await store.submitUndo("111_3");
+  assert.equal(xong("111_3"), false, "rút lời nhờ: bỏ báo");
+  // Sales Trả lại GV / Đã lo xong
+  store.startReplySales("111_4", "xong", "", "HV");
+  await chay(10_500);
+  assert.equal(xong("111_4"), true, "Đã lo xong (tra-gv)");
+  // Sales Đang theo dõi: thêm thì tính, gỡ thì bỏ
+  await store.submitFollow("them", "111_5", { ten: "HV" });
+  assert.equal(xong("111_5"), true, "đưa vào Đang theo dõi");
+  await store.submitFollow("bo", "111_5");
+  assert.equal(xong("111_5"), false, "gỡ khỏi Đang theo dõi");
+  // Quản lý trả lời ca GV chuyển
+  appState.user = { id: "Q", ten: "QL", vai: "ql" };
+  checklist.answer = { conv: "111_6", note: "" };
+  store.submitAnswer("xong", "HV");
+  await chay(10_500);
+  assert.equal(xong("111_6"), true, "Quản lý trả lời (tra-gv)");
+  // gửi hỏng ⇒ không báo
+  ug.resetUnreadGuard();
+  globalThis.chrome.runtime.sendMessage = (m, cb) => { gui.push(JSON.stringify(m)); cb({ loi: "Ca này đã được xử lý" }); };
+  checklist.answer = { conv: "111_7", note: "" };
+  store.submitAnswer("xong", "HV");
+  await chay(10_500);
+  assert.equal(xong("111_7"), false, "máy chủ từ chối: không báo");
+  globalThis.chrome.runtime.sendMessage = (m, cb) => { gui.push(JSON.stringify(m)); cb({ ok: true }); };
+  ug.resetUnreadGuard();
+  checklist.answer = null;
+});

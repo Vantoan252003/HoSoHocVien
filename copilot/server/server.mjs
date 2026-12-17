@@ -26,6 +26,7 @@ import * as CL from "./checklist.mjs"; // 15/12: checklist của GV trong ca
 import { xuLyBaoLuu } from "./bao-luu-tro-ly.mjs"; // 14/12: bảo lưu trong khung
 import { xuLyKichHoat } from "./kich-hoat-tro-ly.mjs"; // 17/12: kích hoạt khoá học trong khung
 import { xuLyBienLai } from "./bien-lai.mjs"; // 17/12: xuất biên lai thu tiền (Sales và Quản lý xuất; chỉ Quản lý sửa chính sách)
+import { xuLyChuaDoc } from "./chua-doc.mjs"; // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc (công tắc tắt mặc định)
 import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
@@ -495,6 +496,7 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/bao-luu/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyBaoLuu(url.pathname.slice("/api/bao-luu/".length), b, ai, { log, maCua: async (conv) => ((await theHocVien(conv, thuocPageLon(conv) ? async () => (await hoSoTuPancake(conv)).ma : null)).the || []).filter((x) => x.laCuaHoiThoai && !x.nguon).map((x) => x.ma) }); return send(res, ma, r); }
     if (url.pathname.startsWith("/api/kich-hoat/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyKichHoat(url.pathname.slice("/api/kich-hoat/".length), b, ai, { log, maCua: async (conv) => ((await theHocVien(conv, thuocPageLon(conv) ? async () => (await hoSoTuPancake(conv)).ma : null)).the || []).filter((x) => x.laCuaHoiThoai && !x.nguon).map((x) => x.ma) }); return send(res, ma, r); }
     if (url.pathname.startsWith("/api/bien-lai/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = xuLyBienLai(url.pathname.slice("/api/bien-lai/".length), b, ai, { log }); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/chua-doc/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyChuaDoc(url.pathname.slice("/api/chua-doc/".length), b, ai); return send(res, ma, r); }
     if (url.pathname.startsWith("/api/tao-ho-so/") && req.method === "POST") { // 13/12: chỉ Sales / Quản lý đã đăng nhập Trợ lý
       const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được tạo hồ sơ" });
       const viec = url.pathname.slice("/api/tao-ho-so/".length);

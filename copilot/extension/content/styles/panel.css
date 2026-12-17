@@ -1589,3 +1589,49 @@ button.is-label:disabled { opacity: 1; cursor: default; }
 .cl-asked .link-btn { margin-left: 4px; font-size: 12px; }
 .cl-go { display: block; margin-top: 4px; padding: 2px 8px; min-height: 0; white-space: nowrap; font-size: 12px; }
 .tabs button:disabled { opacity: 0.45; }
+
+/* 18/12: đánh dấu lại chưa đọc hỏng ⇒ dòng đỏ dưới đầu khung, bấm là quay về hội thoại đó */
+.unread-fail {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 20px);
+  margin: 6px 10px 0;
+  padding: 6px 8px;
+  border: 1px solid #e3a3a3;
+  border-radius: 8px;
+  background: #fcebeb;
+  color: #a32d2d;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 18/12: nút "Đánh dấu đã đọc" (lối để trôi), chỉ hiện khi hội thoại đang mở sẽ bị đánh dấu lại chưa đọc */
+.let-drift {
+  margin: 4px 10px 0;
+  text-align: right;
+}
+.let-drift-history {
+  margin: 4px 10px 0;
+  font-size: 12px;
+}
+.let-drift-history summary {
+  cursor: pointer;
+  color: #5f5e5a;
+}
+.let-drift-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 3px 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.let-drift-row:hover {
+  text-decoration: underline;
+}

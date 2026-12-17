@@ -601,6 +601,8 @@ test("15/12 Uỷ ban đợt 4: the note is 'Đã ghi' only when Pancake's notes 
 // 15/12 UBKT đợt 4 mục 5 (CHẶN): switching conversation during the 10-second countdown left the outcome on the old one.
 test("15/12 UBKT đợt 4: the countdown and its outcome show on the conversation that is open, with the customer's name", async () => {
   const { appState } = await import("../extension/content/shared/app-state.js");
+  const guard = await import("../extension/content/shared/unread-guard.js");
+  guard.resetUnreadGuard();
   const saved = { root: appState.root, render: appState.render, conv: appState.activeConvId };
   let reply = {};
   globalThis.chrome = { runtime: { sendMessage: (message, done) => done(message.path === "/api/tao-ho-so/tao" ? reply : {}) }, storage: { local: { get: async () => ({}) } } };
@@ -621,6 +623,8 @@ test("15/12 UBKT đợt 4: the countdown and its outcome show on the conversatio
     for (const [server, kieu] of [[{ loi: "Gmail đã có hồ sơ khác (giả)" }, "loi"], [{ canDongY: true, canhBao: ["giả"] }, "xacNhan"], [{ ma: "A90001" }, "xong"]]) {
       reply = server;
       await createProfile(flow, profile, false, "111_A");
+      // 18/12 thầy (đánh dấu lại chưa đọc khi rời): only a profile the server really created counts as handled
+      assert.equal(guard.isConversationHandled("111_A"), kieu === "xong", `${kieu}: đã xử lý chỉ khi hồ sơ tạo xong`);
       const [notice] = listCreateNotices();
       assert.equal(notice.kieu, kieu);
       assert.equal(notice.ten, "Khách A Giả", "the notice names the customer");
@@ -637,7 +641,19 @@ test("15/12 UBKT đợt 4: the countdown and its outcome show on the conversatio
     reply = { loi: "giả" };
     await createProfile(createHandoverFlow(profile), profile, false, "111_A");
     assert.equal(createNotices.has("111_A"), false);
+    // Gia hạn is reported under its own name, so the server's log tells the two apart
+    guard.resetUnreadGuard();
+    reply = { ma: "A90002" };
+    const renewal = createHandoverFlow(profile);
+    renewal.gh = true;
+    await createProfile(renewal, profile, false, "111_R");
+    assert.equal(guard.isConversationHandled("111_R"), true);
+    guard.unmarkConversationHandled("111_R", "tao-ho-so");
+    assert.equal(guard.isConversationHandled("111_R"), true, "nguồn là gia-han, không phải tao-ho-so");
+    guard.unmarkConversationHandled("111_R", "gia-han");
+    assert.equal(guard.isConversationHandled("111_R"), false);
   } finally {
+    guard.resetUnreadGuard();
     createNotices.clear();
     resetSalesState("111_A");
     delete globalThis.chrome;
@@ -646,6 +662,9 @@ test("15/12 UBKT đợt 4: the countdown and its outcome show on the conversatio
   const panel = fs.readFileSync(new URL("../extension/content/sales/panel.js", import.meta.url), "utf8");
   assert.match(panel, /renderCreateNotices\(\) \+/, "notices are drawn on the main-page panel");
   assert.match(panel, /renderClosingSlip\(panelEl, slipConversationId\);\s*const notices = renderCreateNotices\(\)/, "and on the small page / Zalo");
+  // 18/12: a closed slip (Page nhỏ / Zalo) counts as handled, only once the server accepted it
+  const slip = fs.readFileSync(new URL("../extension/content/sales/closing-slip.js", import.meta.url), "utf8");
+  assert.match(slip, /if \(response\.loi\) \{[^}]*\}\s*markConversationHandled\(conversationId, "phieu-chot"\)/);
 });
 
 // 15/12 UBKT đợt 4 mục 9: "Làm lại từ đầu" after creating wiped the task list.

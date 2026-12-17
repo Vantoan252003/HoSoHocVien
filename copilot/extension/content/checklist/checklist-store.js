@@ -6,6 +6,7 @@
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { getActiveCustomerName, openConversation } from "../shared/pancake-dom.js";
+import { markConversationHandled, unmarkConversationHandled } from "../shared/unread-guard.js";
 import { wakeUndoBar } from "./undo-bar.js"; // BÍ THƯ 17/12: mọi đếm ngược gửi lệnh có thanh Hoàn tác chung ở mọi tab
 
 const POLL_MS = 15e3;
@@ -245,6 +246,9 @@ export function cancelExitCountdown() {
 async function sendExitPayload({ conv, kind, note, gvId }) {
   const answer = await send("thoat", { conv, kieu: kind, ghi: note, ...(gvId ? { gvId } : {}) });
   if (!answer) return;
+  // Thầy 18/12 (đánh dấu lại chưa đọc khi rời hội thoại): việc trong khung đã xử lý hội thoại mà không nhắn khách thì
+  // báo tầng chung, rời đi sẽ không bị đánh dấu chưa đọc lại. Chỉ báo khi máy chủ đã nhận (hết 10 giây Hoàn tác).
+  if (!answer.loi) markConversationHandled(conv, "ba-cham");
   if (checklist.exit?.conv === conv) {
     if (answer.loi) Object.assign(checklist.exit, { err: answer.loi, step: "edit" });
     else checklist.exit = null;
@@ -298,6 +302,7 @@ export function cancelAnswer() {
 
 async function sendAnswer({ conv, kq, note, raw, name }) {
   const answer = await send("nhan", { conv, kq, ghi: note });
+  if (answer && !answer.loi) markConversationHandled(conv, "tra-gv");
   if (answer?.loi) {
     // không mất chữ: mở lại ô (nếu người chưa mở ô khác) và nói rõ ca nào chưa gửi được
     if (!checklist.answer) checklist.answer = { conv, note: raw };
@@ -313,6 +318,7 @@ export async function submitUndo(conv) {
   if (!conv) return;
   const answer = await send("rut", { conv });
   if (!answer) return;
+  if (!answer.loi) unmarkConversationHandled(conv, "gui-gv");
   if (checklist.exit?.conv === conv) checklist.exit = null;
   if (!answer.loi) checklist.msg = "Đã rút yêu cầu.";
   else if (answer?.loi) checklist.msg = answer.loi;
@@ -377,6 +383,7 @@ export function cancelAsk() {
 
 async function sendAsk({ conv, kind, note, name }) {
   const answer = await send("nho", { conv, viec: kind, ghi: note, ten: name });
+  if (answer && !answer.loi) markConversationHandled(conv, "gui-gv");
   // Uỷ ban G4: already on another customer ⇒ say whose request did not go through
   if (answer?.loi && conv !== openConv()) checklist.msg = `Yêu cầu cho ${name || "khách trước"} chưa gửi được: ${answer.loi}`;
   if (answer && !answer.loi) checklist.msg = ""; // the status line says who holds it and until when
@@ -422,6 +429,7 @@ export function cancelAskSales() {
 
 async function sendAskSales({ conv, group, note, handoff, name }) {
   const answer = await send("nhoSales", { conv, nhom: group, ghi: note, chuyenHan: handoff, ten: name });
+  if (answer && !answer.loi) markConversationHandled(conv, "gui-sales");
   if (answer?.loi) {
     checklist.salesMsg = conv !== openConv() ? `Yêu cầu Sales cho ${name || "khách trước"} chưa gửi được: ${answer.loi}` : answer.loi;
     checklist.msg = "";
@@ -437,6 +445,7 @@ export async function submitUndoSales(conv) {
   if (!conv) return;
   const answer = await send("rutSales", { conv });
   if (!answer) return;
+  if (!answer.loi) unmarkConversationHandled(conv, "gui-sales");
   checklist.salesMsg = answer.loi || "Đã rút yêu cầu gửi Sales.";
   checklist.msg = "";
   lastShown = "";
@@ -518,6 +527,7 @@ export async function submitDoneSales(conv, kq = "xong", note = "") {
   if (!conv) return;
   const answer = await send("xongSales", { conv, kq, ghi: note });
   if (!answer) return;
+  if (!answer.loi) markConversationHandled(conv, "tra-gv");
   if (!answer.loi) {
     if (checklist.replySales?.conv === conv) checklist.replySales = null;
     checklist.msg = kq === "tra" ? "Đã trả lại GV." : "";
@@ -654,6 +664,8 @@ export async function submitFollow(hanhDong, conv, { ten = "", ghi } = {}) {
   if (ghi !== undefined) payload.ghi = ghi;
   const answer = await send("theoDoi", payload);
   if (!answer) return;
+  // Sales đưa vào Đang theo dõi = còn nằm trong danh sách của mình, không trôi; gỡ khỏi danh sách thì thôi tính
+  if (!answer.loi) (hanhDong === "bo" ? unmarkConversationHandled : markConversationHandled)(conv, "theo-doi");
   if (!answer.loi && checklist.followEdit?.conv === conv) checklist.followEdit = null;
   if (answer.loi) checklist.msg = answer.loi;
   else checklist.msg = "";

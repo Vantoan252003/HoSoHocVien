@@ -1,0 +1,264 @@
+// 18/12 thầy: "tính năng đánh dấu chưa đọc một hội thoại bất kỳ khi GV bấm vào, miễn là hội thoại đó là hội thoại chưa đọc,
+// nếu vào một hội thoại đã đọc thì việc này ko xảy ra. Nhằm tránh rủi ro trôi khi tool giờ đẩy tự động qua một hội thoại khác
+// quá dễ." · "tôi nhắc lại là cái này áp dụng với ai xài tool, chứ ko chỉ GV".
+// Lớp 2, tầng chung của khung Trợ lý, cho MỌI vai (GV, Sales, CSKH, Quản lý):
+//   - mở một hội thoại: nhớ lúc đó nó đang chưa đọc hay đã đọc (dấu chưa đọc của dòng ở cột trái, đọc TRƯỚC khi Pancake xoá);
+//   - RỜI hội thoại (đổi hội thoại, công cụ tự đẩy, đóng tab): lúc mở chưa đọc mà chưa xử lý ⇒ nhờ máy chủ đánh dấu lại chưa đọc.
+//     Máy chủ tự xem người dùng đã gửi tin cho khách sau lúc mở chưa (đã gửi = đã xử lý, luôn tính).
+//     Chờ GRACE_MS sau khi rời mới gửi: việc trong khung còn đang đếm 10 giây Hoàn tác (vd Tạo hồ sơ) báo xong muộn vẫn kịp.
+//   - việc trong khung do từng Sở báo đã xử lý qua markConversationHandled(conv, nguồn); Hoàn tác thì unmarkConversationHandled.
+//   - đánh dấu hỏng ⇒ dòng đỏ "Chưa đánh dấu lại được hội thoại X", bấm vào là quay về. Không hỏng im lặng.
+// 18/12 thầy chốt lối để trôi: "Làm cho tôi nút "Đánh dấu đã đọc", như một dạng lừa nhân viên rằng cái này có thể dìm tin nhắn
+// xuống, thực ra ta chỉ KHÔNG làm gì, chứ ko phải thực sự đánh dấu đã đọc hội thoại đó (vì nhân viên đã làm rồi)".
+//   ⇒ nút chỉ hiện khi hội thoại đang mở thuộc diện sẽ bị đánh dấu lại; bấm = đã xử lý với lý do "de-troi", không gọi Pancake,
+//     máy chủ ghi lịch sử (ai, lúc nào, hội thoại nào) cho Quản lý xem.
+// Ngoài trạng thái chưa đọc KHÔNG đổi gì trên Pancake. Công tắc ở máy chủ (data-private/chua-doc/che-do.json), mặc định TẮT:
+// chưa bật thì module không đọc cột trái, không gửi gì, không hiện nút.
+
+const CHECK_MS = 5 * 60e3;
+const MAX_FAILURES = 5;
+// 20 giây: Tạo hồ sơ đếm 10 giây Hoàn tác rồi còn lượt gọi máy chủ (tạo hồ sơ + ghi chú Pancake) vài giây (SCT 18/12).
+export const GRACE_MS = 20e3;
+export const LET_DRIFT = "de-troi";
+
+const state = {
+  enabled: false,
+  checkedAt: 0,
+  checking: null,
+  current: null, // { conv, wasUnread, at, name, handled: Set, sendFailed }
+  pending: new Map(), // conv -> { visit, reason, timer }: đã rời, chờ hết GRACE_MS
+  rows: new Map(), // conv -> { unread: boolean, at }: dấu chưa đọc nhìn thấy gần nhất ở cột trái
+  loose: new Map(), // conv -> Set(nguồn): báo khi chưa có lần mở nào (công tắc tắt, bài kiểm của Sở); bỏ khi mở lần mới
+  failures: [], // [{ conv, name, loi, at }]
+  history: [], // Quản lý: lịch sử bấm "Đánh dấu đã đọc" [{ luc, ten, conv, khach }]
+};
+
+let deps = {
+  api: async () => ({ loi: "chưa nối" }),
+  getPhien: async () => "",
+  now: () => Date.now(),
+  schedule: (fn, ms) => setTimeout(fn, ms),
+  cancel: (timer) => clearTimeout(timer),
+  onChange: () => {},
+  open: async () => {},
+  isManager: () => false,
+};
+
+/** Nối module với tiện ích (index.js) hoặc với bài kiểm. */
+export function configureUnreadGuard(next) {
+  deps = { ...deps, ...next };
+}
+
+/** Chỉ cho bài kiểm. */
+export function resetUnreadGuard() {
+  for (const p of state.pending.values()) deps.cancel(p.timer);
+  Object.assign(state, { enabled: false, checkedAt: 0, checking: null, current: null, failures: [], history: [] });
+  state.pending.clear();
+  state.rows.clear();
+  state.loose.clear();
+}
+
+export const isUnreadGuardOn = () => state.enabled;
+export const getUnreadFailures = () => state.failures.slice();
+export const getCurrentVisit = () => (state.current ? { ...state.current, handled: [...state.current.handled] } : null);
+
+/** Hỏi máy chủ công tắc (5 phút một lần, hoặc khi đổi người đăng nhập: force). Máy chủ cũ, lỗi mạng ⇒ TẮT. */
+export async function refreshUnreadGuardSwitch(force = false) {
+  if (!force && deps.now() - state.checkedAt < CHECK_MS) return state.enabled;
+  if (state.checking) return state.checking;
+  state.checking = (async () => {
+    const phien = await deps.getPhien();
+    const r = phien ? await deps.api("/api/chua-doc/che-do", "POST", { phien }).catch(() => null) : null;
+    const on = r?.bat === true;
+    if (!on && state.enabled) { // vừa tắt: bỏ mọi lần mở đang nhớ, không gửi gì
+      state.current = null;
+      for (const p of state.pending.values()) deps.cancel(p.timer);
+      state.pending.clear();
+    }
+    state.enabled = on;
+    state.checkedAt = deps.now();
+    state.checking = null;
+    await loadHistory(phien);
+    return on;
+  })();
+  return state.checking;
+}
+
+// ---- Hàm chung cho các Sở --------------------------------------------------------------------------------------------
+/** Hội thoại này đã được xử lý. `source`: tên ngắn của việc ("checklist", "tao-ho-so"…, hoặc LET_DRIFT cho nút để trôi).
+ *  Rời đi sau đó thì KHÔNG đánh dấu lại chưa đọc. Báo muộn (đã rời nhưng còn trong GRACE_MS) vẫn tính. */
+export function markConversationHandled(conv, source = "khung") {
+  const visits = visitsOf(conv);
+  for (const visit of visits) visit.handled.add(String(source));
+  if (!visits.length && conv) {
+    const id = String(conv);
+    if (!state.loose.has(id)) state.loose.set(id, new Set());
+    state.loose.get(id).add(String(source));
+  }
+}
+
+/** Hoàn tác việc vừa báo: bỏ đúng nguồn đó. Còn nguồn khác thì vẫn tính đã xử lý. */
+export function unmarkConversationHandled(conv, source = "khung") {
+  for (const visit of visitsOf(conv)) visit.handled.delete(String(source));
+  const set = state.loose.get(String(conv || ""));
+  if (set) { set.delete(String(source)); if (!set.size) state.loose.delete(String(conv)); }
+}
+
+export const isConversationHandled = (conv) =>
+  visitsOf(conv).some((visit) => visit.handled.size > 0) || Boolean(state.loose.get(String(conv || ""))?.size);
+
+/** Báo từ chỗ theo dõi gửi lỗi (Facebook báo tin không tới): tin trang ghi nhận nhưng khách không nhận ⇒ chưa xử lý. */
+export function noteSendFailure(conv) {
+  for (const visit of visitsOf(conv)) visit.sendFailed = true;
+}
+
+function visitsOf(conv) {
+  const id = String(conv || "");
+  if (!id) return [];
+  return [state.current?.conv === id ? state.current : null, state.pending.get(id)?.visit].filter(Boolean);
+}
+
+// ---- Cột trái --------------------------------------------------------------------------------------------------------
+/** Ghi dấu chưa đọc của một dòng ở cột trái (null = không biết, bỏ qua). */
+export function rememberRowState(conv, unread) {
+  if (!conv || typeof unread !== "boolean") return;
+  if (state.current?.conv === String(conv)) return; // hội thoại đang mở: Pancake đã xoá dấu, giữ giá trị lúc mở
+  state.rows.set(String(conv), { unread, at: deps.now() });
+}
+
+// ---- Mở / rời --------------------------------------------------------------------------------------------------------
+/** Gọi mỗi nhịp với hội thoại đang mở (null khi không đọc được: bỏ qua, không coi là rời). */
+export function trackActiveConversation(conv, name = "") {
+  if (!state.enabled || !conv) return;
+  const id = String(conv);
+  if (state.current?.conv === id) { // cùng lần mở (bấm dòng rồi nhịp quét thấy): chỉ bổ sung tên khách nếu chưa có
+    if (!state.current.name && name) state.current.name = String(name).slice(0, 60);
+    return;
+  }
+  const left = state.current;
+  const back = state.pending.get(id);
+  if (back) {
+    // Quay lại hội thoại vừa rời (còn trong GRACE_MS): tiếp tục lần mở cũ, không gửi.
+    deps.cancel(back.timer);
+    state.pending.delete(id);
+    state.current = back.visit;
+  } else {
+    // Lần mở mới: dấu chưa đọc lấy từ lần thấy TRƯỚC (lúc bấm, hoặc nhịp quét trước khi Pancake xoá dấu).
+    state.current = { conv: id, wasUnread: state.rows.get(id)?.unread === true, at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false };
+    state.loose.delete(id); // đã xử lý chỉ tính cho lần mở đó
+  }
+  state.rows.set(id, { unread: false, at: deps.now() }); // đang mở thì Pancake coi là đã đọc
+  if (left) leave(left, "doi");
+}
+
+/** Đóng tab, tải lại trang: rời hội thoại đang mở, gửi NGAY mọi lần rời đang chờ (trang sắp mất). */
+export function leaveOnPageHide() {
+  if (!state.enabled) return;
+  if (state.current) { const left = state.current; state.current = null; leave(left, "dong-tab"); }
+  for (const [conv, p] of [...state.pending]) {
+    deps.cancel(p.timer);
+    state.pending.delete(conv);
+    settle(p.visit, p.reason === "doi" ? "dong-tab" : p.reason);
+  }
+}
+
+function leave(visit, reason) {
+  if (!visit.wasUnread || visit.handled.size) return;
+  const entry = { visit, reason, timer: null };
+  state.pending.set(visit.conv, entry);
+  if (reason === "dong-tab") { state.pending.delete(visit.conv); settle(visit, reason); return; }
+  entry.timer = deps.schedule(() => {
+    if (state.pending.get(visit.conv) !== entry) return;
+    state.pending.delete(visit.conv);
+    settle(visit, reason);
+  }, GRACE_MS);
+}
+
+function settle(visit, reason) {
+  if (!visit.wasUnread || visit.handled.size) return null;
+  return sendMark(visit, reason);
+}
+
+async function sendMark(visit, reason) {
+  const phien = await deps.getPhien();
+  const body = { phien, conv: visit.conv, tu: visit.at, ly: reason, ...(visit.sendFailed ? { guiLoi: true } : {}) };
+  const r = await deps.api("/api/chua-doc/danh-dau", "POST", body).catch((e) => ({ loi: String(e?.message || e) }));
+  if (r?.ok) {
+    state.rows.set(visit.conv, { unread: true, at: deps.now() });
+    state.failures = state.failures.filter((f) => f.conv !== visit.conv);
+  } else {
+    state.failures = [{ conv: visit.conv, name: visit.name, loi: String(r?.loi || "không rõ lỗi").slice(0, 120), at: deps.now() },
+      ...state.failures.filter((f) => f.conv !== visit.conv)].slice(0, MAX_FAILURES);
+  }
+  deps.onChange();
+  return r;
+}
+
+/** Bấm dòng đỏ: quay về hội thoại đó (người dùng tự xử lý hoặc tự đánh dấu chưa đọc), rồi bỏ dòng. */
+export async function returnToFailed(conv) {
+  const id = String(conv || "");
+  state.failures = state.failures.filter((f) => f.conv !== id);
+  deps.onChange();
+  await deps.open(id);
+}
+
+// ---- Nút "Đánh dấu đã đọc" (lối để trôi) ----------------------------------------------------------------------------
+/** Hội thoại đang mở có thuộc diện sẽ bị đánh dấu lại không (lúc mở chưa đọc, chưa xử lý) — khi đó mới hiện nút. */
+export const shouldOfferLetDrift = () => Boolean(state.enabled && state.current?.wasUnread && !state.current.handled.size);
+const letDriftDone = () => Boolean(state.enabled && state.current?.handled.has(LET_DRIFT));
+
+/** Bấm "Đánh dấu đã đọc": KHÔNG gọi Pancake. Chỉ bỏ khỏi diện đánh dấu lại, và nhờ máy chủ ghi lịch sử. */
+export async function letConversationDrift() {
+  const visit = state.current;
+  if (!state.enabled || !visit?.wasUnread) return null;
+  visit.handled.add(LET_DRIFT);
+  deps.onChange();
+  const phien = await deps.getPhien();
+  const r = await deps.api("/api/chua-doc/de-troi", "POST", { phien, conv: visit.conv, tu: visit.at, khach: visit.name }).catch(() => null);
+  if (deps.isManager()) { await loadHistory(phien); deps.onChange(); }
+  return r;
+}
+
+// ---- Quản lý: lịch sử "Đánh dấu đã đọc" (luật cũ: mọi việc tự động phải có lịch sử) -----------------------------------
+async function loadHistory(phien) {
+  if (!state.enabled || !deps.isManager() || !phien) { state.history = []; return; }
+  const r = await deps.api("/api/chua-doc/lich-su", "POST", { phien }).catch(() => null);
+  if (!Array.isArray(r?.ds)) return;
+  state.history = r.ds.filter((d) => d.deTroi).slice(0, 30)
+    .map((d) => ({ luc: String(d.luc || ""), ten: String(d.ten || d.ai || ""), conv: String(d.conv || ""), khach: String(d.khach || "") }));
+}
+
+export const getLetDriftHistory = () => state.history.slice();
+
+// ---- Giao diện -------------------------------------------------------------------------------------------------------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+export function renderUnreadFailures() {
+  if (!state.failures.length) return "";
+  return state.failures
+    .map((f) => `<button type="button" class="unread-fail" data-unread-return="${esc(f.conv)}" title="${esc(f.loi)}">Chưa đánh dấu lại được hội thoại ${esc(f.name || f.conv)}</button>`)
+    .join("");
+}
+
+const whenVN = (iso) => {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  const v = new Date(t.getTime() + 7 * 3600e3); // giờ Việt Nam
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(v.getUTCHours())}:${two(v.getUTCMinutes())} ${two(v.getUTCDate())}/${two(v.getUTCMonth() + 1)}`;
+};
+
+/** Quản lý: ai bấm "Đánh dấu đã đọc", lúc nào, hội thoại nào. Bấm dòng là mở hội thoại đó. */
+export function renderLetDriftHistory() {
+  if (!state.enabled || !deps.isManager() || !state.history.length) return "";
+  const rows = state.history
+    .map((h) => `<button type="button" class="let-drift-row" data-drift-open="${esc(h.conv)}">${esc(whenVN(h.luc))} · ${esc(h.ten)} · ${esc(h.khach || h.conv)}</button>`)
+    .join("");
+  return `<details class="let-drift-history"><summary>Đánh dấu đã đọc (${state.history.length})</summary>${rows}</details>`;
+}
+
+export function renderLetDriftButton() {
+  if (letDriftDone()) return `<div class="let-drift"><button type="button" class="link-btn" disabled>✓ Đã đánh dấu đã đọc</button></div>`;
+  if (!shouldOfferLetDrift()) return "";
+  return `<div class="let-drift"><button type="button" class="link-btn" id="letDriftBtn">Đánh dấu đã đọc</button></div>`;
+}
