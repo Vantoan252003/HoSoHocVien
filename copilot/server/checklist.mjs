@@ -29,6 +29,10 @@ const nhoTrang = (d) => { if (d?.duongMo) NGUON_TRANG = { duongMo: d.duongMo, ma
 const doc = (f, mac) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return mac; } };
 const ghi = (f, o) => { fs.mkdirSync(duong("checklist"), { recursive: true }); fs.writeFileSync(f + ".tam", JSON.stringify(o)); fs.renameSync(f + ".tam", f); };
 const chuoi = (s, n = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự". Ghi chú qua lại GV ↔ Sales/CSKH/Quản lý: ô bắt buộc cần ≥ 3 ký tự,
+// ô không bắt buộc để trống được nhưng đã ghi thì ≥ 3 ký tự. Trả câu lỗi, "" khi được.
+const GHI_MIN = 3;
+const ghiNgan = (ghi, batBuoc = "") => (batBuoc ? (ghi.length < GHI_MIN ? batBuoc : "") : ghi.length && ghi.length < GHI_MIN ? "Ghi ít nhất 3 ký tự, hoặc để trống" : "");
 
 let so = null, dangChay = null, dangDoc = null, lanChay = 0, lau = [], truc = { ds: [], sap: [], ke: [], luc: 0, loi: null, nguon: null }, hong = 0;
 function moSo() {
@@ -746,6 +750,8 @@ export function nhan(b, ai) {
   const v = moSo().viec[b.conv], duoc = v && (ai.vai === "ql" ? v.tt === "ql" || v.tt === "sales" || v.giu?.hoi : ai.vai === "sales" && v.tt === "sales");
   if (!duoc) return { loi: "Ca này đã được xử lý" };
   const ghiChu = chuoi(b.ghi);
+  const loiGhi = ghiNgan(ghiChu);
+  if (loiGhi) return { loi: loiGhi };
   if (v.chuyen?.sai) {
     if (ai.vai !== "ql") return { loi: "Chỉ Quản lý quyết ca GV báo gửi sai" };
     if (!["giu", "huy"].includes(b.kq)) return { loi: "Chọn giữ yêu cầu hay huỷ" };
@@ -779,6 +785,8 @@ export function nho(b, ai, d) {
   if (!trang) return { loi: "Chỉ gửi yêu cầu được với hội thoại riêng ở Page lớn, Page nhỏ hoặc Zalo" };
   if (!["check", "gap"].includes(b.viec)) return { loi: "Chưa chọn việc cần yêu cầu" };
   if (b.viec === "check" && ai.vai === "cskh") return { loi: "CSKH không gửi yêu cầu check trình độ" };
+  const loiGhi = ghiNgan(chuoi(b.ghi), b.viec === "gap" ? "Ghi ngắn nội dung cần GV xử lý" : "");
+  if (loiGhi) return { loi: loiGhi };
   const S = moSo(), now = Date.now(), tay = { ai: ai.ten, id: ai.id, vai: ai.vai, viec: b.viec, luc: now, ghi: chuoi(b.ghi) }; let v = S.viec[b.conv];
   const daCheck = !!v && !ketThuc(v) && (v.loai === "check" || !!v.cacNho?.check);
   const daGap = !!v && !ketThuc(v) && (!!v.cacNho?.gap || v.tay?.viec === "gap");
@@ -836,7 +844,8 @@ export function nhoSales(b, ai, d) {
   if (!trang) return { loi: "Chỉ gửi yêu cầu được với hội thoại riêng ở Page lớn, Page nhỏ hoặc Zalo" };
   if (!NHOM_SALES[b.nhom]) return { loi: "Chọn loại yêu cầu cần gửi cho Sales" };
   const ghiChu = chuoi(b.ghi);
-  if (b.nhom === "gap" && ghiChu.length < 3) return { loi: "Ghi ngắn nội dung cần Sales xử lý" };
+  const loiGhi = ghiNgan(ghiChu, b.nhom === "gap" ? "Ghi ngắn nội dung cần Sales xử lý" : "");
+  if (loiGhi) return { loi: loiGhi };
   const S = moSo(), now = Date.now(), cu = S.guiSales[b.conv];
   if (cu && !cu.xong) return { ok: true, daNho: true };
   const v = S.viec[b.conv];
@@ -882,6 +891,8 @@ export function xongSales(b, ai) {
   const S = moSo(), r = S.guiSales[b.conv];
   if (!r || r.xong) return { loi: "Yêu cầu này đã được xử lý" };
   const now = Date.now(), ghiChu = chuoi(b.ghi), traLaiGv = b.kq === "tra";
+  const loiGhi = ghiNgan(ghiChu);
+  if (loiGhi) return { loi: loiGhi };
   r.xong = { ai: ai.ten, id: ai.id, luc: now, kieu: traLaiGv ? "tra" : "tay", ghi: ghiChu };
   const cd = S.chuyenDi.findLast((y) => y.conv === b.conv && y.kieu === "sales" && !y.ket);
   if (cd) cd.ket = { ai: ai.ten, kq: traLaiGv ? "tra" : "xong", ghi: ghiChu, luc: now };

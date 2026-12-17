@@ -97,7 +97,7 @@ test("Gỡ khỏi Đang theo dõi: đếm 10 giây, nút ✓ Theo dõi thành Ho
   const tab = view.renderSalesFollowingTab();
   assert.doesNotMatch(tab, /data-unfollow-undo/, "V7: dòng trong danh sách không có nút Hoàn tác thứ hai");
   assert.match(tab, /Đang gỡ…/);
-  assert.deepEqual(keys(), ["unfollow"]);
+  assert.deepEqual(keys(), ["unfollow|111_5"]);
   assert.match(bar.renderUndoBar(), /Gỡ khỏi Đang theo dõi \(HV Năm\)/);
   mock.timers.tick(5_000);
   assert.ok(bar.undoEntries()[0].cancel(), "Hoàn tác");
@@ -114,5 +114,28 @@ test("Gỡ khỏi Đang theo dõi: đếm 10 giây, nút ✓ Theo dõi thành Ho
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
   const di = gui.find((p) => p.includes("theoDoi"));
   assert.ok(di && di.includes('"bo"') && di.includes("111_5"), `hết 10 giây gỡ đúng hội thoại (${di})`);
+  checklist.data.theoDoi = [];
+});
+
+// Uỷ ban lượt 4d: đang gỡ người này mà bấm × người khác thì không có gì xảy ra, không câu báo ⇒ cho gỡ song song
+test("Gỡ theo dõi song song: hai người cùng đếm, mỗi người một dòng Hoàn tác; Hoàn tác người này không động người kia; hết giờ gỡ đủ cả hai, lần lượt", async () => {
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.UTC(2026, 11, 17, 8) });
+  const view = await import("../extension/content/checklist/checklist-view.js");
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_9", viewAs: null });
+  checklist.data = { thu: false, moi: null, chuyen: [], guiSales: [], theoDoi: ["111_5", "111_6", "111_7"].map((conv, i) => ({ conv, ten: `HV ${i}`, ghi: "ghi", luc: Date.now() - 3600e3 })) };
+  store.startUnfollow("111_5", "HV 0");
+  mock.timers.tick(2000);
+  store.startUnfollow("111_6", "HV 1");
+  store.startUnfollow("111_7", "HV 2");
+  assert.deepEqual(keys(), ["unfollow|111_5", "unfollow|111_6", "unfollow|111_7"]);
+  assert.equal((view.renderSalesFollowingTab().match(/Đang gỡ…/g) || []).length, 3);
+  assert.ok(bar.undoEntries().find((e) => e.key === "unfollow|111_6").cancel(), "Hoàn tác riêng người thứ hai");
+  assert.deepEqual(keys(), ["unfollow|111_5", "unfollow|111_7"]);
+  for (let i = 0; i < 50; i++) { mock.timers.tick(250); await new Promise((r) => setImmediate(r)); }
+  const go = gui.filter((p) => p.includes("theoDoi") && p.includes('"bo"'));
+  assert.equal(go.length, 2, `gỡ đủ hai người còn lại (${go.length})`);
+  assert.ok(go[0].includes("111_5") && go[1].includes("111_7"), "đúng người, theo thứ tự hết giờ");
+  assert.ok(!gui.some((p) => p.includes("111_6") && p.includes("theoDoi")), "người đã Hoàn tác không bị gỡ");
+  assert.deepEqual(checklist.unfollows, {});
   checklist.data.theoDoi = [];
 });

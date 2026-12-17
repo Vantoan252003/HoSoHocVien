@@ -28,7 +28,7 @@ export const checklist = {
   askSales: null, // { conv, group, note, handoff, err } GV → Sales request form, open before the countdown
   pendingSales: null, // { conv, group, note, handoff, name, endsAt, timer } 10-second countdown: nothing sent yet
   pendingReply: null, // { conv, kq, note, name, endsAt, timer } Sales "Trả lại GV" / "Đã lo xong": 10 seconds, nothing sent yet
-  pendingUnfollow: null, // { conv, name, endsAt, timer } Sales gỡ khỏi Đang theo dõi (mất cả ghi chú): 10 seconds, nothing sent yet
+  unfollows: {}, // conv → { conv, name, endsAt, timer } Sales gỡ khỏi Đang theo dõi (mất cả ghi chú): 10 giây, chưa gửi; gỡ song song được
   salesMsg: "",
   startNote: "", // reason typed for "Bắt đầu ca ngay"
   confirmEarly: false, // more than 45 minutes early: "Bắt đầu luôn" or "Gửi Quản lý duyệt" asked first
@@ -70,7 +70,7 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.exitWait || checklist.answer || checklist.replySales || checklist.followEdit || checklist.ask || checklist.pending || checklist.askSales || checklist.pendingSales || checklist.pendingReply || checklist.pendingUnfollow || checklist.startWait || checklist.closeWait) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.exitWait || checklist.answer || checklist.replySales || checklist.followEdit || checklist.ask || checklist.pending || checklist.askSales || checklist.pendingSales || checklist.pendingReply || Object.keys(checklist.unfollows).length || checklist.startWait || checklist.closeWait) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
@@ -262,7 +262,13 @@ export async function submitExit() {
 export async function submitAnswer(result) {
   if (!checklist.answer) return;
   const { conv, note } = checklist.answer;
-  const answer = await send("nhan", { conv, kq: result, ghi: note });
+  const err = noteError(note);
+  if (err) {
+    checklist.answer.err = err;
+    checklist.redraw();
+    return;
+  }
+  const answer = await send("nhan", { conv, kq: result, ghi: String(note || "").trim() });
   if (!answer) return;
   if (!answer.loi && checklist.answer?.conv === conv) checklist.answer = null;
   lastShown = "";
@@ -287,8 +293,27 @@ export async function submitUndo(conv) {
 // Like Sales "Tạo hồ sơ": the countdown keeps its own conversation, so switching meanwhile still sends for the right one,
 // and only the ring changes each tick (the Hoàn tác button stays the same element, it cancels on press-down).
 export const ASK_SECONDS = 10;
+// Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự". Mọi ghi chú gửi qua lại giữa GV và Sales/CSKH/Quản lý:
+// ô bắt buộc (Phản hồi gấp, Gấp / Khác, lý do chuyển) cần ít nhất 3 ký tự; ô không bắt buộc để trống được,
+// nhưng đã gõ thì cũng ít nhất 3 ký tự. Bỏ khoảng trắng hai đầu trước khi đếm. Không có mức dài nhất ngoài maxlength sẵn có.
+export const NOTE_MIN = 3;
+export const NOTE_SHORT = "Ghi ít nhất 3 ký tự, hoặc để trống";
+/** Trả câu lỗi khi ghi chú quá ngắn, "" khi gửi được. */
+export function noteError(note, required = "") {
+  const len = String(note || "").trim().length;
+  if (required) return len < NOTE_MIN ? required : "";
+  return len > 0 && len < NOTE_MIN ? NOTE_SHORT : "";
+}
+
 export function startAsk(kind, note = "", name = "", conv = openConv()) {
   if (!conv || checklist.pending || checklist.busy) return;
+  const err = kind === "gap" ? noteError(note, "Ghi ngắn nội dung cần GV xử lý") : "";
+  if (err) {
+    checklist.ask = { conv, kind, note: String(note || ""), err };
+    checklist.redraw();
+    return;
+  }
+  note = String(note || "").trim();
   const pending = { conv, kind, note, name, endsAt: Date.now() + ASK_SECONDS * 1000 };
   pending.timer = setInterval(() => {
     if (checklist.pending !== pending) return clearInterval(pending.timer);
@@ -305,10 +330,13 @@ export function startAsk(kind, note = "", name = "", conv = openConv()) {
 }
 
 /** Hoàn tác during the 10 seconds: nothing was sent. Returns true when a countdown was running. */
+// Uỷ ban 17/12 lượt 4d: Hoàn tác "Phản hồi gấp" mở lại ô còn nguyên chữ đã gõ (như "Đã lo xong"), không bắt gõ lại.
 export function cancelAsk() {
   if (!checklist.pending) return false;
+  const { conv, kind, note } = checklist.pending;
   clearInterval(checklist.pending.timer);
   checklist.pending = null;
+  if (kind === "gap") checklist.ask = { conv, kind, note: note || "" };
   checklist.msg = "Đã hoàn tác. Chưa gửi gì.";
   return true;
 }
@@ -327,8 +355,9 @@ async function sendAsk({ conv, kind, note, name }) {
 export function startAskSales(group, note = "", handoff = false, name = "", conv = openConv()) {
   if (!conv || !group || checklist.pendingSales || checklist.busy) return;
   const cleanNote = String(note || "").trim();
-  if (group === "gap" && cleanNote.length < 3) {
-    checklist.askSales = { conv, group, note: String(note || ""), handoff: Boolean(handoff), err: "Ghi ngắn nội dung cần Sales xử lý" };
+  const err = noteError(cleanNote, group === "gap" ? "Ghi ngắn nội dung cần Sales xử lý" : "");
+  if (err) {
+    checklist.askSales = { conv, group, note: String(note || ""), handoff: Boolean(handoff), err };
     checklist.redrawSales?.();
     return;
   }
@@ -349,8 +378,10 @@ export function startAskSales(group, note = "", handoff = false, name = "", conv
 
 export function cancelAskSales() {
   if (!checklist.pendingSales) return false;
+  const { conv, group, note, handoff } = checklist.pendingSales;
   clearInterval(checklist.pendingSales.timer);
   checklist.pendingSales = null;
+  checklist.askSales = { conv, group, note: note || "", handoff: Boolean(handoff), err: "" }; // ô mở lại còn chữ
   checklist.salesMsg = "Đã hoàn tác. Chưa gửi gì.";
   return true;
 }
@@ -383,6 +414,12 @@ export async function submitUndoSales(conv) {
 // giữ đúng hội thoại của nó; chỉ gửi khi hết 10 giây. Thanh Hoàn tác chung (undo-bar.js) hiện ở mọi tab.
 export function startReplySales(conv, kq = "xong", note = "", name = "") {
   if (!conv || checklist.pendingReply || checklist.busy) return;
+  const err = noteError(note);
+  if (err) {
+    checklist.replySales = { conv, note: String(note || ""), err };
+    requestRender();
+    return;
+  }
   const pending = { conv, kq, note: String(note || "").trim(), name, endsAt: Date.now() + ASK_SECONDS * 1000 };
   pending.timer = setInterval(() => {
     if (checklist.pendingReply !== pending) return clearInterval(pending.timer);
@@ -410,28 +447,36 @@ export function cancelReplySales() {
 
 // SỞ CÔNG THƯƠNG qua Uỷ ban 17/12: bấm "✓ Theo dõi" (hoặc ×) là gỡ luôn cả ghi chú, không hỏi lại, không Hoàn tác.
 // Bài học 6: đếm 10 giây có Hoàn tác (ngay ở nút và trên thanh chung), hết giờ mới gỡ.
+// Uỷ ban lượt 4d: đang gỡ người này vẫn bấm gỡ được người khác (trước: bấm × người thứ hai không có gì xảy ra).
 export function startUnfollow(conv, name = "") {
-  if (!conv || checklist.pendingUnfollow || checklist.busy) return;
+  if (!conv || checklist.unfollows[conv]) return;
   const pending = { conv, name, endsAt: Date.now() + ASK_SECONDS * 1000 };
-  pending.timer = setInterval(() => {
-    if (checklist.pendingUnfollow !== pending) return clearInterval(pending.timer);
-    if (Date.now() >= pending.endsAt) {
-      clearInterval(pending.timer);
-      checklist.pendingUnfollow = null;
-      return submitFollow("bo", pending.conv);
-    }
+  pending.timer = setInterval(async () => {
+    if (checklist.unfollows[conv] !== pending) return clearInterval(pending.timer);
+    if (Date.now() < pending.endsAt || checklist.busy || pending.sending) return; // đang gửi việc khác: nhịp sau gửi
+    pending.sending = true;
+    clearInterval(pending.timer);
+    await submitFollow("bo", conv);
+    if (checklist.unfollows[conv] === pending) delete checklist.unfollows[conv];
+    requestRender();
   }, 250);
-  Object.assign(checklist, { pendingUnfollow: pending, msg: "" });
+  checklist.unfollows[conv] = pending;
+  checklist.msg = "";
   wakeUndoBar();
   requestRender();
 }
 
-/** Hoàn tác trong 10 giây: chưa gỡ gì, ghi chú còn nguyên. */
-export function cancelUnfollow() {
-  if (!checklist.pendingUnfollow) return false;
-  clearInterval(checklist.pendingUnfollow.timer);
-  checklist.pendingUnfollow = null;
-  return true;
+/** Hoàn tác trong 10 giây: chưa gỡ gì, ghi chú còn nguyên. Không có conv = huỷ hết (đổi người dùng). */
+export function cancelUnfollow(conv) {
+  const list = conv ? [checklist.unfollows[conv]] : Object.values(checklist.unfollows);
+  let done = false;
+  for (const pending of list) {
+    if (!pending || pending.sending) continue;
+    clearInterval(pending.timer);
+    delete checklist.unfollows[pending.conv];
+    done = true;
+  }
+  return done;
 }
 
 export async function submitDoneSales(conv, kq = "xong", note = "") {

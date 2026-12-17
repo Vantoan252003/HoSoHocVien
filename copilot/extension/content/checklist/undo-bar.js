@@ -55,6 +55,9 @@ function show(el, on) {
 // Uỷ ban 17/12 V8: dòng vừa HẾT GIỜ không rút ngay (các dòng dưới sẽ nhảy lên, bấm hụt): làm mờ, khoá nút, giữ chỗ
 // thêm 1 giây rồi mới rút, kể cả khi cả khung vẽ lại đúng lúc đó. Dòng người vừa bấm Hoàn tác ở thanh, hay dòng đang
 // ẩn (nút nằm trong khối gốc), thì rút ngay. Dòng mới luôn thêm ở dưới cùng, nên dòng cũ không bị đẩy xuống.
+// Uỷ ban 18/12 lượt 6: nhiều dòng chồng, dòng trên hết giờ, 1 giây sau các dòng dưới nhảy lên ⇒ bấm chậm thì giữ nhầm
+// người. Nay dòng hết giờ giữ chỗ (mờ, khoá) chừng nào bên dưới nó còn dòng đang đếm hiện trên thanh: dòng đang đếm
+// không bao giờ bị kéo lên. Dòng hết giờ chỉ rút khi bên dưới không còn gì đang đếm (rút thì không ai bị dời chỗ).
 const HOLD_MS = 1000;
 const justCancelled = new Set();
 let shown = []; // [{ key, entry, goneAt, hid }] theo thứ tự trên màn hình
@@ -77,8 +80,18 @@ function reconcile() {
     }
     if (justCancelled.has(row.key) || row.hid) return false;
     row.goneAt ??= now;
-    return now - row.goneAt < HOLD_MS;
+    return true;
   });
+  // rút dòng hết giờ từ dưới lên: chỉ rút khi đã quá HOLD_MS và không còn dòng đang đếm nào hiện bên dưới
+  let liveBelow = false;
+  for (let i = shown.length - 1; i >= 0; i--) {
+    const row = shown[i];
+    if (!row.goneAt) {
+      if (!row.hid) liveBelow = true;
+      continue;
+    }
+    if (!liveBelow && now - row.goneAt >= HOLD_MS) shown.splice(i, 1);
+  }
   for (const entry of entries)
     if (!shown.some((row) => row.key === entry.key && !row.goneAt)) shown.push({ key: entry.key, entry, goneAt: null, hid: false });
   justCancelled.clear();

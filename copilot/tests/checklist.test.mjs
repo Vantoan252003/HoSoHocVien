@@ -67,7 +67,7 @@ test("thứ tự thầy 15/12: Đồng hành → học viên mình phụ trách 
 test("hai ca cùng gấp: vừa đóng tiền 14 ngày → chờ lâu hơn → tác vụ nặng hơn", async () => {
   const W = await dung({ ca: [["G1", 60]] });
   W.hv(1, [[50, "hv", "hoi"]], { rd: T() - 40 }); W.hv(2, [[20, "hv", "hoi"]], { rd: T() - 3 }); W.hv(3, [[90, "hv", "hoi"]], { rd: T() - 60 }); W.hv(4, [[90, "hv", "clip"]], { rd: T() - 60 });
-  await W.chay(); for (const c of ["111_1", "111_2", "111_3", "111_4"]) await W.lam("nho", { conv: c, viec: "gap" }, SA);
+  await W.chay(); for (const c of ["111_1", "111_2", "111_3", "111_4"]) await W.lam("nho", { conv: c, viec: "gap", ghi: "cần gấp" }, SA);
   assert.deepEqual(ten(W.xem(G1).giu), ["Học viên 2", "Học viên 4", "Học viên 3", "Học viên 1"]); // 3 và 4 chờ bằng nhau: sửa bài trước
   W.H.don();
 });
@@ -112,7 +112,7 @@ test("CSKH nhắc mẫu hoặc người ngoài đội GV trả lời: không c�
 test("ca gấp chen vào khi GV đang kín: trả ca chưa mở, không lấy ca đã mở", async () => {
   const W = await dung({ ca: [["G1", 60]] }); for (let i = 1; i <= 5; i++) W.hv(i, [[100 - i, "hv", "clip"]]);
   await W.chay(); assert.equal(W.xem(G1).giu.length, 5); for (const v of W.xem(G1).giu.slice(1)) await W.lam("mo", { conv: v.conv }, G1);
-  const dau = W.xem(G1).giu[0].conv; await W.lam("nho", { conv: "111_50", ten: "Gấp", viec: "gap" }, SA);
+  const dau = W.xem(G1).giu[0].conv; await W.lam("nho", { conv: "111_50", ten: "Gấp", viec: "gap", ghi: "cần gấp" }, SA);
   const x = W.xem(G1); assert.equal(x.giu[0].ten, "Gấp"); assert.ok(!x.giu.some((v) => v.conv === dau)); assert.equal(x.ke[0].conv, dau); W.H.don();
 });
 
@@ -336,16 +336,16 @@ test("15/12 thầy: ai nhờ, lúc nào; giao cho ai, hạn; chưa giao thì nó
   let m = W.xem(SA, { conv: "111_40" }).moi;
   assert.deepEqual([m.nho.ai, m.nho.viec, m.tt, m.ly, m.coRut], ["Bán Hàng", "check", "cho", "Trong ca chưa có GV thẩm quyền check trình độ", true]);
   assert.equal(W.xem({ id: "S2", ten: "Sales Khác", vai: "sales" }, { conv: "111_40" }).moi.coRut, false, "người khác không rút được");
-  await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap" }, SA);
+  await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap", ghi: "cần gấp" }, SA);
   m = W.xem(SA, { conv: "111_41" }).moi;
   assert.deepEqual([m.tt, m.ten, typeof m.han, m.nho.viec], ["giu", "Giả Một", "number", "gap"]);
-  assert.match(W.xem(G1).giu.find((v) => v.conv === "111_41").ghi, /^Bán Hàng yêu cầu lúc \d\d:\d\d$/);
+  assert.match(W.xem(G1).giu.find((v) => v.conv === "111_41").ghi, /^Bán Hàng yêu cầu lúc \d\d:\d\d: cần gấp$/);
   W.H.don();
 });
 
 test("15/12 thầy: rút lời nhờ (hoàn tác): ca do lời nhờ tạo ra thì khỏi danh sách GV, GV thấy ai rút; ca có sẵn từ tin học viên thì còn nguyên", async () => {
   const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[30, "hv", "clip"]]); await W.chay();
-  await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap" }, SA);
+  await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap", ghi: "cần gấp" }, SA);
   await W.lam("nho", { conv: "111_1", viec: "gap", ghi: "khách bực" }, SA);
   assert.deepEqual(W.xem(G1).giu.map((v) => [v.conv, v.nhom]).sort(), [["111_1", "gap"], ["111_41", "gap"]]);
   assert.match((await W.lam("rut", { conv: "111_41" }, { id: "S2", ten: "Sales Khác", vai: "sales" })).loi, /Chỉ người yêu cầu/);
@@ -379,9 +379,9 @@ test("lời nhờ ghi bằng bản cũ (chưa có dấu ca do nhờ tạo ra): n
 
 test("đợt 2: dòng yêu cầu ghi kèm hội thoại; CSKH không gửi tên thì lấy tên Pancake; Quản lý ghi ⋯ trên dòng GV thì hiện tên Quản lý, trả lại vẫn đúng GV", async () => {
   const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[30, "hv", "clip"]]); await W.chay();
-  await W.lam("nho", { conv: "111_1", viec: "gap" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
+  await W.lam("nho", { conv: "111_1", viec: "gap", ghi: "cần gấp" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
   assert.equal(W.xem(SA, { conv: "111_1" }).moi.conv, "111_1");
-  await W.lam("nho", { conv: "111_60", viec: "gap" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
+  await W.lam("nho", { conv: "111_60", viec: "gap", ghi: "cần gấp" }, { id: "C1", ten: "CSKH Giả", vai: "cskh" });
   assert.notEqual(W.so()["111_60"].ten, "", "không bao giờ rỗng");
   const r = await W.lam("thoat", { conv: "111_1", kieu: "hoi", ghi: "hỏi thầy giúp" }, QL);
   assert.ok(r.ok); assert.equal(W.xem(QL).chuyen.find((x) => x.conv === "111_1").ai, QL.ten);
@@ -394,13 +394,13 @@ test("CSKH gửi check trình độ: máy chủ từ chối; Phản hồi gấp 
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
   assert.match((await W.lam("nho", { conv: "111_70", viec: "check", ten: "Khách" }, CS)).loi, /CSKH không gửi yêu cầu check trình độ/);
   assert.equal(W.so()["111_70"], undefined);
-  assert.ok((await W.lam("nho", { conv: "111_70", viec: "gap", ten: "Khách" }, CS)).ok);
+  assert.ok((await W.lam("nho", { conv: "111_70", viec: "gap", ghi: "cần gấp", ten: "Khách" }, CS)).ok);
   W.H.don();
 });
 
 test("người gửi thấy: giao cho GV nào + hạn; GV trả lời xong thì 'đã xong' kèm tên, giờ", async () => {
   const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[30, "hv", "tin"]]); await W.chay();
-  await W.lam("nho", { conv: "111_1", viec: "gap", ten: "HV" }, SA);
+  await W.lam("nho", { conv: "111_1", viec: "gap", ghi: "cần gấp", ten: "HV" }, SA);
   let m = W.xem(SA, { conv: "111_1" }).moi;
   assert.deepEqual([m.tt, m.ten, typeof m.han, m.nho.viec, m.xong], ["giu", "Giả Một", "number", "gap", null]);
   // GV trả lời sau lúc gửi yêu cầu; 4 phút sau máy thấy (đợi học viên im như mọi ca)
@@ -423,7 +423,7 @@ test("chưa có GV trong ca: nói rõ chờ ai, mấy giờ vào ca (check trìn
 test("GV báo gửi sai: ca về Quản lý, có lịch sử; chưa tính WU dù có trả lời; Quản lý huỷ hay giữ", async () => {
   const W = await dung({ ca: [["G1", 120]] }); W.hv(1, [[30, "hv", "tin"]]); W.hv(2, [[30, "hv", "clip"]]); await W.chay();
   assert.match((await W.lam("thoat", { conv: "111_2", kieu: "sai", ghi: "không ai gửi" }, G1)).loi, /không do Sales hay CSKH gửi/);
-  await W.lam("nho", { conv: "111_1", viec: "gap", ten: "HV" }, CS);
+  await W.lam("nho", { conv: "111_1", viec: "gap", ghi: "cần gấp", ten: "HV" }, CS);
   assert.ok((await W.lam("thoat", { conv: "111_1", kieu: "sai", ghi: "việc của CSKH" }, G1)).ok);
   assert.ok(!W.xem(G1).giu.some((v) => v.conv === "111_1"), "rời danh sách GV");
   const q = W.xem(QL), row = q.chuyen.find((x) => x.conv === "111_1");
@@ -442,7 +442,7 @@ test("GV báo gửi sai: ca về Quản lý, có lịch sử; chưa tính WU dù
   const m = W.xem(CS, { conv: "111_1" }).moi;
   assert.equal(m.tt, "khong"); assert.deepEqual([m.xong.kieu, m.xong.ten, m.xong.ghi, typeof m.xong.luc], ["huy", "Quản Lý", "đúng là việc CSKH", "number"], "G3");
   // giữ lại: ca về hàng chờ, giao lại
-  await W.lam("nho", { conv: "111_72", viec: "gap", ten: "Khách" }, SA);
+  await W.lam("nho", { conv: "111_72", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA);
   await W.lam("thoat", { conv: "111_72", kieu: "sai", ghi: "không rõ việc" }, G1);
   assert.ok((await W.lam("nhan", { conv: "111_72", kq: "giu" }, QL)).ok);
   assert.ok(W.xem(G1).giu.some((v) => v.conv === "111_72"), "Quản lý giữ: ca về lại GV");
@@ -465,7 +465,7 @@ test("đợt 4 · 6+8: chuyển Quản lý nằm ở 'Đã chuyển' tới hết
   assert.deepEqual([giu.traLoi.ai, giu.traLoi.vai, giu.traLoi.kieu, giu.traLoi.ghi, giu.traLoi.hoi], ["Quản Lý", "ql", "tra", "", "học viên đòi hoàn tiền"]);
   assert.deepEqual(W.H.doc("checklist/so.json").chuyenDi.find((r) => r.conv === "111_1").ket.kq, "tra");
   // gửi sai → Quản lý giữ kèm ghi chú: GV thấy quyết định, Sales vẫn rút được yêu cầu của mình
-  await W.lam("nho", { conv: "111_80", viec: "gap", ten: "Khách" }, SA);
+  await W.lam("nho", { conv: "111_80", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA);
   await W.lam("thoat", { conv: "111_80", kieu: "sai", ghi: "không phải việc GV" }, G1);
   await W.lam("nhan", { conv: "111_80", kq: "giu", ghi: "khách hỏi bài, GV trả lời giúp" }, QL); await W.chay();
   const r = W.xem(G1).giu.find((v) => v.conv === "111_80");
@@ -760,7 +760,7 @@ test("16/12 thầy: GV trong ca đã mở kín 5 ca sửa bài, Sales gửi Ph�
   assert.deepEqual([m1.tt, m1.ten, m1.nhoGap, m1.nhoCheck], ["giu", "Giả Một", true, false]);
   assert.deepEqual([m2.tt, m2.ten, m2.nhoCheck, m2.nhoGap], ["giu", "Giả Một", true, false]);
   // bấm lại cùng loại không tạo trùng; bấm thêm Phản hồi gấp trên ca Check trình độ thì cả hai cờ đều bật
-  assert.equal((await W.lam("nho", { conv: "222_81", viec: "gap" }, SA)).daNho, true);
+  assert.equal((await W.lam("nho", { conv: "222_81", viec: "gap", ghi: "cần gấp" }, SA)).daNho, true);
   assert.ok((await W.lam("nho", { conv: "222_82", viec: "gap", ghi: "khách spam" }, SA)).ok);
   const m2b = W.xem(SA, { conv: "222_82" }).moi;
   assert.deepEqual([m2b.nhoCheck, m2b.nhoGap], [true, true]);
@@ -789,8 +789,8 @@ test("16/12 thầy: Check trình độ ở Page nhỏ không bị tick nhầm b�
   W.d.trang = (c) => (c.startsWith("222_") ? "NHO" : "LON");
   await W.chay();
   await W.lam("nho", { conv: "222_10", ten: "Khách check", viec: "check" }, SA);
-  await W.lam("nho", { conv: "222_11", ten: "Khách gấp", viec: "gap" }, SA);
-  await W.lam("nho", { conv: "111_99", ten: "Ca CSKH", viec: "gap" }, CS);
+  await W.lam("nho", { conv: "222_11", ten: "Khách gấp", viec: "gap", ghi: "cần gấp" }, SA);
+  await W.lam("nho", { conv: "111_99", ten: "Ca CSKH", viec: "gap", ghi: "cần gấp" }, CS);
   // Sales nhắn khách "chờ thầy xem clip" sau lúc bấm: KHÔNG được tính là GV đã xử lý xong
   W.tin["222_10"] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Bán Hàng" }];
   W.qua(4 * P); await W.chay();
@@ -965,7 +965,7 @@ test("17/12 kiểm toán: tên Sales thật trên Pancake không tick nhầm ca 
   // 1. Sales gửi Check trình độ (tạm thiếu tên → "Học viên"), rồi gửi thêm Phản hồi gấp kèm tên thật → v.ten được cập nhật
   await W.lam("nho", { conv: "111_91", viec: "check" }, SA);
   assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_91").ten, "Học viên");
-  await W.lam("nho", { conv: "111_91", ten: "Khách Tên Thật", viec: "gap" }, SA);
+  await W.lam("nho", { conv: "111_91", ten: "Khách Tên Thật", viec: "gap", ghi: "cần gấp" }, SA);
   assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_91").ten, "Khách Tên Thật");
 
   // 2. Nhân viên Sales tên thật (chưa khớp "Sales 1") nhắn cho khách 111_91 trên Pancake → KHÔNG được tick nhầm ca của GV!
@@ -1061,8 +1061,8 @@ test("17/12 soát: tên Pancake khác tên nhân sự khớp đúng GV và chỉ
 
 test("SỞ Y TẾ 17/12 (bài học 3): Quản lý nhận yêu cầu của cả Sales lẫn CSKH (khung tự lọc), nhân viên thật chỉ nhận của vai mình", async () => {
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
-  assert.ok((await W.lam("nho", { conv: "111_80", viec: "gap", ten: "Khách Sales" }, SA)).ok);
-  assert.ok((await W.lam("nho", { conv: "111_81", viec: "gap", ten: "Khách CSKH" }, CS)).ok);
+  assert.ok((await W.lam("nho", { conv: "111_80", viec: "gap", ghi: "cần gấp", ten: "Khách Sales" }, SA)).ok);
+  assert.ok((await W.lam("nho", { conv: "111_81", viec: "gap", ghi: "cần gấp", ten: "Khách CSKH" }, CS)).ok);
   const vai = (ds) => ds.map((r) => [r.conv, r.nho.vai]).sort();
   assert.deepEqual(vai(W.xem(QL).yeuCau), [["111_80", "sales"], ["111_81", "cskh"]], "Quản lý nhận đủ hai loại, mỗi dòng có vai người gửi");
   assert.deepEqual(vai(W.xem(SA).yeuCau), [["111_80", "sales"]]);
@@ -1073,7 +1073,7 @@ test("SỞ Y TẾ 17/12 (bài học 3): Quản lý nhận yêu cầu của cả 
 test("BÍ THƯ 17/12: Quản lý tạm dừng phân công thì người gửi chỉ thấy lý do tạm dừng, không có 'dự kiến giao cho X'; bỏ tạm dừng thì có lại", async () => {
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
   await W.lam("dung", { dung: true }, QL);
-  await W.lam("nho", { conv: "111_85", viec: "gap", ten: "Khách" }, SA);
+  await W.lam("nho", { conv: "111_85", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA);
   let m = W.xem(SA, { conv: "111_85" }).moi;
   assert.deepEqual([m.tt, m.ly, m.cho], ["cho", "Quản lý đang tạm dừng phân công", null]);
   assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_85").cho, null, "danh sách yêu cầu cũng không ghi dự kiến giao");
@@ -1081,4 +1081,22 @@ test("BÍ THƯ 17/12: Quản lý tạm dừng phân công thì người gửi ch
   m = W.xem(SA, { conv: "111_85" }).moi;
   assert.ok(m.tt === "giu" || m.cho?.ai, "bỏ tạm dừng: được giao hoặc có dự kiến giao");
   W.H.don();
+});
+
+// Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự" (máy chủ chặn luôn, không chỉ tiện ích)
+test("18/12 thầy: ghi chú qua lại GV ↔ Sales/CSKH dưới 3 ký tự không gửi được, cả ô bắt buộc lẫn ô không bắt buộc đã gõ", async () => {
+  const W = await dung({ ca: [["G1", 120]] }); await W.chay();
+  const SALES = SA, CSKH = { id: "C9", ten: "CSKH Giả", vai: "cskh" };
+  for (const ai of [SALES, CSKH]) {
+    for (const ghi of ["", "ab", "  ab  "]) assert.equal((await W.lam("nho", { conv: "111_90", viec: "gap", ghi }, ai)).loi, "Ghi ngắn nội dung cần GV xử lý", `${ai.vai} Phản hồi gấp "${ghi}"`);
+    assert.ok((await W.lam("nho", { conv: "111_9" + (ai === SALES ? 1 : 2), viec: "gap", ghi: " abc " }, ai)).ok, "đủ 3 ký tự sau khi bỏ khoảng trắng");
+  }
+  assert.ok((await W.lam("nho", { conv: "111_93", viec: "check" }, SALES)).ok, "Check trình độ không có ô ghi chú: vẫn gửi được");
+  // GV gửi Sales
+  assert.equal((await W.lam("nhoSales", { conv: "111_94", nhom: "gap", ghi: "ab" }, G1)).loi, "Ghi ngắn nội dung cần Sales xử lý");
+  assert.equal((await W.lam("nhoSales", { conv: "111_94", nhom: "sach", ghi: "ab" }, G1)).loi, "Ghi ít nhất 3 ký tự, hoặc để trống");
+  assert.ok((await W.lam("nhoSales", { conv: "111_94", nhom: "sach", ghi: "" }, G1)).ok, "không bắt buộc: để trống được");
+  // Sales trả lại GV / đã lo xong
+  for (const kq of ["tra", "xong"]) assert.equal((await W.lam("xongSales", { conv: "111_94", kq, ghi: "ok" }, SALES)).loi, "Ghi ít nhất 3 ký tự, hoặc để trống", kq);
+  assert.ok((await W.lam("xongSales", { conv: "111_94", kq: "tra", ghi: "gọi lại khách" }, SALES)).ok);
 });

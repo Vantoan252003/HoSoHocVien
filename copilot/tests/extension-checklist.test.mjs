@@ -449,7 +449,7 @@ test("G4: lỗi về khi đã sang khách khác: câu lỗi ghi rõ tên khách 
   fakeChrome((m) => (m.path.endsWith("/nho") ? { loi: "Chưa chọn việc cần yêu cầu" } : checklist.data));
   mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
   try {
-    store.startAsk("gap", "", "Khách A", "111_1");
+    store.startAsk("gap", "học viên hỏi lịch", "Khách A", "111_1");
     Object.assign(appState, { activeConvId: "111_2" });
     mock.timers.tick(10_250);
   } finally { mock.timers.reset(); }
@@ -1007,6 +1007,9 @@ test("17/12 thầy: bên GV có khối 'Gửi yêu cầu cho Sales' (4 chip lý 
   }
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(sent.filter((x) => x.path.endsWith("/nhoSales")).length, 0, "Hoàn tác trong 10 giây: chưa gửi gì");
+  // Uỷ ban lượt 4d: Hoàn tác mở lại ô còn nguyên chữ, đúng lý do, đúng ô Chuyển hẳn
+  assert.deepEqual(checklist.askSales, { conv: "111_1", group: "sach", note: "hỏi vận đơn", handoff: true, err: "" });
+  checklist.askSales = null; // F5: mở lại trang thì ô đóng
 
   // 5. Khi đã gửi xong (trạng thái từ máy chủ khi mở lại / F5): 4 chip chuyển màu xám disabled, có nút Hoàn tác
   checklist.data.guiSalesMoi = { conv: "111_1", nhom: "sach", nhanNhom: "Sách / Ship", ghi: "hỏi vận đơn", ai: "GV giả", luc: at(14, 20), coRut: true, xong: null };
@@ -1233,4 +1236,34 @@ test("TRUNG ƯƠNG 17/12: Esc ở ô ghi chú Đang theo dõi không lọt ra Pa
   const khoi = src.slice(src.indexOf('const noteInput = queryPanel("#followNoteInput")'), src.indexOf('onPanelClick("#followNoteSave"'));
   assert.match(khoi, /event\.key === "Escape"\) \{[\s\S]*?event\.stopPropagation\(\)/);
   assert.doesNotMatch(khoi, /return false|preventDefault/);
+});
+
+// Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự": từng ô ghi chú qua lại GV ↔ Sales/CSKH/Quản lý
+test("18/12 thầy: ghi chú dưới 3 ký tự không gửi ở mọi ô qua lại; ô không bắt buộc để trống vẫn gửi được; không chạy đếm ngược", async () => {
+  const store = await import("../extension/content/checklist/checklist-store.js");
+  const { noteError, NOTE_SHORT } = store;
+  checklist.redraw = checklist.redrawSales = () => {};
+  assert.deepEqual([noteError(""), noteError(" ab "), noteError("abc"), noteError("", "BB"), noteError(" ab ", "BB"), noteError(" abc ", "BB")], ["", NOTE_SHORT, "", "BB", "BB", ""]);
+  Object.assign(appState, { user: { id: "S", ten: "Sales", vai: "sales" }, activeConvId: "111_1" });
+  // Sales/CSKH Phản hồi gấp: bắt buộc
+  for (const note of ["", "ab", "  ab  "]) {
+    store.startAsk("gap", note, "HV", "111_1");
+    assert.equal(checklist.pending, null, `Phản hồi gấp "${note}"`);
+    assert.deepEqual(checklist.ask, { conv: "111_1", kind: "gap", note, err: "Ghi ngắn nội dung cần GV xử lý" });
+  }
+  // GV gửi Sales: Sách / Ship không bắt buộc, nhưng gõ 2 ký tự thì chặn
+  store.startAskSales("sach", "ab", false, "HV", "111_1");
+  assert.equal(checklist.pendingSales, null);
+  assert.equal(checklist.askSales.err, NOTE_SHORT);
+  // Sales Trả lại GV / Đã lo xong
+  for (const kq of ["tra", "xong"]) {
+    store.startReplySales("111_1", kq, "ok", "HV");
+    assert.equal(checklist.pendingReply, null, kq);
+    assert.deepEqual(checklist.replySales, { conv: "111_1", note: "ok", err: NOTE_SHORT });
+  }
+  // Quản lý trả lời GV chuyển
+  checklist.answer = { conv: "111_2", note: "ok" };
+  await store.submitAnswer("tra");
+  assert.equal(checklist.answer.err, NOTE_SHORT);
+  Object.assign(checklist, { ask: null, askSales: null, replySales: null, answer: null });
 });
