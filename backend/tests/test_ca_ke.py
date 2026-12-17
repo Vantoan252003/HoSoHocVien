@@ -120,3 +120,11 @@ def test_duong_can_khoa_va_tra_ke(db):
     assert c.get("/api/tro-ly/ca-truc").status_code == 403
     r = c.get("/api/tro-ly/ca-truc", headers={"x-tro-ly-khoa": KHOA})
     assert r.status_code == 200 and set(r.json()) == {"nguon", "luc", "ds", "sap", "ke"}
+
+
+def test_ke_kem_quyen_check_cho_yeu_cau_ngoai_gio(db):
+    tuan(db, W, {"NS01": [o(2, 8)], "NS02": [o(2, 9)], "NS03": [o(2, 10)]})
+    db.add(M.CaQuyen(staff_id="NS02", task="check", on=True))
+    db.commit()
+    ds = tra_ca_truc(db, dt.datetime(2026, 12, 15, 22, 0))["ke"]
+    assert [(x["id"], x["quyenCheck"]) for x in ds] == [("NS01", False), ("NS02", True), ("NS03", False)]

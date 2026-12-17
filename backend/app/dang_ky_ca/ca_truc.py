@@ -129,7 +129,8 @@ def tra_ca_truc(db: Session, luc: dt.datetime) -> dict:
     duoc = set(db.scalars(select(M.CaQuyen.staff_id).where(M.CaQuyen.task == "check", M.CaQuyen.on.is_(True))))
     dang, sap = ca_ngay(lam, ck, luc)
     goi = lambda ds: [{"id": ids[x["ten"]], **x, "quyenCheck": ids[x["ten"]] in duoc} for x in ds if x["ten"] in ids]  # noqa: E731
-    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": goi(dang), "sap": goi(sap), "ke": ca_ke(db, gvs, luc)}
+    ke = [{**x, "quyenCheck": x["id"] in duoc} for x in ca_ke(db, gvs, luc)]
+    return {"nguon": nguon, "luc": luc.isoformat(timespec="seconds"), "ds": goi(dang), "sap": goi(sap), "ke": ke}
 
 
 @router.get("/ca-truc")
