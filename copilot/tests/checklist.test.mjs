@@ -1,5 +1,5 @@
 // 15/12 thầy: checklist của GV trong ca, "hệ thống phải KHÔNG được phân trùng". Khung thầy nêu lại 15/12 trưa. Tên bịa, không gọi Pancake, AI giả, không đọc dữ liệu thật.
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 import fs from "node:fs";
@@ -11,6 +11,13 @@ const P = 60e3, T = () => Math.floor((Date.now() + 7 * 3600e3) / 864e5);
 const iso = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 19);
 const NS = [{ id: "G1", ten: "Giả Một", vai: "gv" }, { id: "G2", ten: "Giả Hai", vai: "gv" }, { id: "Q", ten: "Quản Lý", vai: "ql" }, { id: "S", ten: "Bán Hàng", vai: "sales" }];
 const [G1, G2, QL, SA] = NS;
+
+// BÍ THƯ 18/12 (bài học 7): nhiều bài đặt ca ở giờ hiện tại ± vài giờ, mà ngày vận hành đổi lúc 03:00 ⇒ chạy trong
+// khung 01:30–03:00 thì hỏng ("16/12 lần 2", "Đóng ca lập tức"). Ghim đồng hồ ở 10:00 giờ VN cho mọi bài; bài nào cần
+// thời gian trôi thì dùng W.qua(ms) như cũ. setTimeout vẫn là thật (W.cho).
+const GHIM = Date.UTC(2026, 11, 18, 3, 0); // 10:00 +07
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: GHIM }));
+afterEach(() => mock.timers.reset());
 
 async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, vao = 30 } = {}) {
   const H = hopCat(["server/checklist.mjs", "server/khung-phan-cong.mjs", "server/checklist-ai.mjs", "server/che-ten.mjs", ...(CO_DH ? ["lib/dong-hanh.mjs"] : [])]), hoi = {}, noi = {}, the = {};
