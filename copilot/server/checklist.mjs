@@ -32,6 +32,7 @@ const chuoi = (s, n = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(
 // Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự". Ghi chú qua lại GV ↔ Sales/CSKH/Quản lý: ô bắt buộc cần ≥ 3 ký tự,
 // ô không bắt buộc để trống được nhưng đã ghi thì ≥ 3 ký tự. Trả câu lỗi, "" khi được.
 const GHI_MIN = 3;
+const TRA_BAT_BUOC = "Ghi ngắn điều GV cần làm tiếp"; // thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé"
 const ghiNgan = (ghi, batBuoc = "") => (batBuoc ? (ghi.length < GHI_MIN ? batBuoc : "") : ghi.length && ghi.length < GHI_MIN ? "Ghi ít nhất 3 ký tự, hoặc để trống" : "");
 
 let so = null, dangChay = null, dangDoc = null, lanChay = 0, lau = [], truc = { ds: [], sap: [], ke: [], luc: 0, loi: null, nguon: null }, hong = 0;
@@ -750,7 +751,8 @@ export function nhan(b, ai) {
   const v = moSo().viec[b.conv], duoc = v && (ai.vai === "ql" ? v.tt === "ql" || v.tt === "sales" || v.giu?.hoi : ai.vai === "sales" && v.tt === "sales");
   if (!duoc) return { loi: "Ca này đã được xử lý" };
   const ghiChu = chuoi(b.ghi);
-  const loiGhi = ghiNgan(ghiChu);
+  // thầy 18/12: "Trả lại GV" bắt buộc ghi chú (≥ 3 ký tự); các nút khác để trống được
+  const loiGhi = ghiNgan(ghiChu, b.kq === "tra" && !v.chuyen?.sai ? TRA_BAT_BUOC : "");
   if (loiGhi) return { loi: loiGhi };
   if (v.chuyen?.sai) {
     if (ai.vai !== "ql") return { loi: "Chỉ Quản lý quyết ca GV báo gửi sai" };
@@ -891,7 +893,7 @@ export function xongSales(b, ai) {
   const S = moSo(), r = S.guiSales[b.conv];
   if (!r || r.xong) return { loi: "Yêu cầu này đã được xử lý" };
   const now = Date.now(), ghiChu = chuoi(b.ghi), traLaiGv = b.kq === "tra";
-  const loiGhi = ghiNgan(ghiChu);
+  const loiGhi = ghiNgan(ghiChu, traLaiGv ? TRA_BAT_BUOC : "");
   if (loiGhi) return { loi: loiGhi };
   r.xong = { ai: ai.ten, id: ai.id, luc: now, kieu: traLaiGv ? "tra" : "tay", ghi: ghiChu };
   const cd = S.chuyenDi.findLast((y) => y.conv === b.conv && y.kieu === "sales" && !y.ket);

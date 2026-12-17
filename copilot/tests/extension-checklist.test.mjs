@@ -1256,14 +1256,24 @@ test("18/12 thầy: ghi chú dưới 3 ký tự không gửi ở mọi ô qua l�
   assert.equal(checklist.pendingSales, null);
   assert.equal(checklist.askSales.err, NOTE_SHORT);
   // Sales Trả lại GV / Đã lo xong
-  for (const kq of ["tra", "xong"]) {
-    store.startReplySales("111_1", kq, "ok", "HV");
-    assert.equal(checklist.pendingReply, null, kq);
-    assert.deepEqual(checklist.replySales, { conv: "111_1", note: "ok", err: NOTE_SHORT });
+  store.startReplySales("111_1", "xong", "ok", "HV");
+  assert.equal(checklist.pendingReply, null);
+  assert.deepEqual(checklist.replySales, { conv: "111_1", note: "ok", err: NOTE_SHORT, req: "" });
+  // thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé": để trống cũng chặn
+  for (const note of ["", "ok"]) {
+    store.startReplySales("111_1", "tra", note, "HV");
+    assert.equal(checklist.pendingReply, null, `Trả lại GV "${note}"`);
+    assert.deepEqual(checklist.replySales, { conv: "111_1", note, err: store.RETURN_REQUIRED, req: store.RETURN_REQUIRED });
   }
-  // Quản lý trả lời GV chuyển
-  checklist.answer = { conv: "111_2", note: "ok" };
+  store.startReplySales("111_1", "xong", "", "HV");
+  assert.ok(checklist.pendingReply, "Đã lo xong để trống vẫn gửi được");
+  store.cancelReplySales();
+  // Quản lý trả lời GV chuyển: Trả lại GV bắt buộc, Đã lo xong gõ 2 ký tự thì chặn
+  checklist.answer = { conv: "111_2", note: "" };
   await store.submitAnswer("tra");
+  assert.equal(checklist.answer.err, store.RETURN_REQUIRED);
+  checklist.answer = { conv: "111_2", note: "ok" };
+  await store.submitAnswer("xong");
   assert.equal(checklist.answer.err, NOTE_SHORT);
   Object.assign(checklist, { ask: null, askSales: null, replySales: null, answer: null });
 });

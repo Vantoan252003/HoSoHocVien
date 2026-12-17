@@ -262,9 +262,10 @@ export async function submitExit() {
 export async function submitAnswer(result) {
   if (!checklist.answer) return;
   const { conv, note } = checklist.answer;
-  const err = noteError(note);
+  const req = result === "tra" ? RETURN_REQUIRED : "";
+  const err = noteError(note, req);
   if (err) {
-    checklist.answer.err = err;
+    Object.assign(checklist.answer, { err, req });
     checklist.redraw();
     return;
   }
@@ -298,6 +299,8 @@ export const ASK_SECONDS = 10;
 // nhưng đã gõ thì cũng ít nhất 3 ký tự. Bỏ khoảng trắng hai đầu trước khi đếm. Không có mức dài nhất ngoài maxlength sẵn có.
 export const NOTE_MIN = 3;
 export const NOTE_SHORT = "Ghi ít nhất 3 ký tự, hoặc để trống";
+// Thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé" (GV phải biết làm tiếp gì). "Đã lo xong" vẫn để trống được.
+export const RETURN_REQUIRED = "Ghi ngắn điều GV cần làm tiếp";
 /** Trả câu lỗi khi ghi chú quá ngắn, "" khi gửi được. */
 export function noteError(note, required = "") {
   const len = String(note || "").trim().length;
@@ -414,9 +417,10 @@ export async function submitUndoSales(conv) {
 // giữ đúng hội thoại của nó; chỉ gửi khi hết 10 giây. Thanh Hoàn tác chung (undo-bar.js) hiện ở mọi tab.
 export function startReplySales(conv, kq = "xong", note = "", name = "") {
   if (!conv || checklist.pendingReply || checklist.busy) return;
-  const err = noteError(note);
+  const req = kq === "tra" ? RETURN_REQUIRED : "";
+  const err = noteError(note, req);
   if (err) {
-    checklist.replySales = { conv, note: String(note || ""), err };
+    checklist.replySales = { conv, note: String(note || ""), err, req };
     requestRender();
     return;
   }

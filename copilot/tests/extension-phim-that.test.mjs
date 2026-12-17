@@ -585,8 +585,9 @@ test("bấm thật: Sales Phản hồi gấp → Enter → Hoàn tác: ô mở l
 const O_NGAN = [
   ["askNote", "Sales/CSKH Phản hồi gấp cho GV", "Enter", "/nho", "Ghi ngắn nội dung cần GV xử lý"],
   ["askSalesNote", "GV gửi Sales (Gấp / Khác)", "Enter", "nhoSales", "Ghi ngắn nội dung cần Sales xử lý"],
-  ["answerNote", "Quản lý trả lại GV", '[data-answer-send="tra"]', "/nhan", "Ghi ít nhất 3 ký tự, hoặc để trống"],
-  ["salesReplyNote", "Sales Trả lại GV", '[data-sales-reply="tra"]', "xongSales", "Ghi ít nhất 3 ký tự, hoặc để trống"],
+  ["answerNote", "Quản lý trả lại GV", '[data-answer-send="tra"]', "/nhan", "Ghi ngắn điều GV cần làm tiếp"],
+  ["salesReplyNote", "Sales Trả lại GV", '[data-sales-reply="tra"]', "xongSales", "Ghi ngắn điều GV cần làm tiếp"],
+  ["salesReplyNote", "Sales Đã lo xong", '[data-sales-reply="xong"]', "xongSales", "Ghi ít nhất 3 ký tự, hoặc để trống"],
 ];
 for (const [id, ten, gui, duong, loi] of O_NGAN)
   test(`bấm thật: thầy 18/12: ${ten}: ghi 2 ký tự thì không gửi, lỗi dưới ô, chữ và con trỏ giữ nguyên; gõ đủ 3 thì lỗi tắt`, { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
@@ -612,3 +613,17 @@ for (const [id, ten, gui, duong, loi] of O_NGAN)
     assert.deepEqual(s2, [" ab c", false], "gõ đủ 3 ký tự: lỗi tự tắt");
     assert.deepEqual(await js(`sent.filter((p) => p.includes(${JSON.stringify(duong)}))`), [], "không gửi gì");
   });
+
+// Thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé": để trống bấm Trả lại GV thì chặn; "Đã lo xong" để trống vẫn chạy
+test("bấm thật: thầy 18/12: Sales để trống ô Dặn GV: Trả lại GV bị chặn, lỗi dưới ô, con trỏ ở ô; Đã lo xong vẫn chạy đếm ngược", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  await js("moTraLoi()"); await js("sent.length = 0");
+  const bam = async (sel) => { const b = await js(`tam(${JSON.stringify(sel)})`); for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: b.x, y: b.y, button: "left", clickCount: 1 }); };
+  await bam('[data-sales-reply="tra"]'); await ngu(600);
+  const s = await js('[o("salesReplyNote"), document.querySelector("div").shadowRoot.getElementById("salesReplyNoteErr")?.textContent || "", !!document.querySelector("div").shadowRoot.getElementById("salesReplyCancel")]');
+  assert.deepEqual([s[0]?.value, s[0]?.focus, s[1], s[2]], ["", true, "Ghi ngắn điều GV cần làm tiếp", false], "Trả lại GV để trống: chặn, không đếm ngược");
+  await bam('[data-sales-reply="xong"]'); await ngu(400);
+  assert.ok(await js('!!document.querySelector("div").shadowRoot.getElementById("salesReplyCancel")'), "Đã lo xong để trống: chạy đếm ngược");
+  await bam("#salesReplyCancel"); await ngu(300);
+  assert.deepEqual(await js("sent.filter((p) => p.includes('xongSales'))"), [], "không gửi gì");
+});

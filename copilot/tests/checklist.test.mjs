@@ -459,10 +459,12 @@ test("đợt 4 · 6+8: chuyển Quản lý nằm ở 'Đã chuyển' tới hết
   assert.ok((await W.lam("thoat", { conv: "111_1", kieu: "ql", ghi: "học viên đòi hoàn tiền" }, G1)).ok);
   let x = W.xem(G1).chuyenDi.find((r) => r.conv === "111_1");
   assert.deepEqual([x.kieu, x.ket], ["ql", null], "chưa ai nhận");
-  assert.ok((await W.lam("nhan", { conv: "111_1", kq: "tra" }, QL)).ok); // trả lại, không dặn gì
+  // thầy 18/12: "Trả lại GV" bắt buộc ghi chú
+  assert.equal((await W.lam("nhan", { conv: "111_1", kq: "tra" }, QL)).loi, "Ghi ngắn điều GV cần làm tiếp", "trả lại không dặn gì: chặn");
+  assert.ok((await W.lam("nhan", { conv: "111_1", kq: "tra", ghi: "gọi lại khách" }, QL)).ok);
   await W.chay();
   const giu = W.xem(G1).giu.find((r) => r.conv === "111_1");
-  assert.deepEqual([giu.traLoi.ai, giu.traLoi.vai, giu.traLoi.kieu, giu.traLoi.ghi, giu.traLoi.hoi], ["Quản Lý", "ql", "tra", "", "học viên đòi hoàn tiền"]);
+  assert.deepEqual([giu.traLoi.ai, giu.traLoi.vai, giu.traLoi.kieu, giu.traLoi.ghi, giu.traLoi.hoi], ["Quản Lý", "ql", "tra", "gọi lại khách", "học viên đòi hoàn tiền"]);
   assert.deepEqual(W.H.doc("checklist/so.json").chuyenDi.find((r) => r.conv === "111_1").ket.kq, "tra");
   // gửi sai → Quản lý giữ kèm ghi chú: GV thấy quyết định, Sales vẫn rút được yêu cầu của mình
   await W.lam("nho", { conv: "111_80", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA);
@@ -1097,6 +1099,8 @@ test("18/12 thầy: ghi chú qua lại GV ↔ Sales/CSKH dưới 3 ký tự khô
   assert.equal((await W.lam("nhoSales", { conv: "111_94", nhom: "sach", ghi: "ab" }, G1)).loi, "Ghi ít nhất 3 ký tự, hoặc để trống");
   assert.ok((await W.lam("nhoSales", { conv: "111_94", nhom: "sach", ghi: "" }, G1)).ok, "không bắt buộc: để trống được");
   // Sales trả lại GV / đã lo xong
-  for (const kq of ["tra", "xong"]) assert.equal((await W.lam("xongSales", { conv: "111_94", kq, ghi: "ok" }, SALES)).loi, "Ghi ít nhất 3 ký tự, hoặc để trống", kq);
+  assert.equal((await W.lam("xongSales", { conv: "111_94", kq: "xong", ghi: "ok" }, SALES)).loi, "Ghi ít nhất 3 ký tự, hoặc để trống", "Đã lo xong: gõ 2 ký tự thì chặn");
+  // thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé"
+  for (const ghi of ["", "ok", " ok "]) assert.equal((await W.lam("xongSales", { conv: "111_94", kq: "tra", ghi }, SALES)).loi, "Ghi ngắn điều GV cần làm tiếp", `Trả lại GV "${ghi}"`);
   assert.ok((await W.lam("xongSales", { conv: "111_94", kq: "tra", ghi: "gọi lại khách" }, SALES)).ok);
 });

@@ -670,7 +670,7 @@ function bindRows() {
     note.oninput = () => {
       if (!checklist.answer) return;
       checklist.answer.note = note.value;
-      clearNoteErrWhenOk(note, checklist.answer);
+      clearNoteErrWhenOk(note, checklist.answer, checklist.answer.req);
     };
 }
 
@@ -1214,7 +1214,7 @@ function renderGvToSalesRow(row) {
   const replyForm = waiting
     ? `<div class="cl-ask" style="padding:4px 0;justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><div class="countdown-ring-row" id="salesReplyRing" data-undo-ends="${waiting.endsAt}" data-undo-secs="${ASK_SECONDS}" style="margin:0" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(waiting.endsAt, ASK_SECONDS)}</div><span style="font-size:12px">${waiting.kq === "tra" ? "Trả lại GV" : "Đã lo xong"}</span></div><button class="primary-btn danger-btn" style="${ASK_BTN.base}" id="salesReplyCancel">Hoàn tác</button></div>`
     : replying
-    ? `<div class="cl-exit">${noteWithErr("salesReplyNote", checklist.replySales.err, `<input id="salesReplyNote" maxlength="300" placeholder="Dặn GV (nếu cần GV làm tiếp)" value="${escapeHtml(checklist.replySales.note || "")}">`)}<button class="primary-btn" data-sales-reply="tra"${off}>Trả lại GV</button><button data-sales-reply="xong"${off}>Đã lo xong</button></div>`
+    ? `<div class="cl-exit">${noteWithErr("salesReplyNote", checklist.replySales.err, `<input id="salesReplyNote" maxlength="300" placeholder="Dặn GV (bắt buộc khi Trả lại GV)" value="${escapeHtml(checklist.replySales.note || "")}">`)}<button class="primary-btn" data-sales-reply="tra"${off}>Trả lại GV</button><button data-sales-reply="xong"${off}>Đã lo xong</button></div>`
     : "";
   const active = row.conv === openConv() ? " is-open" : "";
   return `<div class="cl-row${done ? " is-done" : ""}${active}${awayClass(row)}">${box}${nameCell(row, info)}${right}</div>${replyForm}`;
@@ -1268,7 +1268,7 @@ export function bindSalesWaitingTab() {
     replyNote.oninput = () => {
       if (!checklist.replySales) return;
       checklist.replySales.note = replyNote.value;
-      clearNoteErrWhenOk(replyNote, checklist.replySales);
+      clearNoteErrWhenOk(replyNote, checklist.replySales, checklist.replySales.req);
     };
     keepCaretEnd(replyNote);
   }
