@@ -105,6 +105,7 @@ window.mo = (o) => {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 };
 // đổi sang tab khác (không có khối gốc của đếm ngược): chỉ còn phần đầu khung với thanh Hoàn tác chung
+window.veGoc = () => { ve = null; draw(); }; // quay về khung Checklist, giữ nguyên trạng thái
 window.doiTab = () => { ve = () => { panel.innerHTML = '<div class="header">Trợ lý</div>' + ub.renderUndoBar() + "<p>tab khác</p>"; ub.bindUndoBar(); }; draw(); };
 // Uỷ ban 17/12 V7: đo bằng thứ thật sự hiện (display tính ra), không tin thuộc tính hidden
 const hienThat = (x) => getComputedStyle(x).display !== "none" && x.getClientRects().length > 0;
@@ -626,4 +627,26 @@ test("bấm thật: thầy 18/12: Sales để trống ô Dặn GV: Trả lại G
   assert.ok(await js('!!document.querySelector("div").shadowRoot.getElementById("salesReplyCancel")'), "Đã lo xong để trống: chạy đếm ngược");
   await bam("#salesReplyCancel"); await ngu(300);
   assert.deepEqual(await js("sent.filter((p) => p.includes('xongSales'))"), [], "không gửi gì");
+});
+
+// BÍ THƯ 18/12 (Uỷ ban lượt 8): Quản lý trả lời ca GV chuyển: 10 giây Hoàn tác như mọi nút gửi khác
+test("bấm thật: Quản lý Trả lại GV → vòng đếm 10 giây, một nút Hoàn tác; đổi tab thì thanh chung có dòng; Hoàn tác: ô mở lại còn chữ, con trỏ cuối ô; không gửi gì", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const bam = async (sel) => { const b = await js(`tam(${JSON.stringify(sel)})`); assert.ok(b, `có ${sel}`); for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: b.x, y: b.y, button: "left", clickCount: 1 }); };
+  const c = await js('window.mo("answerNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await js("sent.length = 0");
+  await go(send, "goi lai");
+  await bam('[data-answer-send="tra"]'); await ngu(400);
+  assert.equal(await js('o("answerNote")'), null, "ô đóng, thay bằng vòng đếm");
+  const nut = await js('[...document.querySelector("div").shadowRoot.querySelectorAll("button")].filter((b) => b.textContent.trim().startsWith("Hoàn tác") && getComputedStyle(b).display !== "none" && b.getClientRects().length).length');
+  assert.equal(nut, 1, "chỉ một nút Hoàn tác hiện");
+  await js("doiTab()"); await ngu(300);
+  assert.deepEqual((await js("thanh()"))?.dong.map((x) => x.replace(/^\d+ ?/, "")), ["Trả lại GV (HV giả)Hoàn tác"], "tab khác: thanh chung có dòng");
+  await bam('[data-undo-bar="answer"]'); await ngu(1800);
+  await js("veGoc()"); await ngu(200);
+  const s = await js('[o("answerNote"), conTro("answerNote")]');
+  assert.deepEqual([s[0]?.value, s[0]?.focus, s[1]], ["goi lai", true, [7, 7]], "còn chữ, con trỏ cuối ô");
+  await ngu(9_000);
+  assert.deepEqual(await js("sent.filter((p) => p.endsWith('/nhan'))"), [], "không gửi gì");
 });

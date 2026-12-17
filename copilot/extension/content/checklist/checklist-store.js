@@ -27,6 +27,7 @@ export const checklist = {
   pending: null, // { conv, kind, note, name, endsAt, timer } 10-second countdown: nothing sent yet
   askSales: null, // { conv, group, note, handoff, err } GV → Sales request form, open before the countdown
   pendingSales: null, // { conv, group, note, handoff, name, endsAt, timer } 10-second countdown: nothing sent yet
+  pendingAnswer: null, // { conv, kq, note, name, endsAt, timer } Quản lý/Sales trả lời ca GV chuyển: 10 giây, chưa gửi
   pendingReply: null, // { conv, kq, note, name, endsAt, timer } Sales "Trả lại GV" / "Đã lo xong": 10 seconds, nothing sent yet
   unfollows: {}, // conv → { conv, name, endsAt, timer } Sales gỡ khỏi Đang theo dõi (mất cả ghi chú): 10 giây, chưa gửi; gỡ song song được
   salesMsg: "",
@@ -70,7 +71,7 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.exitWait || checklist.answer || checklist.replySales || checklist.followEdit || checklist.ask || checklist.pending || checklist.askSales || checklist.pendingSales || checklist.pendingReply || Object.keys(checklist.unfollows).length || checklist.startWait || checklist.closeWait) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.exitWait || checklist.answer || checklist.replySales || checklist.followEdit || checklist.ask || checklist.pending || checklist.askSales || checklist.pendingSales || checklist.pendingReply || checklist.pendingAnswer || Object.keys(checklist.unfollows).length || checklist.startWait || checklist.closeWait) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
@@ -259,8 +260,10 @@ export async function submitExit() {
   return sendExitPayload({ conv, kind, note, gvId });
 }
 
-export async function submitAnswer(result) {
-  if (!checklist.answer) return;
+// BÍ THƯ 18/12 (Uỷ ban lượt 8): câu trả lời của Quản lý cho ca GV chuyển (Trả lại GV / Đã lo xong, Giữ / Huỷ yêu cầu)
+// trước đây gửi ngay. Nay đếm 10 giây có Hoàn tác như mọi nút gửi khác (bài học 6), đi qua thanh Hoàn tác chung.
+export function submitAnswer(result, name = "") {
+  if (!checklist.answer || checklist.pendingAnswer || checklist.busy) return;
   const { conv, note } = checklist.answer;
   const req = result === "tra" ? RETURN_REQUIRED : "";
   const err = noteError(note, req);
@@ -269,9 +272,37 @@ export async function submitAnswer(result) {
     checklist.redraw();
     return;
   }
-  const answer = await send("nhan", { conv, kq: result, ghi: String(note || "").trim() });
-  if (!answer) return;
-  if (!answer.loi && checklist.answer?.conv === conv) checklist.answer = null;
+  const pending = { conv, kq: result, note: String(note || "").trim(), raw: String(note || ""), name, endsAt: Date.now() + ASK_SECONDS * 1000 };
+  pending.timer = setInterval(() => {
+    if (checklist.pendingAnswer !== pending) return clearInterval(pending.timer);
+    if (Date.now() < pending.endsAt || checklist.busy) return; // đang gửi việc khác: nhịp sau gửi
+    clearInterval(pending.timer);
+    checklist.pendingAnswer = null;
+    sendAnswer(pending);
+  }, 250);
+  Object.assign(checklist, { pendingAnswer: pending, answer: null, msg: "" });
+  wakeUndoBar();
+  checklist.redraw();
+}
+
+/** Hoàn tác trong 10 giây: chưa gửi gì, ô trả lời mở lại còn nguyên chữ. */
+export function cancelAnswer() {
+  if (!checklist.pendingAnswer) return false;
+  const { conv, raw } = checklist.pendingAnswer;
+  clearInterval(checklist.pendingAnswer.timer);
+  checklist.pendingAnswer = null;
+  checklist.answer = { conv, note: raw };
+  checklist.msg = "Đã hoàn tác. Chưa gửi gì.";
+  return true;
+}
+
+async function sendAnswer({ conv, kq, note, raw, name }) {
+  const answer = await send("nhan", { conv, kq, ghi: note });
+  if (answer?.loi) {
+    // không mất chữ: mở lại ô (nếu người chưa mở ô khác) và nói rõ ca nào chưa gửi được
+    if (!checklist.answer) checklist.answer = { conv, note: raw };
+    checklist.msg = `Trả lời cho ${name || "ca GV chuyển"} chưa gửi được: ${answer.loi}`;
+  }
   lastShown = "";
   await loadChecklist();
   checklist.redraw();
@@ -651,6 +682,7 @@ export function startChecklistPolling() {
       cancelStartWait();
       cancelCloseWait();
       cancelReplySales();
+      cancelAnswer();
       cancelUnfollow();
       Object.assign(checklist, { data: null, open: false, salesTab: "chat", viewGv: null, exit: null, exitWait: null, answer: null, replySales: null, followEdit: null, ask: null, askSales: null, msg: "", salesMsg: "" });
       if (userId) loadChecklist();

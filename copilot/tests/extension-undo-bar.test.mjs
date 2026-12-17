@@ -20,7 +20,7 @@ appState.render = () => {};
 
 afterEach(() => {
   mock.timers.reset();
-  store.cancelAsk(); store.cancelAskSales(); store.cancelExitCountdown(); store.cancelReplySales(); store.cancelUnfollow();
+  store.cancelAsk(); store.cancelAskSales(); store.cancelExitCountdown(); store.cancelReplySales(); store.cancelUnfollow(); store.cancelAnswer();
   act.resetActivationState("111_7");
   Object.assign(checklist, { busy: false, msg: "", salesMsg: "" });
   gui.length = 0;
@@ -138,4 +138,33 @@ test("Gỡ theo dõi song song: hai người cùng đếm, mỗi người một 
   assert.ok(!gui.some((p) => p.includes("111_6") && p.includes("theoDoi")), "người đã Hoàn tác không bị gỡ");
   assert.deepEqual(checklist.unfollows, {});
   checklist.data.theoDoi = [];
+});
+
+// BÍ THƯ 18/12 (Uỷ ban lượt 8): câu trả lời của Quản lý cho ca GV chuyển trước đây gửi ngay, không có Hoàn tác
+test("Quản lý trả lời ca GV chuyển: đếm 10 giây trên thanh chung; Hoàn tác không gửi, ô mở lại còn chữ; hết giờ gửi đúng một lần, đúng câu", async () => {
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.UTC(2026, 11, 18, 8) });
+  Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" }, activeConvId: "111_9", viewAs: null });
+  checklist.redraw = () => {};
+  checklist.data = { thu: false, moi: null, giu: [], guiSales: [], chuyen: [{ conv: "111_2", ten: "HV Hai", ai: "GV giả", kieu: "hoi", ghi: "hỏi ý", luc: Date.now() - 60e3 }] };
+  checklist.answer = { conv: "111_2", note: " gọi lại khách " };
+  store.submitAnswer("tra", "HV Hai");
+  assert.equal(checklist.answer, null, "ô đóng, thay bằng vòng đếm");
+  assert.deepEqual(keys(), ["answer"]);
+  assert.ok(bar.renderUndoBar().includes("Trả lại GV (HV Hai)"));
+  mock.timers.tick(9000);
+  assert.ok(bar.undoEntries()[0].cancel(), "Hoàn tác ở giây thứ 9");
+  assert.deepEqual(checklist.answer, { conv: "111_2", note: " gọi lại khách " }, "ô mở lại còn nguyên chữ");
+  for (let i = 0; i < 20; i++) mock.timers.tick(250);
+  assert.equal(gui.filter((m) => m.includes("/nhan")).length, 0, "Hoàn tác: không gửi gì");
+  // lần hai: để hết giờ
+  store.submitAnswer("giu", "HV Hai");
+  mock.timers.tick(9750);
+  assert.equal(gui.filter((m) => m.includes("/nhan")).length, 0, "chưa đủ 10 giây: chưa gửi");
+  for (let i = 0; i < 4; i++) { mock.timers.tick(250); await new Promise((r) => setImmediate(r)); }
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+  const di = gui.filter((m) => m.includes("/nhan"));
+  assert.equal(di.length, 1, "gửi đúng một lần");
+  assert.match(di[0], /"kq":"giu"/);
+  assert.match(di[0], /"ghi":"gọi lại khách"/);
+  assert.deepEqual(keys(), []);
 });

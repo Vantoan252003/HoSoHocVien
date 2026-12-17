@@ -43,6 +43,7 @@ import {
   START_SECONDS,
   loadChecklist,
   submitAnswer,
+  cancelAnswer,
   submitExit,
   submitUndo,
   submitUndoSales,
@@ -278,20 +279,24 @@ function renderPulled() {
 }
 
 // Rows a GV passed on or asked about. Manager sees all, Sales sees their own (`kieu === "sales"`).
+const ANSWER_LABEL = { tra: "Trả lại GV", xong: "Đã lo xong", giu: "Giữ yêu cầu", huy: "Huỷ yêu cầu" };
 function renderHandedOver(onlyKind = null) {
   const rows = (checklist.data?.chuyen || []).filter((row) => !onlyKind || row.kieu === onlyKind);
   if (!rows.length) return "";
   return `<div class="cl-head">GV cần hỗ trợ · ${rows.length}</div>${rows
     .map((row) => {
       const answering = checklist.answer?.conv === row.conv;
+      const waiting = checklist.pendingAnswer?.conv === row.conv ? checklist.pendingAnswer : null;
       const wrong = row.kieu === "sai";
       const sentBy = wrong && row.gui ? ` (${escapeHtml(row.gui.ai)} gửi ${ASK_NAME[row.gui.viec] || ""} lúc ${clock(row.gui.luc)})` : "";
       const off = checklist.busy ? " disabled" : "";
       const actions = wrong
         ? `<button class="primary-btn" data-answer-send="giu"${off}>Giữ yêu cầu</button><button data-answer-send="huy"${off}>Huỷ yêu cầu</button>`
         : `<button class="primary-btn" data-answer-send="tra"${off}>Trả lại GV</button><button data-answer-send="xong"${off}>Đã lo xong</button>`;
-      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}${sentBy}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span><button data-answer="${escapeHtml(row.conv)}">${answering ? "Quay lại" : "Trả lời"}</button></div>${
-        answering
+      return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(row.ai)} ${HANDED[row.kieu]}${sentBy}: ${escapeHtml(row.ghi)}</span>`)}<span class="cl-time">${formatWait(Date.now() - row.luc)}</span>${waiting ? "" : `<button data-answer="${escapeHtml(row.conv)}">${answering ? "Quay lại" : "Trả lời"}</button>`}</div>${
+        waiting
+          ? `<div class="cl-ask" style="padding:4px 0;justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><div class="countdown-ring-row" id="answerRing" data-undo-ends="${waiting.endsAt}" data-undo-secs="${ASK_SECONDS}" style="margin:0" title="Bấm Hoàn tác nếu muốn dừng">${renderCountdownRing(waiting.endsAt, ASK_SECONDS)}</div><span style="font-size:12px">${ANSWER_LABEL[waiting.kq] || "Trả lời"}</span></div><button class="primary-btn danger-btn" style="${ASK_BTN.base}" id="answerCancel">Hoàn tác</button></div>`
+          : answering
           ? `<div class="cl-exit">${noteWithErr("answerNote", checklist.answer.err, `<input id="answerNote" maxlength="300" placeholder="${wrong ? "Ghi chú" : "Dặn GV"}" value="${escapeHtml(checklist.answer.note)}">`)}${actions}</div>`
           : ""
       }`;
@@ -595,6 +600,9 @@ function clearNoteErrWhenOk(input, state, required = "") {
 function undoReply() {
   if (cancelReplySales()) focusReplyNote();
 }
+function undoAnswer() {
+  if (cancelAnswer()) focusFieldEnd("answerNote", () => checklist.redraw());
+}
 function undoAsk() {
   if (cancelAsk()) focusFieldEnd("askNote", () => checklist.redraw());
 }
@@ -627,6 +635,10 @@ registerUndoSource(() => {
     if (!unfollow.sending)
       out.push({ key: `unfollow|${unfollow.conv}`, endsAt: unfollow.endsAt, seconds: ASK_SECONDS, inline: `[data-unfollow-undo="${unfollow.conv}"]`,
         cancel: () => cancelUnfollow(unfollow.conv), label: withName("Gỡ khỏi Đang theo dõi", unfollow.name) });
+  const ans = checklist.pendingAnswer;
+  if (ans)
+    out.push({ key: "answer", endsAt: ans.endsAt, seconds: ASK_SECONDS, inline: "#answerCancel", cancel: cancelAnswer,
+      after: () => focusFieldEnd("answerNote", () => checklist.redraw()), label: withName(ANSWER_LABEL[ans.kq] || "Trả lời", ans.name) });
   const reply = checklist.pendingReply;
   if (reply)
     out.push({ key: "reply", endsAt: reply.endsAt, seconds: ASK_SECONDS, inline: "#salesReplyCancel", cancel: cancelReplySales, after: focusReplyNote,
@@ -661,9 +673,18 @@ function bindRows() {
     queryPanel("#answerNote")?.focus();
   });
   onPanelClick("[data-answer-send]", (button) => {
-    submitAnswer(button.dataset.answerSend);
+    const conv = checklist.answer?.conv;
+    submitAnswer(button.dataset.answerSend, (checklist.data?.chuyen || []).find((x) => x.conv === conv)?.ten || "");
     if (checklist.answer?.err) focusFieldEnd("answerNote", () => checklist.redraw());
   });
+  // Hoàn tác ngay lúc nhấn xuống (bên an toàn), click là đường dự phòng cho bàn phím
+  const answerUndo = queryPanel("#answerCancel");
+  if (answerUndo)
+    answerUndo.onpointerdown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      undoAnswer();
+    };
+  onPanelClick("#answerCancel", () => undoAnswer());
   const note = queryPanel("#answerNote");
   keepCaretEnd(note);
   if (note)
