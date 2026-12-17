@@ -75,21 +75,21 @@ test("Sales: một mục 'Gửi yêu cầu cho GV' với Check trình độ | Ph
   Object.assign(appState, { user: { id: "S", ten: "Sales giả", vai: "sales" } });
   checklist.data = { thu: false, moi: null, chuyen: [] };
   const empty = view.renderAskGv();
-  assert.match(empty, /<div class="cl-head">Gửi yêu cầu cho GV<\/div><div class="cl-ask"><button data-ask="check">Check trình độ<\/button><button data-ask="gap">Phản hồi gấp<\/button>/);
+  assert.match(empty, /Gửi yêu cầu cho GV<\/div><div class="cl-ask"[^>]*><button class="primary-btn" data-ask="check"[^>]*>Check trình độ<\/button><button class="primary-btn danger-btn" data-ask="gap"[^>]*>Phản hồi gấp<\/button>/);
   assert.doesNotMatch(empty, /Request Check|Trả lời gấp|trả lời gấp/);
   const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
   const han = Date.now() + 18 * 60e3 + 5e3;
   checklist.data.moi = { conv: "111_1", tt: "giu", ten: "Đức Giả", han, nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: true };
   Object.assign(appState, { activeConvId: "111_1" });
   const html = view.renderAskGv();
-  assert.doesNotMatch(html, /data-ask="check"/, "đã gửi check: không gửi lại");
-  assert.match(html, /Sales 1 gửi Check trình độ lúc 14:51 · giao cho <b>Đức Giả<\/b> · còn <span [^>]*data-han="\d+">18:0\d<\/span>/);
+  assert.match(html, /data-ask="check"[^>]*#e5e7eb[^>]* disabled aria-disabled="true">Check trình độ<\/button>/, "đã gửi check: nút vẫn hiện nhưng xám và khoá");
+  assert.match(html, /Sales 1 gửi Check trình độ lúc 14:51 · giao cho <strong[^>]*>Đức Giả<\/strong> · dự kiến xong trước \d\d:\d\d[^<]*\(<span [^>]*data-han="\d+">18:0\d<\/span>\)/);
   assert.match(html, /id="askUndo"[^>]*>Hoàn tác/);
-  checklist.data.moi = { conv: "111_1", tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "chưa có GV trong ca", cho: { ai: "Giả Hai", luc: at(18, 0), kieu: "vao" } };
+  checklist.data.moi = { conv: "111_1", tt: "cho", nhoCheck: true, nho: { ai: "Sales 1", luc: at(14, 51), viec: "check" }, coRut: false, ly: "Chưa có GV trong ca", cho: { ai: "Giả Hai", luc: at(18, 0), xong: at(18, 30), kieu: "vao" } };
   const waiting = view.renderAskGv();
-  assert.match(waiting, /chờ GV nhận: chưa có GV trong ca · <b>Giả Hai<\/b> vào ca lúc 18:00/); assert.doesNotMatch(waiting, /askUndo/, "người khác gửi: không có nút hoàn tác");
+  assert.match(waiting, /Chưa có GV trong ca · giao cho <strong[^>]*>Giả Hai<\/strong> \(vào ca 18:00[^)]*\), dự kiến xong trước 18:30/); assert.doesNotMatch(waiting, /askUndo/, "người khác gửi: không có nút hoàn tác");
   checklist.data.moi = { conv: "111_1", tt: "xong", nho: { ai: "Sales 1", luc: at(14, 51), viec: "gap" }, xong: { ten: "Đức Giả", luc: at(15, 2) } };
-  assert.match(view.renderAskGv(), /Sales 1 gửi Phản hồi gấp lúc 14:51 · <b>Đức Giả<\/b> đã xong lúc 15:02/);
+  assert.match(view.renderAskGv(), /Sales 1 gửi Phản hồi gấp lúc 14:51 · <strong[^>]*>Đức Giả<\/strong> đã xong lúc 15:02/);
 });
 
 test("GV: a request taken back leaves the list with who took it back; overdue with nobody else says so; a manager can take a request back", () => {
@@ -107,9 +107,9 @@ test("CSKH: chỉ có Phản hồi gấp, không có Check trình độ (thầy 
   Object.assign(appState, { user: { id: "C", ten: "CSKH giả", vai: "cskh" } });
   checklist.data = { thu: false, moi: null, chuyen: [] };
   const html = view.renderAskGv();
-  assert.doesNotMatch(html, /Check trình độ|data-ask="check"/); assert.match(html, /Gửi yêu cầu cho GV.*<button data-ask="gap">Phản hồi gấp<\/button>/);
+  assert.doesNotMatch(html, /Check trình độ|data-ask="check"/); assert.match(html, /Gửi yêu cầu cho GV.*<button class="primary-btn danger-btn" data-ask="gap"[^>]*>Phản hồi gấp<\/button>/);
   checklist.ask = { conv: "111_1", kind: "gap", note: "" };
-  assert.match(view.renderAskGv(), /id="askNote"[^>]*placeholder="Dặn GV".*id="askSend">Gửi<\/button>/);
+  assert.match(view.renderAskGv(), /id="askNote"[^>]*placeholder="Dặn GV".*id="askSend"[^>]*>Gửi<\/button>/);
 });
 
 test("15/12 one list on every page: a row of another page is marked, not opened here, and has a new-tab button", () => {
@@ -142,7 +142,7 @@ test("Uỷ ban 15/12: Kế tiếp ngay dưới Đang giữ; nút Hỏi ý giữ 
   const html = view.renderChecklist();
   assert.ok(html.indexOf("Đang giữ") < html.indexOf("Kế tiếp") && html.indexOf("Kế tiếp") < html.indexOf("Đã rút yêu cầu"));
   checklist.exit = { conv: "111_1", kind: null, note: "" };
-  assert.match(view.renderChecklist(), /data-exit-kind="hoi" aria-pressed="false">Hỏi ý, vẫn giữ ca</);
+  assert.match(view.renderChecklist(), /data-exit-kind="hotro" aria-pressed="false">Yêu cầu hỗ trợ<\/button><button data-exit-kind="khong" aria-pressed="false">Bỏ qua<\/button>/);
   checklist.exit = null;
   Object.assign(appState, { user: { id: "Q", ten: "QL giả", vai: "ql" } }); Object.assign(checklist.data, { gvs: [{ id: "G", ten: "GV giả" }], cho: 4, doc: 3 });
   const ql = view.renderChecklist();
@@ -232,7 +232,8 @@ test("đợt 2 · 2: rút xong thì ⋯ đóng; dòng ⋯ / Trả lời không c
 
 test("đợt 2 · 3: CSKH gửi yêu cầu không kèm tên thì máy lấy tên hội thoại Pancake, GV không thấy chữ 'Học viên'", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../server/checklist.mjs", import.meta.url), "utf8");
-  assert.match(src, /ten: chuoi\(b\.ten, 80\) \|\| chuoi\(doc\(F_DEM, \{\}\)\.hoi\?\.\[b\.conv\]\?\.ten, 80\) \|\| "Học viên"/);
+  assert.match(src, /const tenMoi = chuoi\(b\.ten, 80\) \|\| tenTuNguon\(b\.conv, v\)/);
+  assert.match(src, /doc\(F_DEM, \{\}\)\.hoi\?\.\[conv\]\?\.ten/);
 });
 
 test("đợt 2 · 4: đổi hội thoại ngay sau khi mở 'Gửi yêu cầu' thì phiếu đóng ở lần vẽ đầu, bấm gửi không đi sai khách", async () => {
@@ -351,7 +352,7 @@ test("yêu cầu GV · hết 10 giây mới gửi, đúng hội thoại đã b�
 test("GV báo 'Gửi sai / không đúng thẩm quyền' chỉ ở ca do người gửi tới; Quản lý thấy ai gửi, ai báo, giữ hay huỷ", () => {
   checklist.data.giu = [row({ nho: { ai: "CSKH 1", luc: now, viec: "gap" } }), row({ conv: "111_2" })];
   checklist.exit = { conv: "111_1", kind: null, note: "" };
-  assert.match(view.renderChecklist(), /data-exit-kind="sai"[^>]*>Gửi sai \/ không đúng thẩm quyền</);
+  assert.match(view.renderChecklist(), /data-exit-kind="sai"[^>]*>Báo cáo</);
   checklist.exit = { conv: "111_2", kind: null, note: "" };
   assert.doesNotMatch(view.renderChecklist(), /data-exit-kind="sai"/, "ca từ tin học viên: không có nút này");
   checklist.exit = null;
@@ -360,7 +361,7 @@ test("GV báo 'Gửi sai / không đúng thẩm quyền' chỉ ở ca do ngườ
     bao: [{ conv: "111_1", ten: "HV giả", gui: "CSKH 1", guiLuc: now, viec: "gap", bao: "GV giả", luc: now, ghi: "không phải việc GV", quyet: null }] });
   checklist.answer = { conv: "111_1", note: "" };
   const html = view.renderChecklist();
-  assert.match(html, /GV giả báo gửi sai \(CSKH 1 gửi Phản hồi gấp lúc \d\d:\d\d\): không phải việc GV/);
+  assert.match(html, /GV giả báo cáo gửi sai \(CSKH 1 gửi Phản hồi gấp lúc \d\d:\d\d\): không phải việc GV/);
   assert.match(html, /data-answer-send="giu"[^>]*>Giữ yêu cầu<.*data-answer-send="huy"[^>]*>Huỷ yêu cầu</);
   assert.match(html, /id="reportsBtn"[^>]*>1 ca báo gửi sai ▸/);
   checklist.showReports = true;
@@ -431,15 +432,15 @@ test("G1–G3: người gửi thấy Quản lý giữ yêu cầu, GV nào báo g
   Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
   const at = (h, m) => Date.UTC(2026, 11, 15, h - 7, m);
   const base = { conv: "111_1", nho: { ai: "Sales 1", luc: at(14, 51), viec: "gap" } };
-  checklist.data = { thu: false, chuyen: [], moi: { ...base, tt: "ql", sai: { ai: "Đức Giả", luc: at(15, 0) }, ly: null } };
+  checklist.data = { thu: false, chuyen: [], moi: { ...base, tt: "ql", sai: { ai: "Đức Giả", luc: at(15, 0), ghi: "không phải việc GV" }, ly: null } };
   let html = view.renderAskGv();
-  assert.match(html, /GV <b>Đức Giả<\/b> báo gửi sai 15:00 · chờ Quản lý quyết/); assert.doesNotMatch(html, /chờ GV nhận/);
+  assert.match(html, /GV <strong[^>]*>Đức Giả<\/strong> báo cáo gửi sai 15:00: không phải việc GV · chờ Quản lý xem xét/); assert.doesNotMatch(html, /chờ GV nhận/);
   checklist.data.moi = { ...base, tt: "giu", ten: "Đức Giả", han: Date.now() + 60e3, giuLai: { ai: "QL", luc: at(15, 5), ghi: "khách hỏi bài" } };
-  assert.match(view.renderAskGv(), /Quản lý <b>QL<\/b> giữ yêu cầu 15:05: khách hỏi bài · giao cho <b>Đức Giả<\/b>/);
+  assert.match(view.renderAskGv(), /Quản lý <strong[^>]*>QL<\/strong> giữ yêu cầu 15:05: khách hỏi bài · giao cho <strong[^>]*>Đức Giả<\/strong>/);
   checklist.data.moi = { ...base, tt: "khong", xong: { kieu: "huy", ten: "QL", luc: at(15, 6), ghi: "" } };
-  assert.match(view.renderAskGv(), /Quản lý <b>QL<\/b> huỷ yêu cầu 15:06<\/p>/);
+  assert.match(view.renderAskGv(), /Quản lý <strong[^>]*>QL<\/strong> huỷ yêu cầu 15:06<\/p>/);
   checklist.data.moi = { ...base, tt: "khong", xong: { kieu: "khong", ten: "Đức Giả", luc: at(15, 7), ghi: "khách tự xử lý" } };
-  assert.match(view.renderAskGv(), /<b>Đức Giả<\/b>: không cần trả lời 15:07: khách tự xử lý/);
+  assert.match(view.renderAskGv(), /<strong[^>]*>Đức Giả<\/strong> bỏ qua 15:07: khách tự xử lý/);
 });
 
 test("G4: lỗi về khi đã sang khách khác: câu lỗi ghi rõ tên khách cũ", async () => {
@@ -542,6 +543,9 @@ test("Quản lý thấy ai bắt đầu ca sớm, lúc nào, vì sao", () => {
 // ---- 16/12 thầy (lần 2): sớm tới 6 tiếng; hơn 45 phút thì hỏi lại "Bắt đầu luôn" / "Gửi Quản lý duyệt"
 test("sớm hơn 45 phút: bấm Bắt đầu ca ngay thì hỏi lại, có câu nhắc nhẹ dưới nút (thầy: không ghi 'Không tính thêm giờ'); Bắt đầu luôn gửi kèm luon", async () => {
   Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  const dayNow = Date.UTC(2026, 11, 16, 14 - 7, 0);
+  mock.timers.enable({ apis: ["Date"], now: dayNow });
+  try {
   const sap = { tu: Date.now() + 90 * 60e3, den: Date.now() + 150 * 60e3, tuSom: Date.now() - 270 * 60e3, hoiTu: Date.now() + 45 * 60e3, xin: null };
   checklist.data = { ...checklist.data, ca: null, sap };
   Object.assign(checklist, { startNote: "lớp đông", confirmEarly: false });
@@ -570,7 +574,10 @@ test("sớm hơn 45 phút: bấm Bắt đầu ca ngay thì hỏi lại, có câu
   Object.assign(checklist, { confirmEarly: true, startNote: "lớp đông" }); sent.length = 0;
   await store.submitAskHours();
   assert.deepEqual(sent.find((x) => x.path.endsWith("/xinGio")).body, { ly: "lớp đông", phien: "p" });
-  Object.assign(checklist, { confirmEarly: false, startNote: "" });
+  } finally {
+    mock.timers.reset();
+    Object.assign(checklist, { confirmEarly: false, confirmAlways: false, startNote: "" });
+  }
 });
 
 test("chờ duyệt: 'Chờ Quản lý duyệt thêm giờ HH:MM–HH:MM', vẫn Bắt đầu luôn được; từ chối: tên, lý do, quay lại như cũ; duyệt: bấm thẳng", () => {
@@ -652,8 +659,8 @@ const earlyBlock = () => {
 };
 
 test("Xác nhận bắt đầu → 10 giây Hoàn tác: vòng đếm, nhấn giữ Hoàn tác qua mốc 10 giây không vào ca, về khối trước, lý do còn nguyên", async () => {
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.UTC(2026, 11, 16, 14 - 7, 0) });
   earlyBlock();
-  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
   try {
     let ticks = 0; const keep = checklist.tickStart; checklist.tickStart = (w) => (ticks++, keep(w));
     store.confirmAlways();
@@ -668,13 +675,12 @@ test("Xác nhận bắt đầu → 10 giây Hoàn tác: vòng đếm, nhấn gi�
     for (let i = 0; i < 40; i++) mock.timers.tick(250); // … giữ qua mốc 10 giây
     undo.onclick?.(); // … rồi mới nhả
     checklist.tickStart = keep;
-  } finally { mock.timers.reset(); appState.root = null; }
+    assert.deepEqual([checklist.startWait, checklist.confirmAlways, checklist.confirmEarly, checklist.startNote], [null, false, true, "lớp đông"]);
+    const back = view.renderChecklist();
+    assert.match(back, /id="askHours"/); assert.match(back, /id="startNote"[^>]*value="lớp đông"/, "về khối trước, lý do còn nguyên");
+  } finally { mock.timers.reset(); appState.root = null; Object.assign(checklist, { startNote: "", confirmEarly: false }); }
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(sent.filter((x) => x.path.endsWith("/batDau")).length, 0, "Hoàn tác: không gửi lệnh vào ca");
-  assert.deepEqual([checklist.startWait, checklist.confirmAlways, checklist.confirmEarly, checklist.startNote], [null, false, true, "lớp đông"]);
-  const back = view.renderChecklist();
-  assert.match(back, /id="askHours"/); assert.match(back, /id="startNote"[^>]*value="lớp đông"/, "về khối trước, lý do còn nguyên");
-  Object.assign(checklist, { startNote: "", confirmEarly: false });
 });
 
 test("Xác nhận bắt đầu, không Hoàn tác: chưa gửi gì trước 10 giây, hết 10 giây mới gửi lệnh vào ca (Bắt đầu luôn)", async () => {
@@ -786,4 +792,445 @@ test("không có giờ nào để cộng (ca 8:00 vào sớm từ 4:00): không 
   let html; try { html = view.renderChecklist(); } finally { mock.timers.reset(); }
   assert.doesNotMatch(html, /Cộng thêm|askHours/); assert.match(html, /id="startAlways"/);
   Object.assign(checklist, { startNote: "", confirmEarly: false });
+});
+
+// ---- 16/12 17:51 thầy: nút xanh/đỏ -> xám sau khi gửi (từ máy chủ), bỏ từ lóng, và tab "Đang chờ" bên khung Sales
+test("16/12 thầy: nút Check trình độ xanh lá, Phản hồi gấp đỏ; gửi xong vẫn hiện nhưng xám (F5 vẫn xám); Hoàn tác thì trở lại màu cũ; không còn từ lóng", () => {
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "222_1" });
+  const at = (h, m) => Date.UTC(2026, 11, 16, h - 7, m);
+  checklist.data = { thu: false, moi: null, chuyen: [], yeuCau: [] };
+  let html = view.renderAskGv();
+  assert.match(html, /class="primary-btn" data-ask="check"/, "Check trình độ màu xanh (.primary-btn)");
+  assert.match(html, /class="primary-btn danger-btn" data-ask="gap"/, "Phản hồi gấp màu đỏ (.danger-btn)");
+
+  // Sau khi gửi Phản hồi gấp (trạng thái từ máy chủ khi mở lại / F5): nút vẫn hiện, chuyển sang xám, disabled
+  checklist.data.moi = {
+    conv: "222_1",
+    tt: "giu",
+    ten: "Công Nguyên",
+    han: at(17, 54),
+    nhoCheck: false,
+    nhoGap: true,
+    nho: { ai: "Sales 1", luc: at(17, 24), viec: "gap" },
+    coRut: true,
+  };
+  html = view.renderAskGv();
+  assert.match(html, /data-ask="gap"[^>]*#e5e7eb[^>]* disabled aria-disabled="true">Phản hồi gấp<\/button>/);
+  assert.doesNotMatch(html, /danger-btn" data-ask="gap"/, "đã xám thì bỏ màu đỏ");
+  assert.match(html, /class="primary-btn" data-ask="check" style="width:auto;min-height:28px;flex:none">Check trình độ<\/button>/, "nút Check vẫn xanh");
+  assert.doesNotMatch(html, /khẩu phần|rảnh chậm nhất|\bmáy\b|\bđợt\b/i);
+
+  // Sau khi Hoàn tác (máy chủ xoá yêu cầu): nút đỏ trở lại
+  checklist.data.moi = null;
+  html = view.renderAskGv();
+  assert.match(html, /class="primary-btn danger-btn" data-ask="gap"/);
+});
+
+test("16/12 & 17/12 thầy: khung Sales có 3 tab 'Hội thoại' | 'Đang theo dõi' | 'Yêu cầu đang chờ · N', liệt kê cả Check trình độ và Phản hồi gấp kèm dấu tick khi xong, không tràn xuống ô lập phiếu", () => {
+  const at = (h, m) => Date.UTC(2026, 11, 16, h - 7, m);
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "222_1" });
+  checklist.salesTab = "chat";
+  checklist.data = {
+    thu: false,
+    trangId: { NHO: "222", ZALO: "pzl_9" },
+    moi: null,
+    chuyen: [{ conv: "222_9", trang: "NHO", ten: "Khách thiếu mail", loai: "Check trình độ", kieu: "sales", ai: "Vinh", luc: at(18, 2), ghi: "chưa nhắn email" }],
+    yeuCau: [
+      { conv: "222_2", trang: "NHO", ten: "Khách đang check", viec: "check", cacViec: ["check"], tt: "giu", tenGv: "Công Nguyên", han: Date.now() + 20 * 60e3, nho: { ai: "Đan Phương", luc: at(17, 35), ghi: "" }, coRut: false, xong: null },
+      { conv: "pzl_u_9_3", trang: "ZALO", link: "https://pancake.vn/pzl_9?c_id=pzl_u_9_3", ten: "Khách hối Zalo", viec: "gap", cacViec: ["gap"], tt: "cho", ly: "Chưa có GV trong ca", cho: { ai: "Hạ Trắng", luc: at(18, 0), xong: at(18, 30), kieu: "vao" }, nho: { ai: "Sales 1", luc: at(17, 40), ghi: "khách spam" }, coRut: true, xong: null },
+      { conv: "222_4", trang: "NHO", ten: "Khách đã check xong", viec: "check", cacViec: ["check"], tt: "xong", nho: { ai: "Kim Hồng", luc: at(15, 10), ghi: "" }, coRut: false, xong: { ten: "Hạ Trắng", luc: at(15, 24), kieu: "xong" } },
+    ],
+  };
+  const tabs = view.renderSalesTabs();
+  assert.match(tabs, /data-sales-tab="chat" aria-selected="true"[^>]*>Hội thoại<\/button>/);
+  assert.match(tabs, /data-sales-tab="follow" aria-selected="false"[^>]*>Đang theo dõi<\/button>/);
+  assert.match(tabs, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, "3 tab chia đều 3 cột bằng nhau");
+  assert.match(tabs, /data-sales-tab="wait" aria-selected="false"[^>]*>Yêu cầu đang chờ<span data-sales-badge[^>]*>1<\/span><\/button>/, "badge đỏ chỉ đếm thông báo gửi tới Sales (1 ca GV chuyển Sales), không cộng 2 yêu cầu Sales tự gửi đi");
+  assert.doesNotMatch(view.renderAskGv(), /GV cần hỗ trợ|Khách đang check/, "tab Hội thoại gọn, không tràn danh sách xuống đè ô lập phiếu");
+
+  store.setSalesTab("follow");
+  assert.equal(view.isSalesFollowingOpen(), true);
+  assert.equal(view.isSalesWaitingOpen(), false);
+  assert.match(view.renderSalesFollowingTab(), /Chưa có ca nào đang theo dõi\./);
+
+  store.setSalesTab("wait");
+  assert.equal(view.isSalesWaitingOpen(), true);
+  const waitHtml = view.renderSalesWaitingTab();
+  assert.match(waitHtml, /GV cần hỗ trợ · 1[\s\S]*Khách thiếu mail[\s\S]*Vinh chuyển Sales: chưa nhắn email/);
+  assert.match(waitHtml, /Yêu cầu đang chờ · 2/);
+  assert.match(waitHtml, /Khách đang check[\s\S]*Check trình độ[\s\S]*Đan Phương gửi 17:35[\s\S]*giao cho <strong[^>]*>Công Nguyên<\/strong> · dự kiến xong trước/);
+  assert.match(waitHtml, /Khách hối Zalo[\s\S]*class="is-page">Zalo<[\s\S]*Phản hồi gấp[\s\S]*Sales 1 gửi 17:40 \(khách spam\)[\s\S]*giao cho <strong[^>]*>Hạ Trắng<\/strong> \(vào ca 18:00[^)]*\), dự kiến xong trước 18:30/);
+  assert.match(waitHtml, /Đã xong · 1[\s\S]*is-done[\s\S]*aria-label="Đã xong">✓<\/span>[\s\S]*Khách đã check xong[\s\S]*Kim Hồng gửi 15:10[\s\S]*<strong[^>]*>Hạ Trắng<\/strong> đã xong lúc 15:24/);
+  assert.doesNotMatch(waitHtml, /khẩu phần|rảnh chậm nhất|\bmáy\b/i);
+
+  // Trên 5 ca Đã xong trong ngày thì chỉ hiện 5 ca mới nhất, gập phần còn lại vào nút "Xem thêm N ca đã xong ▸"
+  checklist.data.yeuCau = Array.from({ length: 8 }, (_, idx) => ({
+    conv: `222_${20 + idx}`,
+    trang: "NHO",
+    ten: `Khách xong ${idx + 1}`,
+    viec: "check",
+    cacViec: ["check"],
+    tt: "xong",
+    nho: { ai: "Sales 1", luc: at(10, idx), ghi: "" },
+    coRut: false,
+    xong: { ten: "Hạ Trắng", luc: at(11, idx), kieu: "xong" },
+  }));
+  checklist.showAllSalesDone = false;
+  const folded = view.renderSalesWaitingTab();
+  assert.match(folded, /Đã xong · 8/);
+  assert.match(folded, /id="moreSalesDoneBtn"[^>]*>Xem thêm 3 ca đã xong ▸<\/button>/);
+  assert.doesNotMatch(folded, /Khách xong 1/);
+  checklist.showAllSalesDone = true;
+  const unfolded = view.renderSalesWaitingTab();
+  assert.match(unfolded, /Khách xong 1[\s\S]*Thu gọn ▴/);
+  checklist.showAllSalesDone = false;
+  store.setSalesTab("chat");
+});
+
+test("17/12 thầy: bấm dòng hội thoại cũ trong 'Đang chờ' (Pancake mở qua ?c_id= rồi xoá ?c_id=, cột trái không có .selected): vẫn đọc đúng activeConvId và không bị trắng khung Sales", async () => {
+  const { getActiveConversationId } = await import("../extension/content/shared/pancake-dom.js");
+  const { renderSalesPanel } = await import("../extension/content/sales/panel.js");
+  const prevDoc = globalThis.document;
+  const prevLoc = globalThis.location;
+  try {
+    // 1. Hội thoại cũ mở trên slug /hocvienlegato, Pancake đã xoá ?c_id=, cột trái không có .selected
+    globalThis.location = { pathname: "/hocvienlegato", search: "", href: "https://pancake.vn/hocvienlegato" };
+    globalThis.document = {
+      getElementById: () => null,
+      querySelector(sel) {
+        if (sel === ".conversation-list-item.selected") return null;
+        if (sel === "#messageCol .selected-customer [class*='customer-avatar-']") {
+          return { className: "ant-avatar customer-avatar-9988776655" };
+        }
+        if (sel === "#messageCol img[src*='/api/v1/pages/']") {
+          return { getAttribute: () => "https://pancake.vn/api/v1/pages/111222333/avatar/x.jpg" };
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+    assert.equal(getActiveConversationId(), "111222333_9988776655");
+
+    // 2. Trên trang Zalo cá nhân (pzl_...), không bao giờ ghép nhầm thành ID Facebook
+    globalThis.location = { pathname: "/pzl_700000000000001", search: "", href: "https://pancake.vn/pzl_700000000000001" };
+    assert.equal(getActiveConversationId(), null);
+
+    // 3. Trên slug Page nhỏ (/thayminhpianoday1kem1) khi chưa chọn hội thoại nào: currentPage() vẫn nhận ra "NHO" từ dòng đầu cột trái
+    globalThis.location = { pathname: "/thayminhpianoday1kem1", search: "", href: "https://pancake.vn/thayminhpianoday1kem1" };
+    appState.activeConvId = null;
+    globalThis.document = {
+      getElementById: () => null,
+      querySelector(sel) {
+        if (sel === ".conversation-list-item") return { closest: () => ({ id: "222_555" }) };
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+    assert.equal(view.currentPage({ NHO: "222", ZALO: "pzl_9" }), "NHO");
+
+    // 4. Khi chưa có hội thoại nào đang mở (activeConvId = null), khung Sales hiện dòng hướng dẫn rõ ràng, không trắng bóc
+    Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: null, zaloConvId: null });
+    checklist.salesTab = "chat";
+    checklist.data = { thu: false, trangId: { NHO: "222", ZALO: "pzl_9" }, moi: null, chuyen: [], yeuCau: [] };
+    fakeChrome(xemTra(checklist.data));
+    const panelEl = { innerHTML: "", firstElementChild: null };
+    renderSalesPanel(panelEl);
+    assert.match(panelEl.innerHTML, /Bấm vào hội thoại khách hàng để làm việc\./);
+
+    // 5. Khi mở hội thoại Page nhỏ (222_999) hoặc Page lớn (111_999): khối "Gửi yêu cầu cho GV" nằm ngay ĐẦU khung Hội thoại
+    appState.activeConvId = "222_999";
+    renderSalesPanel(panelEl);
+    assert.match(panelEl.innerHTML, /id="askGv"[\s\S]*Gửi yêu cầu cho GV[\s\S]*(Đang đọc hội thoại…|PHIẾU CHỐT)/i);
+    appState.activeConvId = "111_999";
+    renderSalesPanel(panelEl);
+    assert.match(panelEl.innerHTML, /id="askGv"[\s\S]*Gửi yêu cầu cho GV[\s\S]*Đang đọc hội thoại…/i);
+    // 6. Bấm sang tab "Đang theo dõi" hiện khung trống gọn gàng trên cả Page lớn lẫn Page nhỏ
+    store.setSalesTab("follow");
+    renderSalesPanel(panelEl);
+    assert.match(panelEl.innerHTML, /Chưa có ca nào đang theo dõi\./);
+    appState.activeConvId = "222_999";
+    renderSalesPanel(panelEl);
+    assert.match(panelEl.innerHTML, /Chưa có ca nào đang theo dõi\./);
+    store.setSalesTab("chat");
+  } finally {
+    globalThis.document = prevDoc;
+    if (prevLoc === undefined) delete globalThis.location;
+    else globalThis.location = prevLoc;
+  }
+});
+
+test("17/12 thầy: bên GV có khối 'Gửi yêu cầu cho Sales' (4 chip lý do, không có Tư vấn đàn), đếm ngược 10 giây Hoàn tác, gửi xong khoá xám, hiện trong tab 'Yêu cầu đang chờ' bên Sales", async () => {
+  const at = (h, m) => Date.UTC(2026, 11, 17, h - 7, m);
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1" });
+  checklist.data = { ...checklist.data, guiSalesMoi: null, dangGiuNay: true };
+  checklist.askSales = null;
+  checklist.pendingSales = null;
+  checklist.salesMsg = "";
+
+  // 1. Trạng thái mặc định: 4 chip (Sách / Ship, Khoá học / Gia hạn, Check CK, Gấp / Khác), không có Tư vấn đàn
+  let html = view.renderAskSales();
+  assert.match(html, /Gửi yêu cầu cho Sales/);
+  assert.match(html, /data-ask-sales="sach"[^>]*>Sách \/ Ship<\/button>/);
+  assert.match(html, /data-ask-sales="khoa"[^>]*>Khoá học \/ Gia hạn<\/button>/);
+  assert.match(html, /data-ask-sales="ck"[^>]*>Check CK<\/button>/);
+  assert.match(html, /data-ask-sales="gap"[^>]*>Gấp \/ Khác<\/button>/);
+  assert.doesNotMatch(html, /Tư vấn đàn/i);
+
+  // 2. Chọn chip Sách / Ship khi đang giữ ca → hiện ô ghi chú + tuỳ chọn Chuyển hẳn cho Sales (mặc định chưa tick)
+  checklist.askSales = { conv: "111_1", group: "sach", note: "hỏi vận đơn", handoff: false, err: "" };
+  html = view.renderAskSales();
+  assert.match(html, /id="askSalesNote"/);
+  assert.match(html, /id="askSalesHandoff"[^>]*>Chuyển hẳn cho Sales/);
+  assert.doesNotMatch(html, /id="askSalesHandoff"[^>]*checked/);
+
+  // 3. Chọn Gấp / Khác mà bỏ trống lý do → viền đỏ báo lỗi, chưa chạy đếm ngược
+  store.startAskSales("gap", "", false, "HV giả", "111_1");
+  assert.equal(checklist.pendingSales, null);
+  assert.match(view.renderAskSales(), /id="askSalesNoteErr"[^>]*>Ghi ngắn nội dung cần Sales xử lý/);
+
+  // 4. Gửi Sách / Ship → chạy vòng đếm ngược 10 giây; nhấn giữ Hoàn tác qua mốc 10 giây thì không gửi gì
+  fakeChrome(xemTra(checklist.data));
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.startAskSales("sach", "hỏi vận đơn", true, "HV giả", "111_1");
+    const counting = view.renderAskSales();
+    assert.match(counting, /id="askSalesRing"[\s\S]*Gửi Sales: <b>Sách \/ Ship<\/b>[\s\S]*id="askSalesCancelSend">Hoàn tác<\/button>/);
+    const el = fakeRoot();
+    const undo = el("#askSalesCancelSend");
+    view.bindAskSales(() => "HV giả");
+    undo.onpointerdown({ button: 0 });
+    for (let i = 0; i < 45; i++) mock.timers.tick(250);
+    undo.onclick?.();
+  } finally {
+    mock.timers.reset();
+    appState.root = null;
+  }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/nhoSales")).length, 0, "Hoàn tác trong 10 giây: chưa gửi gì");
+
+  // 5. Khi đã gửi xong (trạng thái từ máy chủ khi mở lại / F5): 4 chip chuyển màu xám disabled, có nút Hoàn tác
+  checklist.data.guiSalesMoi = { conv: "111_1", nhom: "sach", nhanNhom: "Sách / Ship", ghi: "hỏi vận đơn", ai: "GV giả", luc: at(14, 20), coRut: true, xong: null };
+  html = view.renderAskSales();
+  assert.match(html, /data-ask-sales="sach"[^>]*#e5e7eb[^>]* disabled aria-disabled="true"/);
+  assert.match(html, /GV giả gửi Sách \/ Ship cho Sales lúc 14:20 \(hỏi vận đơn\) · Đang chờ Sales xử lý[\s\S]*id="askSalesUndo"/);
+
+  // 6. Khi Sales đã xử lý xong: hiện dấu tick xanh ✓ + tên Sales + giờ xong
+  checklist.data.guiSalesMoi.xong = { ai: "Kim Hồng", luc: at(14, 32), kieu: "pancake", ghi: "" };
+  html = view.renderAskSales();
+  assert.match(html, />✓<\/span> GV giả gửi Sách \/ Ship cho Sales lúc 14:20 \(hỏi vận đơn\) · <b>Sales Kim Hồng<\/b> đã xử lý lúc 14:32/);
+
+  // 7. Bên GV tab Checklist có mục 'Đã gửi Sales' (chờ Sales / Sales trả lại / đã xong) + lời dặn của Sales hiện ngay trên dòng Đang giữ
+  checklist.data.giu = [row({ conv: "111_7", ten: "Khách nhận CK", traLoi: { ai: "Kim Hồng", vai: "sales", luc: at(14, 35), ghi: "gửi thêm 1 dòng nhạc", kieu: "tra", hoi: "Check CK" } })];
+  checklist.data.guiSales = [
+    { conv: "111_5", trang: "LON", ten: "Khách hỏi sách", nhom: "sach", nhanNhom: "Sách / Ship", ghi: "chưa nhận sách", ai: "GV giả", gvId: "G1", luc: at(13, 41), coRut: true, xong: null },
+    { conv: "111_7", trang: "LON", ten: "Khách nhận CK", nhom: "ck", nhanNhom: "Check CK", ghi: "", ai: "GV giả", gvId: "G1", luc: at(14, 10), coRut: false, xong: { ai: "Kim Hồng", luc: at(14, 35), kieu: "tra", ghi: "gửi thêm 1 dòng nhạc" } },
+  ];
+  const gvCl = view.renderChecklist();
+  assert.match(gvCl, /Sales Kim Hồng trả lời 14:35: gửi thêm 1 dòng nhạc/, "lời dặn của Sales hiện ngay trên dòng Đang giữ của GV");
+  assert.match(gvCl, /Đã gửi Sales · 1 đang chờ[\s\S]*Khách hỏi sách[\s\S]*data-undo-sales="111_5"[^>]*>Hoàn tác<\/button>/);
+  assert.match(gvCl, /Khách nhận CK[\s\S]*<strong[^>]*>Sales Kim Hồng<\/strong> trả lại lúc 14:35: gửi thêm 1 dòng nhạc/);
+
+  // 8. Bên khung Sales (tab Yêu cầu đang chờ): hiện mục 'GV yêu cầu Sales' + nút 'Trả lời' mở form 'Trả lại GV' | 'Đã lo xong', và ca xong chuyển xuống 'Đã xong' có tick ✓
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "111_1" });
+  checklist.replySales = { conv: "111_5", note: "đã lên đơn, thầy nhắc học viên nhận" };
+  checklist.data = {
+    thu: false,
+    trangId: { NHO: "222", ZALO: "pzl_9" },
+    chuyen: [],
+    yeuCau: [],
+    guiSales: [
+      { conv: "111_5", trang: "LON", ten: "Khách hỏi sách", nhom: "sach", nhanNhom: "Sách / Ship", ghi: "chưa nhận sách", ai: "Hạ Trắng", luc: at(13, 41), xong: null },
+      { conv: "111_6", trang: "LON", ten: "Khách đã check CK", nhom: "ck", nhanNhom: "Check CK", ghi: "", ai: "Thành Vinh", luc: at(12, 10), xong: { ai: "Kim Hồng", luc: at(12, 25), kieu: "pancake", ghi: "" } },
+    ],
+  };
+  assert.match(view.renderSalesTabs(), /Yêu cầu đang chờ<span data-sales-badge[^>]*>1<\/span>/);
+  const waitHtml = view.renderSalesWaitingTab();
+  assert.match(waitHtml, /Yêu cầu cần xử lý · 1[\s\S]*Khách hỏi sách[\s\S]*Sách \/ Ship[\s\S]*Hạ Trắng gửi 13:41 \(chưa nhận sách\)[\s\S]*data-sales-reply-open="111_5"[^>]*>Quay lại<\/button>/);
+  assert.match(waitHtml, /id="salesReplyNote"[\s\S]*data-sales-reply="tra"[^>]*>Trả lại GV<\/button><button data-sales-reply="xong"[^>]*>Đã lo xong<\/button>/);
+  assert.match(waitHtml, /Đã xong · 1[\s\S]*aria-label="Đã xong">✓<\/span>[\s\S]*Khách đã check CK[\s\S]*<strong[^>]*>Sales Kim Hồng<\/strong> đã xử lý lúc 12:25/);
+  checklist.replySales = null;
+});
+
+test("17/12 thầy: ⋯ chỉ còn 'Yêu cầu hỗ trợ', 'Bỏ qua', 'Báo cáo' (đủ 2 bước xác nhận + 10s Hoàn tác); 'Báo cáo' hiện nổi bật kèm lý do bên tab 'Yêu cầu đang chờ' của Sales", async () => {
+  const at = (h, m) => Date.UTC(2026, 11, 17, h - 7, m);
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1" });
+  checklist.data.giu = [row({ nho: { ai: "Sales 1", luc: at(15, 0), viec: "gap" }, hoTroDuoc: [{ id: "G2", ten: "Công Nguyên", den: at(18, 0) }], hoTro: [] })];
+
+  // 1. Mở ⋯ → chỉ có 3 nút gọn, không còn Hỏi ý / Chuyển Quản lý / Chuyển Sales
+  checklist.exit = { conv: "111_1", kind: null, note: "", gvId: "", gvName: "", step: "edit", err: "", row: checklist.data.giu[0] };
+  let html = view.renderChecklist();
+  assert.match(html, />Yêu cầu hỗ trợ<\/button><button data-exit-kind="khong"[^>]*>Bỏ qua<\/button><button data-exit-kind="sai"[^>]*>Báo cáo<\/button>/);
+  assert.doesNotMatch(html, /Hỏi ý|Chuyển Quản lý|Chuyển Sales/);
+
+  // 2. Chọn Yêu cầu hỗ trợ → hiện chọn GV + ghi chú → bước xác nhận lần 2 → đếm ngược 10 giây Hoàn tác (giữ qua 10s không gửi gì)
+  Object.assign(checklist.exit, { kind: "hotro", gvId: "G2", gvName: "Công Nguyên", note: "nhờ chấm đoạn nhịp" });
+  html = view.renderChecklist();
+  assert.match(html, /id="exitGv"[\s\S]*Công Nguyên \(đến 18:00\)/);
+  store.askExitConfirm();
+  assert.equal(checklist.exit.step, "confirm");
+  html = view.renderChecklist();
+  assert.match(html, /Xác nhận gửi hỗ trợ sang <b>Công Nguyên<\/b>[\s\S]*id="exitConfirmYes"[^>]*>Xác nhận gửi hỗ trợ<\/button>/);
+
+  fakeChrome(xemTra(checklist.data));
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.startExitCountdown();
+    assert.match(view.renderChecklist(), /id="exitRing"[\s\S]*Gửi hỗ trợ sang Công Nguyên[\s\S]*id="exitUndo">Hoàn tác<\/button>/);
+    const el = fakeRoot();
+    const undo = el("#exitUndo");
+    view.bindChecklist();
+    undo.onpointerdown({ button: 0 });
+    for (let i = 0; i < 45; i++) mock.timers.tick(250);
+    undo.onclick?.();
+  } finally {
+    mock.timers.reset();
+    appState.root = null;
+  }
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sent.filter((x) => x.path.endsWith("/thoat")).length, 0, "Hoàn tác trong 10 giây: chưa gửi gì");
+  assert.equal(checklist.exit.note, "nhờ chấm đoạn nhịp", "Hoàn tác giữ nguyên lý do đã gõ");
+
+  // 3. Chọn Báo cáo → hiện câu xác nhận rõ ràng + hết 10 giây gửi thật
+  Object.assign(checklist.exit, { kind: "sai", gvId: "", gvName: "", note: "khách hỏi mua đàn" });
+  store.askExitConfirm();
+  assert.match(view.renderChecklist(), /Xác nhận <b>báo cáo<\/b> ca này do Sales 1 gửi sai việc hoặc không đúng thẩm quyền/);
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  try {
+    store.startExitCountdown();
+    mock.timers.tick(10_250);
+  } finally {
+    mock.timers.reset();
+  }
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(sent.find((x) => x.path.endsWith("/thoat")).body, { conv: "111_1", kieu: "sai", ghi: "khách hỏi mua đàn", phien: "p" });
+  checklist.exit = null;
+
+  // 4. Bên tab "Yêu cầu đang chờ" của Sales: hiện nổi bật ca Bị báo cáo (!) + lý do GV báo, và ca QL huỷ hiện dấu ✕
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, activeConvId: "222_1" });
+  checklist.data = {
+    thu: false,
+    trangId: { NHO: "222", ZALO: "pzl_9" },
+    chuyen: [],
+    guiSales: [],
+    yeuCau: [
+      { conv: "111_88", trang: "LON", ten: "Khách bị báo cáo", viec: "gap", cacViec: ["gap"], tt: "ql", nho: { ai: "Sales 1", luc: at(15, 0), ghi: "" }, sai: { ai: "Công Nguyên", luc: at(15, 10), ghi: "khách chỉ hỏi mua đàn" }, xong: null },
+      { conv: "111_89", trang: "LON", ten: "Khách bị QL huỷ", viec: "check", cacViec: ["check"], tt: "khong", nho: { ai: "Sales 1", luc: at(14, 0), ghi: "" }, bao: { ai: "Hạ Trắng", luc: at(14, 15), ghi: "chưa có clip" }, xong: { ten: "QL", luc: at(14, 20), kieu: "huy", ghi: "đợi khách gửi clip" } },
+    ],
+  };
+  const waitHtml = view.renderSalesWaitingTab();
+  assert.match(waitHtml, /aria-label="Bị báo cáo"[^>]*>!<\/span>[\s\S]*Khách bị báo cáo[\s\S]*Bị báo cáo[\s\S]*GV <strong[^>]*>Công Nguyên<\/strong> báo cáo gửi sai 15:10: khách chỉ hỏi mua đàn · chờ Quản lý xem xét/);
+  assert.match(waitHtml, /aria-label="Đã huỷ"[^>]*>✕<\/span>[\s\S]*Khách bị QL huỷ[\s\S]*GV <strong[^>]*>Hạ Trắng<\/strong> báo cáo: chưa có clip · Quản lý <strong[^>]*>QL<\/strong> huỷ yêu cầu 14:20: đợi khách gửi clip/);
+});
+
+test("17/12 kiểm toán giao diện: Xem như Sales lọc sạch ca Quản lý; không còn <b> rớt dòng trong .cl-name>span; CSKH gọn trên tab Việc hôm nay và có danh sách đã gửi GV; thanh Hoàn tác 10s hiện khi rời tab Checklist", async () => {
+  const at = (h, m) => Date.UTC(2026, 11, 17, h - 7, m);
+
+  // 1. Quản lý bật Xem như Sales: không lọt ca kieu:"sai"/"ql"/"hoi" vào tab Yêu cầu đang chờ hay số đếm badge
+  Object.assign(appState, { user: { id: "Q1", ten: "QL", vai: "ql" }, viewAs: "sales", activeConvId: "111_1" });
+  checklist.data = {
+    thu: false,
+    trangId: { NHO: "222", ZALO: "pzl_9" },
+    chuyen: [
+      { conv: "111_1", trang: "LON", ten: "Ca QL sai", kieu: "sai", ai: "GV A", luc: at(15, 0), ghi: "gửi nhầm", gui: { ai: "Sales 1", luc: at(14, 50), viec: "gap" } },
+      { conv: "111_2", trang: "LON", ten: "Ca chuyển Sales", kieu: "sales", ai: "GV B", luc: at(15, 5), ghi: "hỏi học phí" },
+    ],
+    guiSales: [],
+    yeuCau: [
+      { conv: "111_3", trang: "LON", ten: "Khách Check", viec: "check", cacViec: ["check"], tt: "giu", tenGv: "Công Nguyên", han: at(15, 30), nho: { ai: "Sales 1", luc: at(15, 0), ghi: "" }, xong: null },
+    ],
+  };
+  assert.equal(view.countSalesOpen(), 1, "badge đỏ chỉ đếm việc GV gửi tới Sales (kieu:sales / guiSales), không cộng yeuCau Sales tự gửi hay ca Quản lý");
+  const salesWait = view.renderSalesWaitingTab();
+  assert.doesNotMatch(salesWait, /Giữ yêu cầu|Huỷ yêu cầu|Ca QL sai/);
+  assert.match(salesWait, /Ca chuyển Sales/);
+  assert.doesNotMatch(salesWait, /<span>[^<]*<b>/, "không còn thẻ <b> bên trong span của .cl-name gây rớt dòng");
+
+  // 2. CSKH: trên tab Việc hôm nay (compact=true) khi chưa gửi yêu cầu nào thì rỗng 0px; khi có yêu cầu thì hiện 1 dòng thu gọn; trên tab Học viên hiện đầy đủ card + danh sách Yêu cầu đã gửi GV
+  Object.assign(appState, { user: { id: "C1", ten: "CSKH 1", vai: "cskh" }, viewAs: null, activeConvId: "111_9" });
+  checklist.data = { thu: false, trangId: {}, moi: null, yeuCau: [] };
+  assert.equal(view.renderAskGv({ compact: true }), '<div id="askGv"></div>');
+  checklist.data.yeuCau = [
+    { conv: "111_9", trang: "LON", ten: "HV CSKH", viec: "gap", cacViec: ["gap"], tt: "giu", tenGv: "Công Nguyên", han: at(16, 0), nho: { ai: "CSKH 1", luc: at(15, 30), ghi: "hỏi bài" }, coRut: true, xong: null },
+  ];
+  const compactBar = view.renderAskGv({ compact: true });
+  assert.match(compactBar, /id="cskhSentToggle"[^>]*>Đã gửi GV · 1 đang chờ ▸<\/button>/);
+  assert.doesNotMatch(compactBar, /data-ask="gap"/, "tab Việc hôm nay không bị nút Phản hồi gấp chiếm chỗ");
+  const fullCskh = view.renderAskGv({ compact: false });
+  assert.match(fullCskh, /Gửi yêu cầu cho GV[\s\S]*data-ask="gap"[\s\S]*Yêu cầu đã gửi GV · 1 đang chờ[\s\S]*HV CSKH/);
+
+  // 3. GV đang trong 10 giây đếm ngược của ⋯ và chuyển sang tab Bối cảnh → thanh Hoàn tác nổi bật vẫn hiện
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1" });
+  checklist.open = false;
+  checklist.exitWait = { conv: "111_1", kind: "hotro", gvName: "Công Nguyên", ten: "HV Giả", endsAt: Date.now() + 8000 };
+  // BÍ THƯ 17/12: dải riêng gộp vào thanh Hoàn tác chung (undo-bar.js), hiện ở mọi tab
+  assert.equal(view.renderExitWaitBanner(), "", "không còn dải riêng, tránh hai thanh");
+  const { renderUndoBar } = await import("../extension/content/checklist/undo-bar.js");
+  assert.match(renderUndoBar(), /id="undoBar"[\s\S]*Gửi hỗ trợ sang Công Nguyên \(HV Giả\)[\s\S]*data-undo-bar="exit"[^>]*>Hoàn tác<\/button>/);
+  checklist.exitWait = null;
+  assert.equal(renderUndoBar(), "", "hết đếm ngược thì không còn thanh");
+});
+
+test("17/12 thầy: nút + Theo dõi trên tiêu đề và tab Đang theo dõi (ghi chú ngắn, nút ✓ Đã xong lưu xuống kho dưới, nút × Gỡ hẳn)", () => {
+  const at = (h, m) => Date.UTC(2026, 11, 17, h - 7, m);
+  Object.assign(appState, { user: { id: "S", ten: "Sales 1", vai: "sales" }, viewAs: null, activeConvId: "222_1" });
+  checklist.data = {
+    thu: false,
+    trangId: { NHO: "222", ZALO: "pzl_9" },
+    chuyen: [],
+    guiSales: [],
+    yeuCau: [],
+    theoDoi: [
+      { conv: "222_2", trang: "NHO", ten: "Khách Tiềm Năng", ghi: "hẹn tối nay CK", luc: at(17, 10), xong: null },
+      { conv: "111_8", trang: "LON", ten: "Khách Đã Chốt", ghi: "đã đóng gói 24W", luc: at(14, 0), xong: { luc: at(16, 30) } },
+    ],
+  };
+
+  // 1. Hội thoại 222_1 chưa theo dõi → nút tiêu đề hiện "+ Theo dõi", tab có nút thêm nhanh
+  assert.match(view.renderFollowHeaderBtn(), /id="followToggleBtn"[^>]*>.*?\+<\/span>Theo dõi<\/button>/);
+  let html = view.renderSalesFollowingTab();
+  assert.match(html, /id="followQuickAddBtn"[^>]*>.*?\+<\/span>Thêm .* vào Đang theo dõi/);
+  assert.match(html, /Đang theo dõi · 1[\s\S]*class="cl-box" data-follow-done="222_2"[\s\S]*Khách Tiềm Năng[\s\S]*hẹn tối nay CK[\s\S]*data-follow-remove="222_2"[^>]*>×<\/button>/);
+  assert.match(html, /Đã xong · 1[\s\S]*is-done[\s\S]*class="cl-box" data-follow-reopen="111_8"[^>]*aria-label="Đã xong"[^>]*>✓<\/button>[\s\S]*Khách Đã Chốt[\s\S]*đã đóng gói 24W/);
+
+  // 2. Mở ghi chú ngắn cho Khách Tiềm Năng → hiện ô gõ cố định id="followNoteInput" + nút Lưu
+  checklist.followEdit = { conv: "222_2", note: "hẹn tối nay CK" };
+  html = view.renderSalesFollowingTab();
+  assert.match(html, /id="followNoteInput"[^>]*value="hẹn tối nay CK"[\s\S]*id="followNoteSave"[^>]*>Lưu<\/button>/);
+  checklist.followEdit = null;
+
+  // 3. Chuyển sang hội thoại 222_2 đang theo dõi → nút tiêu đề đổi thành "✓ Theo dõi" (data-following="1")
+  appState.activeConvId = "222_2";
+  assert.match(view.renderFollowHeaderBtn(), /id="followToggleBtn" data-following="1"[^>]*>✓ Theo dõi<\/button>/);
+});
+
+test("SỞ Y TẾ 17/12 (bài học 3): Quản lý Xem như CSKH chỉ thấy yêu cầu CSKH gửi, Xem như Sales chỉ thấy của Sales", () => {
+  const yeuCau = [
+    { conv: "111_1", trang: "LON", ten: "Khách Sales", viec: "check", cacViec: ["check"], tt: "giu", tenGv: "Giả Một", han: Date.now() + 600e3, nho: { ai: "Sales 1", vai: "sales", luc: Date.now() - 60e3, ghi: "" }, coRut: true, xong: null },
+    { conv: "111_2", trang: "LON", ten: "Khách CSKH", viec: "gap", cacViec: ["gap"], tt: "giu", tenGv: "Giả Một", han: Date.now() + 600e3, nho: { ai: "CSKH 1", vai: "cskh", luc: Date.now() - 60e3, ghi: "hỏi bài" }, coRut: true, xong: null },
+    { conv: "111_3", trang: "LON", ten: "Khách cũ", viec: "gap", cacViec: ["gap"], tt: "giu", tenGv: "Giả Một", han: Date.now() + 600e3, nho: { ai: "Sales 2", luc: Date.now() - 60e3, ghi: "" }, coRut: true, xong: null },
+  ];
+  try {
+    Object.assign(appState, { user: { id: "Q1", ten: "QL", vai: "ql" }, viewAs: "cskh", activeConvId: "111_9" });
+    checklist.data = { thu: false, trangId: {}, moi: null, yeuCau };
+    assert.deepEqual(view.requestsForMode().map((r) => r.conv), ["111_2"]);
+    const cskh = view.renderAskGv({ compact: false });
+    assert.match(cskh, /Khách CSKH/);
+    assert.doesNotMatch(cskh, /Khách Sales|Khách cũ/, "Xem như CSKH không lẫn yêu cầu của Sales");
+    appState.viewAs = "sales";
+    assert.deepEqual(view.requestsForMode().map((r) => r.conv), ["111_1", "111_3"], "yêu cầu cũ chưa ghi vai là của Sales");
+    assert.doesNotMatch(view.renderSalesWaitingTab(), /Khách CSKH/, "Xem như Sales không lẫn yêu cầu của CSKH");
+    // Nhân viên thật: máy chủ đã lọc, khung giữ nguyên
+    Object.assign(appState, { user: { id: "C1", ten: "CSKH 1", vai: "cskh" }, viewAs: null });
+    assert.equal(view.requestsForMode().length, 3);
+  } finally {
+    Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" }, activeConvId: "111_1", viewAs: null });
+    checklist.data = null;
+  }
+});
+
+test("TRUNG ƯƠNG 17/12: Esc ở ô ghi chú Đang theo dõi không lọt ra Pancake, phím khác vẫn đi bình thường", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../extension/content/checklist/checklist-view.js", import.meta.url), "utf8");
+  const khoi = src.slice(src.indexOf('const noteInput = queryPanel("#followNoteInput")'), src.indexOf('onPanelClick("#followNoteSave"'));
+  assert.match(khoi, /event\.key === "Escape"\) \{[\s\S]*?event\.stopPropagation\(\)/);
+  assert.doesNotMatch(khoi, /return false|preventDefault/);
 });

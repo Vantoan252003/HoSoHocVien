@@ -142,7 +142,7 @@ test("hết ca thì trả lại hàng chờ và người đang trực nhận; g�
 
 test("chế độ thử: GV không thấy, Quản lý thấy; tạm dừng hoặc dữ liệu cũ thì không giao thêm", async () => {
   const W = await dung({ che: "thu" }); W.hv(1, [[50, "hv", "clip"]]); await W.chay();
-  assert.deepEqual(W.xem(G1), { an: true }); assert.equal(W.xem(QL).thu, true); assert.equal((await W.lam("thoat", { conv: "111_1", kieu: "khong", ghi: "thử" }, G1)).loi, "Bạn chưa dùng được phần này"); W.H.don();
+  assert.deepEqual(W.xem(G1), { an: true }); assert.equal(W.xem(QL).thu, true); assert.equal((await W.lam("thoat", { conv: "111_1", kieu: "khong", ghi: "thử" }, G1)).loi, "Chưa có quyền dùng phần này"); W.H.don();
   for (const f of [(V) => V.lam("dung", { dung: true }, QL), (V) => { V.cu = 3600; }]) { const V = await dung(); await V.chay(); await f(V); V.hv(1, [[50, "hv", "clip"]]); await V.chay(); assert.equal(V.xem(G1).giu.length + V.xem(G2).giu.length, 0); V.H.don(); }
 });
 
@@ -334,7 +334,7 @@ test("15/12 thầy: ai nhờ, lúc nào; giao cho ai, hạn; chưa giao thì nó
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
   await W.lam("nho", { conv: "111_40", ten: "Khách check", viec: "check" }, SA);
   let m = W.xem(SA, { conv: "111_40" }).moi;
-  assert.deepEqual([m.nho.ai, m.nho.viec, m.tt, m.ly, m.coRut], ["Bán Hàng", "check", "cho", "trong ca chưa có GV được check trình độ", true]);
+  assert.deepEqual([m.nho.ai, m.nho.viec, m.tt, m.ly, m.coRut], ["Bán Hàng", "check", "cho", "Trong ca chưa có GV thẩm quyền check trình độ", true]);
   assert.equal(W.xem({ id: "S2", ten: "Sales Khác", vai: "sales" }, { conv: "111_40" }).moi.coRut, false, "người khác không rút được");
   await W.lam("nho", { conv: "111_41", ten: "Khách gấp", viec: "gap" }, SA);
   m = W.xem(SA, { conv: "111_41" }).moi;
@@ -415,7 +415,7 @@ test("chưa có GV trong ca: nói rõ chờ ai, mấy giờ vào ca (check trìn
   const W = await dung({ ca: [["G1", 120, { vao: -60 }], ["G2", 120, { vao: -90, check: true }]] }); await W.chay();
   await W.lam("nho", { conv: "111_71", viec: "check", ten: "Khách" }, SA);
   const m = W.xem(SA, { conv: "111_71" }).moi;
-  assert.equal(m.ly, "chưa có GV trong ca");
+  assert.equal(m.ly, "Chưa có GV trong ca");
   assert.deepEqual([m.cho.ai, m.cho.kieu, m.cho.luc], ["Giả Hai", "vao", W.goc + 90 * P - (W.goc + 90 * P) % 1000]);
   W.H.don();
 });
@@ -493,7 +493,7 @@ test("vào sớm 15 phút: thấy giờ ca, bấm được; chưa gõ lý do th�
   W.hoi["111_1"].ev.push({ ms: Date.now() + 10e3, ai: "gv", k: "tin" }); W.tin["111_1"] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Giả Một" }];
   W.qua(4 * P); await W.chay();
   assert.equal(W.xem(G1).ca.wu, 1); W.qua(15 * P); await W.chay(); assert.equal(W.xem(G1).ca.wu, 1, "qua giờ ca vẫn tính");
-  assert.match((await W.lam("batDau", { ly: "bấm lại" }, G1)).loi, /đang trong ca/);
+  assert.match((await W.lam("batDau", { ly: "bấm lại" }, G1)).loi, /đang trong ca/i);
   W.H.don();
 });
 
@@ -742,5 +742,343 @@ test("Đóng ca lập tức: Quản lý duyệt SAU khi GV đã Bắt đầu lu�
   quyet("ok", "Quản Lý"); await W.chay();
   assert.equal(W.xem(G1).ca.dongDuoc, undefined);
   assert.match((await W.lam("dongSom", {}, G1)).loi, /đã duyệt thêm giờ/);
+  W.H.don();
+});
+
+// ---- 16/12 17:51 thầy: yêu cầu từ Sales bắt buộc chen ngang kể cả GV đã mở kín việc; trống ca bắt tới lịch ca kế; tự tick qua Ghi chú Pancake; danh sách Đang chờ cho Sales
+test("16/12 thầy: GV trong ca đã mở kín 5 ca sửa bài, Sales gửi Phản hồi gấp hay Check trình độ vẫn bắt buộc chen ngang giao thẳng, không bị treo", async () => {
+  const W = await dung({ ca: [["G1", 90, { check: true }]] });
+  W.d.trang = (c) => (c.startsWith("222_") ? "NHO" : "LON");
+  for (let i = 1; i <= 5; i++) W.hv(i, [[100 - i, "hv", "clip"]]);
+  await W.chay();
+  for (const v of W.xem(G1).giu) await W.lam("mo", { conv: v.conv }, G1); // cả 5 ca đã bấm mở
+  await W.lam("nho", { conv: "222_81", ten: "Khách gấp", viec: "gap", ghi: "khách hối" }, SA);
+  await W.lam("nho", { conv: "222_82", ten: "Khách check", viec: "check" }, SA);
+  const g = W.xem(G1).giu;
+  assert.deepEqual([g[0].conv, g[1].conv], ["222_81", "222_82"], "chen ngang đứng đầu danh sách Đang giữ của GV");
+  const m1 = W.xem(SA, { conv: "222_81" }).moi, m2 = W.xem(SA, { conv: "222_82" }).moi;
+  assert.deepEqual([m1.tt, m1.ten, m1.nhoGap, m1.nhoCheck], ["giu", "Giả Một", true, false]);
+  assert.deepEqual([m2.tt, m2.ten, m2.nhoCheck, m2.nhoGap], ["giu", "Giả Một", true, false]);
+  // bấm lại cùng loại không tạo trùng; bấm thêm Phản hồi gấp trên ca Check trình độ thì cả hai cờ đều bật
+  assert.equal((await W.lam("nho", { conv: "222_81", viec: "gap" }, SA)).daNho, true);
+  assert.ok((await W.lam("nho", { conv: "222_82", viec: "gap", ghi: "khách spam" }, SA)).ok);
+  const m2b = W.xem(SA, { conv: "222_82" }).moi;
+  assert.deepEqual([m2b.nhoCheck, m2b.nhoGap], [true, true]);
+  W.H.don();
+});
+
+test("16/12 thầy: ngoài ca hoặc trong ca chưa có GV đủ thẩm quyền thì luôn bắt GV phù hợp gần nhất ở cả lịch ngày sau kèm giờ dự kiến xong", async () => {
+  const W = await dung({ ca: [["G1", 60]] }); // G1 đang trực nhưng không có quyền check
+  W.d.trang = (c) => (c.startsWith("222_") ? "NHO" : "LON");
+  const sangMai = W.goc + 12 * 3600e3;
+  W.ke = [
+    { id: "G1", ten: "Giả Một", tu: iso(sangMai), den: iso(sangMai + 2 * 3600e3), quyenCheck: false },
+    { id: "G2", ten: "Giả Hai", tu: iso(sangMai + 3600e3), den: iso(sangMai + 3 * 3600e3), quyenCheck: true },
+  ];
+  await W.chay();
+  await W.lam("nho", { conv: "222_90", ten: "Khách check đêm", viec: "check" }, SA);
+  const m = W.xem(SA, { conv: "222_90" }).moi;
+  assert.equal(m.ly, "Trong ca chưa có GV thẩm quyền check trình độ");
+  const tuG2 = Date.parse(iso(sangMai + 3600e3) + "+07:00");
+  assert.deepEqual([m.cho.ai, m.cho.kieu, m.cho.luc, m.cho.xong], ["Giả Hai", "vao", tuG2, tuG2 + 30 * P]);
+  W.H.don();
+});
+
+test("16/12 thầy: Check trình độ ở Page nhỏ không bị tick nhầm bởi tin của Sales; GV ghi Ghi chú Pancake là tự tick; tab Đang chờ của Sales có đủ 2 loại", async () => {
+  const W = await dung({ ca: [["G1", 90, { check: true }]] });
+  W.d.trang = (c) => (c.startsWith("222_") ? "NHO" : "LON");
+  await W.chay();
+  await W.lam("nho", { conv: "222_10", ten: "Khách check", viec: "check" }, SA);
+  await W.lam("nho", { conv: "222_11", ten: "Khách gấp", viec: "gap" }, SA);
+  await W.lam("nho", { conv: "111_99", ten: "Ca CSKH", viec: "gap" }, CS);
+  // Sales nhắn khách "chờ thầy xem clip" sau lúc bấm: KHÔNG được tính là GV đã xử lý xong
+  W.tin["222_10"] = [{ ms: Date.now() + 10e3, gv: true, nguoi: "Bán Hàng" }];
+  W.qua(4 * P); await W.chay();
+  assert.equal(W.xem(SA, { conv: "222_10" }).moi.tt, "giu", "tin của Sales không tự tick ca GV");
+  // GV ghi kết quả check vào Ghi chú Pancake (loai: "ghi-chu"): tự tick xong
+  W.tin["222_10"].push({ ms: Date.now() + 10e3, gv: true, nguoi: "Giả Một", loai: "ghi-chu" });
+  W.qua(4 * P); await W.chay();
+  const s = W.xem(SA);
+  assert.deepEqual(s.yeuCau.map((r) => [r.conv, r.viec, Boolean(r.xong)]), [
+    ["222_11", "gap", false],
+    ["222_10", "check", true],
+  ], "chỉ liệt kê yêu cầu của Sales (cả gap + check), ca đang chờ đứng trên, ca đã xong có dấu xong ở dưới");
+  assert.equal(s.yeuCau[1].xong.ten, "Giả Một");
+  W.H.don();
+});
+
+test("16/12 22:41 thầy: mục Đã xong tự biến mất khi qua 03:00 sáng sang ngày vận hành mới, riêng case tồn chưa xử lý thì giữ xuyên ngày", async () => {
+  // Đặt đồng hồ ở 23:30 ngày 16/12 giờ VN (16:30 UTC): còn 3 tiếng rưỡi nữa tới mốc 03:00 sáng
+  const goc2330 = Date.UTC(2026, 11, 16, 16, 30);
+  const that = Date.now;
+  Date.now = () => goc2330;
+  let W;
+  try {
+    W = await dung({ ca: [["G1", 90, { check: true }]] });
+    W.d.trang = (c) => (c.startsWith("222_") ? "NHO" : "LON");
+    await W.chay();
+    await W.lam("nho", { conv: "222_31", ten: "Khách xong trong ngày", viec: "check" }, SA);
+    await W.lam("nho", { conv: "222_32", ten: "Khách tồn qua đêm", viec: "check" }, SA);
+    // 222_31 xong lúc 23:35; 222_32 vẫn chưa ai trả lời
+    W.tin["222_31"] = [{ ms: Date.now() + 5 * P, gv: true, nguoi: "Giả Một", loai: "ghi-chu" }];
+    W.qua(10 * P); await W.chay(); // 23:40
+    assert.deepEqual(W.xem(SA).yeuCau.map((r) => [r.conv, Boolean(r.xong)]), [["222_32", false], ["222_31", true]]);
+    // 02:30 sáng hôm sau: vẫn thuộc ngày vận hành 16/12 ⇒ cả hai vẫn còn
+    W.qua(170 * P); await W.chay();
+    assert.deepEqual(W.xem(SA).yeuCau.map((r) => [r.conv, Boolean(r.xong)]), [["222_32", false], ["222_31", true]]);
+    // 03:05 sáng: sang ngày vận hành 17/12, ca mới G1 trực sáng ⇒ ca Đã xong hôm qua biến mất, ca tồn chưa xong vẫn nằm nguyên!
+    W.ca = [{ id: "G1", ten: "Giả Một", con: 330, vao: -210, check: true }];
+    W.qua(35 * P); await W.chay();
+    assert.deepEqual(W.xem(SA).yeuCau.map((r) => [r.conv, Boolean(r.xong)]), [["222_32", false]], "qua 03:00 sáng: Đã xong cũ biến mất, ca tồn giữ nguyên");
+    assert.equal(W.xem(G1).xong.length, 0, "bên GV qua 03:00 sáng cũng sạch Đã xong của ngày vận hành trước");
+    // 03:15 sáng GV xử lý xong ca tồn 222_32 ⇒ hiện dấu xong trong ngày mới 17/12
+    W.tin["222_32"] = [{ ms: Date.now() + 2 * P, gv: true, nguoi: "Giả Một", loai: "ghi-chu" }];
+    W.qua(6 * P); await W.chay();
+    assert.deepEqual(W.xem(SA).yeuCau.map((r) => [r.conv, Boolean(r.xong)]), [["222_32", true]], "ca tồn xử lý xong ở ngày mới vẫn hiện dấu tick trong ngày mới");
+  } finally {
+    if (W) W.H.don();
+    Date.now = that;
+  }
+});
+
+test("17/12 thầy: GV gửi yêu cầu cho Sales (mặc định giữ ca Đang giữ; chọn Chuyển hẳn thì rút khỏi Đang giữ, Hoàn tác thì trả lại); Sales nhắn Pancake tự tick và dọn qua 03:00 sáng", async () => {
+  const goc2330 = Date.UTC(2026, 11, 16, 16, 30);
+  const that = Date.now;
+  Date.now = () => goc2330;
+  let W;
+  try {
+    W = await dung({ ca: [["G1", 90]] });
+    W.hv(1, [[20, "hv", "clip"]]);
+    W.hv(2, [[15, "hv", "clip"]]);
+    await W.chay();
+    assert.deepEqual(W.xem(G1).giu.map((x) => x.conv), ["111_1", "111_2"]);
+
+    // 1. Gửi Gấp / Khác mà bỏ trống lý do → từ chối
+    const rLoi = await W.lam("nhoSales", { conv: "111_1", nhom: "gap", ghi: "" }, G1);
+    assert.match(rLoi.loi, /Ghi ngắn/);
+
+    // 2. Gửi Sách / Ship (mặc định chuyenHan: false) → vẫn giữ 111_1 trong Đang giữ của GV để chấm bài, Sales thấy ngay trong guiSales
+    const rOk = await W.lam("nhoSales", { conv: "111_1", ten: "HV Giả 1", nhom: "sach", ghi: "hỏi vận đơn" }, G1);
+    assert.equal(rOk.ok, true);
+    assert.ok(W.xem(G1).giu.some((x) => x.conv === "111_1"), "mặc định vẫn giữ ca để GV chấm bài");
+    assert.equal(W.xem(G1, { conv: "111_1" }).guiSalesMoi.nhom, "sach");
+    assert.equal(W.xem(SA).guiSales.length, 1);
+    assert.equal(W.xem(SA).guiSales[0].nhanNhom, "Sách / Ship");
+
+    // 3. Gửi Check CK kèm chuyenHan: true ở ca đang giữ 111_2 → rút khỏi Đang giữ của GV, KHÔNG trùng ở ra.chuyen, Hoàn tác thì trả lại
+    await W.lam("nhoSales", { conv: "111_2", ten: "HV Giả 2", nhom: "ck", ghi: "khách gửi bill", chuyenHan: true }, G1);
+    assert.ok(!W.xem(G1).giu.some((x) => x.conv === "111_2"), "Chuyển hẳn: rút khỏi Đang giữ");
+    assert.equal(W.xem(SA).chuyen.length, 0, "không hiện trùng 2 dòng bên Sales");
+    assert.equal(W.xem(SA).guiSales.filter((x) => !x.xong).length, 2);
+    await W.lam("rutSales", { conv: "111_2" }, G1);
+    assert.ok(W.xem(G1).giu.some((x) => x.conv === "111_2"), "Hoàn tác Chuyển hẳn: ca quay về GV");
+    assert.equal(W.xem(SA).guiSales.filter((x) => !x.xong).length, 1);
+
+    // 4. GV gửi yêu cầu trên hội thoại KHÔNG nằm trong Đang giữ (vd ca 111_77 AI đã lọc) vẫn gửi bình thường
+    await W.lam("nhoSales", { conv: "111_77", ten: "HV Ngoài danh sách", nhom: "gap", ghi: "hẹn qua trung tâm 10h" }, G1);
+    assert.equal(W.xem(SA).guiSales[0].conv, "111_77", "Gấp / Khác đứng đầu hàng bên Sales");
+
+    // 5. Sales nhắn trả lời khách 111_1 trên Pancake → tự tick xong (kieu: "pancake"); GV thấy tên Sales + giờ xong
+    W.tin["111_1"] = [{ ms: Date.now() + 2 * P, gv: true, nguoi: "Bán Hàng" }];
+    W.qua(5 * P); await W.chay();
+    const gs1 = W.xem(G1, { conv: "111_1" }).guiSalesMoi;
+    assert.equal(gs1.xong.ai, "Bán Hàng");
+    assert.equal(gs1.xong.kieu, "pancake");
+
+    // 6. Qua 03:00 sáng hôm sau: ca 111_1 Đã xong tự biến mất, ca 111_77 chưa xử lý vẫn giữ nguyên; Sales bấm Trả lại GV kèm lời dặn thì ca nhảy thẳng về Đang giữ của đúng GV đã gửi
+    W.ca = [{ id: "G1", ten: "Giả Một", con: 330, vao: -210 }];
+    W.qua(215 * P); await W.chay(); // 03:10 sáng 17/12
+    assert.deepEqual(W.xem(SA).guiSales.map((r) => [r.conv, Boolean(r.xong)]), [["111_77", false]]);
+    assert.equal(W.xem(G1).guiSales.length, 1, "bên GV cũng thấy danh sách Đã gửi Sales của mình trong Checklist");
+    await W.lam("xongSales", { conv: "111_77", kq: "tra", ghi: "đã nhận CK, gửi thêm 1 dòng nhạc" }, SA);
+    assert.equal(W.xem(G1, { conv: "111_77" }).guiSalesMoi.xong.kieu, "tra");
+    const giuLai = W.xem(G1).giu.find((x) => x.conv === "111_77");
+    assert.ok(giuLai, "Sales bấm Trả lại GV → ca nhảy thẳng lại vào Đang giữ của đúng GV đã gửi");
+    assert.equal(giuLai.traLoi.vai, "sales");
+    assert.equal(giuLai.traLoi.ghi, "đã nhận CK, gửi thêm 1 dòng nhạc");
+    // GV trả lời khách trên Pancake → tự tick xong (kể cả ca không nằm trong HV)
+    W.tin["111_77"] = [{ ms: Date.now() + 2 * P, gv: true, nguoi: "Giả Một" }];
+    W.qua(5 * P); await W.chay();
+    assert.ok(!W.xem(G1).giu.some((x) => x.conv === "111_77"), "GV trả lời xong thì tự tick rời Đang giữ");
+  } finally {
+    if (W) W.H.don();
+    Date.now = that;
+  }
+});
+
+test("17/12 thầy: ⋯ 'Yêu cầu hỗ trợ' chỉ hiện GV có giờ ca còn trong thời gian đếm ngược, đẩy qua danh sách GV kia như request Sales trong khi bên này vẫn đếm ngược; 'Báo cáo' trả lý do về danh sách theo dõi của Sales", async () => {
+  // G1 trực 90p, G2 trực 90p (đủ giờ cho hạn 30p của ca), G3 chỉ còn 15p (< hạn 30p của ca → không được chọn hỗ trợ)
+  const W = await dung({ ca: [["G1", 90, { check: true }], ["G2", 90, { check: true }]] });
+  W.ca.push({ id: "G3", ten: "Giả Ba", con: 15, check: true });
+  W.hv(1, [[20, "hv", "clip"]]);
+  await W.chay();
+  const rowG1 = W.xem(G1).giu.find((x) => x.conv === "111_1");
+  assert.ok(rowG1);
+  assert.deepEqual(rowG1.hoTroDuoc.map((g) => g.id), ["G2"], "chỉ lọc ra G2 (hết ca >= hạn đếm ngược), loại G3 sắp hết ca");
+
+  // Chọn G3 không đủ giờ → từ chối
+  const rSaiGio = await W.lam("thoat", { conv: "111_1", kieu: "hotro", gvId: "G3", ghi: "nhờ chấm giúp" }, G1);
+  assert.match(rSaiGio.loi, /không còn đủ thời gian/);
+
+  // G1 yêu cầu G2 hỗ trợ → ca hiện ở CẢ G1 (vẫn đếm ngược + ghi Đã yêu cầu G2) LẪN G2 (đầu danh sách như request gấp)
+  const rOk = await W.lam("thoat", { conv: "111_1", kieu: "hotro", gvId: "G2", ghi: "nhờ nghe giúp đoạn nhịp" }, G1);
+  assert.equal(rOk.ok, true);
+  assert.equal(W.xem(G1).giu.find((x) => x.conv === "111_1").hoTro[0].ten, "Giả Hai");
+  const benG2 = W.xem(G2).giu.find((x) => x.conv === "111_1");
+  assert.equal(benG2.laHoTro, true);
+  assert.equal(benG2.nhom, "gap");
+  assert.match(benG2.ghi, /Giả Một yêu cầu hỗ trợ.*nhờ nghe giúp đoạn nhịp/);
+
+  // G2 trả lời khách trên Pancake → tính WU cho G2, ca tự biến mất khỏi CẢ G1 lẫn G2
+  const lucTra = Date.now() + 10e3;
+  W.hoi["111_1"].ev.push({ ms: lucTra, ai: "gv", k: "chu" });
+  W.tin["111_1"] = [{ ms: lucTra, gv: true, nguoi: "Giả Hai" }];
+  W.qua(4 * P); await W.chay();
+  assert.ok(!W.xem(G1).giu.some((x) => x.conv === "111_1"));
+  assert.ok(!W.xem(G2).giu.some((x) => x.conv === "111_1"));
+  assert.ok(W.xem(G2).ca.wu > 0, "WU cộng cho GV đã trả lời (G2)");
+
+  // Sales gửi Phản hồi gấp → GV bấm Báo cáo → kết quả + lý do trả thẳng về danh sách yeuCau của Sales (cả lúc chờ QL lẫn lúc QL huỷ)
+  await W.lam("nho", { conv: "111_88", ten: "Khách hỏi việc ngoài", viec: "gap", ghi: "nhờ thầy xem" }, SA);
+  const giu88 = W.xem(G1).giu.some((x) => x.conv === "111_88") ? G1 : G2;
+  await W.lam("thoat", { conv: "111_88", kieu: "sai", ghi: "khách chỉ hỏi giá đàn" }, giu88);
+  const ycCho = W.xem(SA).yeuCau.find((r) => r.conv === "111_88");
+  assert.equal(ycCho.sai.ghi, "khách chỉ hỏi giá đàn", "Sales thấy ngay lý do GV báo cáo trong bảng theo dõi");
+  await W.lam("nhan", { conv: "111_88", kq: "huy", ghi: "đúng là việc Sales" }, QL);
+  const ycHuy = W.xem(SA).yeuCau.find((r) => r.conv === "111_88");
+  assert.equal(ycHuy.xong.kieu, "huy");
+  assert.equal(ycHuy.bao.ghi, "khách chỉ hỏi giá đàn", "sau khi QL huỷ, Sales vẫn thấy rõ GV nào báo cáo và lý do");
+  W.H.don();
+});
+
+test("17/12 kiểm toán: tên Sales thật trên Pancake không tick nhầm ca yêu cầu GV, vẫn tự tick ca GV→Sales khi nhan-su dùng Sales 1; nho() cập nhật tên thay 'Học viên'; CSKH nhận danh sách yeuCau riêng; bỏ chữ 'Bạn'", async () => {
+  const W = await dung({ ca: [["G1", 120, { check: true }]] });
+  // Giả lập nhan-su.json thực tế: Sales đang để tên đánh số "Sales 1", còn trên Pancake Sales nhắn bằng tên thật "Thu Thảo"
+  const nsAo = [
+    { id: "G1", ten: "Giả Một", vai: "gv" },
+    { id: "Q1", ten: "QL", vai: "ql" },
+    { id: "S1", ten: "Sales 1", vai: "sales" },
+    { id: "C1", ten: "CSKH 1", vai: "cskh" },
+  ];
+  W.d.nhanSu = async () => nsAo;
+
+  // 1. Sales gửi Check trình độ (tạm thiếu tên → "Học viên"), rồi gửi thêm Phản hồi gấp kèm tên thật → v.ten được cập nhật
+  await W.lam("nho", { conv: "111_91", viec: "check" }, SA);
+  assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_91").ten, "Học viên");
+  await W.lam("nho", { conv: "111_91", ten: "Khách Tên Thật", viec: "gap" }, SA);
+  assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_91").ten, "Khách Tên Thật");
+
+  // 2. Nhân viên Sales tên thật (chưa khớp "Sales 1") nhắn cho khách 111_91 trên Pancake → KHÔNG được tick nhầm ca của GV!
+  W.tin["111_91"] = [{ ms: Date.now() + 2 * P, gv: true, nguoi: "Thu Thảo" }];
+  W.qua(5 * P); await W.chay();
+  assert.ok(W.xem(G1).giu.some((r) => r.conv === "111_91"), "tin của Sales tên thật không được tick nhầm yêu cầu GV");
+
+  // 3. GV trả lời khách 111_91 → tự tick xong bình thường
+  W.tin["111_91"].push({ ms: Date.now() + 2 * P, gv: true, nguoi: "Giả Một" });
+  W.qua(5 * P); await W.chay();
+  assert.ok(!W.xem(G1).giu.some((r) => r.conv === "111_91"), "GV trả lời mới tick xong");
+
+  // 4. GV gửi yêu cầu cho Sales → nhân viên Sales tên thật ("Thu Thảo") nhắn trên Pancake → TỰ TICK XONG khi nhan-su còn "Sales 1" (còn GV nhắn thì không)
+  await W.lam("nhoSales", { conv: "111_92", ten: "Khách Hỏi Sách", nhom: "sach", ghi: "hỏi ship" }, G1);
+  W.tin["111_92"] = [{ ms: Date.now() + 2 * P, gv: true, nguoi: "Giả Một" }];
+  W.qua(5 * P); await W.chay();
+  assert.equal(W.xem(G1, { conv: "111_92" }).guiSalesMoi.xong, null, "GV nhắn không được tự tick yêu cầu GV → Sales");
+  W.tin["111_92"].push({ ms: Date.now() + 2 * P, gv: true, nguoi: "Thu Thảo" });
+  W.qua(5 * P); await W.chay();
+  assert.equal(W.xem(G1, { conv: "111_92" }).guiSalesMoi.xong.ai, "Thu Thảo");
+
+  // 5. CSKH gửi Phản hồi gấp → CSKH nhận danh sách yeuCau của riêng CSKH (không lẫn yêu cầu Sales)
+  await W.lam("nho", { conv: "111_93", ten: "HV CSKH Nhờ", viec: "gap", ghi: "hỏi giáo trình" }, CS);
+  const ycCskh = W.xem(CS).yeuCau;
+  assert.deepEqual(ycCskh.map((r) => r.conv), ["111_93"]);
+  assert.ok(!W.xem(SA).yeuCau.some((r) => r.conv === "111_93"), "Sales không lẫn yêu cầu của CSKH");
+
+  // 5b. Ca guiSales cũ bị lưu "Học viên": khi ai đó mở hội thoại (xem gửi kèm tên từ Pancake) thì tự cập nhật ngay sang tên thật
+  await W.lam("nhoSales", { conv: "111_94", nhom: "khoa", ghi: "hỏi gia hạn" }, G1);
+  assert.equal(W.xem(SA).guiSales.find((r) => r.conv === "111_94").ten, "Học viên");
+  assert.equal(W.xem(SA, { conv: "111_94", ten: "Khách Mới Đăng Ký" }).guiSales.find((r) => r.conv === "111_94").ten, "Khách Mới Đăng Ký");
+  assert.equal(W.xem(SA).guiSales.find((r) => r.conv === "111_94").ten, "Khách Mới Đăng Ký", "đã lưu bền tên thật vào sổ");
+
+  // 6. Không còn đại từ "Bạn" trong lỗi batDau
+  assert.doesNotMatch((await W.lam("batDau", { ly: "tới sớm", luon: true }, G1)).loi, /\bBạn\b/i);
+  W.H.don();
+});
+
+test("17/12 thầy: tab Đang theo dõi của Sales — tự thêm, ghi chú ngắn, đánh dấu Đã xong lưu trữ bền (qua 03:00 vẫn còn), Gỡ thì xoá hẳn không vào Đã xong, riêng tư theo từng Sales", async () => {
+  const that = Date.now;
+  let W;
+  try {
+    Date.now = () => Date.UTC(2026, 11, 17, 15, 0); // 22:00 VN
+    W = await dung({ ca: [["G1", 120]] });
+    const SA2 = { id: "S2", ten: "Sales Hai", vai: "sales" };
+
+    // 1. GV không có quyền gọi theoDoi
+    assert.match((await W.lam("theoDoi", { hanhDong: "them", conv: "111_1", ten: "Khách A" }, G1)).loi, /Chưa có quyền/);
+
+    // 2. Sales 1 thêm 2 khách (Khách A và Khách B) + ghi chú ngắn cho Khách A
+    await W.lam("theoDoi", { hanhDong: "them", conv: "111_1", ten: "Khách Đeo Đuổi" }, SA);
+    await W.lam("theoDoi", { hanhDong: "them", conv: "111_2", ten: "Khách Sẽ Gỡ" }, SA);
+    await W.lam("theoDoi", { hanhDong: "ghi", conv: "111_1", ghi: "hẹn tối nay chuyển khoản" }, SA);
+    assert.equal(W.xem(SA).theoDoi.find((r) => r.conv === "111_1").ghi, "hẹn tối nay chuyển khoản");
+    assert.equal(W.xem(SA2).theoDoi.length, 0, "danh sách Đang theo dõi riêng theo từng Sales");
+
+    // 3. Khách A bấm Đã xong → xuống kho lưu trữ Đã xong (có xong.luc); Khách B bấm Gỡ → biến mất hẳn (không vào Đã xong)
+    await W.lam("theoDoi", { hanhDong: "xong", conv: "111_1" }, SA);
+    await W.lam("theoDoi", { hanhDong: "bo", conv: "111_2" }, SA);
+    let td = W.xem(SA).theoDoi;
+    assert.equal(td.length, 1);
+    assert.equal(td[0].conv, "111_1");
+    assert.ok(td[0].xong?.luc, "ca Done có mốc xong");
+
+    // 4. Qua 03:00 sáng hôm sau: ca Đã xong trong Đang theo dõi VẪN lưu trữ (không bị tự dọn như yêu cầu chờ GV)
+    W.qua(10 * 3600e3);
+    td = W.xem(SA).theoDoi;
+    assert.equal(td.length, 1, "ca Đã xong được lưu trữ bền qua ngày");
+    assert.equal(td[0].ghi, "hẹn tối nay chuyển khoản");
+
+    // 5. Có thể đưa lại lên Đang theo dõi (moLai)
+    await W.lam("theoDoi", { hanhDong: "moLai", conv: "111_1" }, SA);
+    assert.equal(W.xem(SA).theoDoi[0].xong, null);
+  } finally {
+    if (W) W.H.don();
+    Date.now = that;
+  }
+});
+
+test("17/12 soát: tên Pancake khác tên nhân sự khớp đúng GV và chỉ đúng vai (trước đây 'Thu Nguyen' bị coi cả là Sales, 'Hạ Trắng'/'Thieu Oscar Luong' không khớp ai nên không cộng WU)", async () => {
+  const H = hopCat(["server/checklist.mjs", "server/khung-phan-cong.mjs", "server/checklist-ai.mjs", "server/che-ten.mjs", ...(CO_DH ? ["lib/dong-hanh.mjs"] : [])]);
+  try {
+    const { laAi } = await H.nap("server/checklist.mjs");
+    const ds = [{ id: "a", ten: "Minh Thư", vai: "gv" }, { id: "b", ten: "Xuân Nhiên", vai: "gv" }, { id: "c", ten: "Vĩnh Thiệu", vai: "gv" }, { id: "s", ten: "Sales 1", vai: "sales" }, { id: "k", ten: "CSKH 1", vai: "cskh" }];
+    assert.deepEqual(["Thu Nguyen", "Hạ Trắng", "Thieu Oscar Luong"].map((t) => laAi(t, ds)?.id), ["a", "b", "c"], "khớp đúng GV");
+    for (const t of ["Thu Nguyen", "Hạ Trắng", "Thieu Oscar Luong"]) {
+      assert.equal(laAi(t, ds, "sales"), null, `${t} không phải Sales`);
+      assert.equal(laAi(t, ds, "cskh"), null, `${t} không phải CSKH`);
+    }
+    assert.equal(laAi("Sales 1", ds, "sales")?.id, "s");
+  } finally { H.don(); }
+});
+
+test("SỞ Y TẾ 17/12 (bài học 3): Quản lý nhận yêu cầu của cả Sales lẫn CSKH (khung tự lọc), nhân viên thật chỉ nhận của vai mình", async () => {
+  const W = await dung({ ca: [["G1", 120]] }); await W.chay();
+  assert.ok((await W.lam("nho", { conv: "111_80", viec: "gap", ten: "Khách Sales" }, SA)).ok);
+  assert.ok((await W.lam("nho", { conv: "111_81", viec: "gap", ten: "Khách CSKH" }, CS)).ok);
+  const vai = (ds) => ds.map((r) => [r.conv, r.nho.vai]).sort();
+  assert.deepEqual(vai(W.xem(QL).yeuCau), [["111_80", "sales"], ["111_81", "cskh"]], "Quản lý nhận đủ hai loại, mỗi dòng có vai người gửi");
+  assert.deepEqual(vai(W.xem(SA).yeuCau), [["111_80", "sales"]]);
+  assert.deepEqual(vai(W.xem(CS).yeuCau), [["111_81", "cskh"]]);
+  W.H.don();
+});
+
+test("BÍ THƯ 17/12: Quản lý tạm dừng phân công thì người gửi chỉ thấy lý do tạm dừng, không có 'dự kiến giao cho X'; bỏ tạm dừng thì có lại", async () => {
+  const W = await dung({ ca: [["G1", 120]] }); await W.chay();
+  await W.lam("dung", { dung: true }, QL);
+  await W.lam("nho", { conv: "111_85", viec: "gap", ten: "Khách" }, SA);
+  let m = W.xem(SA, { conv: "111_85" }).moi;
+  assert.deepEqual([m.tt, m.ly, m.cho], ["cho", "Quản lý đang tạm dừng phân công", null]);
+  assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_85").cho, null, "danh sách yêu cầu cũng không ghi dự kiến giao");
+  await W.lam("dung", { dung: false }, QL);
+  m = W.xem(SA, { conv: "111_85" }).moi;
+  assert.ok(m.tt === "giu" || m.cho?.ai, "bỏ tạm dừng: được giao hoặc có dự kiến giao");
   W.H.don();
 });

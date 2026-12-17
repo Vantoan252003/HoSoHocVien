@@ -4,17 +4,21 @@
 /* global chrome */
 
 import { createGuardedRender, installTypingGuard } from "./shared/typing-guard.js";
+import { replaceHeaderNotices } from "./shared/header-notices.js";
 import {
+  bindAskSales,
   bindChecklist,
+  bindExitWaitBanner,
   bindTeacherTabs,
+  renderAskSales,
   renderChecklist,
+  renderExitWaitBanner,
   renderHolderNotice,
   renderTeacherTabs,
 } from "./checklist/checklist-view.js";
 import { checklist, closeChecklist, startChecklistPolling } from "./checklist/checklist-store.js";
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
 import { restoreSession, restoreViewAs } from "./auth/session.js";
-import { bindCalibrationEvents, renderCalibrationWidget } from "./context/calibration.js";
 import { renderAttentionNotes } from "./context/attention-notes.js";
 import { bindContextTabEvents, renderContextTab } from "./context/tab.js";
 import { startDailyTasks } from "./cskh/daily-tasks.js";
@@ -44,7 +48,7 @@ import { appState, getPanelMode } from "./shared/app-state.js";
 import { SESSION_TASKS } from "./shared/constants.js";
 import { formatTimeHm } from "./shared/dates.js";
 import { escapeHtml } from "./shared/dom.js";
-import { createOverlayController, getActiveConversationId, getActiveZaloConversationId } from "./shared/pancake-dom.js";
+import { createOverlayController, getActiveConversationId, getActiveCustomerName, getActiveZaloConversationId } from "./shared/pancake-dom.js";
 
 const POLL_INTERVAL_MS = 700;
 // 30/11: the server returned a saved card while still reading new messages ⇒ ask again silently.
@@ -163,16 +167,6 @@ function bootstrap() {
     session.silentCheck = Boolean(silentCheck);
     session.error = null;
 
-    if (session.standaloneCalibration === undefined) {
-      session.standaloneCalibration = null;
-      callCopilotApi(`/api/hoi-thoai/${encodeURIComponent(conversationId)}/chemistry`).then(
-        (res) => {
-          session.standaloneCalibration = res.hieuChuan ?? null;
-          if (conversationId === appState.activeConvId && !session.data) render();
-        },
-      );
-    }
-
     if (conversationId === appState.activeConvId) render();
 
     const response = await callCopilotApi(
@@ -220,7 +214,7 @@ function bootstrap() {
     });
     // 28/11: the drafting tab does not need the student card.
     if (activeTab === "list") return header;
-    const notice = renderHolderNotice();
+    const notice = renderExitWaitBanner() + renderHolderNotice();
     if (activeTab !== "ctx") return header + notice + statusHtml;
     const attention = session?.data ? renderAttentionNotes(session) : "";
     return header + notice + statusHtml + renderStudentCard() + attention + renderReservationPanel({ suggested: isReservationSession(session) });
@@ -236,6 +230,7 @@ function bootstrap() {
       }
       render();
     });
+    if (activeTab !== "list") bindExitWaitBanner();
     if (activeTab === "ctx") {
       bindStudentCard();
       bindReservationPanel();
@@ -268,24 +263,28 @@ function bootstrap() {
       return;
     }
 
+    const askSalesHtml = activeTab === "ctx" ? renderAskSales() : "";
+    const studentName = () => getActiveCustomerName() || session?.data?.ten || session?.data?.card?.hoc_vien || "";
+
     if (session?.loading && !session.data) {
-      panelEl.innerHTML = `${headerHtml}<p class="note-text">Đang đọc chat… <b id="loadingTimer">0 giây</b></p>${renderCalibrationWidget(session)}`;
+      panelEl.innerHTML = `${headerHtml}${askSalesHtml}<p class="note-text">Đang đọc chat… <b id="loadingTimer">0 giây</b></p>`;
       bindTeacherHeader(activeTab);
-      bindCalibrationEvents(root, session, getActiveId, render);
+      if (activeTab === "ctx") bindAskSales(studentName);
       return;
     }
 
     if (session?.error && !session.data) {
-      panelEl.innerHTML = `${headerHtml}<p class="note-text error-text">${escapeHtml(session.error)}</p><p class="note-text"><button id="retryLoadBtn">Thử lại</button></p>${renderCalibrationWidget(session)}`;
+      panelEl.innerHTML = `${headerHtml}${askSalesHtml}<p class="note-text error-text">${escapeHtml(session.error)}</p><p class="note-text"><button id="retryLoadBtn">Thử lại</button></p>`;
       bindTeacherHeader(activeTab);
-      bindCalibrationEvents(root, session, getActiveId, render);
+      if (activeTab === "ctx") bindAskSales(studentName);
       root.querySelector("#retryLoadBtn").onclick = () => loadConversation(activeConvId, false);
       return;
     }
 
     if (!session?.data) {
-      panelEl.innerHTML = headerHtml;
+      panelEl.innerHTML = headerHtml + askSalesHtml;
       bindTeacherHeader(activeTab);
+      if (activeTab === "ctx") bindAskSales(studentName);
       return;
     }
 
@@ -295,7 +294,7 @@ function bootstrap() {
 
     const bodyHtml =
       activeTab === "ctx"
-        ? renderContextTab(session, practiceTitle) + renderTeacherReminderBlock()
+        ? askSalesHtml + renderContextTab(session, practiceTitle) + renderTeacherReminderBlock()
         : renderDraftingTab(session, practiceTitle, render);
 
     panelEl.innerHTML = headerHtml + bodyHtml;
@@ -311,7 +310,9 @@ function bootstrap() {
       };
     }
 
+    if (activeTab !== "list") bindExitWaitBanner();
     if (activeTab === "ctx") {
+      bindAskSales(studentName);
       bindContextTabEvents(root, session, getActiveId, render);
       bindReminderCard();
     } else {
@@ -412,9 +413,8 @@ function bootstrap() {
       return;
     }
     if (label) label.textContent = `Checklist · ${checklist.data?.giu?.length || 0}`;
-    root.querySelector("#holderNotice")?.remove();
-    const notice = renderHolderNotice();
-    if (notice) panelEl.querySelector(".header")?.insertAdjacentHTML("afterend", notice);
+    replaceHeaderNotices(root, panelEl, renderExitWaitBanner() + renderHolderNotice(), bindExitWaitBanner);
+    if (!checklist.askSales && !checklist.pendingSales && root.querySelector("#askSales")) checklist.redrawSales?.();
   };
   startChecklistPolling();
 

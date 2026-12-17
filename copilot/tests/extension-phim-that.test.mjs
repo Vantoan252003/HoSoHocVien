@@ -28,6 +28,7 @@ const { appState } = await import("/shared/app-state.js");
 const { createGuardedRender, installTypingGuard } = await import("/shared/typing-guard.js");
 const { checklist, loadChecklist } = await import("/checklist/checklist-store.js");
 const view = await import("/checklist/checklist-view.js");
+const ub = await import("/checklist/undo-bar.js"); // thanh Hoàn tác chung, panel-header.js vẽ ngay dưới .header
 const soan = await import("/drafting/tab.js");
 const boiCanh = await import("/context/tab.js");
 let ve = null; // what is on the panel now: the checklist, or a conversation's Soạn trả lời / Bối cảnh tab
@@ -71,10 +72,23 @@ window.mo = (o) => {
   if (o === "startNote") {
     appState.user = { id: "G1", ten: "GV giả", vai: "gv" };
     checklist.data = { ...base, sap: { tu: now + 75 * 60e3, den: now + 255 * 60e3, tuSom: now - H, hoiTu: now + 30 * 60e3, xin: null } };
-  } else if (o === "exitNote") {
+  } else if (o === "exitNote" || o === "exitNoteKhong") {
     appState.user = { id: "G1", ten: "GV giả", vai: "gv" };
     checklist.data = { ...base, ca: { id: "G1", ten: "GV giả", tu: now - H, den: now + 3 * H, tre: 0, wu: 0, dich: 30 }, giu: [row] };
-    checklist.exit = { conv: "111_1", kind: "hoi", note: "" };
+    checklist.exit = { conv: "111_1", kind: o === "exitNote" ? "hoi" : "khong", note: "" };
+    if (o === "exitNoteKhong") o = "exitNote";
+  } else if (o === "askSalesNote") {
+    // BÍ THƯ 17/12: GV gửi yêu cầu cho Sales, chip "Gấp / Khác" bắt buộc ghi chú; khối này vẽ lại riêng
+    appState.user = { id: "G1", ten: "GV giả", vai: "gv" };
+    checklist.data = { ...base };
+    Object.assign(checklist, { askSales: { conv: "111_1", group: "gap", note: "", handoff: false, err: "" }, pendingSales: null, salesMsg: "" });
+    ve = () => { panel.innerHTML = '<div class="header">Trợ lý</div>' + ub.renderUndoBar() + view.renderAskSales(); view.bindAskSales(() => "HV giả"); ub.bindUndoBar(); };
+  } else if (o === "followNoteInput") {
+    // Sales sửa ghi chú ở tab Đang theo dõi (Uỷ ban 17/12: Esc đóng ô sau 1,5 giây)
+    appState.user = { id: "S", ten: "Sales giả", vai: "sales" };
+    checklist.data = { ...base, theoDoi: [{ conv: "111_1", ten: "HV giả", ghi: "", luc: now - H }] };
+    checklist.followEdit = { conv: "111_1", note: "" };
+    ve = () => { panel.innerHTML = view.renderSalesFollowingTab(); view.bindSalesFollowingTab(() => "HV giả"); };
   } else if (o === "askNote") {
     appState.user = { id: "S", ten: "Sales giả", vai: "sales" };
     checklist.data = { ...base, chuyen: [] };
@@ -90,6 +104,35 @@ window.mo = (o) => {
   const r = el.getBoundingClientRect();
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 };
+// đổi sang tab khác (không có khối gốc của đếm ngược): chỉ còn phần đầu khung với thanh Hoàn tác chung
+window.doiTab = () => { ve = () => { panel.innerHTML = '<div class="header">Trợ lý</div>' + ub.renderUndoBar() + "<p>tab khác</p>"; ub.bindUndoBar(); }; draw(); };
+// Uỷ ban 17/12 V7: đo bằng thứ thật sự hiện (display tính ra), không tin thuộc tính hidden
+const hienThat = (x) => getComputedStyle(x).display !== "none" && x.getClientRects().length > 0;
+window.thanh = () => { const b = root.getElementById("undoBar"); return b && { hien: hienThat(b), dong: [...b.querySelectorAll("[data-undo-row]")].filter(hienThat).map((x) => x.textContent.replace(/\\s+/g, " ").trim()) }; };
+// TƯ 17/12: một đếm ngược giả thứ hai, để thử bấm đúng lúc thanh đang thêm dòng
+window.gia = null;
+ub.registerUndoSource(() => (window.gia && Date.now() < window.gia ? [{ key: "gia", label: "Việc giả", endsAt: window.gia, seconds: 10, cancel() { window.gia = null; return true; } }] : []));
+// SỞ CÔNG THƯƠNG 17/12: nút "✓ Theo dõi" ở đầu khung Sales; bấm lần hai = đếm 10 giây gỡ, có Hoàn tác
+window.moTheoDoi = () => {
+  appState.user = { id: "S", ten: "Sales giả", vai: "sales" };
+  checklist.data = { ...base, theoDoi: [{ conv: "111_1", ten: "HV giả", ghi: "hẹn gọi lại", luc: now - H }] };
+  ve = () => { panel.innerHTML = '<div class="header">Trợ lý' + view.renderFollowHeaderBtn() + "</div>" + ub.renderUndoBar() + view.renderSalesFollowingTab(); view.bindFollowHeaderBtn(() => "HV giả"); view.bindSalesFollowingTab(() => "HV giả"); ub.bindUndoBar(); };
+  draw();
+};
+window.tam = (sel) => { const r = root.querySelector(sel)?.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+window.gia2 = null;
+window.ub = ub;
+ub.registerUndoSource(() => (window.gia2 && Date.now() < window.gia2 ? [{ key: "gia2", label: "Việc giả hai", endsAt: window.gia2, seconds: 10, cancel() { window.gia2 = null; return true; } }] : []));
+window.oNut = (key) => { const r = root.querySelector('[data-undo-bar="' + key + '"]')?.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: Math.round(r.y + r.height / 2) }; };
+// Sales: tab Yêu cầu đang chờ, một yêu cầu GV gửi, đang mở ô Dặn GV
+window.moTraLoi = () => {
+  appState.user = { id: "S", ten: "Sales giả", vai: "sales" };
+  checklist.data = { ...base, guiSales: [{ conv: "111_1", ten: "HV giả", nhom: "gap", ai: "GV giả", luc: now - 60e3, ghi: "", xong: null }] };
+  checklist.replySales = { conv: "111_1", note: "" };
+  ve = () => { panel.innerHTML = '<div class="header">Trợ lý</div>' + ub.renderUndoBar() + view.renderSalesWaitingTab(); view.bindSalesWaitingTab(); ub.bindUndoBar(); };
+  draw();
+};
+window.dangXuat = () => { appState.user = null; draw(); ub.syncUndoBar(); };
 window.o = (id) => { const el = root.getElementById(id); return el && { value: el.value, focus: root.activeElement === el, dem: root.querySelectorAll("[data-han]").length }; };
 // what the machine does by itself while the person types: the 15 s poll and any other redraw request
 window.veLai = () => { loadChecklist(); render(); };
@@ -140,7 +183,7 @@ const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // one real key: keyDown (with its text) + keyUp
 async function phim(send, key) {
-  const dac = { Backspace: { code: "Backspace", windowsVirtualKeyCode: 8 }, Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }, " ": { code: "Space", windowsVirtualKeyCode: 32, text: " " } };
+  const dac = { Backspace: { code: "Backspace", windowsVirtualKeyCode: 8 }, Escape: { code: "Escape", windowsVirtualKeyCode: 27 }, Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }, " ": { code: "Space", windowsVirtualKeyCode: 32, text: " " } };
   const p = dac[key] || { code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), text: key };
   await send("Input.dispatchKeyEvent", { type: p.text ? "keyDown" : "rawKeyDown", key, ...p });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: p.code, windowsVirtualKeyCode: p.windowsVirtualKeyCode });
@@ -273,4 +316,226 @@ test("gõ phím thật: Bối cảnh, ô Hỏi: câu đang gõ không bị thay 
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 5, button: "left", clickCount: 1 });
   await js("veLaiPhien()"); await ngu(300);
   assert.equal((await js(`o("quickAskInput")`)).value, "co hoc đ", "rời ô rồi vẽ lại: câu mới vẫn còn");
+});
+
+// BÍ THƯ 17/12: Gửi yêu cầu cho Sales, nhấn Enter khi ghi chú còn thiếu: báo đỏ, con trỏ còn trong ô đúng chỗ, gõ tiếp được.
+test("gõ phím thật: Gửi yêu cầu cho Sales, Enter khi thiếu ghi chú: đỏ, con trỏ còn trong ô, gõ tiếp được, chưa gửi gì", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("askSalesNote")');
+  assert.ok(c, "có ô askSalesNote");
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await phim(send, "Enter"); await ngu(150);
+  let s = await js('[o("askSalesNote"), !!document.querySelector("div").shadowRoot.getElementById("askSalesNoteErr")]');
+  assert.deepEqual([s[0].value, s[0].focus, s[1]], ["", true, true], "ô trống: đỏ, ô vẫn được chọn");
+  await go(send, "ab");
+  await phim(send, "Enter"); await ngu(150);
+  s = await js('[o("askSalesNote"), conTro("askSalesNote")]');
+  assert.deepEqual([s[0].value, s[0].focus, s[1]], ["ab", true, [2, 2]], "thiếu chữ: còn chữ, còn ô, con trỏ cuối chữ");
+  await go(send, "c");
+  assert.equal((await js('o("askSalesNote")')).value, "abc", "gõ tiếp ngay được");
+  assert.deepEqual(await js("sent.filter((p) => p.includes('nhoSales'))"), [], "chưa gửi gì");
+});
+
+// Uỷ ban 17/12: bấm nút "Gửi Sales" (chuột) khi thiếu ghi chú thì ô mất con trỏ, chữ gõ tiếp rơi ra ngoài khung.
+test("gõ phím thật: Gửi yêu cầu cho Sales, BẤM NÚT khi thiếu ghi chú: đỏ, con trỏ về cuối ô, gõ tiếp vào đúng ô", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("askSalesNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "ab");
+  await bam(send, js, "askSalesSend"); await ngu(150);
+  let s = await js('[o("askSalesNote"), conTro("askSalesNote"), !!document.querySelector("div").shadowRoot.getElementById("askSalesNoteErr")]');
+  assert.deepEqual([s[0].value, s[0].focus, s[1], s[2]], ["ab", true, [2, 2], true], "báo đỏ, ô được chọn lại, con trỏ cuối chữ");
+  await go(send, "c");
+  assert.equal((await js('o("askSalesNote")')).value, "abc", "chữ gõ tiếp vào đúng ô");
+  assert.deepEqual(await js("sent.filter((p) => p.includes('nhoSales'))"), [], "chưa gửi gì");
+});
+
+// Uỷ ban 17/12: Enter ở ô lý do của ⋯ hiện bước xác nhận chậm tới 1,5 giây (như ô "Bắt đầu ca ngay" trước đây).
+test("gõ phím thật: ô lý do ⋯ (Bỏ qua), Enter: thiếu lý do thì giữ ô; đủ thì bước xác nhận hiện ngay", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("exitNoteKhong")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "ab");
+  await phim(send, "Enter"); await ngu(250);
+  let s = await js('[o("exitNote"), conTro("exitNote")]');
+  assert.deepEqual([s[0].value, s[0].focus, s[1]], ["ab", true, [2, 2]], "thiếu lý do: ô còn chữ, còn được chọn");
+  await go(send, "c");
+  const luc = await js("performance.now()");
+  await phim(send, "Enter");
+  let hien = null;
+  for (let i = 0; i < 40 && !hien; i++) {
+    hien = await js('(() => { const r = document.querySelector("div").shadowRoot; return r.getElementById("exitConfirmYes") ? performance.now() : null; })()');
+    if (!hien) await ngu(25);
+  }
+  assert.ok(hien, "Enter: bước xác nhận có hiện");
+  assert.ok(hien - luc < 600, `Enter: bước xác nhận hiện ngay (${Math.round(hien - luc)} ms), không chờ 1,5 giây`);
+  assert.deepEqual(await js("sent.filter((p) => p.endsWith('/thoat'))"), [], "mới xác nhận, chưa gửi");
+});
+
+// BÍ THƯ 17/12 (bài học 6): đang đếm 10 giây Gửi Sales mà đổi tab thì thanh Hoàn tác chung hiện; bấm (chuột thật) là huỷ.
+test("bấm thật: thanh Hoàn tác chung: ẩn khi khối gốc có nút; đổi tab thì hiện; bấm Hoàn tác thì hết 10 giây không gửi gì", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("askSalesNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "can goi");
+  await phim(send, "Enter"); await ngu(400);
+  assert.ok(await js('!!document.querySelector("div").shadowRoot.getElementById("askSalesCancelSend")'), "khối gốc đang đếm, có nút Hoàn tác riêng");
+  assert.ok(!(await js("thanh()"))?.hien, "khối gốc đang hiện nút ⇒ thanh chung ẩn, không hai chỗ");
+  await js("doiTab()"); await ngu(300);
+  const th = await js("thanh()");
+  assert.ok(th?.hien && th.dong.length === 1 && /Gửi Sales: Gấp \/ Khác \(HV giả\)/.test(th.dong[0]) && /Hoàn tác/.test(th.dong[0]), `đổi tab: thanh hiện (${JSON.stringify(th)})`);
+  const b = await js('(() => { const r = document.querySelector("div").shadowRoot.querySelector("[data-undo-bar]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: b.x, y: b.y, button: "left", clickCount: 1 });
+  await ngu(300);
+  assert.equal(await js("thanh()"), null, "bấm Hoàn tác: thanh mất");
+  await ngu(10_500);
+  assert.deepEqual(await js("sent.filter((p) => p.includes('nhoSales'))"), [], "hết 10 giây vẫn không gửi gì");
+});
+
+// Uỷ ban 17/12: Esc ở ô ghi chú Đang theo dõi không lọt ra Pancake, nhưng ô chỉ đóng sau 1,5 giây.
+test("gõ phím thật: ô ghi chú Đang theo dõi, Esc: đóng ô ngay, không lọt ra trang", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("followNoteInput")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "goi lai");
+  await js("window.phimDaQua.length = 0");
+  const luc = await js("performance.now()");
+  await phim(send, "Escape");
+  let dong = null;
+  for (let i = 0; i < 40 && !dong; i++) {
+    dong = await js('document.querySelector("div").shadowRoot.getElementById("followNoteInput") ? null : performance.now()');
+    if (!dong) await ngu(25);
+  }
+  assert.ok(dong, "Esc: ô có đóng");
+  assert.ok(dong - luc < 600, `Esc: ô đóng ngay (${Math.round(dong - luc)} ms), không chờ 1,5 giây`);
+  assert.deepEqual(await js("window.phimDaQua.filter(([k]) => k === 'Escape')"), [], "Esc không lọt ra trang");
+});
+
+// TƯ 17/12 (4 điều khi gắn thanh vào phần đầu khung)
+test("bấm thật: thanh Hoàn tác chung theo 4 điều của TƯ: nút không bị thay mỗi nhịp, bấm lúc thanh đang thêm dòng vẫn trúng, nút trong khối bị ẩn thì thanh hiện, chưa đăng nhập thì không có thanh", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("askSalesNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "can goi");
+  await phim(send, "Enter"); await ngu(400);
+  // điều 4: nút trong khối có trên trang nhưng không hiện (vd khối đang bị hoãn vẽ, bị che) ⇒ thanh phải hiện, không để cả hai chỗ cùng không có
+  await js('document.querySelector("div").shadowRoot.getElementById("askSalesCancelSend").style.display = "none"'); await ngu(400);
+  assert.ok((await js("thanh()"))?.hien, "nút trong khối không hiện ⇒ thanh hiện");
+  await js("doiTab()"); await ngu(300);
+  // điều 2: nhịp 250 ms không thay nút
+  await js('window.nut = document.querySelector("div").shadowRoot.querySelector("[data-undo-bar]")');
+  await ngu(800);
+  assert.ok(await js('window.nut === document.querySelector("div").shadowRoot.querySelector("[data-undo-bar]")'), "sau 3 nhịp vẫn là đúng nút cũ");
+  // bấm đúng lúc thanh vừa thêm dòng: dòng Gửi Sales vẫn được huỷ, dòng mới còn nguyên
+  await js("window.gia = Date.now() + 10e3");
+  const b = await js('(() => { const r = window.nut.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()');
+  await ngu(260); // nhịp kế tiếp chèn dòng "Việc giả"
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: b.x, y: b.y, button: "left", clickCount: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: b.x, y: b.y, button: "left", clickCount: 1 });
+  await ngu(300);
+  const th = await js("thanh()");
+  assert.deepEqual(th?.dong.map((x) => x.replace(/^\d+ /, "")), ["Việc giảHoàn tác"], `chỉ còn dòng việc giả (${JSON.stringify(th)})`);
+  // điều 1: chưa đăng nhập thì không có thanh
+  await js("dangXuat()"); await ngu(300);
+  assert.equal(await js("thanh()"), null, "đăng xuất: không có thanh");
+  await js("window.gia = null");
+  await ngu(10_500);
+  assert.deepEqual(await js("sent.filter((p) => p.includes('nhoSales'))"), [], "Gửi Sales đã huỷ: không gửi gì");
+});
+
+test("bấm thật: ✓ Theo dõi bấm lần hai: thành Hoàn tác đếm giây; bấm Hoàn tác thì không gỡ, ghi chú còn; để hết 10 giây mới gỡ", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const bam1 = async (sel) => { const c = await js(`tam(${JSON.stringify(sel)})`); for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 }); };
+  await js("moTheoDoi()");
+  await bam1("#followToggleBtn"); await ngu(300);
+  const so1 = await js('Number(document.querySelector("div").shadowRoot.querySelector(".header [data-unfollow-undo] [data-undo-ends]")?.textContent)');
+  assert.ok(so1 >= 9 && so1 <= 10, `nút thành Hoàn tác có số giây (${so1})`);
+  await ngu(1300);
+  const so2 = await js('Number(document.querySelector("div").shadowRoot.querySelector(".header [data-unfollow-undo] [data-undo-ends]")?.textContent)');
+  assert.ok(so2 < so1, `số giây tự giảm (${so1} → ${so2})`);
+  assert.ok(!(await js("thanh()"))?.hien, "nút đang hiện ngay chỗ bấm ⇒ thanh chung ẩn, không hai chỗ");
+  const soNut = await js('[...document.querySelector("div").shadowRoot.querySelectorAll("button")].filter((b) => /Hoàn tác/.test(b.textContent) && getComputedStyle(b).display !== "none" && b.getClientRects().length).length');
+  assert.equal(soNut, 1, "V7: cả khung chỉ một nút Hoàn tác (đầu khung)");
+  await bam1(".header [data-unfollow-undo]"); await ngu(300);
+  assert.ok(await js('!!document.querySelector("div").shadowRoot.querySelector("#followToggleBtn[data-following]")'), "Hoàn tác: nút về ✓ Theo dõi");
+  await ngu(10_000);
+  assert.deepEqual(await js("sent.filter((p) => p.includes('theoDoi'))"), [], "Hoàn tác: không gỡ, ghi chú còn");
+  await bam1("#followToggleBtn"); await ngu(10_800);
+  const di = await js("sent.filter((p) => p.includes('theoDoi'))");
+  assert.equal(di.length, 1, `hết 10 giây gỡ một lần (${JSON.stringify(di)})`);
+});
+
+// Uỷ ban 17/12 V7: dòng trùng phải ẩn THẬT (trước: display:flex viết thẳng đè thuộc tính hidden ⇒ hai nút Hoàn tác)
+test("bấm thật: V7: khối gốc đang có nút Hoàn tác thì trên màn hình chỉ có MỘT nút Hoàn tác (thanh chung ẩn thật)", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  const c = await js('window.mo("askSalesNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "can goi"); await phim(send, "Enter"); await ngu(400);
+  const nut = await js('[...document.querySelector("div").shadowRoot.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Hoàn tác" && getComputedStyle(b).display !== "none" && b.getClientRects().length).length');
+  assert.equal(nut, 1, "chỉ một nút Hoàn tác hiện");
+  assert.ok(!(await js("thanh()"))?.hien, "thanh chung ẩn thật");
+  await js("doiTab()"); await ngu(300);
+  assert.equal((await js("thanh()"))?.dong.length, 1, "đổi tab: thanh hiện dòng đó");
+});
+
+// Uỷ ban 17/12 V8: hai đếm ngược chồng nhau; dòng trên hết giờ thì dòng dưới KHÔNG nhảy lên ngay (bấm hụt)
+test("bấm thật: V8: dòng trên hết giờ thì giữ chỗ (mờ, khoá) thêm 1 giây, kể cả khi cả khung vẽ lại; nút dòng dưới không xê dịch, bấm đúng chỗ cũ vẫn huỷ đúng việc", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  await js('window.mo("askSalesNote"); doiTab(); window.gia = Date.now() + 1500; window.gia2 = Date.now() + 10e3; ub.syncUndoBar()');
+  await ngu(300);
+  const truoc = await js('oNut("gia2")');
+  assert.deepEqual((await js("thanh()")).dong.map((x) => x.replace(/^\d+ ?/, "")), ["Việc giảHoàn tác", "Việc giả haiHoàn tác"]);
+  await ngu(1550); // dòng trên vừa hết giờ (nhịp 250 ms đã thấy)
+  await js("veLaiPhien()"); // cả khung vẽ lại đúng lúc đó
+  const sau = await js('oNut("gia2")');
+  assert.deepEqual(sau, truoc, "nút dòng dưới đứng yên");
+  assert.ok(await js('(() => { const r = document.querySelector("div").shadowRoot.querySelector(\'[data-undo-row="gia"]\'); return r && r.dataset.undoGone && r.querySelector("button").disabled; })()'), "dòng hết giờ mờ, nút khoá");
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: truoc.x, y: truoc.y, button: "left", clickCount: 1 });
+  await ngu(100);
+  assert.equal(await js("window.gia2"), null, "bấm chỗ cũ: huỷ đúng việc dưới");
+  await js("window.gia = null");
+});
+
+test("bấm thật: V8: dòng hết giờ được rút sau khoảng 1 giây", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { js } = await moChrome(t);
+  await js('window.mo("askSalesNote"); doiTab(); window.gia = Date.now() + 1000; window.gia2 = Date.now() + 10e3; ub.syncUndoBar()');
+  await ngu(1400);
+  assert.ok(await js('!!document.querySelector("div").shadowRoot.querySelector(\'[data-undo-row="gia"][data-undo-gone]\')'), "còn giữ chỗ trong 1 giây");
+  await ngu(1300);
+  assert.ok(await js('!document.querySelector("div").shadowRoot.querySelector(\'[data-undo-row="gia"]\')'), "sau đó rút");
+  assert.equal((await js("thanh()")).dong.length, 1);
+  await js("window.gia2 = null");
+});
+
+// Uỷ ban 17/12 (ĐẸP): Hoàn tác "Đã lo xong" thì ô Dặn GV mở lại còn chữ, con trỏ về cuối ô
+test("bấm thật: Sales Đã lo xong → Hoàn tác: ô Dặn GV còn chữ, con trỏ ở cuối ô, gõ tiếp được; không gửi gì", { skip: !coChrome && "máy không có Chrome", timeout: 60e3 }, async (t) => {
+  const { send, js } = await moChrome(t);
+  await js("moTraLoi()");
+  const c = await js('toaDo("salesReplyNote")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  await go(send, "goi lai");
+  const b = await js('tam(\'[data-sales-reply="xong"]\')');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: b.x, y: b.y, button: "left", clickCount: 1 });
+  await ngu(400);
+  const u = await js('tam("#salesReplyCancel")');
+  assert.ok(u, "có nút Hoàn tác");
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: u.x, y: u.y, button: "left", clickCount: 1 });
+  await ngu(300);
+  const o1 = await js('[o("salesReplyNote"), conTro("salesReplyNote")]');
+  assert.deepEqual([o1[0].value, o1[0].focus, o1[1]], ["goi lai", true, [7, 7]], "còn chữ, con trỏ cuối ô");
+  await go(send, "x");
+  assert.equal((await js('o("salesReplyNote")')).value, "goi laix");
+  // Uỷ ban lượt 4c: gõ nhanh rồi bấm ngay (lớp giữ chữ còn hoãn vẽ), chờ qua các lần vẽ lại rồi mới gõ tiếp
+  await go(send, "y");
+  const b2 = await js('tam(\'[data-sales-reply="tra"]\')');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: b2.x, y: b2.y, button: "left", clickCount: 1 });
+  await ngu(200);
+  const u2 = await js('tam("#salesReplyCancel")');
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: u2.x, y: u2.y, button: "left", clickCount: 1 });
+  await ngu(1800);
+  await js("veLaiPhien()"); await ngu(100);
+  await go(send, "d");
+  assert.equal((await js('o("salesReplyNote")')).value, "goi laixyd", "chữ gõ tiếp nằm ở CUỐI ô");
+  await ngu(10_500);
+  assert.deepEqual(await js("sent.filter((p) => p.includes('xongSales'))"), [], "không gửi gì");
 });

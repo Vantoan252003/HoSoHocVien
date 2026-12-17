@@ -82,8 +82,7 @@ copilot/extension/
     │   ├── tab.js                     # Context tab renderer, expandable source quotes, Quick Ask form & bindings
     │   ├── attention-notes.js         # "Cần lưu ý" prioritization, life-event rules, severity tiers, coverage warnings
     │   ├── staff-attention.js         # "Cần lưu ý" block for Sales/CSKH (only for students with a course code)
-    │   ├── curriculum.js              # "Đang tập" curriculum position renderer & manual lesson override selector
-    │   └── calibration.js             # Manager-only blind Chemistry calibration widget
+    │   └── curriculum.js              # "Đang tập" curriculum position renderer & manual lesson override selector
     └── drafting/                      # "Soạn trả lời" (Drafting) tab
         ├── tab.js                     # Form init/DOM sync, variant switcher, generation flow, editable bubbles, insert guard
         ├── validator.js               # Pure client-side draft validator (unit-testable in Node; mirrors server/prompts.mjs)

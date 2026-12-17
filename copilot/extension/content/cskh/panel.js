@@ -19,8 +19,8 @@ function renderTabs() {
   const due = counts ? counts.ton + counts.nay : 0;
   const spacedDue = counts?.gian?.can || 0;
   const tab = (key, label) =>
-    `<button role="tab" data-cskh-tab="${key}" aria-selected="${reminderState.tab === key}">${label}</button>`;
-  return `<div class="tabs" role="tablist">${tab("viec", `Việc hôm nay${isTaskListFresh() ? ` · ${countOpenTasks()}` : ""}`)}${tab(
+    `<button role="tab" data-cskh-tab="${key}" aria-selected="${reminderState.tab === key}" style="flex:none;width:100%;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:0 2px">${label}</button>`;
+  return `<div class="tabs" role="tablist" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">${tab("viec", `Việc hôm nay${isTaskListFresh() ? ` · ${countOpenTasks()}` : ""}`)}${tab(
     "nhac",
     `Nhắc trả bài${counts ? ` · ${due + spacedDue}` : ""}`,
   )}${tab("hv", "Học viên")}</div>`;
@@ -60,7 +60,7 @@ export function renderCskhPanel(panelEl) {
     actionsHtml: `<button class="icon-btn" id="reloadRemindersBtn" title="Tải lại danh sách" aria-label="Tải lại">↻</button>`,
     tabsHtml: renderTabs(),
   });
-  panelEl.innerHTML = header + renderAskGv() + renderBody();
+  panelEl.innerHTML = header + renderAskGv({ compact: reminderState.tab !== "hv" }) + renderBody();
 
   bindPanelHeader();
   bindAskGv(() => getOpenStudentName());

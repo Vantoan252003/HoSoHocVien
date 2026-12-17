@@ -3,9 +3,31 @@
 
 import { PANCAKE_SELECTORS } from "./constants.js";
 
+function detectCurrentPageId() {
+  const segment = globalThis.location?.pathname?.split("/")[1] || "";
+  if (/^\d+$/.test(segment)) return segment;
+  const img = document.querySelector("#messageCol img[src*='/api/v1/pages/']");
+  const fromImg = img && /\/api\/v1\/pages\/(\d+)\//.exec(img.getAttribute("src") || "");
+  if (fromImg) return fromImg[1];
+  const firstRow = document.querySelector(PANCAKE_SELECTORS.conversationListItem)?.closest("div[id]");
+  const prefix = firstRow?.id?.split("_")[0] || "";
+  return /^\d+$/.test(prefix) ? prefix : null;
+}
+
 export function getActiveConversationId() {
+  const pattern = PANCAKE_SELECTORS.conversationIdPattern;
   const row = document.querySelector(PANCAKE_SELECTORS.selectedRow)?.closest("div[id]");
-  return row && PANCAKE_SELECTORS.conversationIdPattern.test(row.id) ? row.id : null;
+  if (row && pattern.test(row.id)) return row.id;
+  // Khi mở hội thoại cũ qua ?c_id= (không nằm trong 25 dòng đầu cột trái): Pancake mở khung chat rồi xoá ?c_id= khỏi URL,
+  // cột trái không có .selected ⇒ đọc từ ?c_id= (lúc mới nạp) hoặc từ avatar khách đang mở ở #messageCol + mã trang.
+  const fromUrl = new URLSearchParams(globalThis.location?.search || "").get("c_id") || "";
+  if (pattern.test(fromUrl)) return fromUrl;
+  const segment = globalThis.location?.pathname?.split("/")[1] || "";
+  if (segment.startsWith("pzl_") || getActiveZaloConversationId()) return null;
+  const customerId = getFrameCustomerId();
+  const pageId = customerId ? detectCurrentPageId() : null;
+  const candidate = pageId && customerId ? `${pageId}_${customerId}` : "";
+  return pattern.test(candidate) ? candidate : null;
 }
 
 // 13/12: the personal Zalo conversation open in Pancake (selected row id, else ?c_id= in the URL), or null.
@@ -14,8 +36,20 @@ export function getActiveZaloConversationId() {
   const pattern = PANCAKE_SELECTORS.zaloConversationIdPattern;
   const row = document.querySelector(PANCAKE_SELECTORS.selectedRow)?.closest("div[id]");
   if (row) return pattern.test(row.id) ? row.id : null;
-  const fromUrl = new URLSearchParams(location.search).get("c_id") || "";
+  const fromUrl = new URLSearchParams(globalThis.location?.search || "").get("c_id") || "";
   return pattern.test(fromUrl) ? fromUrl : null;
+}
+
+export function getActiveCustomerName() {
+  try {
+    // 17/12 BÍ THƯ: no fallback to .personal-info, it can hold a phone number; better no name than a wrong one saved.
+    const el =
+      document.querySelector("#messageCol .selected-customer .customer-name") ||
+      document.querySelector(`${PANCAKE_SELECTORS.selectedRow} .customer-name`);
+    return (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  } catch {
+    return "";
+  }
 }
 
 export const INSERT_ALREADY_THERE = "Câu này đã có trong ô soạn";
@@ -278,10 +312,19 @@ export async function openConversation(conversationId, searchCode, onSearchState
     onSearchStateChange(null);
     if (findConversationRow(conversationId)) {
       findConversationRow(conversationId).click();
+      // Reset Pancake's search box after selecting the row so the left sidebar is not stuck filtering 1 customer.
+      const clearBtn = searchInput.parentElement?.querySelector(".ant-input-clear-icon") || searchInput.form.querySelector(".ant-input-clear-icon");
+      if (clearBtn) {
+        clearBtn.click();
+      } else {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(searchInput, "");
+        searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+        searchInput.form.requestSubmit();
+      }
       return;
     }
   }
   onSearchStateChange(null);
-  const pageSlug = location.pathname.split("/")[1] || "hocvienlegato";
-  location.href = `/${pageSlug}?c_id=${encodeURIComponent(conversationId)}`;
+  const pageSlug = globalThis.location?.pathname?.split("/")[1] || "hocvienlegato";
+  globalThis.location.href = `/${pageSlug}?c_id=${encodeURIComponent(conversationId)}`;
 }

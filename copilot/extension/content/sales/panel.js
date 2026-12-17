@@ -3,10 +3,30 @@
 // (checked live against the Hồ sơ app) → one click creates the profile, then 5 tasks: Hồ sơ, Pancake note (written by
 // the server), web-Sales order + platform account (both SIMULATED), messages (pre-filled only). Drive step removed.
 
-import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
+import { checklist } from "../checklist/checklist-store.js";
+import {
+  bindAskGv,
+  bindFollowHeaderBtn,
+  bindSalesFollowingTab,
+  bindSalesTabs,
+  bindSalesWaitingTab,
+  getSalesTab,
+  renderAskGv,
+  renderFollowHeaderBtn,
+  renderSalesFollowingTab,
+  renderSalesTabs,
+  renderSalesWaitingTab,
+} from "../checklist/checklist-view.js";
 import { renderStaffAttention, bindStaffAttention } from "../context/staff-attention.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
-import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
+import {
+  bindReceiptLauncher,
+  canUseReceipt,
+  copyReceiptFromSeed,
+  openReceiptDrawer,
+  renderReceiptLauncher,
+} from "../receipt/receipt-panel.js";
+import { bindStudentCard, getStudentCourses, renderStudentCard } from "../profile-bridge/student-card.js";
 import { appState, onPanelClick, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
 import { copyText } from "../shared/clipboard.js";
 import {
@@ -356,8 +376,28 @@ function buildTaskList(flow) {
       xong: flow.guiBuoc === "xong" && !missingImages.length,
     };
   }
+  const receiptTask = canUseReceipt()
+    ? {
+        k: "bl",
+        t: "Biên lai thu tiền",
+        m: flow.xong?.bl
+          ? `Đã xuất${flow.blSo ? ` · ${flow.blSo}` : ""}`
+          : [flow.maMoi ? `Mã ${flow.maMoi}` : "", formatMoney(flow.tien)].filter(Boolean).join(" · "),
+        nut: flow.xong?.bl ? "Chép lại" : "Chép ảnh",
+        phu: "Xem",
+        xong: Boolean(flow.xong?.bl),
+      }
+    : null;
   // 15/12 thầy: tags only on the main page ⇒ small page / Zalo show no tag line at all (nothing to tag by hand)
-  return [profileTask, noteTask, ...(flow.tagTT === "bo" ? [] : [tagTask]), orderTask, accountTask, messageTask];
+  return [
+    profileTask,
+    noteTask,
+    ...(flow.tagTT === "bo" ? [] : [tagTask]),
+    orderTask,
+    accountTask,
+    messageTask,
+    ...(receiptTask ? [receiptTask] : []),
+  ];
 }
 
 // 13/12 thầy: the drafted messages, step 1 editable ("Xác nhận"), step 2 read-only ("Gửi tự động").
@@ -391,13 +431,41 @@ export function renderMessageReview(flow) {
 }
 const needsMessagesShown = (flow) => !(!flow.gh && flow.chuaKH) && ["xem", "xn", "dang"].includes(flow.guiBuoc);
 
-function renderTaskList(flow) {
+function handoverReceiptSeed(profile, flow) {
+  const totalAmount = parseMoney(flow.tien);
+  const bookAmount = parseMoney(flow.tienSach);
+  const tuitionFee = totalAmount > bookAmount ? totalAmount - bookAmount : totalAmount;
+  const endText = flow.kq?.xem?.endText || (flow.sd ? isoToDmy(addDaysIso(flow.sd, PACKAGE_DAYS[flow.goi] || 0)) : "");
+  const thoiHan =
+    flow.gh || flow.chuaKH
+      ? "Chưa kích hoạt (hạn 6 tháng kể từ ngày đăng ký)"
+      : flow.sd && endText
+        ? `${displayDate(flow.sd)} – ${displayDate(endText)}`
+        : "";
+  return {
+    tenKhach: profile?.ten || "",
+    ma: flow.maMoi || "",
+    khoaHoc: choiceText(flow), // the course name in front comes from the manager's receipt settings
+    thoiHan,
+    hocPhi: tuitionFee || "",
+    sach: flow.sach && flow.sach !== "Không" ? flow.sach : "",
+    tienSach: bookAmount || "",
+    nganHang: isOtherBank(flow.nh) ? flow.nhKhac || "" : flow.nh || "",
+    lienHe: [flow.sdt, flow.gmail].filter(Boolean).join(" · "),
+    goi: flow.goi || "", // reservation looked up in the package table when the receipt is made (17/12 Uỷ ban)
+  };
+}
+
+function renderTaskList(flow, conversationId) {
   const tasks = buildTaskList(flow);
   const isDone = (task) => Boolean(task.xong);
-  // No ✓ but must not block "✓ Xong": a tag error (Sales tags by hand), and a note that is only filled in
-  // (14/12: ✓ waits until the person presses Enter; the footer reminds them).
+  // No ✓ but must not block "✓ Xong": a tag error (Sales tags by hand), a note only filled in,
+  // and Biên lai (optional here if Sales already sent it from Phiếu chốt).
   const isSettled = (task) =>
-    isDone(task) || (task.k === "tag" && flow.tagTT === "loi") || (task.k === "gc" && Boolean(flow.xong.gc) && flow.gcTT !== "kiem");
+    isDone(task) ||
+    task.k === "bl" ||
+    (task.k === "tag" && flow.tagTT === "loi") ||
+    (task.k === "gc" && Boolean(flow.xong.gc) && flow.gcTT !== "kiem");
   const rows = tasks
     .map((task, index) => {
       const done = isDone(task);
@@ -416,7 +484,7 @@ function renderTaskList(flow) {
   const footer = allDone
     ? `<div class="handover-done">✓ Xong${flow.gcTT === "dien" ? " · nhớ nhấn Enter ở ô ghi chú" : ""}</div><button class="link-btn" id="restartHandoverBtn">Làm lại từ đầu</button>`
     : `<button id="restartHandoverBtn">Làm lại từ đầu</button>`;
-  return `<div class="draft-form">${rows}${renderMessageReview(flow)}${message}${footer}</div>`;
+  return `<div class="draft-form">${rows}${renderReceiptLauncher(conversationId, { mode: "embedded" })}${renderMessageReview(flow)}${message}${footer}</div>`;
 }
 
 // 15/12 UBKT đợt 4 mục 5: a countdown or its outcome that belongs to another conversation, shown on the one open.
@@ -461,7 +529,7 @@ function bindCreateNotices() {
 function renderKeptFlows(state) {
   return (state.daTao || [])
     .map((kept, index) => {
-      const left = buildTaskList(kept).filter((task) => !task.xong).length;
+      const left = buildTaskList(kept).filter((task) => !task.xong && task.k !== "bl").length;
       return `<div class="note-text handover-kept">Hồ sơ ${escapeHtml(kept.maMoi || "")} đã tạo${left ? ` · còn ${left} việc` : ""}
         <button class="link-btn" data-kept-index="${index}">Mở lại danh sách việc</button></div>`;
     })
@@ -482,9 +550,10 @@ export function renderSalesPanel(panelEl) {
   loadCreateCatalog();
   // 13/12: small page / Zalo ⇒ closing slip only (no Tạo hồ sơ, no sending).
   const mainPage = createCatalog.pages?.lon;
+  const smallPage = checklist.data?.trangId?.NHO;
   const slipConversationId = !appState.activeConvId
     ? appState.zaloConvId
-    : mainPage && !appState.activeConvId.startsWith(`${mainPage}_`)
+    : (smallPage && appState.activeConvId.startsWith(`${smallPage}_`)) || (mainPage && !appState.activeConvId.startsWith(`${mainPage}_`))
       ? appState.activeConvId
       : null;
   if (slipConversationId) {
@@ -499,28 +568,56 @@ export function renderSalesPanel(panelEl) {
 
   const conversationId = appState.activeConvId;
   const state = conversationId ? getSalesState(conversationId) : null;
+  const salesTab = getSalesTab();
+  if (salesTab !== "chat") {
+    const tabHeader =
+      renderPanelHeader({
+        mode: "sales",
+        badge: "Sales",
+        actionsHtml: renderFollowHeaderBtn(),
+        tabsHtml: renderSalesTabs(),
+      }) + renderCreateNotices();
+    panelEl.innerHTML = tabHeader + (salesTab === "wait" ? renderSalesWaitingTab() : renderSalesFollowingTab());
+    const studentName = () => state?.profile?.data?.ten || "";
+    bindPanelHeader();
+    bindFollowHeaderBtn(studentName);
+    bindSalesTabs();
+    bindCreateNotices();
+    if (salesTab === "wait") bindSalesWaitingTab();
+    if (salesTab === "follow") bindSalesFollowingTab(studentName);
+    return;
+  }
   createNotices.delete(conversationId); // its own outcome is on screen now
   if (conversationId) loadHandoverShortcuts(); // main page only: the hand-over messages are its quick replies
+  let syncInputs = null;
+  // 17/12 thầy: đưa khối "Gửi yêu cầu cho GV" (Check trình độ + Phản hồi gấp) lên đầu khung Hội thoại, không để cuối
+  const askGv = renderAskGv();
+  const hideCardReceipt = state?.flow?.buoc === "xong";
   const header =
     renderPanelHeader({
       mode: "sales",
       badge: "Sales",
-      actionsHtml: state?.profile?.data
-        ? `<button class="icon-btn" id="rereadSalesBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>`
-        : "",
+      tabsHtml: renderSalesTabs(),
+      actionsHtml:
+        renderFollowHeaderBtn() +
+        (state?.profile?.data
+          ? `<button class="icon-btn" id="rereadSalesBtn" title="Đọc lại hội thoại" aria-label="Đọc lại">↻</button>`
+          : ""),
     }) +
     renderCreateNotices() +
+    askGv +
     (state ? renderKeptFlows(state) : "") +
-    renderStudentCard() +
+    renderStudentCard({ hideReceipt: hideCardReceipt }) +
     renderStaffAttention();
-  // 15/12 Uỷ ban: the shared "Yêu cầu GV" block under the main work (Tạo hồ sơ), as on the closing slip
-  const askGv = renderAskGv();
 
   const finish = () => {
+    const studentName = () => state?.profile?.data?.ten || "";
     bindPanelHeader();
-    bindStudentCard();
+    bindFollowHeaderBtn(studentName);
+    bindSalesTabs(() => syncInputs?.());
+    bindStudentCard({ hideReceipt: hideCardReceipt });
     bindStaffAttention();
-    bindAskGv(() => state?.profile?.data?.ten || "");
+    bindAskGv(studentName);
     bindCreateNotices();
     if (state) bindKeptFlows(state);
     onPanelClick("#rereadSalesBtn", () => {
@@ -531,18 +628,18 @@ export function renderSalesPanel(panelEl) {
   };
 
   if (!conversationId) {
-    panelEl.innerHTML = header + askGv;
+    panelEl.innerHTML = `${header}<p class="note-text">Bấm vào hội thoại khách hàng để làm việc.</p>`;
     finish();
     return;
   }
   if (!state.profile) loadSalesProfile(conversationId);
   if (!state.profile || state.profile.busy) {
-    panelEl.innerHTML = `${header}<p class="note-text">Đang đọc hội thoại…</p>${askGv}`;
+    panelEl.innerHTML = `${header}<p class="note-text">Đang đọc hội thoại…</p>`;
     finish();
     return;
   }
   if (state.profile.loi) {
-    panelEl.innerHTML = `${header}<p class="note-text error-text">${escapeHtml(state.profile.loi)}</p><p class="note-text"><button id="retrySalesBtn">Thử lại</button></p>${askGv}`;
+    panelEl.innerHTML = `${header}<p class="note-text error-text">${escapeHtml(state.profile.loi)}</p><p class="note-text"><button id="retrySalesBtn">Thử lại</button></p>`;
     finish();
     onPanelClick("#retrySalesBtn", () => {
       state.profile = null;
@@ -563,8 +660,12 @@ export function renderSalesPanel(panelEl) {
   const paid = detectHandoverKind(profile, flow.cu);
   const detected = paid || (flow.phieu ? (flow.cu ? "gh" : "moi") : null);
   if (!detected && flow.buoc === "phat") {
-    panelEl.innerHTML = header + renderNoHandover(profile, flow) + askGv;
+    const managerNoCardReceipt = !getStudentCourses(conversationId).length
+      ? renderReceiptLauncher(conversationId, { mode: "manager" })
+      : "";
+    panelEl.innerHTML = header + managerNoCardReceipt + renderNoHandover(profile, flow);
     finish();
+    if (managerNoCardReceipt) bindReceiptLauncher(conversationId, () => handoverReceiptSeed(profile, flow));
     onPanelClick("#manualHandoverBtn", () => {
       loadCreateCatalog({ fresh: true }); // 15/12 Uỷ ban đợt 3: today's packages and books, as the other Tạo hồ sơ button
       loadHandoverShortcuts({ fresh: true }); // 15/12 tối: the messages are today's Pancake quick replies
@@ -609,19 +710,37 @@ export function renderSalesPanel(panelEl) {
   } else if (flow.buoc === "xem") {
     body = flow.dem || flow.xacNhan ? renderConfirmStep(profile, flow) : renderReviewForm(profile, flow);
   } else {
-    body = renderTaskList(flow);
+    body = renderTaskList(flow, conversationId);
   }
+  const managerReceipt =
+    flow.buoc !== "xong" && !getStudentCourses(conversationId).length
+      ? renderReceiptLauncher(conversationId, { mode: "manager" })
+      : "";
   const typingPronoun = isTypingPronoun(); // a check finished while typing ⇒ keep the caret
   const restoreTyping = rememberTyping(); // any other box: focus and caret come back after the redraw
-  panelEl.innerHTML = header + summary + body + askGv;
+  panelEl.innerHTML = header + managerReceipt + summary + body;
   finish();
-  bindHandover(state, profile, conversationId);
+  syncInputs = bindHandover(state, profile, conversationId, managerReceipt);
   if (typingPronoun) focusPronounInput();
   restoreTyping();
 }
 
-function bindHandover(state, profile, conversationId) {
+// 17/12: Biên lai in the task list (after Tạo hồ sơ) or the manager's own link. Binds clicks only; never redraws.
+function bindHandoverReceipt(flow, profile, conversationId, managerReceipt) {
+  if (flow.buoc !== "xong" && !managerReceipt) return;
+  bindReceiptLauncher(conversationId, () => handoverReceiptSeed(profile, flow), {
+    onIssued: (model) => {
+      if (flow.buoc === "xong") {
+        (flow.xong ??= {}).bl = true;
+        flow.blSo = model?.soBienLai || "";
+      }
+    },
+  });
+}
+
+function bindHandover(state, profile, conversationId, managerReceipt = "") {
   const flow = state.flow;
+  bindHandoverReceipt(flow, profile, conversationId, managerReceipt); // binds clicks only, no redraw
   // Read every field before re-rendering (re-rendering loses what is being typed).
   const readInputs = () => {
     const value = (selector) => {
@@ -906,6 +1025,20 @@ function bindHandover(state, profile, conversationId) {
         flow.msg = copied ? "Đã chép. Dán vào ô ghi chú rồi Enter." : "Không chép được, chép tay giúp.";
       }
       if (task === "ds-alt") flow.msg = await exportSimulatedOrders();
+      if (task === "bl") {
+        const res = await copyReceiptFromSeed(conversationId, handoverReceiptSeed(profile, flow));
+        if (res.ok) {
+          (flow.xong ??= {}).bl = true;
+          flow.blSo = res.soBienLai || "";
+          flow.msg = res.msg;
+        } else {
+          flow.msg = res.err || "Chưa chép được ảnh biên lai.";
+          openReceiptDrawer(conversationId, handoverReceiptSeed(profile, flow));
+        }
+      }
+      if (task === "bl-alt") {
+        openReceiptDrawer(conversationId, handoverReceiptSeed(profile, flow));
+      }
       if (task === "tin") fillCurrentMessage(flow, conversationId);
       if (task === "tin-alt" && flow.guiBuoc === "chuaChac") {
         acceptUnsureSending(flow); // "Đã xem hội thoại" ⇒ only now the next message is offered
@@ -919,4 +1052,5 @@ function bindHandover(state, profile, conversationId) {
       requestRender();
     };
   });
+  return readInputs;
 }

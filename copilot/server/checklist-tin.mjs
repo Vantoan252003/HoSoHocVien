@@ -40,8 +40,14 @@ export async function tinTrang(conv, hanMs = 15e3) {
     { headers: { accept: "application/json" }, signal: AbortSignal.timeout(hanMs) }).catch(() => ({ ok: false, status: 0, json: async () => null }));
   const b = await r.json().catch(() => null);
   if (!r.ok || !b || b.success === false) throw new Error(r.status ? `Pancake báo lỗi (${r.status})` : "Không gọi được Pancake");
-  return (Array.isArray(b.messages) ? b.messages : []).filter((m) => m?.id && !m.is_removed).map((m) => {
+  const tin = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m?.id && !m.is_removed).map((m) => {
     const fr = m.from ?? {}, gv = !!fr.uid || String(fr.id) === pid;
     return { ms: Date.parse(String(m.inserted_at).replace(/(\.\d+)?$/, "Z")), gv, nguoi: gv ? fr.admin_name || TEN[t] : "HV" };
-  }).filter((m) => !isNaN(m.ms)).sort((a, b) => a.ms - b.ms);
+  });
+  // 16/12 thầy: Check trình độ ở Page nhỏ / Zalo có thể ghi kết quả vào Ghi chú Pancake cho Sales mà không nhắn thẳng khách.
+  const ghiChu = (Array.isArray(b.notes) ? b.notes : []).filter((n) => n && !n.removed_at && n.message).map((n) => {
+    const x = Number(n.created_at);
+    return { ms: x > 1e12 ? x : x * 1000, gv: true, nguoi: n.created_by?.fb_name || TEN[t], loai: "ghi-chu" };
+  });
+  return [...tin, ...ghiChu].filter((m) => Number.isFinite(m.ms) && m.ms > 0).sort((a, c) => a.ms - c.ms);
 }

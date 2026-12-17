@@ -5,7 +5,8 @@
 
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
-import { openConversation } from "../shared/pancake-dom.js";
+import { getActiveCustomerName, openConversation } from "../shared/pancake-dom.js";
+import { wakeUndoBar } from "./undo-bar.js"; // BÍ THƯ 17/12: mọi đếm ngược gửi lệnh có thanh Hoàn tác chung ở mọi tab
 
 const POLL_MS = 15e3;
 const HIDDEN_POLL_MS = 120e3; // no checklist for this person yet: only ask now and then
@@ -14,11 +15,21 @@ export const checklist = {
   data: null, // last answer of /xem; { an: true } = this person has no checklist yet
   error: "",
   open: false, // the Checklist tab is in front
+  salesTab: "chat", // Sales panel: "chat" (Hội thoại) | "follow" (Đang theo dõi) | "wait" (Yêu cầu đang chờ)
   viewGv: null, // manager: whose list to look at
-  exit: null, // { conv, kind, note } row whose "⋯" is open
+  exit: null, // { conv, kind, note, gvId, gvName, step, err, row } row whose "⋯" is open
+  exitWait: null, // { conv, kind, note, gvId, gvName, endsAt, timer } 10-second countdown before sending /thoat
   answer: null, // { conv, note } manager / Sales answering a handed-over row
+  replySales: null, // { conv, note } Sales answering a GV → Sales request (Trả lại GV / Đã lo xong)
+  followEdit: null, // { conv, note } Sales editing a short note on a followed customer
+  showAllFollowDone: false,
   ask: null, // { conv, kind, note } "Phản hồi gấp" form of Sales / CSKH, open before the countdown
   pending: null, // { conv, kind, note, name, endsAt, timer } 10-second countdown: nothing sent yet
+  askSales: null, // { conv, group, note, handoff, err } GV → Sales request form, open before the countdown
+  pendingSales: null, // { conv, group, note, handoff, name, endsAt, timer } 10-second countdown: nothing sent yet
+  pendingReply: null, // { conv, kq, note, name, endsAt, timer } Sales "Trả lại GV" / "Đã lo xong": 10 seconds, nothing sent yet
+  pendingUnfollow: null, // { conv, name, endsAt, timer } Sales gỡ khỏi Đang theo dõi (mất cả ghi chú): 10 seconds, nothing sent yet
+  salesMsg: "",
   startNote: "", // reason typed for "Bắt đầu ca ngay"
   confirmEarly: false, // more than 45 minutes early: "Bắt đầu luôn" or "Gửi Quản lý duyệt" asked first
   startErr: false, // pressed with no reason: the reason box shows red until something is typed
@@ -59,14 +70,17 @@ function fieldInFocus() {
   heldSince ||= Date.now();
   return Date.now() - heldSince < 60e3;
 }
-const isTyping = () => Boolean(checklist.exit || checklist.answer || checklist.ask || checklist.pending || checklist.startWait || checklist.closeWait) || fieldInFocus();
+const isTyping = () => Boolean(checklist.exit || checklist.exitWait || checklist.answer || checklist.replySales || checklist.followEdit || checklist.ask || checklist.pending || checklist.askSales || checklist.pendingSales || checklist.pendingReply || checklist.pendingUnfollow || checklist.startWait || checklist.closeWait) || fieldInFocus();
 
 /** 2: an open "⋯", "Trả lời" or "Gửi yêu cầu" whose row is gone (or another conversation is open) closes by itself,
  *  so the list never stands still behind a form that points at nothing. */
 export function dropStale(data = checklist.data || {}) {
   if (checklist.exit && !checklist.exit.err && !(data.giu || []).some((row) => row.conv === checklist.exit.conv)) checklist.exit = null;
   if (checklist.answer && !(data.chuyen || []).some((row) => row.conv === checklist.answer.conv)) checklist.answer = null;
+  if (checklist.replySales && !(data.guiSales || []).some((row) => row.conv === checklist.replySales.conv && !row.xong)) checklist.replySales = null;
+  if (checklist.followEdit && !(data.theoDoi || []).some((row) => row.conv === checklist.followEdit.conv && !row.xong)) checklist.followEdit = null;
   if (checklist.ask && checklist.ask.conv !== openConv()) checklist.ask = null;
+  if (checklist.askSales && checklist.askSales.conv !== openConv()) checklist.askSales = null;
 }
 
 /** The conversation open now: Facebook (Page lớn / Page nhỏ), else the personal Zalo one Sales has open (15/12: Request Check on Zalo too). */
@@ -87,7 +101,9 @@ export async function loadChecklist() {
   const ticket = ++sequence;
   lastAsked = Date.now();
   const userId = appState.user.id;
-  const answer = await post("xem", { conv: openConv(), gv: checklist.viewGv });
+  const conv = openConv();
+  const ten = conv ? getActiveCustomerName() : "";
+  const answer = await post("xem", { conv, gv: checklist.viewGv, ...(ten ? { ten } : {}) });
   if (ticket !== sequence || appState.user?.id !== userId) return; // a newer answer or another person
   if (answer.loi) {
     // An older server has no such door: stay silent, the panel keeps its two tabs.
@@ -96,7 +112,10 @@ export async function loadChecklist() {
     checklist.data = answer;
     checklist.error = "";
   }
-  if (!hasChecklist()) checklist.open = false;
+  if (!hasChecklist()) {
+    checklist.open = false;
+    checklist.salesTab = "chat";
+  }
   atShiftStart(checklist.data?.sap?.tu);
   dropStale();
   const shown = fingerprint([checklist.data, checklist.error]);
@@ -120,24 +139,34 @@ export function closeChecklist() {
   checklist.answer = null;
 }
 
+export function setSalesTab(tab) {
+  checklist.salesTab = tab === "wait" || tab === "follow" ? tab : "chat";
+  checklist.msg = "";
+  if (checklist.salesTab !== "wait") { checklist.answer = null; checklist.replySales = null; }
+  if (checklist.salesTab !== "follow") checklist.followEdit = null;
+  requestRender();
+  if ((checklist.salesTab === "wait" || checklist.salesTab === "follow") && hasChecklist()) loadChecklist();
+}
+
 // 15/12 thầy: a row from another page (Page nhỏ / Zalo / Page lớn) is never handled here; it opens in a new tab beside this one.
 let lastAway = { conv: null, at: 0 };
 export function openAway(task) {
   if (!task?.link) return;
   if (lastAway.conv === task.conv && Date.now() - lastAway.at < 2000) return; // a double click opens one tab
   lastAway = { conv: task.conv, at: Date.now() };
-  post("mo", { conv: task.conv });
+  if (getPanelMode() === "gv") post("mo", { conv: task.conv });
   window.open(task.link, "_blank");
 }
 
-// Click a name ⇒ that conversation opens and Bối cảnh comes to front.
+// Click a name ⇒ that conversation opens and Bối cảnh (or Sales Hội thoại) comes to front.
 export function openTask(task) {
   closeChecklist();
+  checklist.salesTab = "chat";
   const session = appState.sessions.get(task.conv);
   if (session) session.tab = "ctx";
-  post("mo", { conv: task.conv });
+  if (getPanelMode() === "gv") post("mo", { conv: task.conv });
   if (task.conv === appState.activeConvId) requestRender();
-  else openConversation(task.conv, task.ma);
+  else openConversation(task.conv, task.ma || task.ten);
   requestRender();
 }
 
@@ -160,22 +189,74 @@ const SENT = {
   hoi: "Đã gửi câu hỏi cho Quản lý.",
   ql: "Đã chuyển Quản lý.",
   sales: "Đã chuyển Sales.",
-  khong: "Đã ghi: không cần trả lời.",
-  sai: "Đã báo Quản lý: gửi sai.",
+  hotro: "Đã gửi yêu cầu hỗ trợ sang GV.",
+  khong: "Đã bỏ qua ca.",
+  sai: "Đã báo cáo gửi sai, chờ Quản lý xem xét.",
 };
-export async function submitExit() {
-  if (!checklist.exit) return;
-  const { conv, kind, note } = checklist.exit;
-  const answer = await send("thoat", { conv, kieu: kind, ghi: note });
+function validateExit() {
+  const ex = checklist.exit;
+  if (!ex || !ex.kind) return false;
+  if (ex.kind === "hotro" && !ex.gvId) {
+    ex.err = "Chọn GV cần hỗ trợ";
+    checklist.redraw();
+    return false;
+  }
+  if (String(ex.note || "").trim().length < 3) {
+    ex.err = ex.kind === "hotro" ? "Ghi ngắn nội dung cần hỗ trợ" : "Ghi lý do ngắn (tối thiểu 3 ký tự)";
+    checklist.redraw();
+    return false;
+  }
+  ex.err = "";
+  return true;
+}
+/** 17/12 thầy: mọi nút trong ⋯ đều có bước xác nhận lần 2 trước khi chạy đếm ngược 10 giây Hoàn tác. */
+export function askExitConfirm() {
+  if (!validateExit()) return;
+  checklist.exit.step = "confirm";
+  checklist.redraw();
+}
+export function startExitCountdown() {
+  if (!validateExit() || checklist.exitWait || checklist.busy) return;
+  const { conv, kind, note, gvId, gvName, row } = checklist.exit;
+  const wait = { conv, kind, note: String(note || "").trim(), gvId: gvId || null, gvName: gvName || "", ten: row?.ten || "", endsAt: Date.now() + ASK_SECONDS * 1000 };
+  wait.timer = setInterval(() => {
+    if (checklist.exitWait !== wait) return clearInterval(wait.timer);
+    if (Date.now() >= wait.endsAt) {
+      clearInterval(wait.timer);
+      checklist.exitWait = null;
+      return sendExitPayload(wait);
+    }
+    checklist.tickExit?.(wait);
+  }, 250);
+  checklist.exitWait = wait;
+  wakeUndoBar();
+  checklist.exit.step = "edit";
+  checklist.msg = "";
+  checklist.redraw();
+}
+export function cancelExitCountdown() {
+  if (!checklist.exitWait) return false;
+  clearInterval(checklist.exitWait.timer);
+  checklist.exitWait = null;
+  checklist.msg = "Đã hoàn tác. Chưa gửi gì.";
+  return true;
+}
+async function sendExitPayload({ conv, kind, note, gvId }) {
+  const answer = await send("thoat", { conv, kieu: kind, ghi: note, ...(gvId ? { gvId } : {}) });
   if (!answer) return;
   if (checklist.exit?.conv === conv) {
-    if (answer.loi) Object.assign(checklist.exit, { err: answer.loi });
+    if (answer.loi) Object.assign(checklist.exit, { err: answer.loi, step: "edit" });
     else checklist.exit = null;
   }
   checklist.msg = answer.loi ? "" : SENT[kind] || "";
   lastShown = "";
   await loadChecklist();
   checklist.redraw();
+}
+export async function submitExit() {
+  if (!checklist.exit) return;
+  const { conv, kind, note, gvId } = checklist.exit;
+  return sendExitPayload({ conv, kind, note, gvId });
 }
 
 export async function submitAnswer(result) {
@@ -219,6 +300,7 @@ export function startAsk(kind, note = "", name = "", conv = openConv()) {
     if (pending.conv === openConv()) checklist.tickAsk?.(pending);
   }, 250);
   Object.assign(checklist, { pending, ask: null, msg: "" });
+  wakeUndoBar();
   checklist.redraw();
 }
 
@@ -238,6 +320,130 @@ async function sendAsk({ conv, kind, note, name }) {
   if (answer && !answer.loi) checklist.msg = ""; // the status line says who holds it and until when
   lastShown = "";
   if (answer && !answer.loi) await loadChecklist();
+  checklist.redraw();
+}
+
+// 17/12 thầy: GV gửi yêu cầu cho Sales (chọn chip lý do + ghi chú tuỳ chọn + tuỳ chọn Chuyển hẳn cho Sales → đếm ngược 10 giây Hoàn tác).
+export function startAskSales(group, note = "", handoff = false, name = "", conv = openConv()) {
+  if (!conv || !group || checklist.pendingSales || checklist.busy) return;
+  const cleanNote = String(note || "").trim();
+  if (group === "gap" && cleanNote.length < 3) {
+    checklist.askSales = { conv, group, note: String(note || ""), handoff: Boolean(handoff), err: "Ghi ngắn nội dung cần Sales xử lý" };
+    checklist.redrawSales?.();
+    return;
+  }
+  const pending = { conv, group, note: cleanNote, handoff: Boolean(handoff), name, endsAt: Date.now() + ASK_SECONDS * 1000 };
+  pending.timer = setInterval(() => {
+    if (checklist.pendingSales !== pending) return clearInterval(pending.timer);
+    if (Date.now() >= pending.endsAt) {
+      clearInterval(pending.timer);
+      checklist.pendingSales = null;
+      return sendAskSales(pending);
+    }
+    if (pending.conv === openConv()) checklist.tickAskSales?.(pending);
+  }, 250);
+  Object.assign(checklist, { pendingSales: pending, askSales: null, salesMsg: "" });
+  wakeUndoBar();
+  checklist.redrawSales?.();
+}
+
+export function cancelAskSales() {
+  if (!checklist.pendingSales) return false;
+  clearInterval(checklist.pendingSales.timer);
+  checklist.pendingSales = null;
+  checklist.salesMsg = "Đã hoàn tác. Chưa gửi gì.";
+  return true;
+}
+
+async function sendAskSales({ conv, group, note, handoff, name }) {
+  const answer = await send("nhoSales", { conv, nhom: group, ghi: note, chuyenHan: handoff, ten: name });
+  if (answer?.loi) {
+    checklist.salesMsg = conv !== openConv() ? `Yêu cầu Sales cho ${name || "khách trước"} chưa gửi được: ${answer.loi}` : answer.loi;
+    checklist.msg = "";
+  } else {
+    checklist.salesMsg = "";
+  }
+  lastShown = "";
+  if (answer && !answer.loi) await loadChecklist();
+  checklist.redrawSales?.();
+}
+
+export async function submitUndoSales(conv) {
+  if (!conv) return;
+  const answer = await send("rutSales", { conv });
+  if (!answer) return;
+  checklist.salesMsg = answer.loi || "Đã rút yêu cầu gửi Sales.";
+  checklist.msg = "";
+  lastShown = "";
+  await loadChecklist();
+  checklist.redrawSales?.();
+}
+
+// BÍ THƯ 17/12 (Uỷ ban): "Trả lại GV" / "Đã lo xong" của Sales cũng đếm 10 giây Hoàn tác như mọi lệnh gửi khác,
+// giữ đúng hội thoại của nó; chỉ gửi khi hết 10 giây. Thanh Hoàn tác chung (undo-bar.js) hiện ở mọi tab.
+export function startReplySales(conv, kq = "xong", note = "", name = "") {
+  if (!conv || checklist.pendingReply || checklist.busy) return;
+  const pending = { conv, kq, note: String(note || "").trim(), name, endsAt: Date.now() + ASK_SECONDS * 1000 };
+  pending.timer = setInterval(() => {
+    if (checklist.pendingReply !== pending) return clearInterval(pending.timer);
+    if (Date.now() >= pending.endsAt) {
+      clearInterval(pending.timer);
+      checklist.pendingReply = null;
+      return submitDoneSales(pending.conv, pending.kq, pending.note);
+    }
+  }, 250);
+  Object.assign(checklist, { pendingReply: pending, msg: "" });
+  wakeUndoBar();
+  requestRender();
+}
+
+/** Hoàn tác trong 10 giây: chưa gửi gì, ô dặn GV còn nguyên chữ. */
+export function cancelReplySales() {
+  if (!checklist.pendingReply) return false;
+  const { conv, note } = checklist.pendingReply;
+  clearInterval(checklist.pendingReply.timer);
+  checklist.pendingReply = null;
+  checklist.replySales = { conv, note };
+  checklist.msg = "Đã hoàn tác. Chưa gửi gì.";
+  return true;
+}
+
+// SỞ CÔNG THƯƠNG qua Uỷ ban 17/12: bấm "✓ Theo dõi" (hoặc ×) là gỡ luôn cả ghi chú, không hỏi lại, không Hoàn tác.
+// Bài học 6: đếm 10 giây có Hoàn tác (ngay ở nút và trên thanh chung), hết giờ mới gỡ.
+export function startUnfollow(conv, name = "") {
+  if (!conv || checklist.pendingUnfollow || checklist.busy) return;
+  const pending = { conv, name, endsAt: Date.now() + ASK_SECONDS * 1000 };
+  pending.timer = setInterval(() => {
+    if (checklist.pendingUnfollow !== pending) return clearInterval(pending.timer);
+    if (Date.now() >= pending.endsAt) {
+      clearInterval(pending.timer);
+      checklist.pendingUnfollow = null;
+      return submitFollow("bo", pending.conv);
+    }
+  }, 250);
+  Object.assign(checklist, { pendingUnfollow: pending, msg: "" });
+  wakeUndoBar();
+  requestRender();
+}
+
+/** Hoàn tác trong 10 giây: chưa gỡ gì, ghi chú còn nguyên. */
+export function cancelUnfollow() {
+  if (!checklist.pendingUnfollow) return false;
+  clearInterval(checklist.pendingUnfollow.timer);
+  checklist.pendingUnfollow = null;
+  return true;
+}
+
+export async function submitDoneSales(conv, kq = "xong", note = "") {
+  if (!conv) return;
+  const answer = await send("xongSales", { conv, kq, ghi: note });
+  if (!answer) return;
+  if (!answer.loi) {
+    if (checklist.replySales?.conv === conv) checklist.replySales = null;
+    checklist.msg = kq === "tra" ? "Đã trả lại GV." : "";
+  }
+  lastShown = "";
+  await loadChecklist();
   checklist.redraw();
 }
 
@@ -280,6 +486,7 @@ export function confirmAlways() {
     checklist.tickStart?.(wait);
   }, 250);
   checklist.startWait = wait;
+  wakeUndoBar();
   checklist.redraw();
 }
 
@@ -310,6 +517,7 @@ export function confirmClose() {
     checklist.tickClose?.(wait);
   }, 250);
   checklist.closeWait = wait;
+  wakeUndoBar();
   checklist.redraw();
 }
 /** Hoàn tác during the 10 seconds: the shift goes on, nothing sent. True when a countdown was running. */
@@ -356,6 +564,24 @@ export async function submitAskHours() {
   checklist.redraw();
 }
 
+export const isFollowingConv = (conv = openConv()) =>
+  Boolean(conv && (checklist.data?.theoDoi || []).some((row) => row.conv === conv && !row.xong));
+
+export async function submitFollow(hanhDong, conv, { ten = "", ghi } = {}) {
+  if (!conv) return;
+  const payload = { hanhDong, conv };
+  if (ten) payload.ten = ten;
+  if (ghi !== undefined) payload.ghi = ghi;
+  const answer = await send("theoDoi", payload);
+  if (!answer) return;
+  if (!answer.loi && checklist.followEdit?.conv === conv) checklist.followEdit = null;
+  if (answer.loi) checklist.msg = answer.loi;
+  else checklist.msg = "";
+  lastShown = "";
+  await loadChecklist();
+  requestRender();
+}
+
 export function viewGv(id, name = "") {
   Object.assign(checklist, { viewGv: id || null, viewGvName: name, exit: null, answer: null });
   lastShown = "";
@@ -371,9 +597,13 @@ export function startChecklistPolling() {
       lastUserId = userId;
       lastShown = "";
       cancelAsk(); // another person signed in: a countdown of the previous one never sends
+      cancelAskSales();
+      cancelExitCountdown();
       cancelStartWait();
       cancelCloseWait();
-      Object.assign(checklist, { data: null, open: false, viewGv: null, exit: null, answer: null, ask: null, msg: "" });
+      cancelReplySales();
+      cancelUnfollow();
+      Object.assign(checklist, { data: null, open: false, salesTab: "chat", viewGv: null, exit: null, exitWait: null, answer: null, replySales: null, followEdit: null, ask: null, askSales: null, msg: "", salesMsg: "" });
       if (userId) loadChecklist();
       return;
     }
@@ -381,7 +611,9 @@ export function startChecklistPolling() {
     if (userId && openConv() !== lastConversation) {
       lastConversation = openConv();
       checklist.msg = "";
+      checklist.salesMsg = "";
       if (checklist.ask && checklist.ask.conv !== lastConversation) checklist.ask = null;
+      if (checklist.askSales && checklist.askSales.conv !== lastConversation) checklist.askSales = null;
       checklist.answer = null; // 2c: a "Trả lời" form never follows into another conversation
       if (hasChecklist()) loadChecklist();
     }

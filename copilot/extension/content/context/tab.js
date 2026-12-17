@@ -1,5 +1,5 @@
 // Context tab ("Bối cảnh"): student honorifics, session tasks, attention notes,
-// current lesson, previous feedback, old errors, quick Q&A, and calibration widget.
+// current lesson, previous feedback, old errors, and quick Q&A.
 
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
 import { appState } from "../shared/app-state.js";
@@ -10,7 +10,6 @@ import { getStudentPronoun, isPronounFromProfile } from "../shared/student-prono
 import { bindOpenProfileButton, renderOpenProfileButton } from "../profile-bridge/open-profile.js";
 import { getStudentCourses } from "../profile-bridge/student-card.js";
 import { pickMainCourse } from "../profile-bridge/student-status.js";
-import { bindCalibrationEvents, renderCalibrationWidget } from "./calibration.js";
 import { bindCurriculumEvents, renderCurrentLesson } from "./curriculum.js";
 
 function renderQuickAskAnswer(askState) {
@@ -167,7 +166,6 @@ export function renderContextTab(session, lessonTitle) {
       ${renderQuickAskAnswer(session.ask)}
     </div>`;
 
-  html += renderCalibrationWidget(session);
   return html;
 }
 
@@ -208,7 +206,6 @@ export function bindContextTabEvents(root, session, getActiveId, onRender) {
   }
 
   bindCurriculumEvents(root, session, getActiveId, onRender);
-  bindCalibrationEvents(root, session, getActiveId, onRender);
 
   const submitQuestion = async (question) => {
     if (!question.trim()) return;

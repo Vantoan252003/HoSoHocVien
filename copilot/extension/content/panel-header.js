@@ -4,6 +4,8 @@
 import { logout, cycleViewAs } from "./auth/session.js";
 import { renderUserButton } from "./auth/login-view.js";
 import { appState, isManager, onPanelClick } from "./shared/app-state.js";
+// 17/12 BÍ THƯ (bài học 6): one Hoàn tác bar for every 10-second countdown, right under the header on every panel and tab.
+import { bindUndoBar, renderUndoBar } from "./checklist/undo-bar.js";
 import { escapeHtml } from "./shared/dom.js";
 
 const VIEW_AS_BUTTON = {
@@ -40,7 +42,7 @@ export function renderPanelHeader(options = {}) {
     ${renderUserButton()}
     ${dockControls}
     ${options.tabsHtml || ""}
-  </div>`;
+  </div>${renderUndoBar()}`;
 }
 
 export function bindPanelHeader() {
@@ -48,4 +50,5 @@ export function bindPanelHeader() {
   onPanelClick("#closeFloatingBtn", () => overlay.closeFloating());
   onPanelClick("#viewAsBtn", () => cycleViewAs());
   onPanelClick("#logoutBtn", () => logout());
+  bindUndoBar();
 }
