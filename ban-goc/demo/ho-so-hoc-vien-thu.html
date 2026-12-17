@@ -159,6 +159,12 @@ button.chip{cursor:pointer}
 .kqgh button.on,.xh button.on,.nhanh button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:600}
 
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.3}
+/* 12/12: huy hiệu Đồng Hành phát sáng */
+.dh-huy{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.4;color:#6b4200;background:linear-gradient(135deg,#fff1c2,#ffd35c);vertical-align:middle;white-space:nowrap;animation:dhSang 2.4s ease-in-out infinite}
+.dh-huy.to{font-size:13px;padding:3px 11px}
+@keyframes dhSang{0%,100%{box-shadow:0 0 0 1px #eab53a,0 0 5px 1px rgba(255,196,50,.35)}50%{box-shadow:0 0 0 1px #eab53a,0 0 14px 4px rgba(255,196,50,.8)}}
+@media (prefers-reduced-motion:reduce){.dh-huy{animation:none;box-shadow:0 0 0 1px #eab53a}}
+.dh-ghi{margin-top:6px;font-size:13px;color:var(--fg-2)}
 .p-ok{background:var(--accent-bg);color:var(--accent)}.p-warn{background:var(--warn-bg);color:var(--warn-fg)}.p-bad{background:var(--danger-bg);color:var(--danger-fg)}.p-mute{background:var(--sunk);color:var(--fg-2)}.p-acc{background:var(--vuot-bg);color:var(--vuot)}
 
 .sub-seg{margin:0 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -261,7 +267,6 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .ma-kh.lon{display:inline-block;font-size:16px;margin-top:4px}
 .card h3+.reg{margin-top:8px}
 .tl{list-style:none;margin:0;padding:0}
-.gm-soan .gm-dau{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin-bottom:8px}.gm-soan input.ntb-txt{margin:0 0 6px}.gm-soan textarea.ntb-txt{margin:0;line-height:1.5}.gm-soan .ntb-txt[readonly]{background:var(--sunk);color:var(--fg-2)}.gm-chot{margin-top:8px;padding:9px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px}
 .ntb-luot{margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}.ntb-chot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.ntb-ch button{font-size:12px}.ntb-txt{width:100%;margin-top:6px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 .pk-mo.pk-thieu{color:var(--bad);border-color:var(--bad);opacity:1}
 .pk-mo{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;vertical-align:-4px;border-radius:6px;border:1px solid var(--line);color:inherit;background:none;padding:0;cursor:pointer;opacity:.75}.pk-mo:hover{opacity:1}
@@ -439,6 +444,33 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
   .ngay{margin-left:0}
 }
 @media (max-width:600px){.dn-ds{grid-template-columns:minmax(0,1fr)}}
+/* 02/12 thầy: tab Quy trình — hướng dẫn một ngày làm việc của CSKH, đọc lại khi quên */
+.qt{max-width:840px;margin:6px 0 48px}
+.qt h1{font-size:20px;margin:8px 0 4px;letter-spacing:-.01em}
+.qt .dan{color:var(--fg-2);font-size:14px;line-height:1.55;margin:0}
+.qt-k{margin-top:24px}
+.qt-k h2{font-size:15px;font-weight:600;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.qt-k h2 small{font-weight:400;color:var(--fg-3);font-size:12.5px}
+.qt-b{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qt-d{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:start;padding:11px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+.qt-d:first-child{border-top:0}
+.qt-so{width:24px;height:24px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-weight:700;font-size:12.5px;display:grid;place-items:center;margin-top:1px;font-variant-numeric:tabular-nums}
+.qt-d b{font-weight:600}
+.qt-d .vs{color:var(--fg-3);font-size:13px;display:block;margin-top:1px}
+.qt-d .ben{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:12.5px;color:var(--fg-3);padding-top:2px}
+.qt-d .ben b{font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums}
+.qt-d .ben.het b{color:var(--fg-3)}
+.qt-k h2 .ben{display:inline-flex;align-items:center;gap:10px;font-size:12.5px;font-weight:400;color:var(--fg-3);white-space:nowrap}
+.qt-k h2 .ben b{font-size:14px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.qt-neu{grid-template-columns:minmax(170px,.75fr) 1.7fr}
+.qt-neu>span:first-child{color:var(--fg);font-weight:600}
+.qt-neu.tay>span:first-child{font-weight:400;color:var(--fg-2)}
+.qt kbd{font:inherit;font-size:12.5px;font-weight:600;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+@media(max-width:640px){.qt-d{grid-template-columns:26px 1fr}.qt-d .ben{grid-column:2}.qt-neu{grid-template-columns:1fr;gap:2px}}
+/* 02/12: Nhắc trả bài — tách Hôm nay / Tồn, hàng chọn tạm ngưng */
+.ntb-tach{font-size:12px;font-weight:600;color:var(--fg-3);margin:10px 0 4px}
+.ntb-tach.ton{color:var(--danger-fg)}
+.ntb-tn{margin-top:8px}
 </style>
 </head>
 <body>
@@ -677,7 +709,18 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const bo=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 
 /* ===== Luật lấy từ sheet ===== */
-const GOI={'20W':{ngay:140,fp:28,bl:true},'12W':{ngay:84,fp:14,bl:false},'8W':{ngay:56,fp:0,bl:false}};
+/* 12/12 thầy: luật gói ở một file chung copilot/data/luat-goi.json. nap-ho-so-that.py nhúng vào window.LUAT_GOI lúc dựng web.
+   Bản dưới chỉ dùng khi mở thử không có dữ liệu thật; tests/luat-goi.test.mjs kiểm nó còn khớp file chung. */
+const LUAT_GOI=window.LUAT_GOI||{goi_mac_dinh:'20W',goi:{'20W':{ten:'Khoá 24 tuần',dong:'cu',ngay:140,fp:28,bl:true},'12W':{ten:'Khoá 14 tuần',dong:'cu',ngay:84,fp:14,bl:false},'8W':{ten:'Khoá 8 tuần',dong:'cu',ngay:56,fp:0,bl:false}}};
+const GOI=LUAT_GOI.goi,GOI_DS=Object.keys(GOI),GOI_MD=LUAT_GOI.goi_mac_dinh;
+/* 12/12 thầy: huy hiệu "được lên Khoá Đồng Hành" từ 01/01/2027. Luật thầy chốt 02/12: "Ai đc tư vấn về gói đồng hành rồi chốt, thì người đó lên!"
+   Gắn theo NGƯỜI (cùng Gmail). Phủ khoá còn hạn tới 01/01/2027 ("subs y nguyên") và khoá chưa kích hoạt ("khoá đó cũng hưởng đồng hành").
+   Danh sách mã khoá do thầy duyệt: copilot/data-private/dong-hanh/duoc-len.json → nap-ho-so-that.py nhúng vào NAP.dh. Bản thử không dữ liệu: lấy vài khoá giả để xem. */
+const NGAY_DH=dn(2027,1,1),DH=new Set(((NAP&&NAP.dh)||[]).map(String)),maDH=h=>String(h.ma).split(' ')[0];
+const dhDS=()=>{if(!NAP&&!DH.size)HV.filter(h=>h.goi==='20W').slice(0,12).forEach(h=>DH.add(maDH(h)));return DH};
+const khoaDH=p=>dhDS().size&&p.ds.some(h=>DH.has(maDH(h)))?p.ds.filter(h=>h.sd==null||ed(h)>=NGAY_DH):[];
+const duocDH=p=>khoaDH(p).length>0;
+const huyHieuDH=(p,to)=>duocDH(p)?`<span class="dh-huy${to?' to':''}" title="Được lên Khoá Đồng Hành từ 01/01/2027">★ Đồng Hành</span>`:'';
 const KHOA=['NLCB GRADE 1','NLCB GRADE 2','DCB GRADE 1','DNC GRADE 2','COVER GRADE 1','COVER GRADE 2','DTC GRADE 1'];
 const BL_MAX=90; // 28/11 thầy chốt: số đợt bảo lưu KHÔNG giới hạn (sheet chỉ kẻ sẵn 9 ô vì chưa ai cần hơn)
 const mucHan=(dung,max)=>dung>max?"lo":dung>=max?"day":dung>=max*.8?"sap":"";
@@ -815,11 +858,13 @@ function trangThai(h){
 const pill=h=>{const[t,c]=trangThai(h);return`<span class="pill ${c}">${t}</span>`};
 // 29/11 thầy + Sales: khoá chưa kích hoạt phải bắt đầu học trong 6 tháng kể từ ngày đăng ký. CSKH nhắc vào NGÀY ĐẦU của tháng chứa hạn
 // (hạn 19/9 hay 2/9 đều nhắc 1/9). Hạn = cùng ngày của 6 tháng sau (tháng thiếu ngày thì lấy ngày cuối tháng).
-const hanKH=h=>{const d=D_(h.rd),y=d.getUTCFullYear(),m=d.getUTCMonth()+1+6,yy=y+Math.floor((m-1)/12),mm=(m-1)%12+1,cuoi=new Date(Date.UTC(yy,mm,0)).getUTCDate();return dn(yy,mm,Math.min(d.getUTCDate(),cuoi))};
+// 12/12 thầy chốt (theo cách CSKH Củ Cải Trắng làm, khớp câu nhắc lần 1 nhánh B): đăng ký TRƯỚC ngày hết hạn khoá cũ ⇒ 6 tháng tính từ ngày hết hạn khoá cũ (h._tuKH, tính ở tinhGiaHan).
+const hanKH=h=>{const d=D_(h._tuKH??h.rd),y=d.getUTCFullYear(),m=d.getUTCMonth()+1+6,yy=y+Math.floor((m-1)/12),mm=(m-1)%12+1,cuoi=new Date(Date.UTC(yy,mm,0)).getUTCDate();return dn(yy,mm,Math.min(d.getUTCDate(),cuoi))};
 const dauThang=n=>{const d=D_(n);return dn(d.getUTCFullYear(),d.getUTCMonth()+1,1)};
+const tuKHchu=h=>h._tuKH>h.rd?'ngày hết hạn khoá cũ '+fmtS(h._tuKH):'ngày đăng ký '+fmtS(h.rd);
 function viecNgay(h,D){
   const out=[];
-  if(h.sd==null&&h.rd!=null){const hk=hanKH(h);if(dauThang(hk)===D)out.push({key:'kh@'+hk,nhom:'kh',txt:`Nhắc kích hoạt: hạn ${fmt(hk)} (6 tháng từ ngày đăng ký ${fmtS(h.rd)})`});}
+  if(h.sd==null&&h.rd!=null){const hk=hanKH(h);if(dauThang(hk)===D)out.push({key:'kh@'+hk,nhom:'kh',txt:`Nhắc kích hoạt: hạn ${fmt(hk)} (6 tháng từ ${tuKHchu(h)})`});}
   if(h.sd===D&&h.sd-h.rd>=3)out.push({key:'hoc',nhom:'hoc',txt:'Bắt đầu học'});
   const e=ed(h);
   if(e!=null){
@@ -906,11 +951,11 @@ function donChoHS(){
 }
 let GHP=(NAP&&NAP.gh)||null;const GH_KHONG_SAU=14,GH_QUAY_LAI=30;
 function giaHanTu(h,nh,hc){
-  const e=ed(h);if(e==null)return{kq:null,ly:''};
+  h._moi=null;const e=ed(h);if(e==null)return{kq:null,ly:''};
   const cv=pkH(h)&&pkH(h)[4],cung=[...new Set([...(nh.get(kNg(h))||[]),...(cv&&hc.get(cv)||[])])];
   const sau=cung.filter(x=>x!==h&&(x.rd>h.rd||(x.rd===h.rd&&(x.sd??1e9)>(h.sd??1e9)))).sort((x,y)=>x.rd-y.rd);
   const moi=sau.find(x=>x.loai==='Gia hạn'||x.rd<=e+GH_QUAY_LAI);
-  if(moi)return{kq:'Đã gia hạn',ly:'có hồ sơ mới '+moi.ma};
+  if(moi){h._moi=moi;return{kq:'Đã gia hạn',ly:'có hồ sơ mới '+moi.ma};}
   // 29/11: Sales đã chốt đơn sau khoá này (sheet Sales LEGATO) mà chưa có hồ sơ mới ⇒ vẫn là đã gia hạn, chờ hồ sơ.
   const don=DS_SALES&&[...new Set(cung.map(kNg))].flatMap(k=>donChoHS().theoK.get(k)||[]).filter(o=>o.d>h.rd+DON_TRUOC).sort((x,y)=>x.d-y.d)[0];
   if(don)return{kq:'Đã gia hạn',ly:`Sales đã chốt ${fmtS(don.d)}${don.nguoi?' ('+don.nguoi+')':''}, chưa có hồ sơ mới`};
@@ -929,13 +974,44 @@ function giaHanTu(h,nh,hc){
   return{kq:null,ly:T>=e-7?(dh?'chưa thấy dấu hiệu trên Pancake':GHP?'chưa đọc Pancake của mã này':''):''};
 }
 function tinhGiaHan(){const nh=nhomGmail(),hc=new Map();HV.forEach(h=>{const c=pkH(h)&&pkH(h)[4];if(c){if(!hc.has(c))hc.set(c,[]);hc.get(c).push(h);}});
-  HV.forEach(h=>{if(!('_ghSo' in h))h._ghSo=h.giahan;const r=giaHanTu(h,nh,hc);h.giahan=r.kq;h._ghLy=r.ly;});}
+  HV.forEach(h=>{if(!('_ghSo' in h))h._ghSo=h.giahan;const r=giaHanTu(h,nh,hc);h.giahan=r.kq;h._ghLy=r.ly;});
+  // 12/12: khoá chưa kích hoạt đăng ký khi khoá cũ (cùng người) chưa hết ⇒ hạn kích hoạt tính từ ngày hết hạn khoá cũ. Máy chủ: viec-cskh.mjs (lamGiaHan) cùng luật.
+  HV.forEach(h=>{h._tuKH=null;if(h.sd!=null||h.rd==null)return;const cv=pkH(h)&&pkH(h)[4],cung=new Set([...(nh.get(kNg(h))||[]),...(cv&&hc.get(cv)||[])]);
+    let e=-1;cung.forEach(x=>{const xe=x===h?null:ed(x);if(xe!=null&&x.rd<=h.rd&&xe>h.rd&&xe>e)e=xe});if(e>h.rd)h._tuKH=e;});}
 tinhGiaHan();
 const loaiV=v=>v.key==='hoc'?'hoc':v.key.slice(0,2);
 const tay=v=>!!(v.h.tay&&v.h.tay[v.key]);
 // 30/11 thầy: "bấm tay = tự đánh trống tự vỗ tay" ⇒ MÁY XÁC NHẬN là chính (server đọc Pancake 30 phút/lần, giữ bằng chứng: ngày, người gửi, cách nhận ra).
-let XN={};const XN_CACH={mau:'câu mẫu',tu:'từ khoá',ai:'AI đọc'};
+let XN={};const XN_CACH={mau:'câu mẫu',tu:'từ khoá',ai:'AI đọc',hv:'học viên tự gửi bài'};
 async function xnTai(){try{const r=await fetch('xac-nhan-nhac.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json(),doi=JSON.stringify(o.ds)!==JSON.stringify(XN);XN=o.ds||{};if(doi&&ME&&S.vai==='cskh'&&S.tab.cskh==='viec'&&!S.nguoi)renderCSKH();}catch(_){}}
+// 02/12 thầy duyệt chế độ "CHỈ BÁO, KHÔNG LÀM" cho tag Bảo lưu: máy chủ ghi ra việc nó ĐỊNH làm (tag-bao-luu.json), KHÔNG đổi tag nào trên Pancake.
+// CSKH vẫn tháo tag tay. Ô "Máy tập tháo tag" ở ngăn Hết bảo lưu để thầy / quản lý so ý định của máy với thực tế trước khi cho bật thật.
+let TG={},TG_O=null;const gioNgay=ms=>{const d=new Date(ms+7*3600e3),p=n=>String(n).padStart(2,'0');return p(d.getUTCHours())+':'+p(d.getUTCMinutes())+' ngày '+p(d.getUTCDate())+'/'+p(d.getUTCMonth()+1)};
+async function tagTai(){try{const r=await fetch('tag-bao-luu.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json(),doi=JSON.stringify([o.ds,o.tay])!==JSON.stringify([TG,TG_O&&TG_O.tay]);TG=o.ds||{};TG_O=o;if(doi&&ME&&S.vai==='cskh'&&S.tab.cskh==='viec'&&S.mucCSKH==='bl'&&!S.nguoi)renderCSKH();{const el=document.getElementById('hopTagGV');if(el)el.innerHTML=hopTag()}}catch(_){}}
+const tagThucTe=x=>x.kq==='dinh'?(x.con?['p-warn','Tag vẫn còn trên Pancake']:['p-ok','CSKH đã tháo tay'+(x.lucHet?' '+gioNgay(x.lucHet):'')+' · khớp'])
+  :x.kq==='giu'?(x.con?['p-ok','Tag vẫn còn · khớp']:['p-warn','Tag đã bị tháo'])
+  :x.kq==='dinhgan'?(x.con?['p-ok','GV đã gắn tay'+(x.lucCo?' '+gioNgay(x.lucCo):'')+' · khớp']:x.het?['p-mute','Hết đợt, chưa ai gắn']:['p-warn','Chưa có tag trên Pancake'])
+  :x.kq==='thao'?['p-ok','Máy đã tháo '+gioNgay(x.luc)]:x.kq==='gan'?['p-ok','Máy đã gắn '+gioNgay(x.luc)]:['p-mute',''];
+function tagDong(id){const g=TG[id];if(!g||!TG_O||!['dinh','giu','thao','loi'].includes(g.kq))return'';const[,t]=tagThucTe(g);return esc(g.ly)+(TG_O.cheDo==='bao'?' · chỉ báo, chưa làm':'')+(t?' · '+esc(t):'')}
+function hopTag(){
+  if(!TG_O||TG_O.cheDo!=='bao'||CHI_XEM)return'';
+  const co=id=>HV.find(z=>z.ma===id.split('|')[0]),gio=3600e3;
+  const tat=Object.entries(TG).map(([id,x])=>({id,x,h:co(id)})).filter(r=>r.h).sort((a,b)=>b.x.luc-a.x.luc);
+  const thao=tat.filter(r=>r.x.kq==='dinh'),giu=tat.filter(r=>r.x.kq==='giu'),gan=tat.filter(r=>r.x.kq==='dinhgan');
+  const tay=(TG_O.tay||[]).filter(t=>!t.khop&&Date.now()-t.luc>gio).map(t=>({t,h:co(t.ma)})).filter(r=>r.h).sort((a,b)=>b.t.luc-a.t.luc);
+  // người gắn tag mà hồ sơ chưa có bảo lưu: hồ sơ cập nhật từ sheet mỗi sáng, nên chờ quá 30 giờ mới coi là lệch
+  const ganTay=(TG_O.ganTay||[]).filter(t=>!t.khop&&Date.now()-t.luc>30*gio).map(t=>({t,h:co(t.ma)})).filter(r=>r.h).sort((a,b)=>b.t.luc-a.t.luc);
+  const kh=a=>a.filter(r=>r.x.kq==='dinhgan'?r.x.con:!r.x.con).length;
+  const ten=h=>`<div><button class="ten" data-act="xem" data-ma="${h.ma}">${esc(h.fb)}</button>${nutPK(h)}<div class="meta">${h.ma}</div></div>`;
+  const dong=r=>{const[c,t]=tagThucTe(r.x);return`<div class="row">${ten(r.h)}<div class="viec">${esc(r.x.ly)}<div class="meta">máy ghi ${gioNgay(r.x.luc)}</div></div><div><span class="pill ${c}">${esc(t)}</span></div></div>`};
+  const le=(r,viec,nhan)=>`<div class="row">${ten(r.h)}<div class="viec">${viec}<div class="meta">thấy lúc ${gioNgay(r.t.luc)}</div></div><div><span class="pill p-warn">${nhan}</span></div></div>`;
+  const ds=[...gan,...thao,...giu];
+  return`<details class="tk-hop" open><summary>Máy tập gắn, tháo tag Bảo lưu <span class="pill p-mute">chỉ báo, không làm</span> · định gắn <b>${gan.length}</b> (khớp ${kh(gan)}) · định tháo <b>${thao.length}</b> (khớp ${kh(thao)})${tay.length+ganTay.length?` · người làm mà máy không định <b>${tay.length+ganTay.length}</b>`:''}</summary>
+  <p class="meta" style="margin:6px 14px 8px">Máy chưa đổi tag nào trên Pancake. Giáo viên vẫn gắn, CSKH vẫn tháo tag tay như cũ. Cột giữa là việc máy sẽ làm nếu được bật, cột phải là thực tế trên Pancake. Máy đọc Pancake lần cuối ${gioNgay(TG_O.luc)}${TG_O.mang!=null?`, ${TG_O.mang} hội thoại đang mang tag Bảo lưu`:''}.</p>
+  <div class="list">${ds.length?ds.map(dong).join(''):'<div class="trong-list">Máy chưa có ý định nào: hồ sơ và tag đang khớp nhau.</div>'}
+  ${tay.map(r=>le(r,'Máy không định tháo: hồ sơ còn đợt bảo lưu đang chạy','Người đã tháo tag')).join('')}
+  ${ganTay.map(r=>le(r,'Máy không định gắn: hồ sơ không có đợt bảo lưu nào đang chạy','Người đã gắn tag')).join('')}</div></details>`;
+}
 // Dấu xác nhận tay lưu ở máy chủ, có tên người bấm; F5 không mất.
 let NTAY={};
 let NTAY_BO={};
@@ -986,9 +1062,9 @@ function dsViec(){
 /* ===== Trạng thái giao diện ===== */
 const AI={cskh:'CSKH',gv:'GV',ql:'Quản lý',sales:'Sales'};
 const S={mo:null,tin:{},kieu:{},vai:'cskh',tab:{cskh:'viec',gv:'moi',ql:'duyet',sales:'moi'},fHS:null,duyetVua:[],tuChoi:null,tcLyDo:'',
-  cl:{loai:'Nghỉ lễ',ngay:'',lydo:'',cach:'khoang',tu:'',den:'',goi:{'20W':1,'12W':1,'8W':1},boBL:false,ma:'',n:8},tabTruoc:null,nguoi:null,hv:{loc:'all',goi:'all',khoa:'all',q:'',sx:'het',n:40},q:'',blMa:null,bl:{s:'',e:'',lydo:'',tin:null},
+  cl:{loai:'Nghỉ lễ',ngay:'',lydo:'',cach:'khoang',tu:'',den:'',goi:Object.fromEntries(GOI_DS.map(g=>[g,1])),boBL:false,ma:'',n:8},tabTruoc:null,nguoi:null,hv:{loc:'all',goi:'all',khoa:'all',q:'',sx:'het',n:40},q:'',blMa:null,bl:{s:'',e:'',lydo:'',tin:null},
   f:null,moiNhap:[]};
-function formMoi(){return{loai:'Đăng ký lần đầu',cu:null,fb:'',sdt:'',ten:'',lotrinh:'',gmail:'',goi:'20W',khoa:KHOA[0],ma:maMoi(),rd:iso(T),sd:''}}
+function formMoi(){return{loai:'Đăng ký lần đầu',cu:null,fb:'',sdt:'',ten:'',lotrinh:'',gmail:'',goi:GOI_MD,khoa:KHOA[0],ma:maMoi(),rd:iso(T),sd:''}}
 S.f=formMoi();
 /* SĐT: số ghi tay trong hồ sơ (nếu có) + số Pancake tự nhận ra trong tin nhắn của học viên */
 const chuanSDT=x=>String(x||'').replace(/[\s.\-]/g,'').replace(/^\+?84/,'0');
@@ -1082,6 +1158,7 @@ function hangViec(v,sot){
   let kq='';
   if(xong&&v.nhom==='khoa')kq=`<div class="kqgh">Kết quả: <b>${h.giahan||'chưa có'}</b>${h._ghLy?` <span class="meta">${esc(h._ghLy)}</span>`:''}</div>`;
   if(v.nhom==='khoa'&&v.key.startsWith('l2')&&NAP&&!CHI_XEM){const t=nutPhieu(h);if(t)kq+=`<div class="kqgh">${t}</div>`;}
+  if(v.nhom==='bl'&&NAP&&!CHI_XEM){const t=tagDong(id);if(t)kq+=`<div class="kqgh">${t}</div>`;}
   return`<div class="row ${xong?'xong':''}"${sot&&MAU_NHOM[v.nhom]?` data-mau="${MAU_NHOM[v.nhom]}"`:''}><div><button class="ten" data-act="xem" data-ma="${h.ma}">${esc(h.fb)}</button>${nutPK(h)}<div class="meta">${h.ma} · ${h.goi}</div></div><div class="viec">${txt}${L?`<div class="den den-${L.mau}"><i></i>${L.ly}</div>`:''}${(b=>b&&b.ngay===T&&!xong?`<div class="meta">Để lại hôm nay: ${esc(b.lydo)} · ${esc(b.ai||'')}</div>`:'')(NTAY_BO[id])}</div><div>${nut}</div>${kq}${soan}</div>`;
 }
 /* ===== Soạn tin (câu mẫu giả, chờ SOP) ===== */
@@ -1094,14 +1171,26 @@ const KIEU={
   l2:[{k:'A',ten:'Kèm bảng đánh giá, giảm 20%',sc:{'*':'nhac2A'}},{k:'B',ten:'Không nhận được phản hồi',sc:{'*':'nhac2B'}}],
   bl:[{k:'',ten:'',sc:{'*':'hhbl'}}]};
 const loaiTin=v=>v.key==='hoc'?'hoc':v.key.slice(0,2);
-const kieuMacDinh=v=>loaiTin(v)==='l1'&&v.h.loai==='Gia hạn'?'C':KIEU[loaiTin(v)][0].k;
+// 11/12 thầy (hỏi CSKH): nhắc lần 1 mà học viên ĐÃ CÓ KHOÁ MỚI CHƯA KÍCH HOẠT ⇒ vẫn /nhac1A… hoặc /nhac1B…, giữ đoạn đầu, thay phần dưới.
+// A · có trả bài 1–2 tháng gần nhất (tiến độ bài) ⇒ hỏi lơi kích hoạt từ ngày hết hạn cũ + 1. B · không trả bài ⇒ hỏi han, nhắc còn khoá, khuyên khoan kích hoạt.
+// Giống server/viec-cskh.mjs (kieuCoKhoaMoi). Đổi bên nào đổi cả hai.
+const TRA_BAI_GAN=60;
+const coKhoaMoi=v=>loaiTin(v)==='l1'&&v.h._moi&&v.h._moi.sd==null?v.h._moi:null;
+const baiCuoiTD=h=>{const ds=TD&&TD.ma&&(TD.ma[h.ma]||TD.ma[maGoc(h)]);return ds&&ds.length?Math.max(...ds.map(b=>tuIso(b[1])??-1)):null};
+const KIEU_KM=[
+  {k:'A',ten:'Có trả bài · mời kích hoạt khoá mới',sc:{em:'nhac1AT','chị':'nhac1AG',con:'nhac1AK'},doan:(h,x)=>`Thầy kích hoạt khoá mới cho ${x} từ ngày ${fmt(ed(h)+1)} luôn nhen?`},
+  {k:'B',ten:'Không trả bài · còn khoá chưa kích hoạt',sc:{em:'nhac1BT','chị':'nhac1BG',con:'nhac1BK'},doan:(h,x)=>`Dạo này ${x} đang bận việc gì, hay tập tới chỗ nào bị vướng mà chưa gửi bài cho thầy được nè? ${hoa(x)} kể thầy nghe với nha.\n\n${hoa(x)} vẫn còn 1 khoá chưa kích hoạt (hạn kích hoạt tới ${fmt(hanKH({rd:Math.max(h._moi.rd,ed(h))}))}). Nếu thời gian tới mình chưa sắp xếp tập và trả bài đều được thì ${x} khoan kích hoạt vội nha, để dành tới lúc sẵn sàng rồi nhắn thầy kích hoạt cũng chưa muộn.`}];
+const dsKieu=v=>coKhoaMoi(v)?KIEU_KM:KIEU[loaiTin(v)];
+const kieuMacDinh=v=>{if(coKhoaMoi(v)){const c=baiCuoiTD(v.h);return c!=null&&c>=T-TRA_BAI_GAN?'A':'B'}return loaiTin(v)==='l1'&&v.h.loai==='Gia hạn'?'C':KIEU[loaiTin(v)][0].k};
+const doanDau=(t,doan)=>t.split(/\n\s*\n/)[0].trimEnd()+'\n\n'+doan;
 // Đổi chữ xưng hô "em" / "anh/chị/em" trong phím tắt sang xưng hô đã chọn
 const doiXung=(t,x)=>t.replace(/(\n|[.!?] )?(anh\/chị\/em)/g,(m,a)=>(a||'')+(a?hoa(x):x)).replace(/(^|[^\p{L}])(em|Em)(?=[^\p{L}]|$)/gu,(m,a,b)=>a+(b==='Em'?hoa(x):x));
 function phimTat(v){
-  const L=loaiTin(v),ds=KIEU[L];if(!ds)return null;
+  const L=loaiTin(v),ds=dsKieu(v);if(!ds)return null;
   const id=v.h.ma+'|'+v.key,kk=S.kieu[id]??kieuMacDinh(v),kieu=ds.find(x=>x.k===kk)||ds[0],x=v.h.xung||'bạn';
   const sc=kieu.sc[x]||kieu.sc['*']||kieu.sc.em,goc=PHIM[sc];
   let t=kieu.sc[x]?goc.t:doiXung(goc.t,x);
+  if(kieu.doan)t=doanDau(t,kieu.doan(v.h,x));
   if(sc==='hhbl'){const b=v.h.bl[+v.key.slice(2)],pk=pkH(v.h);t=t.replace('#{FULL_NAME}',(pk&&pk[0])||v.h.fb).replace('từ ngày \n','từ ngày '+fmt(b?b.s:v.D)+'.\n')}
   return{L,ds,kieu,sc,t,anh:goc.anh};
 }
@@ -1215,7 +1304,7 @@ function demKH(){
   const ds=HV.filter(h=>h.sd==null&&h.rd!=null).map(h=>({h,hk:hanKH(h)})).sort((a,b)=>a.hk-b.hk||a.h.rd-b.h.rd);
   const con=ds.filter(x=>x.hk>=T),qua=ds.filter(x=>x.hk<T);
   const dong=({h,hk})=>{const c=hk-T,nh=dauThang(hk);
-    return dongDem(h,c<=31?`<span class="pill p-warn">còn ${c} ngày</span>`:`<span class="meta">còn ${c} ngày</span>`,`Hạn kích hoạt <b>${fmt(hk)}</b> · đăng ký ${fmtS(h.rd)}<div class="meta">${nh>T?'Nhắc ngày '+fmtS(nh):nh===T?'Nhắc hôm nay':'Đã tới tháng nhắc ('+fmtS(nh)+')'}</div>`);};
+    return dongDem(h,c<=31?`<span class="pill p-warn">còn ${c} ngày</span>`:`<span class="meta">còn ${c} ngày</span>`,`Hạn kích hoạt <b>${fmt(hk)}</b> · đăng ký ${fmtS(h.rd)}${h._tuKH>h.rd?` · tính từ hết hạn khoá cũ ${fmtS(h._tuKH)}`:''}<div class="meta">${nh>T?'Nhắc ngày '+fmtS(nh):nh===T?'Nhắc hôm nay':'Đã tới tháng nhắc ('+fmtS(nh)+')'}</div>`);};
   return`<section class="nhom" id="n-kh-dem"><h2>Đang chờ kích hoạt <span class="n">${con.length}</span>${goiY('Mọi khoá chưa có ngày bắt đầu, xếp theo hạn gần nhất. Điền ngày bắt đầu trong hồ sơ thì khoá rời khỏi danh sách này.')}</h2>
   <div class="list">${con.length?con.map(dong).join(''):'<div class="trong-list">Không có khoá nào chờ kích hoạt.</div>'}</div>
   ${qua.length?`<details class="go-bo"><summary>Đã quá hạn 6 tháng ${qua.length} khoá</summary><div class="list">${qua.map(({h,hk})=>dongDem(h,`<span class="meta">quá ${T-hk} ngày</span>`,`Hạn kích hoạt ${fmt(hk)} · đăng ký ${fmtS(h.rd)}`)).join('')}</div></details>`:''}</section>`;
@@ -1227,9 +1316,16 @@ function demHH(){
   return`<section class="nhom" id="n-l1-dem" data-mau="khoa"><h2>Đếm ngược 7 ngày <span class="n">${ds.length}</span>${goiY('Mọi khoá còn 1 tới 7 ngày nữa hết hạn. Ngày hết hạn chuyển sang thẻ Hết hạn hôm nay.')}</h2>
   <div class="list">${ds.length?ds.map(dong).join(''):'<div class="trong-list">Không có khoá nào sắp hết hạn.</div>'}</div></section>`;
 }
-// 01/12: web tự vẽ lại (đọc file mới) lúc CSKH đang gõ thư ⇒ giữ nguyên chỗ con trỏ trong ô thư.
-function renderCSKH(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.gmc?[a.dataset.gmc,a.dataset.gmk,a.selectionStart,a.selectionEnd,a.scrollTop]:null;renderCSKH0();
-  if(k){const e=document.querySelector(`[data-gmc="${k[0]}"][data-gmk="${k[1]}"]`);if(e){e.focus();try{e.setSelectionRange(k[2],k[3])}catch(_){}e.scrollTop=k[4];}}}
+// 01/12 thầy báo: trang "giật giật kéo dần lên". Vì mỗi lần máy đọc xong tin của một người (và mỗi lần file dữ liệu đổi) cả mục được vẽ lại,
+// các dòng phía trên cao thêm / thấp bớt nên chỗ đang xem bị trôi. Giờ neo theo DÒNG đang nằm đầu màn hình: vẽ lại xong đưa dòng đó về đúng chỗ cũ.
+function neoDong(){
+  for(const y of [90,150,220,300]){const e=document.elementFromPoint(Math.min(innerWidth-40,innerWidth/2),y),r=e&&e.closest&&e.closest('.row');
+    const k=r&&r.querySelector('[data-c],[data-ma],[data-id]');
+    if(k){const a=k.dataset.c!=null?['c',k.dataset.c]:k.dataset.ma!=null?['ma',k.dataset.ma]:['id',k.dataset.id];return{a,top:r.getBoundingClientRect().top}}}
+  return null}
+function renderCSKH(){const n=scrollY>40?neoDong():null,y0=scrollY;renderCSKH0();
+  if(n){const k=[...document.querySelectorAll(`.row [data-${n.a[0]}]`)].find(e=>e.dataset[n.a[0]]===n.a[1]),r=k&&k.closest('.row');
+    if(r){const d=r.getBoundingClientRect().top-n.top;if(Math.abs(d)>1)scrollBy(0,d)}else if(scrollY!==y0)scrollTo(0,y0)}}
 function renderCSKH0(){
   const{hom,sot}=dsViec();
   const g=k=>hom.filter(v=>v.nhom===k);
@@ -1256,7 +1352,7 @@ function renderCSKH0(){
   ${M==='hoc'?nhom('n-hoc','Nhắc học','Học viên đã hẹn ngày, bắt đầu học hôm nay.',g('hoc')):''}
   ${M==='l1'?nhom('n-l1','Nhắc lần 1 hôm nay','Còn 7 ngày nữa hết hạn.',l1)+demHH():''}
   ${M==='l2'?nhom('n-l2','Hết hạn hôm nay','Nhắc lần 2 đúng ngày hết hạn.',l2):''}
-  ${M==='bl'?nhom('n-bl','Nhắc hết hạn bảo lưu','Học viên hết bảo lưu hôm nay, mời học lại.',g('bl')):''}
+  ${M==='bl'?nhom('n-bl','Nhắc hết hạn bảo lưu','Học viên hết bảo lưu hôm nay, mời học lại.',g('bl'))+hopTag():''}
   ${M==='ntb'?nhomNTB():''}
   ${M==='go'?nhomGo():''}`;
   veKQ();
@@ -1317,7 +1413,7 @@ function renderHV(){
   </div>
   <div class="loc">
     <input id="hvq" placeholder="Tìm tên, Gmail, SĐT, mã khoá hoặc chữ trong ghi chú" value="${esc(o.q)}" autocomplete="off">
-    <div class="seg sm">${['all','20W','12W','8W'].map(g=>`<button data-act="hvgoi" data-v="${g}" class="${o.goi===g?'on':''}">${g==='all'?'Mọi gói':g}</button>`).join('')}</div>
+    <div class="seg sm">${['all',...GOI_DS].map(g=>`<button data-act="hvgoi" data-v="${g}" class="${o.goi===g?'on':''}">${g==='all'?'Mọi gói':g}</button>`).join('')}${(n=>n?`<button data-act="hvgoi" data-v="dh" class="${o.goi==='dh'?'on':''}" title="Học viên được lên Khoá Đồng Hành từ 01/01/2027">★ Đồng Hành <b>${n}</b></button>`:'')(all.filter(duocDH).length)}</div>
     <select id="hvkh" aria-label="Khoá học"><option value="all">Mọi khoá học</option>${[...new Set([...KHOA,...HV.map(h=>h.khoa)])].filter(k=>k&&k!=='—'&&HV.some(h=>h.khoa===k)).map(k=>`<option ${o.khoa===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
     <select id="hvsx" aria-label="Sắp xếp">${[['het','Sắp hết hạn trước'],['moi','Đăng ký mới nhất'],['ten','Tên A–Z']].map(([v,t])=>`<option value="${v}" ${o.sx===v?'selected':''}>${t}</option>`).join('')}</select>
   </div>
@@ -1327,13 +1423,13 @@ function renderHV(){
 }
 function veBang(all){
   all=all||nguoiDS();const o=S.hv,q=bo(o.q).trim(),qs=soTim(o.q);
-  let ds=all.filter(p=>(o.loc==='all'||p.tt===o.loc)&&(o.goi==='all'||p.cur.goi===o.goi)&&(o.khoa==='all'||p.cur.khoa===o.khoa)&&(!q||p.ds.some(h=>khopTim(h,q,qs))));
+  let ds=all.filter(p=>(o.loc==='all'||p.tt===o.loc)&&(o.goi==='all'||(o.goi==='dh'?duocDH(p):p.cur.goi===o.goi))&&(o.khoa==='all'||p.cur.khoa===o.khoa)&&(!q||p.ds.some(h=>khopTim(h,q,qs))));
   const kHet=p=>p.e==null?3e9:(p.e>=T?p.e:2e9-p.e);
   ds.sort(o.sx==='ten'?(a,b)=>a.fb.localeCompare(b.fb,'vi'):o.sx==='moi'?(a,b)=>b.moi-a.moi:(a,b)=>kHet(a)-kHet(b));
   const xem=ds.slice(0,o.n);
   const hang=p=>{const c=p.cur,con=p.e!=null&&p.e>=T&&c.sd<=T?p.e-T:null;
     return`<div class="r" data-act="xem" data-g="${esc(p.k)}" role="button" tabindex="0">
-    <div><b>${esc(p.fb)}</b><div class="meta">${esc(c.gmail)}</div></div>
+    <div><b>${esc(p.fb)}</b>${huyHieuDH(p)}<div class="meta">${esc(c.gmail)}</div></div>
     <div class="c-goi">${c.goi}${p.ds.length>1?`<div class="meta">${p.ds.length} lần đăng ký</div>`:''}</div>
     <div>${pill(c)}</div>
     <div class="c-ed">${fmt(p.e)}</div>
@@ -1421,7 +1517,7 @@ function renderNguoi(){
   const gv=S.vai==='gv';
   document.getElementById('view').innerHTML=`
   <button class="lk" data-act="quaylai" style="font-size:14px;margin-bottom:10px">‹ Quay lại</button>
-  <div class="card ph"><div class="mhead" style="margin:0"><div><h2>${esc(p.fb)}${nutPKHoSo(p)} ${pill(c)}</h2><div class="meta">${c.ten?esc(c.ten)+' · ':''}${esc(c.gmail)}${c.xung?' · xưng hô: '+c.xung:''} ${videoTT(p)}</div>
+  <div class="card ph"><div class="mhead" style="margin:0"><div><h2>${esc(p.fb)}${nutPKHoSo(p)} ${pill(c)}${huyHieuDH(p,1)}</h2><div class="meta">${c.ten?esc(c.ten)+' · ':''}${esc(c.gmail)}${c.xung?' · xưng hô: '+c.xung:''} ${videoTT(p)}</div>${duocDH(p)?`<div class="dh-ghi">★ Lên Khoá Đồng Hành từ 01/01/2027: ${khoaDH(p).map(h=>`<b>${esc(h.ma)}</b>${h.sd==null?' (chưa kích hoạt)':''}`).join(', ')}. Giữ nguyên số ngày còn lại.</div>`:''}
   ${(ds=>ds.length?`<div class="sdt">📞 ${ds.map(x=>`<b>${hienSDT(x)}</b>`).join(' · ')} <button class="lk" data-act="chepsdt" data-v="${ds[0]}">Chép số</button>${(n=>n?` <span class="meta">(${n})</span>`:'')([p.ds.some(h=>sdtSales(h).length)&&'có số từ sheet Sales',p.ds.some(h=>sdtPK(h).length)&&'có số Pancake tự nhận ra trong tin nhắn'].filter(Boolean).join('; '))}</div>`:'<div class="meta">Chưa có số điện thoại</div>')([...new Set(p.ds.slice().reverse().flatMap(sdtCua))])}</div>
   </div>
   <div class="nut-hv">${gv||S.vai==='ql'?`<button class="btn phu" data-act="doigm" data-ma="${c.ma}">Đổi Gmail</button>`:''}${gv&&GOI[c.goi].bl&&c.sd!=null?`<button class="btn mau" data-mau="bl" data-act="dibl" data-ma="${c.ma}">Bảo lưu</button>`:''}<button class="btn mau" data-mau="moi" data-act="dighgh" data-ma="${c.ma}">Gia hạn</button>${S.vai==='ql'&&c.sd!=null?`<button class="btn mau" data-mau="cong" data-act="congngay" data-ma="${c.ma}">+ Cộng ngày</button>`:''}${c.sd==null?`<button class="btn phu" data-act="suahs" data-ma="${c.ma}">Điền ngày bắt đầu</button>`:`<button class="btn phu" data-act="suahs" data-ma="${c.ma}">Sửa hồ sơ</button>`}<button class="btn phu" data-act="dighichu">Ghi chú</button></div></div>
@@ -1459,7 +1555,7 @@ function renderNguoi(){
    Ngày bắt đầu phải sau ngày khoá cũ hết hạn, hoặc để trống = chưa kích hoạt. */
 function chongKhoa(sd,goi,gmail,boQua,cuMa){
   if(sd==null)return null;
-  const g=GOI[goi]||GOI['20W'],e=sd+g.ngay+g.fp,kg=gmail?_gocNg(String(gmail).trim().toLowerCase()):null;
+  const g=GOI[goi]||GOI[GOI_MD],e=sd+g.ngay+g.fp,kg=gmail?_gocNg(String(gmail).trim().toLowerCase()):null;
   const t=HV.find(x=>x!==boQua&&x.sd!=null&&(x.ma===cuMa||(kg&&kNg(x)===kg))&&sd<=ed(x)&&e>=x.sd);
   return t?`Khoá ${t.ma} của học viên này còn học tới ${fmt(ed(t))}. Ngày bắt đầu khoá mới phải sau ngày đó, hoặc để trống (chưa kích hoạt).`:null;
 }
@@ -1592,8 +1688,8 @@ function renderBL(){
      ${THU_BL.length?'':'<!--'}<div class="thu">Thử nhanh: ${THU_BL.map(([t,m])=>`<button data-act="chonbl" data-ma="${m}">${t}</button>`).join('')}</div>${THU_BL.length?'':'-->'}`}
   ${h&&S.dxChon&&S.dxChon.ma===h.ma?dxNguCanh(S.dxChon):''}
   </div>
-  ${h?`<div class="grid2" style="margin-top:14px"><div class="card" id="blHv"></div><div class="card" id="blForm"></div></div>`:'<section class="card dx" id="dxBox" style="margin-top:14px"></section>'}`;
-  if(h){veBLHv(h);veBLForm(h)}else veDX();
+  ${h?`<div class="grid2" style="margin-top:14px"><div class="card" id="blHv"></div><div class="card" id="blForm"></div></div>`:'<section class="card dx" id="dxBox" style="margin-top:14px"></section><div id="hopTagGV" style="margin-top:14px"></div>'}`;
+  if(h){veBLHv(h);veBLForm(h)}else{veDX();const el=document.getElementById('hopTagGV');if(el)el.innerHTML=hopTag()}
 }
 /* ===== Nhận thông tin từ khung Trợ lý trên Pancake (27/11) =====
    Trên Pancake, khi Trợ lý đoán phiên là "Bảo lưu" hoặc "Gửi tài liệu", GV bấm 1 nút: tiện ích gom tên Facebook, Gmail, SĐT,
@@ -1685,7 +1781,7 @@ if(/#tu-pancake=/.test(location.hash))window.postMessage({type:'xin-tu-pancake'}
    Mỗi lần lưu (bảo lưu, sửa đợt, cộng ngày, sửa hồ sơ, hồ sơ mới…) ⇒ gửi thẻ mới của đúng học viên đó cho tiện ích (nhan-ho-so.js cất tạm),
    khung Trợ lý đang mở hội thoại đó hiện ngay, không chờ dựng lại dữ liệu. Không ghi gì vào Pancake. Chỉ chạy với dữ liệu thật. */
 function theCua(h){
-  const g=GOI[h.goi]||GOI['20W'],bl=h.bl.filter(b=>!b.cho).map(b=>[b.s,b.e]).sort((x,y)=>x[0]-y[0]);
+  const g=GOI[h.goi]||GOI[GOI_MD],bl=h.bl.filter(b=>!b.cho).map(b=>[b.s,b.e]).sort((x,y)=>x[0]-y[0]);
   const goc=h.sd==null?null:h.sd+g.ngay+(h.fp??g.fp)+h.them.reduce((t,x)=>t+x.ngay,0);
   const gm=String(h.gmail||'').trim(),at=gm.indexOf('@');
   return{ma:maGoc(h).split('·')[0],goi:h.goi,khoa:h.khoa==='—'?'':h.khoa,loai:h.loai,rd:h.rd,sd:h.sd,goc,ed:ed(h),blTinh:g.bl,bl,
@@ -1797,13 +1893,57 @@ function nutPhieu(h){const x=PDG[h.ma],e=ed(h),g='phieu/'+encodeURIComponent(h.m
   return`<span class="meta">Phiếu đánh giá · tạo ngày ${fmtS(Math.max(T,e-1))}</span>`;}
 async function chepAnh(u){try{const b=await(await fetch(u)).blob();await navigator.clipboard.write([new ClipboardItem({[b.type||'image/png']:b})]);toast('Đã chép ảnh. Vào Pancake bấm Cmd+V để dán.')}catch(_){toast('Máy này không chép được ảnh, bấm vào ảnh rồi lưu về.')}}
 const dongPhieu=h=>{const t=nutPhieu(h);return t?`<div class="td-phieu">${t}</div>`:''};
-let NTB=null;const NTB_MO={da:false,khong:false,gmail:false,so:30},NTB_CHO={};
+let NTB=null;const NTB_MO={da:false,khong:false,gmail:false,cr:false,don:false,donNgay:null,ql:false,vua:true,so:30},NTB_CHO={};
 async function ntbTai(){try{const r=await fetch('nhac-tra-bai.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json();if(!NTB||o.luc!==NTB.luc){NTB=o;if(ME&&S.tab[S.vai]==='viec'&&S.vai==='cskh'&&!S.nguoi&&!(document.activeElement&&document.activeElement.classList.contains('ntb-txt')))render();}}catch(_){}}
-const ntbNhan=x=>x.nhom==='ton'?[`Tồn ${x.tre} ngày`,'p-bad']:x.nhom==='nay'?['Hôm nay','p-warn']:x.nhom==='da'?['Đã nhắc','p-ok']:x.khoa&&x.khoa.loai==='tam'?['Tạm ngưng tới '+x.khoa.den,'p-warn']:['Ngưng nhắc','p-bad'];
+const NTB_GN={nay:['Giãn · cần nhắc','p-warn'],da:['Giãn · đã nhắc','p-ok'],bo:['Giãn · không cần','p-mute'],cho:['Giãn · chờ cuối tuần','p-mute']};
+const ntbNhan=x=>x.gian&&x.nhom!=='khong'?(x.gian.gn==='ton'?[`Giãn · tồn ${x.gian.tre} ngày`,'p-bad']:NTB_GN[x.gian.gn]||['Giãn','p-mute']):x.nhom==='ton'&&x.don?[`Dồn · hạn ${x.don.han}`,'p-mute']:x.nhom==='ton'?[`Tồn ${x.tre} ngày`,'p-bad']:x.nhom==='nay'?['Hôm nay','p-warn']:x.nhom==='da'?['Đã nhắc','p-ok']:x.khoa&&x.khoa.loai==='tam'?['Tạm ngưng tới '+x.khoa.den,'p-warn']:['Ngưng nhắc','p-bad'];
 /* 30/11 thầy (phương án 1 + chạy lượt): màn DUYỆT lượt nhắc hôm nay. Nhóm "an toàn" gửi phím tắt; nhóm "cần xem" (ghim đỏ) CSKH chọn câu riêng / phím tắt / bỏ qua.
    Chốt ⇒ khung Trợ lý trên Pancake mở lần lượt từng người, điền sẵn câu đã chốt; người bấm Enter gửi. Web không gửi tin. */
 const NTB_CHON={};let NTB_CHOT=0;
-const ntbCanXem=x=>!!((x.dh?x.dh.length:(x.canh&&x.canh.length))||x.gianGC.length);
+/* 02/12 thầy (trải nghiệm tạm ngưng "thất bại"): (1) Tạm ngưng / Ngưng có ở MỌI dòng, không chỉ dòng máy thấy dấu hiệu ốm;
+   (2) bấm xong, dòng ĐỨNG YÊN tại chỗ NTB_GIU giây kèm nút Hoàn tác đếm ngược, hết giờ mới rời danh sách;
+   (3) cả ngày vẫn tìm lại được ở mục "Hôm nay đã tạm ngưng, ngưng nhắc" ngay đầu trang, mỗi dòng có nút Hoàn tác.
+   Cùng ngày, thầy chê câu gợi ý soạn sẵn theo từ khoá ⇒ bỏ nút "Câu gợi ý", thay bằng "Máy soạn": máy chủ đọc các tin gần nhất rồi soạn (cau-rieng.mjs). */
+const NTB_VUA={},NTB_SOAN={},NTB_GIU=10;let NTB_TN=null,NTB_DEM=0;
+function ntbVeLai(lan){ // vẽ lại màn Nhắc trả bài; đang gõ dở trong ô câu riêng thì chờ gõ xong
+  if(!(ME&&S.vai==='cskh'&&S.tab.cskh==='viec'&&S.mucCSKH==='ntb'&&!S.nguoi))return;
+  const a=document.activeElement;if(a&&a.classList.contains('ntb-txt')&&(lan||0)<30){setTimeout(()=>ntbVeLai((lan||0)+1),1000);return}
+  renderCSKH();
+}
+// Ba danh sách của người tới hạn; mỗi danh sách xếp Hôm nay trước, Tồn sau. Dòng vừa tạm ngưng được giữ ở đúng chỗ cũ cho tới khi hết đếm ngược.
+function ntbNhom3(){
+  const can=ntbCan(),g={xem:can.filter(ntbCanXem),cr:can.filter(x=>!ntbCanXem(x)&&x.cr),an:can.filter(x=>!ntbCanXem(x)&&!x.cr)};
+  for(const k in g)g[k].sort((a,b)=>(a.nhom==='ton')-(b.nhom==='ton'));
+  Object.entries(NTB_VUA).sort((a,b)=>a[1].i-b[1].i).forEach(([conv,v])=>{const ds=g[v.sec];if(!ds)return;const j=ds.findIndex(y=>y.conv===conv);if(j>=0)ds[j]=v.x;else ds.splice(Math.min(v.i,ds.length),0,v.x)});
+  return g;
+}
+function ntbGhim(conv,viec){
+  const g=ntbNhom3();
+  for(const[sec,ds]of Object.entries(g)){const i=ds.findIndex(y=>y.conv===conv);if(i>=0){NTB_VUA[conv]={x:ds[i],sec,i,viec,het:Date.now()+NTB_GIU*1000};break}}
+  if(NTB_DEM)return;
+  NTB_DEM=setInterval(()=>{const now=Date.now();let het=false;
+    for(const[c,v]of Object.entries(NTB_VUA)){const con=Math.ceil((v.het-now)/1000);if(con<=0){delete NTB_VUA[c];het=true}else{const el=document.querySelector(`[data-ntbdem="${c}"]`);if(el)el.textContent=con}}
+    if(!Object.keys(NTB_VUA).length){clearInterval(NTB_DEM);NTB_DEM=0}
+    if(het)ntbVeLai();},500);
+}
+function ntbSoan(conv){
+  if(!TRO_LY_CO||(NTB_SOAN[conv]&&NTB_SOAN[conv].dang))return;const cu=NTB_SOAN[conv];NTB_SOAN[conv]={dang:1};
+  const id='ntbs'+Date.now()+Math.random().toString(36).slice(2,6);let het=0;
+  const xong=e=>{if(e.source!==window||!e.data||e.data.type!=='nhac-tb-kq'||e.data.id!==id)return;window.removeEventListener('message',xong);clearTimeout(het);const k=e.data.kq||{},x=NTB&&NTB.ds.find(z=>z.conv===conv);
+    if(k.loi||!k.cau)NTB_SOAN[conv]={loi:k.loi||'Máy chưa soạn được. Bấm Máy soạn lần nữa.'};
+    else{NTB_SOAN[conv]={xong:1,canh:k.canh||''};if(x){const c=ntbChon(x);c.kieu='rieng';c.txt=k.cau;NTB_CHOT=0}}
+    ntbVeLai()};
+  het=setTimeout(()=>{window.removeEventListener('message',xong);NTB_SOAN[conv]={loi:'Máy soạn quá lâu. Bấm Máy soạn lần nữa.'};ntbVeLai()},90000);
+  window.addEventListener('message',xong);window.postMessage({type:'nhac-tb',id,path:'xem',body:{conv,soan:1,xem:1,lai:cu&&cu.xong?1:0}},location.origin);renderCSKH();
+}
+const ntbTamHtml=(x,viec)=>`<div class="xh ntb-tn">Nghỉ nhắc người này: ${[7,14,30].map(n=>`<button data-act="ntbtam" data-c="${x.conv}" data-n="${n}" class="${n===14&&viec.includes('tam14')?'on':''}">${n} ngày</button>`).join('')}<button data-act="ntbngung" data-c="${x.conv}" class="${viec.includes('ngung')?'on':''}">Ngưng hẳn</button><span class="meta">Bấm xong vẫn hoàn tác được.</span></div>`;
+// 01/12 đêm: "đã nhắc 5 lần chưa đáp" không còn là ca phải xem tay: người đó đi theo CÂU RIÊNG (máy soạn nháp lúc tới lượt, CSKH sửa rồi gửi)
+const ntbCanXem=x=>!!((x.dh?x.dh.filter(d=>d.ma!=='nhac_lien').length:(x.canh&&x.canh.length))||(x.gianGC.length&&!x.gian));
+const ntbTuNhien=x=>ntbCanXem(x)?'cho':x.cr?'may':'mau'; // lựa chọn khi người này vào lượt
+// 12/12 thầy: người GIÃN (nút Giãn / tag NTB cũ) có checklist riêng "Giãn · cuối tuần", không tính vào Hôm nay / Tồn thường; vẫn vào lượt nhắc khi tới lượt.
+const ntbCan=()=>NTB.ds.filter(x=>!x.gian&&(x.nhom==='nay'||(x.nhom==='ton'&&!x.don))),ntbDon=()=>NTB.ds.filter(x=>!x.gian&&x.nhom==='ton'&&x.don);
+const ntbGian=()=>NTB.ds.filter(x=>x.gian&&(x.gian.gn==='nay'||x.gian.gn==='ton'));
+const ntbVaoLuot=()=>ntbCan().concat(ntbGian(),ntbDon().filter(x=>ntbChon(x).kieu!=='bo')); // dồn từ đợt nghỉ: mặc định chưa vào lượt, CSKH đưa vào theo từng ngày
 /* 30/11 thầy: CHỨNG CỨ để duyệt không cần mở Pancake. Ca cần xem: máy tự đọc trực tiếp câu gốc (chỉ đọc, không lưu) và tô đúng chữ;
    ca an toàn: một dòng "vì sao an toàn", bấm "6 tin cuối" để xem. "Bỏ qua" đổi tên "Để mai": không vào lượt hôm nay, vẫn ở Còn tồn. */
 const NTB_XEM={},NTB_XEM_MO={};let NTB_XEM_DANG=0;
@@ -1820,7 +1960,7 @@ function ntbXemTai(conv){
   window.addEventListener('message',xong);window.postMessage({type:'nhac-tb',id,path:'xem',body:{conv}},location.origin);
 }
 // ca cần xem: tự đọc câu gốc lần lượt (mỗi lần 1 hội thoại)
-function ntbXemTiep(){if(NTB_XEM_DANG||!NTB||!TRO_LY_CO)return;const x=NTB.ds.find(y=>(y.nhom==='ton'||y.nhom==='nay')&&ntbCanXem(y)&&y.dh&&y.dh.length&&!NTB_XEM[y.conv]);if(x)ntbXemTai(x.conv);}
+function ntbXemTiep(){if(NTB_XEM_DANG||!NTB||!TRO_LY_CO)return;const x=NTB.ds.find(y=>(y.nhom==='ton'||y.nhom==='nay')&&!y.don&&ntbCanXem(y)&&y.dh&&y.dh.length&&!NTB_XEM[y.conv]);if(x)ntbXemTai(x.conv);}
 function ntbBang(x,xem){
   const v=NTB_XEM[x.conv],mo=NTB_XEM_MO[x.conv];
   const nut=TRO_LY_CO?`<button class="lk" data-act="ntbxem" data-c="${x.conv}">${mo?'Ẩn tin':'6 tin cuối'}</button>`:'';
@@ -1832,113 +1972,120 @@ function ntbBang(x,xem){
 }
 const ntbTen=x=>{const hv=x.ma.map(m=>HV.find(h=>maGocS(h.ma)===m)).find(Boolean);return[hv,esc(x.ten||(hv&&hv.fb)||x.ma.join(', '))]};
 const ntbPK=x=>`<a class="pk-mo" href="https://pancake.vn/hocvienlegato?c_id=${encodeURIComponent(x.conv)}" target="pancake-cskh" rel="noopener" title="Mở hội thoại trên Pancake">${PK_ICON}</a>`;
-const ntbMacDinh=x=>ntbCanXem(x)?'cho':'mau';
+const ntbMacDinh=x=>x.don?'bo':ntbTuNhien(x);
 const ntbChon=x=>NTB_CHON[x.conv]||(NTB_CHON[x.conv]={kieu:ntbMacDinh(x),txt:''});
 function ntbHang(x){
   const[n,c]=ntbNhan(x),[hv,ten]=ntbTen(x),due=x.nhom==='ton'||x.nhom==='nay',ch=due?ntbChon(x):null;
+  const dauDong=`<div>${hv?`<button class="ten" data-act="xem" data-ma="${hv.ma}">${ten}</button>`:`<b>${ten}</b>`}${ntbPK(x)}<div class="meta">${esc(x.ma.join(' · '))} · im ${x.im} ngày</div></div>`;
+  // vừa tạm ngưng / ngưng: dòng đứng yên tại chỗ, đếm ngược, có Hoàn tác
+  const vua=NTB_VUA[x.conv];
+  if(vua){const con=Math.max(0,Math.ceil((vua.het-Date.now())/1000));
+    return`<div class="row">${dauDong}<div class="viec"><span class="pill p-warn">${esc(vua.viec)}</span> <span class="meta">Dòng này rời danh sách sau <b data-ntbdem="${x.conv}">${con}</b> giây.</span></div><div class="nut2"><button class="btn phu" data-act="ntbhoan" data-c="${x.conv}">Hoàn tác</button></div></div>`}
   const xem=due&&ntbCanXem(x);
   const canh=[...(x.dh?x.dh.map(d=>`<span class="ntb-dh ${d.muc}">${esc(d.nhan)}${d.n?` · ${d.n} ngày trước`:''}</span>`):(x.canh||[]).map(t=>`<div class="meta" style="color:var(--danger-fg)">⚠ ${esc(t)}</div>`)),...x.gianGC.map(t=>`<div class="meta" style="color:var(--warn-fg)">Ghi chú Pancake: ${esc(t)}</div>`)].join('');
-  const goi=xem&&x.dh?(x.dh.find(d=>d.goi)||{}).goi:null,viec=xem&&x.dh?[...new Set(x.dh.map(d=>d.viec).filter(Boolean))]:[];
-  const them=[goi?`<button data-act="ntbgoi" data-c="${x.conv}" class="${ch&&ch.kieu==='rieng'&&ch.txt===goi?'on':''}">Câu gợi ý</button>`:'',
-    viec.includes('tam14')&&TRO_LY_CO?`<button data-act="ntbtam" data-c="${x.conv}">Tạm ngưng 14 ngày</button>`:'',
-    viec.includes('ngung')&&TRO_LY_CO?`<button data-act="ntbngung" data-c="${x.conv}">Ngưng nhắc</button>`:'',
-    viec.includes('gmail')&&TRO_LY_CO?`<button data-act="ntbgmail" data-c="${x.conv}" title="Nhắn Messenger không tới (khoá Facebook, mất tài khoản): đưa sang mục Liên hệ qua Gmail, thôi nhắc trên Pancake">Chuyển Gmail</button>`:''].join('');
-  const bao=viec.includes('bao_gv')?'<span class="meta" style="color:var(--warn-fg)"> · nên báo GV sửa bài trước</span>':'';
+  const viec=x.dh?[...new Set(x.dh.map(d=>d.viec).filter(Boolean))]:[],sn=NTB_SOAN[x.conv];
+  const them=xem&&TRO_LY_CO?`<button data-act="ntbsoan" data-c="${x.conv}"${sn&&sn.dang?' disabled':''} title="Máy đọc các tin gần nhất của học viên rồi soạn một câu đúng người, đúng chuyện. Đọc lại và sửa trước khi chốt.">${sn&&sn.dang?'Đang soạn…':sn&&sn.xong?'Máy soạn lại':'Máy soạn'}</button>`:'';
+  const bao=xem&&viec.includes('bao_gv')?'<span class="meta" style="color:var(--warn-fg)"> · nên báo GV sửa bài trước</span>':'';
   const mau=`/${x.cau.ma}`;
   let giua;
   if(x.nhom==='da')giua=`<span class="pill ${c}">${n}</span> <span class="meta">${x.kq&&x.kq.rieng?'câu riêng':mau}${x.kq&&x.kq.ai?' · '+esc(x.kq.ai):''}</span>`;
   else if(x.nhom==='khong')giua=`<span class="pill ${c}">${n}</span> <span class="meta">${x.khoa.nguon==='gc'?'theo ghi chú Pancake':x.khoa.nguon==='may'?'máy tự ngưng':esc(x.khoa.ai||'')}${x.khoa.lydo?' · '+esc(x.khoa.lydo):''}</span>`;
-  else giua=`<span class="pill ${c}">${n}</span> <span class="xh ntb-ch">${[['mau',mau],['rieng','Câu riêng'],['bo','Để mai']].map(([k,t])=>`<button data-act="ntbchon" data-c="${x.conv}" data-v="${k}" class="${ch.kieu===k&&!(k==='rieng'&&goi&&ch.txt===goi)?'on':''}" ${k==='bo'?'title="Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn"':''}>${t}</button>`).join('')}${them}</span>${ch.kieu==='cho'?'<span class="meta" style="color:var(--danger-fg)"> chưa chọn</span>':''}${bao}<div>${canh}</div>${ntbBang(x,xem)}
-    ${ch.kieu==='rieng'?`<textarea class="ntb-txt" data-c="${x.conv}" rows="2" placeholder="Câu nhắc riêng cho người này (máy điền sẵn trên Pancake, CSKH tự gửi)">${esc(ch.txt)}</textarea>`:''}`;
-  const mo=x.nhom==='khong'&&TRO_LY_CO&&!NTB_CHO[x.conv]?`<button class="btn phu" data-act="ntbmokhoa" data-c="${x.conv}" data-l="${x.khoa.nguon==='gc'||x.khoa.nguon==='may'?'van':'xoa'}">Mở khoá</button>`:'';
-  const thu=due&&TRO_LY_CO&&!viec.includes('gmail')?`<button class="pk-mo" data-act="ntbgmail" data-c="${x.conv}" title="Không nhắn được Messenger (khoá Facebook, mất tài khoản): chuyển sang Liên hệ qua Gmail">✉</button>`:'';
-  return`<div class="row"><div>${hv?`<button class="ten" data-act="xem" data-ma="${hv.ma}">${ten}</button>`:`<b>${ten}</b>`}${ntbPK(x)}${thu}<div class="meta">${esc(x.ma.join(' · '))} · im ${x.im} ngày</div></div>
-  <div class="viec">${giua}</div><div class="nut2">${mo}</div></div>`;
+  else giua=`<span class="pill ${c}">${n}</span> <span class="xh ntb-ch">${(x.cr?[['may','Câu riêng · máy soạn'],['rieng','Tự viết'],['mau',mau],['bo','Để mai']]:[['mau',mau],['rieng','Tự viết'],['bo','Để mai']]).map(([k,t])=>`<button data-act="ntbchon" data-c="${x.conv}" data-v="${k}" class="${ch.kieu===k?'on':''}" ${k==='bo'?'title="Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn"':k==='may'?'title="Tới người này, Trợ lý nhờ máy soạn một câu riêng theo giọng thầy (đọc tin mới nhất), điền vào ô soạn. CSKH đọc, sửa rồi bấm gửi."':''}>${t}</button>`).join('')}${them}</span>${ch.kieu==='cho'?'<span class="meta" style="color:var(--danger-fg)"> chưa chọn</span>':''}${bao}<div>${canh}</div>${ntbBang(x,xem)}
+    ${ch.kieu==='rieng'?`<textarea class="ntb-txt" data-c="${x.conv}" rows="2" placeholder="Câu nhắc riêng cho người này (máy điền sẵn trên Pancake, CSKH tự gửi)">${esc(ch.txt)}</textarea>`:''}${sn&&sn.loi?`<div class="meta" style="color:var(--danger-fg)">${esc(sn.loi)}</div>`:sn&&sn.xong&&ch.kieu==='rieng'?`<div class="meta">Máy soạn theo các tin gần nhất của học viên. Đọc lại và sửa trước khi chốt.${sn.canh?' '+esc(sn.canh):''}</div>`:''}${NTB_TN===x.conv?ntbTamHtml(x,viec):''}`;
+  const mo=x.nhom==='khong'&&TRO_LY_CO&&!NTB_CHO[x.conv]?`<button class="btn phu" data-act="ntbmokhoa" data-c="${x.conv}" data-l="${x.khoa.nguon==='gc'||x.khoa.nguon==='may'?'van':'xoa'}">${x.khoa.nguon==='tool'?'Hoàn tác':'Mở khoá'}</button>`
+    :due&&TRO_LY_CO&&!NTB_CHO[x.conv]?`<button class="lk nho" data-act="ntbtnmo" data-c="${x.conv}">${NTB_TN===x.conv?'Đóng':'Tạm ngưng'}</button>`:'';
+  return`<div class="row">${dauDong}<div class="viec">${giua}</div><div class="nut2">${mo}</div></div>`;
 }
-/* 01/12 thầy: nhắn Messenger không tới (khoá Facebook, mất tài khoản) ⇒ CSKH viết thư bằng thayminhpiano@gmail.com.
-   Máy gợi ý người KHÔNG MỞ ĐỌC tin nhiều ngày; CSKH bấm Chuyển Gmail ⇒ ra khỏi danh sách nhắc.
-   Thầy chốt (01/12 chiều): máy SOẠN SẴN thư, CSKH đọc/sửa rồi DUYỆT 2 LẦN mới gửi; thư đi từ thayminhpiano qua Apps Script (máy chủ Trợ lý).
-   Gửi xong Trợ lý trên Pancake thấy ngay, người này không vào danh sách nhắc tới khi học viên nhắn lại trên Pancake hoặc CSKH bấm Đã liên lạc lại.
-   Chưa nối Apps Script (NTB.guiMay=false) ⇒ giữ cách cũ: nút Mở Gmail điền sẵn + CSKH bấm Đã gửi. */
-const GM_SOAN={};
-const GM_GUI='thayminhpiano@gmail.com',GM_TIEUDE='THẦY MINH PIANO THÔNG BÁO ĐẾN HỌC VIÊN';
-const gmThu=(ten,xh)=>{const b={chi:'chị',anh:'anh',con:'con'}[xh]||'em',B=b[0].toUpperCase()+b.slice(1);
-  return`Thầy Minh thân chào học viên ${ten},\n\nHiện tại, thầy không thể nhắn tin và liên lạc với tài khoản Messenger của ${b} như bình thường.\nĐiều này có thể khiến tin nhắn của ${b} không được phản hồi kịp thời. ${B} vui lòng kiểm tra lại hội thoại giữa thầy và ${b}, xem liệu mình có vô tình chặn tin nhắn từ thầy hay khóa Facebook không nha.\n\nThầy mong sớm nhận được phản hồi từ ${b} qua luồng email này để giải quyết vấn đề nhé.\n\nThân mến!\nThầy Minh Piano`};
-const gmLink=(x,ten)=>`https://mail.google.com/mail/?authuser=${encodeURIComponent(GM_GUI)}&view=cm&fs=1&to=${encodeURIComponent(x.gm)}&su=${encodeURIComponent(GM_TIEUDE)}&body=${encodeURIComponent(gmThu(ten,x.xh))}`;
-const gmNghi=x=>!x.gmail&&(x.dh||[]).find(d=>d.ma==='khong_doc');
+/* 01/12 tối, thầy chốt lại: web KHÔNG soạn / gửi thư, không có nút chuyển tay. Việc liên hệ qua Gmail chỉ bắt đầu ở Trợ lý trên Pancake,
+   lúc Facebook báo tin không gửi tới (học viên xoá tài khoản, chặn trang, quá hạn nhắn): Trợ lý hiện nút Liên hệ qua Gmail → Xác nhận → Gửi
+   (thư đi từ thayminhpiano@gmail.com qua máy chủ Trợ lý). Ở đây chỉ còn BẢNG TRẠNG THÁI: ai gửi không tới, đã gửi thư chưa, học viên trả lời chưa. */
+const GM_GUI='thayminhpiano@gmail.com';
 function gmHang(x){
-  const[hv,ten]=ntbTen(x),tenTho=x.ten||(hv&&hv.fb)||'',g=x.gmail,cuoi=g&&g.thu.length?g.thu[g.thu.length-1]:null,cho=NTB_CHO[x.conv],may=NTB.guiMay,sv=GM_SOAN[x.conv];
-  const ai2=t=>t.may?`${t.d1&&t.d1!==t.ai?esc(t.d1)+' + ':''}${esc(t.ai||'')} duyệt`:`${esc(t.ai||'')} gửi tay`;
-  const pill=!g?`<span class="pill p-warn">${esc(gmNghi(x).nhan)}</span> <span class="meta">đã nhắc ${x.lien} lần chưa đáp</span>`
-    :!cuoi?`<span class="pill p-bad">Chưa gửi thư</span> <span class="meta">chuyển ${g.tu}${x.khoa&&x.khoa.lydo?' · '+esc(x.khoa.lydo):''}</span>`
-    :g.hoi?`<span class="pill p-ok">✉ Học viên trả lời thư ${g.hoi.ngay}</span> <span class="meta">${g.hoi.n>1?g.hoi.n+' thư · ':''}xem trong hộp thư ${GM_GUI}</span>`
-    :`<span class="pill ${cuoi.n>=7?'p-bad':'p-mute'}">Đã gửi ${cuoi.ngay}</span> <span class="meta">${cuoi.n?cuoi.n+' ngày chưa hồi âm':'hôm nay'}${g.thu.length>1?' · '+g.thu.length+' thư':''} · ${ai2(cuoi)}</span>`;
-  const moGm=x.gm?`<a class="btn phu" href="${gmLink(x,tenTho)}" target="gmail-cskh" rel="noopener" title="Mở Gmail ${GM_GUI}, thư đã điền sẵn. CSKH đọc lại rồi bấm Gửi trong Gmail, xong quay lại bấm Đã gửi.">Mở Gmail</a>`:'';
-  const khongGm='<span class="meta" style="color:var(--danger-fg)">Hồ sơ chưa có Gmail</span>';
-  const nut=!TRO_LY_CO||cho?'':!g?`<button class="btn" data-act="ntbgmail" data-c="${x.conv}">Chuyển Gmail</button>`
-    :!x.gm?khongGm+lienLai(x)
-    :may?(sv?'':`<button class="btn${cuoi&&!g.hoi?' phu':''}" data-act="gmsoan" data-c="${x.conv}">${cuoi?'Soạn thư nhắc lại':'Soạn thư'}</button>`)+lienLai(x,g.hoi)
-    :`${moGm}<button class="btn phu" data-act="ntbgmailgui" data-c="${x.conv}">Đã gửi</button>`+lienLai(x);
-  return`<div class="row"><div>${hv?`<button class="ten" data-act="xem" data-ma="${hv.ma}">${ten}</button>`:`<b>${ten}</b>`}${ntbPK(x)}<div class="meta">${esc(x.ma.join(' · '))}${x.gm&&g?' · '+esc(x.gm):''}</div></div>
-  <div class="viec">${pill}</div><div class="nut2">${nut}</div>${sv&&g&&x.gm&&may?gmKhung(x,sv):''}</div>`;
+  const[hv,ten]=ntbTen(x),g=x.gmail,cuoi=g.thu.length?g.thu[g.thu.length-1]:null;
+  const ai2=t=>t.may?`${t.d1&&t.d1!==t.ai?esc(t.d1)+' + ':''}${esc(t.ai||'')}`:`${esc(t.ai||'')} gửi tay`;
+  const pill=g.hoi?`<span class="pill p-ok">✉ Học viên trả lời thư ${g.hoi.ngay}</span> <span class="meta">${g.hoi.n>1?g.hoi.n+' thư · ':''}xem trong hộp thư ${GM_GUI}</span>`
+    :cuoi?`<span class="pill ${cuoi.n>=7?'p-bad':'p-mute'}">Đã gửi thư ${cuoi.ngay}</span> <span class="meta">${cuoi.n?cuoi.n+' ngày chưa hồi âm':'hôm nay'}${g.thu.length>1?' · '+g.thu.length+' thư':''} · ${ai2(cuoi)}</span>`
+    :`<span class="pill p-bad">Chưa gửi thư</span> <span class="meta">từ ${g.tu}${x.khoa&&x.khoa.lydo?' · '+esc(x.khoa.lydo):''}${x.gm?'':' · hồ sơ chưa có Gmail'}</span>`;
+  const nut=TRO_LY_CO&&!NTB_CHO[x.conv]?`<button class="lk" data-act="ntbmokhoa" data-c="${x.conv}" data-l="xoa" title="Học viên đã liên lạc lại (Messenger dùng được): đưa về danh sách nhắc thường">Đã liên lạc lại</button>`:'';
+  return`<div class="row"><div>${hv?`<button class="ten" data-act="xem" data-ma="${hv.ma}">${ten}</button>`:`<b>${ten}</b>`}${ntbPK(x)}<div class="meta">${esc(x.ma.join(' · '))}</div></div>
+  <div class="viec">${pill}</div><div class="nut2">${nut}</div></div>`;
 }
-const lienLai=(x,noi)=>`<button class="${noi?'btn':'lk'}" data-act="ntbmokhoa" data-c="${x.conv}" data-l="xoa" title="Học viên đã liên lạc lại (Messenger dùng được): đưa về danh sách nhắc thường">Đã liên lạc lại</button>`;
-// Khung soạn: Duyệt 1 = máy chủ giữ bản thư (chưa gửi). Duyệt 2 = gửi thật. Sửa chữ sau Duyệt 1 ⇒ phải duyệt lại từ đầu.
-function gmKhung(x,v){
-  const b2=v.buoc===2,kho=b2||v.dang,cho=b2&&Date.now()<v.san;
-  if(cho)setTimeout(()=>{if(GM_SOAN[x.conv]===v)renderCSKH()},v.san-Date.now()+50);
-  return`<div class="soan gm-soan"><div class="gm-dau"><span>Từ <b>${GM_GUI}</b></span><span>Tới <b>${esc(x.gm)}</b></span><span>máy soạn sẵn, sửa được trước khi duyệt</span></div>
-  <input class="ntb-txt" data-gmc="${x.conv}" data-gmk="su" value="${esc(v.su)}"${kho?' readonly':''} aria-label="Tiêu đề thư">
-  <textarea class="ntb-txt" data-gmc="${x.conv}" data-gmk="body" rows="10"${kho?' readonly':''} aria-label="Nội dung thư">${esc(v.body)}</textarea>
-  ${b2?`<div class="gm-chot"><b>Duyệt lần 2:</b> bấm là thư gửi ngay từ ${GM_GUI} tới ${esc(x.gm)}. Gửi rồi không thu hồi được. Đọc lại lần cuối.${v.d1?` <span class="meta">Duyệt lần 1: ${esc(v.d1)}</span>`:''}</div>`:''}
-  ${v.loi?`<div class="err" style="margin-top:6px">${esc(v.loi)}</div>`:''}
-  <div class="soan-n">${v.dang?`<button class="btn" disabled>${b2?'Đang gửi thư…':'Đang duyệt…'}</button>`
-    :b2?`<button class="btn" data-act="gmduyet2" data-c="${x.conv}"${cho?' disabled':''}>${cho?'Đọc lại…':'Duyệt lần 2 · Gửi thư'}</button><button class="btn phu" data-act="gmsua" data-c="${x.conv}">Sửa lại</button>`
-    :`<button class="btn" data-act="gmduyet1" data-c="${x.conv}"${v.su.trim()&&v.body.trim()?'':' disabled'}>Duyệt lần 1</button><button class="btn phu" data-act="gmhuy" data-c="${x.conv}">Huỷ</button><span class="meta">Chưa gửi gì cho tới khi Duyệt lần 2.</span>`}</div></div>`;
-}
-// Web → tiện ích Trợ lý (nhan-ho-so.js) → máy chủ /api/gui-thu/*
-function gmGoi(path,body){return new Promise(ok=>{const id='gt'+Date.now()+Math.random().toString(36).slice(2,6);
-  const xong=e=>{if(e.source!==window||!e.data||e.data.type!=='gui-thu-kq'||e.data.id!==id)return;window.removeEventListener('message',xong);clearTimeout(h);ok(e.data.kq||{loi:'Không có trả lời'})};
-  const h=setTimeout(()=>{window.removeEventListener('message',xong);ok({loi:'Chờ quá 2 phút. Chưa chắc thư đã đi: xem mục Đã gửi của '+GM_GUI+' trước khi gửi lại.'})},120e3);
-  window.addEventListener('message',xong);window.postMessage({type:'gui-thu',id,path,body:{...body,ai:aiLam()}},location.origin);});}
-async function gmDuyet1(c){const v=GM_SOAN[c];if(!v||v.dang)return;v.dang=true;v.loi='';renderCSKH();
-  const k=await gmGoi('soan',{conv:c,su:v.su,body:v.body});v.dang=false;
-  if(k.loi)v.loi=k.loi;else{v.buoc=2;v.id=k.id;v.h=k.h;v.d1=aiLam();v.san=Date.now()+2500;}renderCSKH();}
-async function gmDuyet2(c){const v=GM_SOAN[c];if(!v||v.dang||v.buoc!==2)return;v.dang=true;v.loi='';renderCSKH();
-  const k=await gmGoi('gui',{conv:c,id:v.id,h:v.h});v.dang=false;
-  if(k.loi){v.loi=k.loi;if(/Duyệt lần 1 lại|hết hạn/.test(k.loi)){v.buoc=1;v.id=null;}renderCSKH();return}
-  delete GM_SOAN[c];toast(k.canh||`Đã gửi thư từ ${GM_GUI}.${k.con!=null?' Hôm nay còn gửi được '+k.con+' thư.':''}`);ntbTai().then(()=>renderCSKH());}
 function nhomLienHeGmail(){
-  const g=NTB.ds.filter(x=>x.gmail),tl=g.filter(x=>x.gmail.hoi),chua=g.filter(x=>!x.gmail.thu.length),cho=g.filter(x=>x.gmail.thu.length&&!x.gmail.hoi),nghi=NTB.ds.filter(gmNghi);
-  if(!g.length&&!nghi.length)return'';
-  const dem=[tl.length?`${tl.length} đã trả lời thư`:'',chua.length?`${chua.length} cần gửi thư`:'',cho.length?`${cho.length} chờ hồi âm`:'',nghi.length?`máy gợi ý ${nghi.length}`:''].filter(Boolean).join(' · ');
+  const g=NTB.ds.filter(x=>x.gmail);if(!g.length)return'';
+  const tl=g.filter(x=>x.gmail.hoi),chua=g.filter(x=>!x.gmail.thu.length),cho=g.filter(x=>x.gmail.thu.length&&!x.gmail.hoi);
+  const dem=[tl.length?`${tl.length} đã trả lời thư`:'',chua.length?`${chua.length} chưa gửi thư`:'',cho.length?`${cho.length} chờ hồi âm`:''].filter(Boolean).join(' · ');
   const mo=NTB_MO.gmail;
-  return`<p class="sub">✉ Liên hệ qua Gmail · ${dem} <button class="lk" data-act="ntbmo" data-k="gmail">${mo?'Ẩn':'Xem'}</button>${goiY('Học viên nhắn Messenger không tới (khoá Facebook, mất tài khoản). Máy gợi ý người đã được nhắc từ 3 lần mà không mở đọc tin từ 14 ngày. Chuyển Gmail thì người đó ra khỏi danh sách nhắc. Máy soạn sẵn thư, CSKH duyệt 2 lần thì thư đi từ thayminhpiano@gmail.com. Học viên nhắn lại trên Pancake thì máy tự đưa về danh sách nhắc.')}</p>
-  ${mo?`<div class="list">${tl.concat(chua,cho.sort((a,b)=>b.gmail.thu[b.gmail.thu.length-1].n-a.gmail.thu[a.gmail.thu.length-1].n),nghi).map(gmHang).join('')}</div>`:''}`;
+  return`<p class="sub">✉ Liên hệ qua Gmail · ${dem} <button class="lk" data-act="ntbmo" data-k="gmail">${mo?'Ẩn':'Xem'}</button>${goiY('Học viên mà Facebook báo tin không gửi tới (xoá tài khoản, chặn trang, quá hạn nhắn). Thư gửi từ thayminhpiano@gmail.com ngay trên khung Trợ lý ở Pancake. Ở đây chỉ xem trạng thái. Những người này không nằm trong danh sách nhắc; học viên nhắn lại trên Pancake thì máy tự đưa về.')}</p>
+  ${mo?`<div class="list">${tl.concat(chua,cho.sort((a,b)=>b.gmail.thu[b.gmail.thu.length-1].n-a.gmail.thu[a.gmail.thu.length-1].n)).map(gmHang).join('')}</div>`:''}`;
 }
 function nhomNTB(){
   if(!NTB)return'';
-  const ds=k=>NTB.ds.filter(x=>x.nhom===k),d=NTB.dem,can=ds('ton').concat(ds('nay'));
-  const xem=can.filter(ntbCanXem),an=can.filter(x=>!ntbCanXem(x)),so=NTB_MO.so;
-  const chon=can.map(x=>[x,ntbChon(x)]),gui=chon.filter(([,c])=>c.kieu==='mau'||(c.kieu==='rieng'&&c.txt.trim())),chua=chon.filter(([,c])=>c.kieu==='cho'||(c.kieu==='rieng'&&!c.txt.trim())).length;
+  const ds=k=>NTB.ds.filter(x=>x.nhom===k),d=NTB.dem,can=ntbCan(),don=ntbDon(),vao=ntbVaoLuot();
+  const g3=ntbNhom3(),xem=g3.xem,cr=g3.cr,an=g3.an,so=NTB_MO.so;
+  // mỗi danh sách tách hai phần: Hôm nay (đúng 5 ngày) và Tồn (hôm trước chưa xử lý). Tồn luôn hiện đủ; chỉ phần Hôm nay mới có "Xem thêm".
+  const tach=(ds,gioiHan)=>{const nay=ds.filter(x=>x.nhom!=='ton'),ton=ds.filter(x=>x.nhom==='ton'),hien=gioiHan?nay.slice(0,gioiHan):nay;
+    return(nay.length?`${ton.length?`<div class="ntb-tach">Hôm nay · ${nay.length}</div>`:''}<div class="list">${hien.map(ntbHang).join('')}</div>${nay.length>hien.length?`<button class="lk" data-act="ntbthem">Xem thêm ${Math.min(30,nay.length-hien.length)} người</button>`:''}`:'')
+      +(ton.length?`<div class="ntb-tach ton">Tồn từ hôm trước · ${ton.length}</div><div class="list">${ton.map(ntbHang).join('')}</div>`:'')};
+  // người CSKH tạm ngưng / ngưng trong hôm nay: gom ngay đầu trang để tìm lại và hoàn tác
+  const vua=NTB.ds.filter(x=>x.nhom==='khong'&&!x.gmail&&x.khoa&&x.khoa.nguon==='tool'&&x.khoa.luc&&Math.floor((x.khoa.luc+7*3600e3)/864e5)===T0&&!NTB_VUA[x.conv]);
+  const guiDuoc=c=>c.kieu==='mau'||c.kieu==='may'||(c.kieu==='rieng'&&c.txt.trim());
+  const chon=vao.map(x=>[x,ntbChon(x)]),gui=chon.filter(([,c])=>guiDuoc(c)),chua=chon.filter(([,c])=>c.kieu==='cho'||(c.kieu==='rieng'&&!c.txt.trim())).length;
   const L=NTB.luot,daL=L?L.ds.filter(it=>{const y=NTB.ds.find(z=>z.conv===it.conv);return y&&y.nhom==='da'}).length:0;
   const luot=L?`<div class="ntb-luot"><b>Đã chốt lượt hôm nay · ${L.ds.length} người</b> <span class="meta">${avaAi(L.ai,15)} chốt lúc ${new Date(L.luc).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})} · đã gửi ${daL}/${L.ds.length}. Vào Pancake, khung Trợ lý bấm <b>Bắt đầu lượt nhắc</b>.</span></div>`:'';
-  const chot=can.length&&TRO_LY_CO?`<div class="ntb-chot">${NTB_CHOT?`<span>Chốt lượt <b>${gui.length}</b> người: ${gui.filter(([,c])=>c.kieu==='mau').length} phím tắt, ${gui.filter(([,c])=>c.kieu==='rieng').length} câu riêng${chua?` · ${chua} người chưa chọn sẽ không vào lượt`:''}.</span><button class="btn" data-act="ntbchot2">Xác nhận chốt</button><button class="lk" data-act="ntbchothuy">Thôi</button>`
+  const nRieng=gui.filter(([,c])=>c.kieu!=='mau').length;
+  const chot=vao.length&&TRO_LY_CO?`<div class="ntb-chot">${NTB_CHOT?`<span>Chốt lượt <b>${gui.length}</b> người: ${gui.length-nRieng} phím tắt, ${nRieng} câu riêng${chua?` · ${chua} người chưa chọn sẽ không vào lượt`:''}.</span><button class="btn" data-act="ntbchot2">Xác nhận chốt</button><button class="lk" data-act="ntbchothuy">Thôi</button>`
     :`<button class="btn" data-act="ntbchot"${gui.length?'':' disabled'}>${L?'Chốt lại lượt':'Chốt lượt nhắc'} · ${gui.length} người</button>${chua?`<span class="meta">${chua} người cần xem chưa chọn</span>`:''}`}</div>`:'';
-  return`<section class="nhom" id="n-ntb"><h2>Nhắc trả bài <span class="n">${can.length}</span>${goiY('Học viên đang học, 5 ngày không tương tác. Chọn câu cho từng người rồi Chốt lượt: khung Trợ lý trên Pancake sẽ mở lần lượt từng người, điền sẵn câu, CSKH bấm Enter gửi. Gửi xong máy tự ghi đã nhắc: phím tắt thì nhảy câu, câu riêng thì giữ câu cũ.')}</h2>
-  ${luot}${(setTimeout(ntbXemTiep,0),'')}
-  ${xem.length?`<p class="sub" style="color:var(--danger-fg)">📌 Cần xem tay · ${xem.length}</p><div class="list">${xem.map(ntbHang).join('')}</div>`:''}
-  ${an.length?`<p class="sub">An toàn, gửi phím tắt · ${an.length}</p><div class="list">${an.slice(0,so).map(ntbHang).join('')}</div>${an.length>so?`<button class="lk" data-act="ntbthem">Xem thêm ${Math.min(30,an.length-so)} người</button>`:''}`:''}
-  ${can.length?'':'<div class="trong-list">Không còn ai cần nhắc.</div>'}
+  const nay=can.filter(x=>x.nhom==='nay').length,ton=can.length-nay,ng=(NTB.nghi||[]).find(n=>n.dang);
+  const dau=`<p class="meta" style="margin:-2px 0 8px">Hôm nay <b>${nay}</b> · Tồn <b style="${ton?'color:var(--danger-fg)':''}">${ton}</b>${don.length?` · Dồn từ đợt nghỉ <b>${don.length}</b>`:''}${d.cr?` · trong đó ${d.cr} người dùng câu riêng`:''}${ng?` · <span style="color:var(--warn-fg)">đang trong đợt nghỉ nhắc ${esc(ng.ten)} (tới ${ng.den})</span>`:''}</p>`;
+  return`<section class="nhom" id="n-ntb"><h2>Nhắc trả bài <span class="n">${can.length}</span>${goiY('Học viên đang học, đúng 5 ngày không tương tác là vào Hôm nay. Chưa được xử lý (nhắc, để lại có lý do, ngưng) thì hôm sau rơi xuống Tồn. Người tới hạn trong đợt nghỉ nhắc nằm ở Dồn, không tính là Tồn. Người đã nhắc 5 lần chưa đáp vẫn nhắc 5 ngày một lần nhưng bằng câu riêng do máy soạn nháp. Chọn câu rồi Chốt lượt: Trợ lý trên Pancake mở lần lượt từng người, điền sẵn, CSKH bấm gửi.')}</h2>
+  ${dau}${luot}${(setTimeout(ntbXemTiep,0),'')}
+  ${vua.length?`<p class="sub">Hôm nay đã tạm ngưng, ngưng nhắc · ${vua.length} <button class="lk" data-act="ntbmo" data-k="vua">${NTB_MO.vua?'Ẩn':'Xem'}</button></p>${NTB_MO.vua?`<div class="list">${vua.map(ntbHang).join('')}</div>`:''}`:''}
+  ${xem.length?`<p class="sub" style="color:var(--danger-fg)">📌 Cần xem tay · ${xem.length}</p>${tach(xem)}`:''}
+  ${cr.length?`<p class="sub">Câu riêng, đã nhắc 5 lần chưa đáp · ${cr.length} <button class="lk" data-act="ntbmo" data-k="cr">${NTB_MO.cr?'Ẩn':'Xem'}</button></p>${NTB_MO.cr?tach(cr):''}`:''}
+  ${an.length?`<p class="sub">An toàn, gửi phím tắt · ${an.length}</p>${tach(an,so)}`:''}
+  ${can.length?'':'<div class="trong-list">Không còn ai cần nhắc hôm nay.</div>'}
+  ${nhomDon(don)}
+  ${nhomGianNTB(tach)}
   ${chot}
   ${d.da?`<p class="sub">Đã nhắc hôm nay · ${d.da} <button class="lk" data-act="ntbmo" data-k="da">${NTB_MO.da?'Ẩn':'Xem'}</button></p>${NTB_MO.da?`<div class="list">${ds('da').map(ntbHang).join('')}</div>`:''}`:''}
   ${nhomLienHeGmail()}
-  ${(k=>k.length?`<p class="sub">Đang khoá · ${k.length} <button class="lk" data-act="ntbmo" data-k="khong">${NTB_MO.khong?'Ẩn':'Xem'}</button></p>${NTB_MO.khong?`<div class="list">${k.map(ntbHang).join('')}</div>`:''}`:'')(ds('khong').filter(x=>!x.gmail))}
+  ${(k=>k.length?`<p class="sub">Đang nghỉ nhắc (ngưng, tạm ngưng) · ${k.length} <button class="lk" data-act="ntbmo" data-k="khong">${NTB_MO.khong?'Ẩn':'Xem'}</button></p>${NTB_MO.khong?`<div class="list">${k.map(ntbHang).join('')}</div>`:''}`:'')(ds('khong').filter(x=>!x.gmail))}
+  ${nhomQuanLyNTB()}
   <p class="meta" style="margin-top:6px">${NTB.quetLuc?`Máy quét Pancake lúc ${new Date(NTB.quetLuc).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'Chưa quét Pancake'}${NTB.chuaQuet?` · còn ${NTB.chuaQuet}/${NTB.dangHoc} hội thoại chưa quét`:''}</p></section>`;
 }
+/* 12/12 thầy: checklist GIÃN · CUỐI TUẦN. Học viên áp lực khi bị nhắc ⇒ GV/CSKH bấm "Giãn" trên Trợ lý (tag NTB cũ máy tự coi là Giãn).
+   Chỉ nhắc thứ 7, chủ nhật, người chưa gửi bài từ 5 ngày; vừa gửi bài ⇒ không cần; sang thứ 2 chưa nhắc ⇒ tồn. Máy chủ tính (nhac-tra-bai.mjs, trangThaiGian). */
+function nhomGianNTB(tach){
+  const tat=NTB.ds.filter(x=>x.gian&&x.nhom!=='khong');if(!tat.length)return'';
+  const can=ntbGian(),k=g=>tat.filter(x=>x.gian.gn===g),da=k('da'),bo=k('bo'),cho=k('cho'),mo=NTB_MO.gian;
+  return`<p class="sub" style="margin-top:10px">Giãn · cuối tuần · ${can.length?`cần nhắc <b>${can.length}</b>`:`${tat.length} người`} <button class="lk" data-act="ntbmo" data-k="gian">${mo?'Ẩn':'Xem tất cả'}</button>${goiY('Học viên áp lực khi bị nhắc 5 ngày một lần. Chỉ nhắc thứ 7, chủ nhật, và chỉ người chưa gửi bài từ 5 ngày (tính từ bài cuối hoặc lần nhắc cuối). Sang thứ 2 chưa nhắc thì thành tồn. Đặt hoặc bỏ bằng nút Giãn trên khung Trợ lý ở Pancake.')}</p>
+  <p class="meta" style="margin:-2px 0 6px">${[da.length?`đã nhắc ${da.length}`:'',bo.length?`không cần ${bo.length} (vừa gửi bài)`:'',cho.length?`chờ cuối tuần ${cho.length}`:''].filter(Boolean).join(' · ')}</p>
+  ${can.length?tach(can):''}${mo?`<div class="list">${[...da,...bo,...cho].map(ntbHang).join('')}</div>`:''}`;
+}
+/* 01/12 đêm thầy duyệt: DỒN TỪ ĐỢT NGHỈ = người tới hạn trong đợt nghỉ nhắc (vd Black Friday). Không tính là Tồn. Xếp theo ngày tới hạn, cũ nhất trước,
+   đúng cách CSKH vẫn bù "cuốn chiếu": mỗi ngày đưa thêm một ngày cũ vào lượt. Không có trần: muốn đưa bao nhiêu ngày vào lượt cũng được. */
+function nhomDon(don){
+  if(!don.length)return'';
+  const theo={};don.forEach(x=>(theo[x.don.hanN]=theo[x.don.hanN]||[]).push(x));
+  const ngay=Object.keys(theo).map(Number).sort((a,b)=>a-b),mo=NTB_MO.don,ten=[...new Set(don.map(x=>x.don.ten))].join(', ');
+  return`<p class="sub">Dồn từ đợt nghỉ ${esc(ten)} · ${don.length} <button class="lk" data-act="ntbmo" data-k="don">${mo?'Ẩn':'Xem'}</button>${goiY('Những người tới hạn trong lúc CSKH nghỉ nhắc. Không tính là tồn. Bù dần: đưa từng ngày vào lượt, ngày cũ nhất trước.')}</p>
+  ${mo?ngay.map(k=>{const ds=theo[k],vao=ds.filter(x=>ntbChon(x).kieu!=='bo').length,m=NTB_MO.donNgay===k;
+    return`<div class="ntb-chot" style="margin:4px 0"><b>Tới hạn ${ds[0].don.han}</b><span class="meta">${ds.length} người${vao?` · ${vao} đã vào lượt`:''}</span>
+      <button class="btn phu" data-act="ntbdonvao" data-k="${k}" data-v="${vao===ds.length?0:1}">${vao===ds.length?'Bỏ khỏi lượt':'Đưa cả ngày vào lượt'}</button><button class="lk" data-act="ntbdonmo" data-k="${k}">${m?'Ẩn tên':'Xem tên'}</button></div>
+      ${m?`<div class="list">${ds.map(ntbHang).join('')}</div>`:''}`}).join(''):''}`;
+}
+/* Quản lý: khai đợt nghỉ nhắc + bảng theo ngày (tới hạn / đã xử lý / rớt sang tồn / nhắc bù). Ai cũng xem được; chỉ quản lý khai / bỏ đợt nghỉ. */
+function nhomQuanLyNTB(){
+  const ql=ME&&ME.hs==='ql'&&TRO_LY_CO,ng=NTB.nghi||[],bang=NTB.theoNgay||[],mo=NTB_MO.ql;
+  const dsNghi=ng.map(n=>`<div class="ntb-chot" style="margin:4px 0"><span><b>${esc(n.ten)}</b> · ${n.tu} – ${n.den}${n.dang?' · đang nghỉ':''} <span class="meta">${esc(n.ai||'')}</span></span>${ql?`<button class="lk" data-act="ntbnghixoa" data-k="${n.tuN}">Bỏ đợt này</button>`:''}</div>`).join('');
+  const form=ql?`<div class="ntb-chot" style="margin:4px 0"><input type="date" id="ng-tu" aria-label="Nghỉ từ ngày"><input type="date" id="ng-den" aria-label="Tới ngày"><input id="ng-ten" placeholder="Tên đợt nghỉ, vd Tết" style="max-width:180px"><button class="btn phu" data-act="ntbnghi">Khai đợt nghỉ</button></div>`:'';
+  const tb=bang.length?`<div class="list">${bang.map(r=>`<div class="row" style="grid-template-columns:.6fr 1fr 1fr 1fr 1fr"><b>${r.ngay}${r.nghi?' <span class="meta">nghỉ</span>':''}</b><span>Tới hạn ${r.toiHan}</span><span>Đã xử lý ${r.xuLy}${r.tuNhan?` <span class="meta">· ${r.tuNhan} tự nhắn lại</span>`:''}</span><span style="${r.rot&&!r.nghi?'color:var(--danger-fg)':''}">${r.rot==null?'đang làm':r.nghi?`Dồn ${r.rot}`:`Rớt sang tồn ${r.rot}`}</span><span>Nhắc bù ${r.bu}</span></div>`).join('')}</div>`:'<p class="meta">Bảng bắt đầu ghi từ hôm nay, mai có dòng đầu tiên đủ số.</p>';
+  return`<p class="sub">Quản lý: đợt nghỉ nhắc và bảng theo ngày <button class="lk" data-act="ntbmo" data-k="ql">${mo?'Ẩn':'Xem'}</button></p>
+  ${mo?`${dsNghi||'<p class="meta">Chưa khai đợt nghỉ nào.</p>'}${form}${tb}`:''}`;
+}
 function ntbChotGui(){
-  const can=NTB.ds.filter(x=>x.nhom==='ton'||x.nhom==='nay'),xem=can.filter(ntbCanXem),an=can.filter(x=>!ntbCanXem(x));
-  const ds=xem.concat(an).map(x=>{const c=ntbChon(x);return c.kieu==='mau'?{conv:x.conv,kieu:'mau',s:x.cau.s,i:x.cau.i}:c.kieu==='rieng'&&c.txt.trim()?{conv:x.conv,kieu:'rieng',txt:c.txt.trim()}:null}).filter(Boolean);
+  const can=ntbVaoLuot(),xem=can.filter(ntbCanXem),an=can.filter(x=>!ntbCanXem(x));
+  const ds=xem.concat(an).map(x=>{const c=ntbChon(x);return c.kieu==='mau'?{conv:x.conv,kieu:'mau',s:x.cau.s,i:x.cau.i}:c.kieu==='rieng'&&c.txt.trim()?{conv:x.conv,kieu:'rieng',txt:c.txt.trim()}:c.kieu==='may'?{conv:x.conv,kieu:'rieng',txt:'',s:'may'}:null}).filter(Boolean);
   const id='ntb'+Date.now();NTB_CHOT=0;
   const xong=e=>{if(e.source!==window||!e.data||e.data.type!=='nhac-tb-kq'||e.data.id!==id)return;window.removeEventListener('message',xong);const k=e.data.kq||{};toast(k.loi||`Đã chốt lượt ${k.n} người. Vào Pancake bấm Bắt đầu lượt nhắc.`);ntbTai().then(()=>renderCSKH())};
   window.addEventListener('message',xong);window.postMessage({type:'nhac-tb',id,path:'luot',body:{ai:aiLam(),ds}},location.origin);toast('Đang chốt lượt…');
@@ -1949,12 +2096,14 @@ function ntbGui(path,body){
   window.addEventListener('message',xong);window.postMessage({type:'nhac-tb',id,path,body:{...body,ai:aiLam()}},location.origin);renderCSKH();
 }
 async function tdTai(){try{const r=await fetch('tien-do.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json();if(!TD||o.luc!==TD.luc){TD=o;render();}}catch(_){}}
+// 12/12: danh sách được lên Đồng Hành (máy tag-dong-hanh.mjs ghi mỗi sáng) ⇒ đọc lại, khỏi chờ dựng lại web
+let DH_LUC=null;async function dhTai(){try{const r=await fetch('dong-hanh.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json();if(!Array.isArray(o.ma)||!o.ma.length||o.luc===DH_LUC)return;DH_LUC=o.luc;DH.clear();o.ma.forEach(m=>DH.add(String(m)));render();}catch(_){}}
 async function ghTai(){try{const r=await fetch('gia-han.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json();if(!GHP||o.luc!==GHP.luc){GHP=o;tinhGiaHan();render();}}catch(_){}}
 // 29/11: đơn Sales đọc lại mỗi 5 phút (sheet Sales tải mỗi sáng). Chỉ trang đã có sẵn đơn Sales (bản quản lý trên máy thầy) mới đọc.
 async function donTai(){if(!DS_SALES)return;try{const r=await fetch('don-sales.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const o=await r.json();if(o.docLuc!==DS_SALES.docLuc){DS_SALES=o;_don=null;tinhGiaHan();render();}}catch(_){}}
 /* 30/11 thầy: Trợ lý CSKH trên Pancake lo đủ việc hôm nay, chia theo nghiệp vụ. Danh sách chỉ TÍNH Ở MỘT NƠI (web này) rồi gửi sang tiện ích.
    Tiện ích mở đúng hội thoại, điền sẵn câu, người đọc lại và bấm gửi. Máy không tự gửi. */
-const TUAN_GOI={'20W':24,'12W':14,'8W':8};
+const TUAN_GOI=Object.fromEntries(GOI_DS.map(g=>[g,(GOI[g].ngay+GOI[g].fp)/7])); // 20W→24, 12W→14, 8W→8
 function kieuTL(v){
   const h=v.h,L=loaiTin(v),x=h.xung||'bạn',X=hoa(x);
   if(L==='kh'){const hk=+v.key.slice(3);
@@ -1962,9 +2111,10 @@ function kieuTL(v){
     return[{k:'',ten:'',buoc:[{t:`Hi ${X}, như thầy đã gửi thông báo từ trước về việc mình có thời gian 6 tháng để kích hoạt khóa ${h.loai==='Gia hạn'?'gia hạn':'học'} ${TUAN_GOI[h.goi]||''} tuần. Hôm nay là đầu tháng ${D_(T).getUTCMonth()+1} rồi nè, ${x} nhớ tranh thủ sắp xếp thời gian nhắn thầy để kích hoạt trước ngày ${fmt(hk)} kẻo hệ thống hủy khóa học của mình nha`}]}];}
   // ngày bắt đầu: nhân viên gửi bộ gtl1–gtl4 (đọc Pancake 30/11: 47/70 ca có tin ngày bắt đầu, nhiều nhất là gtl1)
   if(L==='hoc')return[{k:'',ten:'',buoc:[{mau:'gtl1',bd:fmt(h.sd),kt:fmt(ed(h))},{sc:'gtl2'},{mau:'gtl3',bai:1},{sc:'gtl4'}]}];
-  const ds=KIEU[L];if(!ds)return[];
+  const ds=dsKieu(v);if(!ds)return[];
   return ds.map(k=>{const sc=k.sc[x]||k.sc['*']||k.sc.em,b={sc};if(!k.sc[x]&&x!=='em'&&PHIM[sc]&&/(^|[^\p{L}])(em|Em)([^\p{L}]|$)|anh\/chị\/em/u.test(PHIM[sc].t))b.xung=x;
     if(sc==='hhbl'){const bb=h.bl[+v.key.slice(2)];b.sua=['từ ngày \n','từ ngày '+fmt(bb?bb.s:v.D)+'.\n'];}
+    if(k.doan){b.doan=k.doan(h,x);delete b.xung;if(!k.sc[x]&&x!=='em')b.xung=x;}
     return{k:k.k,ten:k.ten,buoc:[b]};});
 }
 let VCS_CU='';
@@ -1972,21 +2122,21 @@ function guiViecCSKH(){
   if(!TRO_LY_CO||T!==T0||!NAP||CHI_XEM)return;
   try{const{hom,sot}=dsViec(),ds=[];
     for(const[v,ton]of[...sot.map(v=>[v,1]),...hom.map(v=>[v,0])]){const h=v.h,pk=pkH(h),L=loaiTin(v),x=PDG[h.ma],id=h.ma+'|'+v.key;
-      const k=kieuTL(v),kmd=S.kieu[id]??(KIEU[L]?kieuMacDinh(v):'');
+      const k=kieuTL(v),kmd=S.kieu[id]??(dsKieu(v)?kieuMacDinh(v):'');
       ds.push({id,ma:h.ma,ten:(pk&&pk[0])||h.fb,conv:pk&&pk[2]==='LON'?pk[4]:null,loai:L,D:v.D,ton,xong:xongV(v)?1:0,txt:v.txt,xung:h.xung||'',goi:h.goi,kieu:k,kmd,
         bo:NTAY_BO[id]&&NTAY_BO[id].ngay===T?NTAY_BO[id].lydo:'',
         phieu:L==='l2'&&x&&x.xong&&x.trang?Array.from({length:x.trang},(_,i)=>location.origin+'/phieu/'+encodeURIComponent(h.ma)+'-'+(i+1)+'.png?'+(x.anh||x.luc||'')):null});}
     const j=JSON.stringify(ds);if(j===VCS_CU)return;VCS_CU=j;
     window.postMessage({type:'viec-cskh',d:{ngay:T0,luc:Date.now(),ai:aiLam(),ds}},location.origin);}catch(e){console.warn('viec-cskh',e)}
 }
-if(NAP&&!CHI_XEM&&/^https?:$/.test(location.protocol)){tdTai();ghTai();donTai();ntbTai();pdgTai();xnTai();ntayTai();tmTai();setInterval(tmTai,300000);setTimeout(guiViecCSKH,2500);setInterval(guiViecCSKH,20000);setInterval(()=>{tdTai();ghTai();donTai()},300000);setInterval(ntbTai,60000);setInterval(pdgTai,60000);setInterval(xnTai,60000);setInterval(ntayTai,60000)}
+if(NAP&&!CHI_XEM&&/^https?:$/.test(location.protocol)){tdTai();ghTai();dhTai();donTai();ntbTai();pdgTai();xnTai();ntayTai();tagTai();setInterval(tagTai,60000);tmTai();setInterval(tmTai,300000);setTimeout(guiViecCSKH,2500);setInterval(guiViecCSKH,20000);setInterval(()=>{tdTai();ghTai();dhTai();donTai()},300000);setInterval(ntbTai,60000);setInterval(pdgTai,60000);setInterval(xnTai,60000);setInterval(ntayTai,60000)}
 function veBLHv(h){
   const dung=tla(h),pct=Math.min(100,dung/BL_MAX*100);
   document.getElementById('blHv').innerHTML=`<h3>Thông tin</h3><dl class="dl">
   <dt>Trạng thái</dt><dd>${pill(h)}</dd>
   <dt>Kết thúc khoá</dt><dd>${fmt(ed(h))}</dd></dl>
   ${GOI[h.goi].bl?`<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><span>Đã bảo lưu</span><b>${dung}/${BL_MAX} ngày</b></div><div class="bar"><i class="${mucHan(dung,BL_MAX)}" style="width:${pct}%"></i></div><div class="meta">${h.bl.length} đợt</div></div>
-  ${h.bl.length?`<table class="dot"><thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th></th></tr></thead><tbody>${h.bl.map((b,i)=>{const[t,c]=ttDot(b);return`<tr><td>${i+1}</td><td>${fmtS(b.s)}</td><td>${fmtS(b.e)}</td><td>${b.e-b.s}</td><td><span class="pill ${c}">${t}</span>${b.cho?'':' <span title="Đã chốt">🔒</span>'}</td></tr>`}).join('')}</tbody></table>`:'<p class="meta">Chưa bảo lưu lần nào.</p>'}`:''}`;
+  ${h.bl.length?`<table class="dot"><thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th></th></tr></thead><tbody>${h.bl.map((b,i)=>{const[t,c]=ttDot(b);return`<tr><td>${i+1}</td><td>${fmtS(b.s)}</td><td>${fmtS(b.e)}</td><td>${b.e-b.s}</td><td><span class="pill ${c}">${t}</span>${b.cho?'':' <span title="Đã chốt">🔒</span>'}${(g=>g&&g.kq==='thao'?`<div class="meta">Máy tháo tag Bảo lưu ${gioNgay(g.luc)}</div>`:'')(TG[h.ma+'|bl'+i])}</td></tr>`}).join('')}</tbody></table>`:'<p class="meta">Chưa bảo lưu lần nào.</p>'}`:''}`;
 }
 function kiemBL(h){
   const f=S.bl,s=tuIso(f.s),e=tuIso(f.e),r={loi:null,so:null,vuot:false};
@@ -2349,7 +2499,7 @@ let tt;function toast(m){const el=document.getElementById('toast');el.textConten
 /* ===== Tổng quan (thay bảng "Dữ liệu tổng quan" của sheet) ===== */
 const TT_LIST=['Đang học','Đang bảo lưu','Sắp hết hạn','Hết hạn hôm nay','Đã hẹn ngày học','Chưa kích hoạt','Đã hết hạn'];
 function renderTQ(){
-  const GG=['20W','12W','8W'],dem=(ds,f)=>GG.map(g=>ds.filter(h=>h.goi===g&&f(h)).length);
+  const GG=GOI_DS,dem=(ds,f)=>GG.map(g=>ds.filter(h=>h.goi===g&&f(h)).length);
   const hang=(ten,so,mo)=>`<tr${mo?` class="bam" data-act="tqmo" data-v="${mo}"`:''}><td>${ten}</td>${so.map(n=>`<td class="so">${n||'<span class="meta">0</span>'}</td>`).join('')}<td class="so"><b>${so.reduce((a,b)=>a+b,0)}</b></td></tr>`;
   const dau=`<thead><tr><th></th>${GG.map(g=>`<th class="so">${g}</th>`).join('')}<th class="so">Tổng</th></tr></thead>`;
   const ds=(mo,list)=>S.tqMo===mo?`<tr class="ds"><td colspan="5">${list.length?list.map(h=>`<button class="lk" data-act="xem" data-ma="${h.ma}">${esc(h.fb)}</button> <span class="meta">${h.ma} · ${h.goi}</span>`).join(' · '):'<span class="meta">Không có ai.</span>'}</td></tr>`:'';
@@ -2384,8 +2534,8 @@ function renderNS(){
   <div style="overflow-x:auto"><table class="dot"><thead><tr><th>Mã NS</th><th>Tên</th><th>Hồ sơ học viên</th><th>Đăng ký ca</th><th>Mã đăng nhập</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="meta" style="margin-top:10px">Bản thử: cấp mã mới ở đây chưa sang được bản thử Đăng ký ca, vì hai bản thử chưa có kho chung. Bản thật dùng một danh sách cho cả hai.</p></div>`;
 }
-const TABS0={cskh:[['viec','Việc hôm nay'],['tq','Tổng quan'],['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên']],gv:[['moi','Hồ sơ mới / Gia hạn'],['bl','Bảo lưu'],['hv','Học viên']],sales:[['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên']],ql:[['duyet','Chờ duyệt'],['cong','Cộng ngày hàng loạt'],['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên'],['tq','Tổng quan'],['ns','Nhân sự & mã']]};
-const TABS=CHI_XEM?Object.fromEntries(Object.entries(TABS0).map(([k,v])=>[k,v.filter(([t])=>!['moi','bl','cong','ns'].includes(t))])):TABS0;
+const TABS0={cskh:[['viec','Việc hôm nay'],['tq','Tổng quan'],['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên'],['qt','Quy trình']],gv:[['moi','Hồ sơ mới / Gia hạn'],['bl','Bảo lưu'],['hv','Học viên'],['hd','Hướng dẫn']],sales:[['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên']],ql:[['duyet','Chờ duyệt'],['cong','Cộng ngày hàng loạt'],['moi','Hồ sơ mới / Gia hạn'],['hv','Học viên'],['tq','Tổng quan'],['ns','Nhân sự & mã'],['qt','Quy trình CSKH']]};
+const TABS=CHI_XEM?Object.fromEntries(Object.entries(TABS0).map(([k,v])=>[k,v.filter(([t])=>!['moi','bl','cong','ns','qt','hd'].includes(t))])):TABS0;
 const goiY=t=>`<span class="i" tabindex="0" role="note" aria-label="${esc(t)}" data-tip="${esc(t)}">i</span>`;
 const MAU_TAB={bl:'bl',duyet:'bl',moi:'moi',cong:'cong'};
 /* Số việc đang chờ trên từng tab: CSKH việc chưa xong, GV đề xuất bảo lưu, Quản lý ca chờ duyệt */
@@ -2415,8 +2565,127 @@ function render(){
   renderTop();const t=S.tab[S.vai];
   document.getElementById('main').innerHTML=`<div class="seg sub-seg" id="tabs" role="tablist"></div><div id="view"${MAU_TAB[t]?` data-mau="${MAU_TAB[t]}"`:''}></div>`;
   veTabs();
-  ({viec:renderCSKH,moi:renderMoi,bl:renderBL,hv:renderHV,duyet:renderDuyet,cong:renderCong,tq:renderTQ,ns:renderNS})[t]();
+  ({viec:renderCSKH,moi:renderMoi,bl:renderBL,hv:renderHV,duyet:renderDuyet,cong:renderCong,tq:renderTQ,ns:renderNS,qt:renderQT,hd:renderHD})[t]();
   scrollTo(0,0);
+}
+/* ===== 02/12 thầy: tab QUY TRÌNH — một ngày làm việc của CSKH, viết như hướng dẫn sử dụng. Mỗi dòng phải dùng được ngay; không viết câu chung chung.
+   Số bên phải là số việc THẬT hôm nay (chỉ vai CSKH), bấm Mở là sang đúng ngăn đó ở Việc hôm nay. Sửa quy trình thì sửa ở đây, cùng lúc với tính năng. ===== */
+function qtDem(){
+  if(S.vai!=='cskh'||!NAP||CHI_XEM)return null;
+  try{const{hom,sot}=dsViec(),con=a=>a.filter(v=>!xongV(v)).length,g=k=>hom.filter(v=>v.nhom===k),kh=g('khoa');
+    return{sot:con(sot),l2:con(kh.filter(v=>v.key.startsWith('l2'))),l1:con(kh.filter(v=>v.key.startsWith('l1'))),bl:con(g('bl')),hoc:con(g('hoc')),kh:con(g('kh')),ntb:NTB?NTB.dem.nay+NTB.dem.ton:null}}catch(_){return null}
+}
+function renderQT(){
+  const D=qtDem(),K=t=>`<kbd>${t}</kbd>`;
+  // số Nhắc trả bài tải chậm hơn trang: vẽ lại tối đa 3 lần cho tới khi có
+  if(D&&D.ntb==null&&(renderQT.lan=(renderQT.lan||0)+1)<=3)setTimeout(()=>{if(ME&&S.vai==='cskh'&&S.tab.cskh==='qt'&&!S.nguoi)renderQT()},4000);
+  const ben=k=>!D||D[k]==null?'':`<span class="ben${D[k]?'':' het'}">còn <b>${D[k]}</b><button class="lk" data-act="qtmo" data-v="${k}">Mở</button></span>`;
+  const buoc=(ds)=>`<div class="qt-b">${ds.map(([t,vs,k],i)=>`<div class="qt-d"><span class="qt-so">${i+1}</span><span><b>${t}</b>${vs?`<span class="vs">${vs}</span>`:''}</span>${k?ben(k):'<span></span>'}</div>`).join('')}</div>`;
+  const neu=(ds,tay)=>`<div class="qt-b">${ds.map(([a,b])=>`<div class="qt-d qt-neu${tay?' tay':''}"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`;
+  document.getElementById('view').innerHTML=`<div class="qt">
+  <h1>Một ngày làm việc của CSKH</h1>
+  <p class="dan">Cả ngày làm trong Pancake, theo khung Trợ lý. Không mở sheet, không ghi sổ. Trang này để đọc lại khi quên một bước.</p>
+
+  <section class="qt-k"><h2>Mở ca <small>khoảng 1 phút</small></h2>${buoc([
+    ['Mở trang web này và đăng nhập, rồi cứ để đó.','Trợ lý lấy danh sách việc hôm nay từ trang này. Đóng trang thì danh sách trên Pancake đứng yên, không cập nhật.'],
+    ['Mở Pancake page lớn, đăng nhập Trợ lý bằng mã 6 số của mình.','Mọi việc trong ca được ghi theo tên của mã này, nên đừng dùng chung mã.'],
+    [`Trong khung Trợ lý, mở ${K('Việc hôm nay')}.`,'Mỗi ngăn ghi “còn 3/10”: 10 người có việc, còn 3 người chưa làm.'],
+  ])}</section>
+
+  <section class="qt-k"><h2>Làm lần lượt 7 ngăn <small>việc gấp đứng trước</small></h2>${buoc([
+    ['Còn tồn','Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ.','sot'],
+    ['Hết hạn hôm nay',`Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm ${K('Chép ảnh')}, vào ô soạn nhấn Ctrl+V.`,'l2'],
+    ['Sắp hết hạn','Còn 7 ngày nữa hết khoá. Gửi câu nhắc lần 1 để học viên kịp gia hạn.','l1'],
+    ['Hết bảo lưu','Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Gửi xong vài phút, máy tự tháo tag Bảo lưu.','bl'],
+    ['Nhắc học','Học viên hẹn bắt đầu học hôm nay. Nhắn mời vào bài đầu tiên.','hoc'],
+    ['Nhắc kích hoạt','Đã mua khoá nhưng chưa hẹn ngày học, sắp hết hạn 6 tháng. Nhắc học viên chọn ngày bắt đầu.','kh'],
+    ['Nhắc trả bài','Học viên đang học mà im lặng đủ 5 ngày. Làm nhóm Hôm nay trước, tới Tồn, rồi mỗi ngày gỡ thêm một ngày trong nhóm Dồn từ đợt nghỉ.','ntb'],
+  ])}</section>
+
+  <section class="qt-k"><h2>Với mỗi học viên <small>lặp lại cho từng người trong ngăn</small></h2>${buoc([
+    [`Bấm ${K('Làm')} ở đầu ngăn.`,'Trợ lý mở đúng hội thoại và điền sẵn câu vào ô soạn. Lúc này chưa có gì được gửi.'],
+    ['Đọc vài tin gần nhất trước khi gửi.','Học viên vừa nhắn, báo bận, báo ốm hay nhà có việc buồn thì đừng gửi câu mẫu: sửa lại câu, hoặc để lại người này.'],
+    ['Kiểm xưng hô và ngày trong câu, rồi tự bấm Gửi trên Pancake.','Máy không bao giờ gửi thay. Ai bấm gửi thì người đó chịu trách nhiệm về câu ấy.'],
+    ['Gửi xong không cần đánh dấu gì.','Máy thấy tin, ghi “Đã hoàn thành” và mở người kế tiếp.'],
+    [`Cần nghỉ giữa chừng thì bấm ${K('Dừng')}.`,`Khi quay lại bấm ${K('Làm tiếp')}, máy mở đúng người đang dở. Ô soạn còn chữ chưa gửi thì xoá đi trước khi rời hội thoại.`],
+  ])}</section>
+
+  <section class="qt-k"><h2>Gặp trường hợp này thì làm vậy</h2>${neu([
+    ['Hôm nay chưa nên nhắc người này',`Bấm ${K('Để lại người này')} (ở Nhắc trả bài là ${K('Bỏ qua người này')}) và ghi lý do một dòng. Mai người đó nằm ở Còn tồn, không bị quên.`],
+    ['Học viên xin nghỉ một thời gian',`Ở Nhắc trả bài, bấm ${K('Tạm ngưng tới ngày…')}. Tới ngày đó máy tự đưa học viên trở lại danh sách.`],
+    ['Không nên nhắc trả bài người này nữa',`Bấm ${K('Ngưng nhắc')} và ghi lý do. Quản lý đọc được lý do này, nên ghi cho người khác hiểu.`],
+    ['Người có nhãn Câu riêng',`Đã nhắc 5 lần mà chưa đáp, câu mẫu không còn tác dụng. Bấm ${K('Máy soạn')}, chờ khoảng 10 giây, đọc kỹ và sửa cho đúng người rồi mới gửi.`],
+    ['Facebook báo không gửi được',`Trợ lý hiện ${K('Liên hệ qua Gmail')}. Bấm ${K('Xác nhận')}, đọc lại thư, rồi ${K('Gửi')}. Người đó rời danh sách nhắc cho tới khi liên lạc lại được.`],
+    ['Trợ lý báo ghi chú chưa có mã khoá',`Bấm ${K('Điền mã vào ghi chú')} rồi nhấn Enter. Thiếu mã thì lần sau không ai tìm ra người này trên Pancake.`],
+    ['Một người có hai việc cùng ngày',`Trợ lý ghi “Người này còn việc khác”. Bấm ${K('Làm luôn')} để xử lý ngay trong hội thoại đang mở.`],
+    ['Ngày bảo lưu trong hồ sơ bị sai','Trên trang web này, ngăn Hết bảo lưu, mở Soạn tin rồi bấm “Ngày bảo lưu sai? Sửa” và ghi lý do.'],
+    ['Đã nhắc bằng cách khác (gọi điện, Zalo)',`Trên trang web này bấm ${K('Đánh dấu hoàn thành')}. Chỉ dùng khi thật sự đã nhắc: quản lý thấy những việc đánh dấu mà máy không tìm ra tin.`],
+  ])}</section>
+
+  <section class="qt-k"><h2>Máy đã làm thay <small>không cần làm tay nữa</small></h2>${neu([
+    ['Ghi “đã nhắc” vào sheet','Bỏ hẳn. Máy đọc Pancake và tự ghi ai đã được nhắc, ngày nào, ai gửi.'],
+    ['Ghi Đã gia hạn / Không gia hạn','Máy tự xác nhận từ hồ sơ mới và tin trên Pancake.'],
+    ['Viết phiếu đánh giá cuối khoá','Máy viết xong từ hôm trước ngày hết hạn. CSKH chỉ dán ảnh phiếu khi nhắc lần 2.'],
+    ['Lọc người cần nhắc trả bài','Máy lọc trong số học viên đang học, đúng người im lặng đủ 5 ngày.'],
+    ['Gắn và tháo tag Bảo lưu','Máy gắn khi giáo viên chốt bảo lưu trong hồ sơ, và tháo sau khi việc Hết bảo lưu hoàn thành.'],
+    ['Gỡ và cấp quyền xem video','Máy gỡ khi học viên bắt đầu bảo lưu hoặc hết hạn khoá, và cấp lại khi hết bảo lưu hoặc vào khoá mới. Ngăn Video ở Việc hôm nay cho biết hôm nay máy gỡ và cấp cho ai.'],
+  ],1)}</section>
+
+  <section class="qt-k"><h2>Hết ca</h2>${buoc([
+    ['Nhìn lại các ngăn: ngăn nào về 0 là xong.',''],
+    ['Ngăn còn số thì không cần ghi lại.','Những người đó tự sang Còn tồn ngày mai; riêng Nhắc trả bài thì sang nhóm Tồn.'],
+    ['Không cần viết báo cáo.','Quản lý xem được mỗi ngày bao nhiêu việc tới hạn, bao nhiêu đã làm và ai làm.'],
+  ])}</section>
+  </div>`;
+}
+// 02/12 thầy: quy trình của GIÁO VIÊN chỉ nằm ở web Đăng ký ca (tab Quy trình, chia tab con). Ở đây chỉ còn bản CSKH.
+/* ===== 02/12 thầy: tab HƯỚNG DẪN cho giáo viên trên web Hồ sơ — KHÁC tab Quy trình.
+   Quy trình (cả ca làm việc của GV) chỉ nằm ở web Đăng ký ca. Ở đây chỉ trả lời "ở trang này bấm gì để xong việc", đúng ba việc GV làm tại đây:
+   ghi bảo lưu, xem đề xuất bảo lưu, tra hồ sơ. Thầy dặn chữ: tinh gọn, hữu ích từng chữ, chuyên nghiệp, không máy móc, dễ hiểu, dễ nhớ, dễ dùng.
+   Tên nút ghi đúng như nút thật. Đổi form bảo lưu, danh sách đề xuất hay trang học viên thì sửa ở đây cùng lúc. ===== */
+function renderHD(){
+  const K=t=>`<kbd>${t}</kbd>`;
+  const mo=(tab,them)=>CHI_XEM?'':`<span class="ben">${them||''}<button class="lk" data-act="hdmo" data-v="${tab}">Mở</button></span>`;
+  const buoc=ds=>`<div class="qt-b">${ds.map(([t,vs],i)=>`<div class="qt-d"><span class="qt-so">${i+1}</span><span><b>${t}</b>${vs?`<span class="vs">${vs}</span>`:''}</span><span></span></div>`).join('')}</div>`;
+  const neu=ds=>`<div class="qt-b">${ds.map(([a,b])=>`<div class="qt-d qt-neu"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`;
+  const khoi=(ten,ben,than,dan)=>`<section class="qt-k"><h2>${ten}<span style="margin-left:auto">${ben||''}</span></h2>${dan?`<p class="dan" style="margin:-2px 0 8px;font-size:13px">${dan}</p>`:''}${than}</section>`;
+  let so='';try{if(DX){const d=dxDanhSach(),n=d.xin.length+d.lon.length;so=`cần xem <b>${n}</b>`}}catch(_){}
+  document.getElementById('view').innerHTML=`<div class="qt">
+  <h1>Hướng dẫn cho giáo viên</h1>
+  <p class="dan">Ở trang này giáo viên làm ba việc: ghi bảo lưu, xem đề xuất bảo lưu và tra hồ sơ học viên.</p>
+
+  ${khoi('1. Ghi bảo lưu',mo('bl'),buoc([
+    ['Chọn học viên.',`Nhanh nhất là bấm ${K('Bảo lưu bên Hồ sơ học viên →')} trên Trợ lý: trang mở đúng người. Hoặc tìm ở tab Bảo lưu bằng mã khoá, tên Facebook, Gmail.`],
+    ['Nhập Từ ngày và Số ngày.','Máy tự tính Đến ngày và ngày kết thúc khoá mới. Xem dòng “đã dùng …/90” trước khi chốt.'],
+    [`Bấm ${K('Chốt &amp; chép tin gửi học viên')}.`,'Câu báo ngày nghỉ và ngày học lại đã được chép sẵn. Sang Pancake dán vào, đọc lại rồi gửi.'],
+    ['Xong. Máy tự gắn tag Bảo lưu cho hội thoại trên Pancake.','Không cần gắn tay. CSKH và người ca sau nhìn tag là biết học viên đang nghỉ. Hết bảo lưu, máy tự tháo.'],
+  ]))}
+
+  ${khoi('Khi máy không cho chốt','',neu([
+    ['Gói 12W hoặc 8W','Hai gói này không có bảo lưu. Chỉ gói 20W được.'],
+    ['Học viên đã hẹn ngày học nhưng chưa bắt đầu',`Không cần bảo lưu. Mở trang học viên, bấm ${K('Sửa hồ sơ')} và dời ngày bắt đầu.`],
+    ['Tổng số ngày vượt 90',`Ghi lý do rồi bấm ${K('Gửi quản lý duyệt')}. Đợt này chỉ có hiệu lực khi quản lý đã duyệt.`],
+    ['Trùng ngày với đợt cũ, hoặc khoá đã hết hạn','Máy ghi lý do ngay dưới ô ngày. Kiểm lại ngày với học viên.'],
+    ['Đã chốt rồi mới thấy sai ngày',`Mở trang học viên, bấm ${K('Sửa')} cạnh đợt đó và ghi lý do. Mọi lần sửa đều được lưu lại.`],
+  ]))}
+
+  ${khoi('2. Xem đề xuất bảo lưu',mo('bl',so),neu([
+    ['Xin bảo lưu',`Học viên đã nhắn xin nghỉ hoặc tạm dừng. Hỏi rõ ngày, rồi bấm ${K('Bảo lưu')}.`],
+    ['Chuyện lớn','Tai nạn, nhập viện, tang, thiên tai. Hỏi thăm trước. Học viên cần nghỉ thì mới bảo lưu.'],
+    ['Có thể cần','Bận, đi xa, đàn hỏng. Chỉ để biết. Học viên chưa xin thì không tự bảo lưu.'],
+    ['GV đã báo bảo lưu trên Pancake',`Học viên đã được báo ngày nghỉ nhưng hồ sơ chưa có đợt này. Bấm ${K('Bảo lưu')} để ghi vào.`],
+  ]),'Ở tab Bảo lưu, máy gom những học viên vừa nhắn chuyện nghỉ học. Máy chỉ đoán theo tin nhắn: đọc lại hội thoại rồi mới quyết định.')}
+
+  ${khoi('3. Tra hồ sơ học viên',mo('hv'),buoc([
+    ['Tìm bằng mã khoá, tên Facebook, Gmail hoặc số điện thoại.',''],
+    ['Đầu trang là trạng thái và ngày kết thúc khoá.','Ngày này đã tính cả bảo lưu và ngày cộng thêm.'],
+    ['Tiến độ học cho biết học viên đang ở bài nào. Dòng thời gian ghi mọi thay đổi của hồ sơ.','Cần biết ai đã sửa gì, ngày nào thì xem Dòng thời gian.'],
+    [`Học viên cần thêm ngày học: bấm ${K('+ Cộng ngày học')}.`,'Đây là đề nghị gửi quản lý. Ngày cộng chỉ được tính sau khi quản lý duyệt.'],
+    ['Tìm không thấy hồ sơ của học viên đang học: báo Sales.','Sales tạo hồ sơ và gửi tài liệu ngay lúc chốt. Tab Hồ sơ mới / Gia hạn của giáo viên chỉ để phòng khi thật cần.'],
+  ]))}
+
+  <p class="dan" style="margin-top:22px">Thứ tự công việc của cả một ca nằm ở ${ME&&ME.ca?`<a class="lk" href="${LINK_CA}">Đăng ký ca</a>`:'web Đăng ký ca'}, tab Quy trình.</p>
+  </div>`;
 }
 function moNguoi(g){S.nguoi=g;if(S.tab[S.vai]!=='hv'){S.tabTruoc=S.tab[S.vai];S.tab[S.vai]='hv'}render()}
 /* ===== Hỏi nhanh: trợ lý chat chạy NGAY TRONG TRÌNH DUYỆT. Không gọi AI, không tốn token, không gửi dữ liệu học viên đi đâu. ===== */
@@ -2490,7 +2759,7 @@ function botThem(id,hetLuon){
   return`<div class="meta">${d.tieuDe}: người ${tu+1}–${d.da} trên ${d.ds.length}</div><div class="bot-ds">${botDong(lo,d.ngayCua)}</div>${nut?`<div class="bot-nut-ls">${nut}</div>`:`<div class="meta">Đã hiện đủ.</div>`}`;
 }
 function botDanhSach(ds,tieuDe,ngayCua,nut){
-  const N=8,theoGoi=['20W','12W','8W'].map(g=>[g,ds.filter(h=>h.goi===g).length]).filter(x=>x[1]);
+  const N=8,theoGoi=GOI_DS.map(g=>[g,ds.filter(h=>h.goi===g).length]).filter(x=>x[1]);
   const hien=ds.slice(0,N),id=++BOT_DS_ID;
   BOT.dsMap[id]={ds,tieuDe,ngayCua,da:hien.length};BOT.dsCuoi=id;
   for(const k of Object.keys(BOT.dsMap))if(+k<id-10)delete BOT.dsMap[k];
@@ -2607,20 +2876,21 @@ document.addEventListener('click',ev=>{
     case'tqmo':S.tqMo=S.tqMo===a.dataset.v?null:a.dataset.v;renderTQ();break;
     case'dighichu':{const el=document.getElementById('gc-moi');if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.focus({preventScroll:true})}break}
     case'muc':S.mucCSKH=a.dataset.v;renderCSKH();break;
+    case'qtmo':S.tab.cskh='viec';S.mucCSKH=a.dataset.v;render();break;
+    case'hdmo':S.tab.gv=a.dataset.v;S.nguoi=null;render();break;
     
     case'ntbmo':NTB_MO[a.dataset.k]=!NTB_MO[a.dataset.k];renderCSKH();break;
     case'ntbthem':NTB_MO.so+=30;renderCSKH();break;
-    case'ntbgoi':{const x=NTB.ds.find(z=>z.conv===a.dataset.c),g=x&&x.dh&&(x.dh.find(d=>d.goi)||{}).goi;if(g){const c=ntbChon(x);c.kieu='rieng';c.txt=g;NTB_CHOT=0;renderCSKH();}break}
+    case'ntbdonmo':NTB_MO.donNgay=NTB_MO.donNgay===+a.dataset.k?null:+a.dataset.k;renderCSKH();break;
+    case'ntbdonvao':ntbDon().filter(x=>x.don.hanN===+a.dataset.k).forEach(x=>{ntbChon(x).kieu=a.dataset.v==='1'?ntbTuNhien(x):'bo'});NTB_CHOT=0;renderCSKH();break;
+    case'ntbnghi':{const tu=document.getElementById('ng-tu').value,den=document.getElementById('ng-den').value,ten=document.getElementById('ng-ten').value.trim();if(!tu||!den){toast('Chọn từ ngày và tới ngày.');break}ntbGui('luat',{conv:'',loai:'nghi',ngay:tu,den,lydo:ten});break}
+    case'ntbnghixoa':{const d=new Date(+a.dataset.k*864e5).toISOString().slice(0,10);ntbGui('luat',{conv:'',loai:'nghi_xoa',ngay:d});break}
+    case'ntbsoan':ntbSoan(a.dataset.c);break;
     case'ntbxem':{const c=a.dataset.c;NTB_XEM_MO[c]=!NTB_XEM_MO[c];if(NTB_XEM_MO[c]&&(!NTB_XEM[c]||NTB_XEM[c].loi)){delete NTB_XEM[c];ntbXemTai(c);}renderCSKH();break}
-    case'ntbtam':{const iso=new Date((T+14)*864e5).toISOString().slice(0,10);ntbGui('luat',{conv:a.dataset.c,loai:'tam',den:iso,lydo:'CSKH duyệt lượt: '+((NTB.ds.find(z=>z.conv===a.dataset.c)||{}).dh||[]).map(d=>d.nhan).join(', ')});break}
-    case'ntbgmail':{const y=NTB.ds.find(z=>z.conv===a.dataset.c)||{},d=(y.dh||[]).find(z=>z.ma==='khong_doc');NTB_MO.gmail=true;ntbGui('luat',{conv:a.dataset.c,loai:'gmail',lydo:d?d.nhan+', đã nhắc '+y.lien+' lần':'CSKH: không nhắn được Messenger'});break}
-    case'ntbgmailgui':ntbGui('luat',{conv:a.dataset.c,loai:'gmail_gui'});break;
-    case'gmsoan':{const y=NTB.ds.find(z=>z.conv===a.dataset.c);if(!y)break;const[hv]=ntbTen(y);GM_SOAN[y.conv]={su:GM_TIEUDE,body:gmThu(y.ten||(hv&&hv.fb)||'',y.xh),buoc:1};renderCSKH();break}
-    case'gmhuy':delete GM_SOAN[a.dataset.c];renderCSKH();break;
-    case'gmsua':{const v=GM_SOAN[a.dataset.c];if(v){v.buoc=1;v.id=null;v.loi='';}renderCSKH();break}
-    case'gmduyet1':gmDuyet1(a.dataset.c);break;
-    case'gmduyet2':gmDuyet2(a.dataset.c);break;
-    case'ntbngung':{ntbGui('luat',{conv:a.dataset.c,loai:'khong',lydo:'CSKH duyệt lượt: học viên khó chịu khi bị nhắc'});break}
+    case'ntbtam':{const c=a.dataset.c,n=+a.dataset.n||14,x=NTB.ds.find(z=>z.conv===c),den=T0+n,dh=x&&x.dh?x.dh.filter(d=>d.ma!=='nhac_lien').map(d=>d.nhan).join(', '):'';ntbGhim(c,'Tạm ngưng tới '+fmtS(den));NTB_TN=null;ntbGui('luat',{conv:c,loai:'tam',den:new Date(den*864e5).toISOString().slice(0,10),lydo:'CSKH duyệt lượt'+(dh?': '+dh:'')});break}
+    case'ntbngung':{const c=a.dataset.c,x=NTB.ds.find(z=>z.conv===c),dh=x&&x.dh?x.dh.filter(d=>d.ma!=='nhac_lien').map(d=>d.nhan).join(', '):'';ntbGhim(c,'Ngưng nhắc');NTB_TN=null;ntbGui('luat',{conv:c,loai:'khong',lydo:'CSKH duyệt lượt'+(dh?': '+dh:'')});break}
+    case'ntbtnmo':NTB_TN=NTB_TN===a.dataset.c?null:a.dataset.c;renderCSKH();break;
+    case'ntbhoan':{const c=a.dataset.c;delete NTB_VUA[c];ntbGui('luat',{conv:c,loai:'xoa'});break}
     case'ntbchon':{const x=NTB.ds.find(z=>z.conv===a.dataset.c);if(x){ntbChon(x).kieu=a.dataset.v;NTB_CHOT=0;renderCSKH();}break}
     case'ntbchot':NTB_CHOT=1;renderCSKH();break;
     case'ntbchothuy':NTB_CHOT=0;renderCSKH();break;
@@ -2777,7 +3047,6 @@ function dongBo(o,k,tien){
 document.addEventListener('input',ev=>{
   if(ev.target.id==='dn-ma'){ev.target.value=ev.target.value.replace(/\D/g,'').slice(0,6);codeDN=ev.target.value;return}
   if(ev.target.id==='gc-moi'){S.gcMoi=ev.target.value;return}
-  if(ev.target.dataset&&ev.target.dataset.gmc){const v=GM_SOAN[ev.target.dataset.gmc];if(v&&v.buoc!==2){v[ev.target.dataset.gmk]=ev.target.value;const b=document.querySelector(`[data-act="gmduyet1"][data-c="${ev.target.dataset.gmc}"]`);if(b)b.disabled=!(v.su.trim()&&v.body.trim());}return}
   if(ev.target.classList&&ev.target.classList.contains('ntb-txt')){const c=NTB_CHON[ev.target.dataset.c];if(c)c.txt=ev.target.value;return}
   if(ev.target.id==='xx-l'){S.xxLyDo=ev.target.value;const b=document.getElementById('xxOk');if(b)b.disabled=!S.xxLyDo.trim();return}
   const t0=ev.target;
@@ -2811,7 +3080,9 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches(
 {const n=document.querySelector('.note');let tb={txt:n.textContent.trim(),muc:'thuong'};
 if(CHI_XEM){tb={txt:`Giai đoạn 1 – CHỈ XEM. Dữ liệu chép từ sheet cũ lúc ${NAP.chepLuc}. Mọi việc vẫn làm trên sheet cũ như thường.`+(NAP.vai==='ql'&&NAP.doiChieu?' '+NAP.doiChieu:''),muc:'thuong'};document.title='Hồ sơ học viên'}
 else if(NAP){tb={txt:`DỮ LIỆU THẬT xuất từ sheet ngày ${fmt(NAP.ngay)}. Chỉ xem trên máy này, không gửi file cho ai. Bấm gì ở đây cũng không ghi vào sheet.`,muc:'gap'};document.title='Hồ sơ học viên – DỮ LIỆU THẬT'}
-if(window.ThongBao)ThongBao.gan(n,[tb]);else n.textContent=tb.txt;}
+// 06/12: máy chủ ghi cảnh báo đồng bộ sheet (lý do tải hỏng, hoặc quá 26 giờ chưa đồng bộ) vào dong-bo.json cạnh web ⇒ quản lý thấy dòng đỏ đứng đầu.
+const ganTB=(canh)=>{if(window.ThongBao)ThongBao.gan(n,(canh||[]).concat([tb]));else n.textContent=tb.txt};ganTB();
+if(/^https?:$/.test(location.protocol)){const taiCanh=async()=>{try{const r=await fetch('dong-bo.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();ganTB(S.vai==='ql'?(j.canh||[]).map(x=>({txt:x.txt,muc:'gap'})):[])}catch(_){}};taiCanh();setInterval(taiCanh,120e3)}}
 if(!ME){const p=PHIEN.doc();if(p&&p.hs){ME=p;S.vai=p.hs;tabMacDinh()}}
 render();
 </script>

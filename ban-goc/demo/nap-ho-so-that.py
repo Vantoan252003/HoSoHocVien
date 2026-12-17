@@ -100,6 +100,17 @@ def them_gh(data):
     print('Gia hạn: nhúng dấu hiệu của', len(data['gh']['ma']), 'mã khoá, đọc lúc', data['gh']['luc'][:16])
 
 
+def them_dh(data):
+    """12/12 thầy: huy hiệu "được lên Khoá Đồng Hành". Chỉ nhúng mã khoá đã được thầy duyệt
+    (copilot/data-private/dong-hanh/duoc-len.json). Web tự gom theo người và tự xét khoá nào còn hạn tới 01/01/2027."""
+    f = os.path.join(GOC, 'copilot', 'data-private', 'dong-hanh', 'duoc-len.json')
+    if not os.path.exists(f):
+        print('Đồng Hành: chưa có duoc-len.json'); return
+    d = json.load(open(f, encoding='utf-8'))
+    data['dh'] = sorted({str(m).strip().upper() for m in d.get('ma') or [] if str(m).strip()})
+    print('Đồng Hành: nhúng', len(data['dh']), 'mã khoá được lên' + ('' if d.get('duyet') else ' (danh sách chưa ghi ngày duyệt)'))
+
+
 def them_gop(data):
     """28/11: cặp mã khoá cùng một học viên nhưng khác Gmail, đã xác minh bằng ghi chú Pancake (gop-hoc-vien.json). Web gộp vào một hồ sơ."""
     f = os.path.join(RA_DIR, 'gop-hoc-vien.json')
@@ -272,6 +283,7 @@ def main():
     them_td(data)
     them_gh(data)
     them_gop(data)
+    them_dh(data)
     import importlib.util as _iu
     _sp3 = _iu.spec_from_file_location('xuat_the_hv', os.path.join(GOC, 'demo', 'xuat-the-hv.py'))
     _m3 = _iu.module_from_spec(_sp3); _sp3.loader.exec_module(_m3)
@@ -281,6 +293,9 @@ def main():
     moc = '<script>\n/* ===== Ngày ===== */'
     assert html.count(moc) == 1, 'Không tìm thấy chỗ chèn dữ liệu trong bản thử'
     html = html.replace(moc, '<script>window.DU_LIEU_THAT=' + js + ';</script>\n' + moc)
+    # 12/12 thầy: luật gói ở một file chung, web đọc window.LUAT_GOI (không viết cứng trong bản thử nữa)
+    luat = json.load(open(os.path.join(GOC, 'copilot', 'data', 'luat-goi.json'), encoding='utf-8'))
+    html = html.replace(moc, '<script>window.LUAT_GOI=' + json.dumps(luat, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';</script>\n' + moc)
     # 29/11 thầy: đơn Sales (sheet Sales LEGATO, demo/nap-don-sales.py) để web thấy "đã chốt mà chưa có hồ sơ".
     # Để trong khối riêng có dấu mốc: bộ gửi GV (lam-ban-gui-gv-that.py) cắt bỏ khối này.
     f_don = os.path.join(RA_DIR, 'don-sales.json')
