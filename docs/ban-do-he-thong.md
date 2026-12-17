@@ -210,7 +210,7 @@ Mọi việc trong bảng này **chờ thầy duyệt**. Không đổi gì trong
 |---|---|
 | GV | Thẻ bối cảnh của học viên (bài đang tập, lỗi cũ, chuyện cần lưu ý), viết nháp sửa bài theo giọng thầy, hỏi nhanh về hội thoại, thẻ học viên. Nút tạo hồ sơ / gửi tài liệu vẫn giữ làm đường dự phòng |
 | Sales | Thẻ học viên, khối Cần lưu ý, luồng chốt: điền sẵn bộ câu gửi tài liệu và dòng mã khoá vào ghi chú |
-| CSKH | Ba tab: **Việc hôm nay**, **Nhắc trả bài**, **Học viên** (thẻ học viên + Cần lưu ý) |
+| CSKH | Ba tab chia đều: **Việc hôm nay**, **Nhắc trả bài**, **Học viên** (thẻ học viên + Cần lưu ý + khối Bảo lưu). Khối **Gửi yêu cầu cho GV** chỉ có nút **Phản hồi gấp** (15/12: CSKH không gửi Check trình độ, máy chủ chặn). Khối này hiện đủ ở tab Học viên, kèm danh sách "Yêu cầu đã gửi GV" (chỉ yêu cầu của CSKH). Ở hai tab kia khối thu thành một dòng "Đã gửi GV · N đang chờ ▸", không gửi gì thì không chiếm chỗ (17/12). Yêu cầu đã xong biến khỏi danh sách lúc 03:00; chưa xong thì giữ qua ngày. Thẻ học viên "Chưa kích hoạt" có nút **Kích hoạt khoá** (17/12, chung mọi vai; xem 8.7) |
 | Quản lý | Như GV, cộng "Xem như Sales / CSKH" |
 
 Khối Cần lưu ý chỉ hiện với hội thoại của học viên đã có hồ sơ.
@@ -293,6 +293,7 @@ Mã: khung Trợ lý + `copilot/server/gui-thu.mjs`.
 - Có nút tay "Gửi không tới?" làm đường dự phòng. **Phần tự nhận chưa được thử trên một lần gửi hỏng thật.**
 - Thư là mẫu cố định, đổi tên và xưng hô theo hồ sơ, không dùng AI. Gửi từ hộp thư của thầy qua Apps Script.
 - Hai bước do người bấm: **Xác nhận** rồi **Gửi**. Đây là ngoại lệ duy nhất của luật "máy không gửi". Cùng một người cách nhau ít nhất 10 phút.
+- **Chưa rõ thư đã đi chưa (15/12):** khung chờ quá 2,5 phút, hoặc Google báo lỗi sau khi đã gọi, thì báo đỏ "Chưa rõ thư đã đi chưa. Xem hộp Đã gửi của thayminhpiano trước khi thử lại.", không có nút Gửi. Khung tự đọc lại sau 30 giây, 2 phút, 5 phút; máy chủ đã ghi thư thì thôi báo. Muốn gửi lại phải bấm "Đã xem, thư chưa đi · Thử lại". Máy chủ khoá người đó khi lệnh gửi còn chạy (`DANG_GUI`), và trong 30 phút sau một lần chưa rõ thì chỉ cho xác nhận lại khi có dấu "đã xem" (`CHUA_RO`). "Chưa nối Gmail" vẫn là lỗi thường.
 - Máy xem hộp thư 30 phút một lần, chỉ ghi ngày và số thư trả lời. Học viên nhắn lại trên Pancake thì tự về danh sách nhắc thường.
 - Web chỉ còn bảng trạng thái.
 
@@ -354,6 +355,11 @@ Mã: `copilot/server/tag-bao-luu.mjs`. Bài kiểm: `copilot/tests/tag-bao-luu.t
 - **Phiếu đánh giá cuối khoá:** máy viết một lần vào ngày trước hết hạn, cho mọi khoá trừ người trả bài kém. Phiếu là cố định, không có nút viết lại. CSKH chép ảnh phiếu rồi dán vào ô soạn.
 - **Trả bài kém thì không có phiếu (14/12 thầy):** kém = hơn 30 ngày mới có một clip, hoặc hơn 9 ngày một clip mà im từ nửa khoá trở lên (trừ bảo lưu). Máy không viết phiếu; Nhắc 1 chọn sẵn câu B `/nhac1B…` (15/12, cờ `kem1` tính từ hôm trước mốc nhắc), Nhắc 2 chọn sẵn câu B `/nhac2B`, web ghi "Không có phiếu: trả bài quá thưa". Mức nằm ở `lib/tra-bai-kem.mjs`, cờ `kem` trong `phieu/ds.json`.
 - Quyền xem video Drive: thiết kế là máy cấp quyền ("gửi tài liệu" nghĩa là cấp quyền, không phải máy gửi tin). Hiện chưa nối Drive; web chỉ hiện trạng thái tính theo luật.
+- **Gửi rồi mà máy chủ chưa ghi được (15/12):** Nhắc trả bài và Việc hôm nay chỉ đổi sang "Đã nhắc" / ✓ khi máy chủ đã trả lời. Máy chủ lỗi thì thẻ báo đỏ "Tin ĐÃ gửi, chỉ chưa ghi được. Đừng gửi lại." kèm nút **Ghi lại**, không có nút Điền; lượt Làm đứng lại ở người đó. Mã: `recordSentReminder` (`cskh/reminder-autofill.js`), `completeTask` (`cskh/daily-tasks.js`).
+- **Pancake báo gửi lỗi sau khi khung đã sang người kế (15/12):** `cskh/send-failure.js` vẫn tính cho người vừa gửi trong 30 giây. Nếu người đó vừa được đánh dấu trong 120 giây thì máy bỏ dấu, và đầu tab hiện dòng đỏ "Tin cho X chưa tới học viên" với nút Mở và Đã xem.
+- **Ngày trên màn hình (15/12):** ngày trong năm nay viết dd/mm, khác năm viết dd/mm/yyyy (`cskh/day-text.js`; máy chủ `fNg`, `fmtS`).
+- **Kích hoạt khoá ngay trên thẻ học viên (17/12, Antigravity làm cùng thầy):** hồ sơ "Chưa kích hoạt" có nút Kích hoạt khoá (chọn ngày dd/mm/yyyy, 10 giây Hoàn tác, người vừa kích hoạt được hoàn tác trong 2 phút). Ghi thẳng vào web Hồ sơ và xoá các dấu nhắc kích hoạt / nhắc học của khoá đó. Việc hôm nay của CSKH tính từ `the-hoc-vien.json`, file này chỉ dựng lại khi nạp sheet buổi sáng. Để khỏi nhắc nhầm người vừa kích hoạt, kích hoạt trong khung ghi một dấu (`lib/dau-kich-hoat.mjs`, file `data-private/ho-so-hoc-vien/kich-hoat-trong-khung.json`: mã khoá, ngày bắt đầu, ngày kết thúc, mã người bấm). Có dấu thì Việc hôm nay coi khoá đó đã có ngày bắt đầu, giống web: bỏ ngay dòng "Nhắc kích hoạt". Hoàn tác thì xoá dấu, dòng hiện lại. Dấu cũ hơn lần dựng thẻ thì bỏ, theo thẻ. Kích hoạt hay huỷ ngay trên web Hồ sơ thì vẫn chờ lần nạp sau (17/12). Bài kiểm: `tests/viec-cskh.test.mjs`.
+- **Qua hạn kích hoạt thì thôi nhắc (18/12, BÍ THƯ duyệt):** hôm nay đã qua hạn kích hoạt (web gọi "Hết hạn kích hoạt") thì bỏ dòng "Nhắc kích hoạt", kể cả dòng đang nằm ở Còn tồn 7 ngày. Đúng ngày hạn vẫn hiện. Không xét Quản lý đã mở lại hay chưa. Web (`engine.tasks_on`) cùng luật. Nút "Điền tin báo học viên" chỉ điền vào ô soạn, người tự gửi. Mã: `profile-bridge/course-activate.js`, `server/kich-hoat-tro-ly.mjs`, `backend/app/ho_so/kich_hoat_tro_ly.py`.
 
 ### 8.8 Thẻ bối cảnh và Cần lưu ý
 
@@ -428,5 +434,7 @@ Các thư mục `gui-thu/`, `quyen-video/`, `tro-ly/` có file khoá. Không in 
 
 - Chạy `npm test` (tức `node --test`) trong `copilot/`. Node 24 trên M3 không nhận `node --test tests/` nữa. Ngày 06/12: 110 bài, qua hết.
 - Có bài cho: luật nhắc trả bài, tag Bảo lưu, quét đêm, Việc hôm nay do máy chủ tính, số đợt bảo lưu trong phần tự xác nhận, báo lỗi đồng bộ 3 sheet, và ba trang Pancake giả nạp `extension/content.js` thật (nhắc trả bài, nút Làm, Việc hôm nay).
-- Chưa có bài cho: soạn trước câu riêng, gửi thư Gmail, phần nhận ra tin nhắc của tự xác nhận (mẫu, từ khoá, AI), web Hồ sơ.
+- Chưa có bài cho: soạn trước câu riêng, phần nhận ra tin nhắc của tự xác nhận (mẫu, từ khoá, AI), web Hồ sơ.
+- Bài CSKH thêm 13–17/12: `gui-thu` (khoá khi đang gửi, "chưa rõ"), `extension-cskh-gui-loi` (Gmail quá giờ, gửi lỗi sau khi sang người kế), `extension-cskh-live-check`, `kiem-tin-nhanh`, `tra-bai-kem`, `lich-su-cu`; khối Gửi yêu cầu cho GV của CSKH (thu gọn, danh sách đã gửi) nằm trong `extension-checklist` và `checklist`. Ngày 17/12 bộ CSKH: 145 đạt, 0 hỏng.
+- Ô gõ mới phải có bài phát phím thật (`extension-phim-that`), không gán thẳng `.value` (luật chung 16/12).
 - Bài kiểm chạy bằng học viên giả trong thư mục tạm (`tests/ho-tro/hop-cat.mjs`): không đọc hay ghi dữ liệu thật, không gọi Pancake hay AI.

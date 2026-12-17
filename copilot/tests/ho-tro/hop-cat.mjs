@@ -24,7 +24,7 @@ export function hopCat(chep, gia = {}) {
   const dat = (f) => { const p = path.join(goc, f); fs.mkdirSync(path.dirname(p), { recursive: true }); return p; };
   // 12/12: luật gói dùng chung (không phải dữ liệu riêng) luôn đi kèm, vì máy chủ nhập lib/luat-goi.mjs
   // 13/12 (bản 0.6.0): cây này chưa có lib/luat-goi.mjs ⇒ file đi kèm nào không có thì bỏ qua.
-  const kem = ["lib/luat-goi.mjs", "data/luat-goi.json", "lib/xung-ho.mjs", "lib/thang-nhac.mjs", "lib/bao-luu-the.mjs"].filter((f) => fs.existsSync(path.join(COPILOT, f)));
+  const kem = ["lib/luat-goi.mjs", "data/luat-goi.json", "lib/xung-ho.mjs", "lib/thang-nhac.mjs", "lib/bao-luu-the.mjs", "lib/dau-kich-hoat.mjs"].filter((f) => fs.existsSync(path.join(COPILOT, f)));
   for (const f of new Set([...chep, ...kem])) fs.copyFileSync(path.join(COPILOT, f), dat(f));
   for (const [f, t] of Object.entries(gia)) fs.writeFileSync(dat(f), t);
   fs.mkdirSync(path.join(goc, "data-private"), { recursive: true });

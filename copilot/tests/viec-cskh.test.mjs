@@ -287,3 +287,44 @@ test("Trả bài kém: Nhắc 2 không có phiếu, chọn sẵn B; Nhắc 1 ch�
   assert.deepEqual([v.K4.kmd, v.K4.phieu], ["B", null]);
   assert.notEqual(v.K5.kmd, "B"); assert.equal(v.K5.phieu.length, 1);
 });
+
+test("17/12 BÍ THƯ: kích hoạt khoá trong khung ⇒ bỏ ngay dòng Nhắc kích hoạt; Hoàn tác ⇒ hiện lại; thẻ đã dựng lại sau đó ⇒ theo thẻ", async () => {
+  const H3 = hopCat(["server/viec-cskh.mjs"]); after(() => H3.don());
+  const D = await H3.nap("lib/dau-kich-hoat.mjs"), M3 = await H3.nap("server/viec-cskh.mjs");
+  H3.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
+    A99101: hs({ rd: dn(2026, 7, 15), sd: null }), // nhắc kích hoạt hôm nay
+    A99102: hs({ rd: dn(2026, 7, 20), sd: null }), // như trên, kích hoạt TRƯỚC lần dựng thẻ (dấu cũ) ⇒ theo thẻ
+  } });
+  const loai = (ma) => M3.viecCSKH(LUC).ds.filter((x) => x.ma === ma).map((x) => x.loai);
+  assert.deepEqual([loai("A99101"), loai("A99102")], [["kh"], ["kh"]]);
+
+  D.ghiDauKichHoat("A99101", "2027-01-01", "2027-06-18", "cskh1");
+  D.ghiDauKichHoat("A99102", "2027-01-01", "2027-06-18", "cskh1", Date.now() - 3 * 3600e3); // trước giờ dựng thẻ (giờ sửa file thẻ ~1 tiếng trước)
+  const [hoc] = M3.viecCSKH(LUC).ds.filter((x) => x.ma === "A99101");
+  assert.equal(hoc.loai, "hoc", "không còn Nhắc kích hoạt; bắt đầu học hôm nay thì như web: việc Bắt đầu học");
+  assert.deepEqual([hoc.kieu[0].buoc[0].bd, hoc.kieu[0].buoc[0].kt], ["01/01/2027", "18/06/2027"], "ngày kết thúc lấy từ web, không để trống");
+  assert.deepEqual(loai("A99102"), ["kh"], "dấu cũ hơn thẻ thì theo thẻ");
+  assert.deepEqual(Object.keys(H3.doc("ho-so-hoc-vien/kich-hoat-trong-khung.json").ds).sort(), ["A99101", "A99102"]);
+  assert.equal(JSON.stringify(H3.doc("ho-so-hoc-vien/kich-hoat-trong-khung.json")).includes("@"), false); // chỉ mã khoá, ngày, mã người bấm
+
+  D.boDauKichHoat("A99101");
+  assert.deepEqual(loai("A99101"), ["kh"], "Hoàn tác ⇒ dòng Nhắc kích hoạt hiện lại");
+
+  D.ghiDauKichHoat("A99101", "2027-01-05", null, "cskh1"); // hẹn ngày sau, web chưa trả ngày kết thúc
+  assert.deepEqual(loai("A99101"), [], "đã hẹn ngày học ⇒ hôm nay không còn việc gì");
+  D.ghiDauKichHoat("A99101", "01/05/2027", null, "cskh1"); // ngày sai dạng ⇒ không ghi, giữ dấu cũ
+  assert.equal(H3.doc("ho-so-hoc-vien/kich-hoat-trong-khung.json").ds.A99101.sd, "2027-01-05");
+});
+
+test("18/12 BÍ THƯ duyệt: qua hạn kích hoạt thì bỏ dòng Nhắc kích hoạt, kể cả dòng Còn tồn; đúng ngày hạn vẫn hiện (khớp web)", async () => {
+  const H4 = hopCat(["server/viec-cskh.mjs"]); after(() => H4.don());
+  const M4 = await H4.nap("server/viec-cskh.mjs");
+  H4.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: dn(2027, 1, 31), gop: [], conv: {}, the: {
+    A99201: hs({ rd: dn(2026, 8, 3), sd: null }), // hạn 03/02/2027 ⇒ nhắc 01/02/2027
+  } });
+  const ngay = (d) => M4.viecCSKH(dn(2027, 2, d) * 864e5 + 5 * 3600e3).ds.filter((x) => x.ma === "A99201").map((x) => [x.loai, x.ton]);
+  assert.deepEqual(ngay(1), [["kh", 0]]);
+  assert.deepEqual(ngay(3), [["kh", 1]], "đúng ngày hạn: vẫn còn tồn, còn kích hoạt được");
+  assert.deepEqual(ngay(4), [], "qua hạn: thôi nhắc dù chưa đủ 7 ngày tồn");
+  assert.deepEqual(ngay(8), []);
+});

@@ -5,6 +5,7 @@
 // Nguồn: the-hoc-vien.json (sheet Hồ sơ, xuất bởi demo/xuat-the-hv.py) · noi-pancake.json · xac-nhan-nhac.json (máy đọc Pancake) ·
 //        nhac-tay.json (người bấm / Trợ lý thấy đã gửi) · phieu/ds.json · gia-han.json · don-sales.json.
 import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
+import { kichHoatSauThe } from "../lib/dau-kich-hoat.mjs"; // 17/12: kích hoạt trong khung tính ngay, không chờ nạp sheet
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -99,9 +100,13 @@ function dungHV(T) {
   if (!goc?.the) return null;
   const th = { ...goc, the: theCoWeb(goc.the) };
   const TS = th.ngay, noi = docJ("noi-pancake.json", {}), HV = [];
+  // 17/12: khoá vừa kích hoạt trong khung Trợ lý (web đã lưu, thẻ chưa dựng lại) ⇒ coi như đã có ngày bắt đầu, như web đang thấy.
+  let theLuc = 0; try { theLuc = fs.statSync(P("the-hoc-vien.json")).mtimeMs; } catch {}
+  const vuaKH = kichHoatSauThe(theLuc);
   for (const [ma, x] of Object.entries(th.the)) {
     const bl = (x.blg || x.bl || []).map(([s, e]) => ({ s, e }));
-    const h = { ma, fb: x.fb || "(chưa có tên FB)", tpk: x.tpk || "", gmail: x.gm || "", goi: x.goi, loai: x.loai || "Không rõ", rd: x.rd ?? x.sd ?? T, sd: x.sd, e: x.ed, bl, nhac: {}, tay: {}, n: noi[ma] || null };
+    const kh = x.sd == null ? vuaKH[ma] : null, sd = kh ? tuIso(kh.sd) : x.sd, ed = kh && x.ed == null && kh.het ? tuIso(kh.het) : x.ed;
+    const h = { ma, fb: x.fb || "(chưa có tên FB)", tpk: x.tpk || "", gmail: x.gm || "", goi: x.goi, loai: x.loai || "Không rõ", rd: x.rd ?? x.sd ?? T, sd, e: ed, bl, nhac: {}, tay: {}, n: noi[ma] || null };
     if (h.sd != null && h.sd < TS) h.nhac.hoc = -1;
     bl.forEach((b, i) => { if (b.e < TS) h.nhac["bl" + i] = -1; });
     if (h.e != null) {
@@ -115,7 +120,7 @@ function dungHV(T) {
 
 function viecNgay(h, D, gh) {
   const out = [];
-  if (h.sd == null && h.rd != null) { const hk = hanKH(h.tuKH ?? h.rd); if (dauThang(hk) === D) out.push({ key: "kh@" + hk, nhom: "kh", txt: `Nhắc kích hoạt: hạn ${fmt(hk)} (6 tháng từ ${h.tuKH > h.rd ? "ngày hết hạn khoá cũ " + fmtS(h.tuKH) : "ngày đăng ký " + fmtS(h.rd)})` }); }
+  if (h.sd == null && h.rd != null) { const hk = hanKH(h.tuKH ?? h.rd); if (dauThang(hk) === D) out.push({ key: "kh@" + hk, nhom: "kh", hk, txt: `Nhắc kích hoạt: hạn ${fmt(hk)} (6 tháng từ ${h.tuKH > h.rd ? "ngày hết hạn khoá cũ " + fmtS(h.tuKH) : "ngày đăng ký " + fmtS(h.rd)})` }); }
   if (h.sd === D && h.sd - h.rd >= 3) out.push({ key: "hoc", nhom: "hoc", txt: "Bắt đầu học" });
   const e = h.e;
   if (e != null) {
@@ -252,6 +257,7 @@ export function viecCSKH(luc = Date.now()) {
   const xongV = (v) => { if (tay(v)) return true; const L = den(v); return L ? L === "xanh" : v.h.nhac[v.key] != null; };
   const gh = lamGiaHan(HV, th, T), hom = [], sot = [];
   for (const h of HV) for (let D = T - 7; D <= T; D++) for (const v of viecNgay(h, D, gh)) {
+    if (v.nhom === "kh" && v.hk < T) continue; // 18/12 BÍ THƯ duyệt: qua hạn kích hoạt (web: "Hết hạn kích hoạt") thì thôi nhắc, kể cả dòng Còn tồn. Web cùng luật.
     v.h = h; v.D = D; const da = h.nhac[v.key];
     if (D === T) hom.push(v); else if (!xongV(v) || (tay(v) && da === T)) sot.push(v);
   }
