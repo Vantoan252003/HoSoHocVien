@@ -507,7 +507,7 @@ function renderCreateNotices() {
     })
     .join("");
 }
-function bindCreateNotices() {
+export function bindCreateNotices() {
   const undo = (conv) => {
     const flow = listCreateNotices().find((notice) => notice.conv === conv && notice.kieu === "dem")?.flow;
     if (flow && cancelCreateCountdown(flow)) flow.msg = "Đã hoàn tác. Chưa tạo gì.";
@@ -522,7 +522,9 @@ function bindCreateNotices() {
     createNotices.delete(button.dataset.noticeSeen);
     requestRender();
   });
-  onPanelClick("[data-notice-open]", (button) => openConversation(button.dataset.noticeOpen)); // only selects it
+  // 19/12 thầy: mọi danh sách bấm mở hội thoại đều qua cửa cảnh báo chưa đọc (openConversation hỏi trước khi chuyển).
+  // Không làm gì khác ở đây: thông báo giữ nguyên dù chọn Chuyển hay Quay lại, không đổi tab, không đóng khung.
+  onPanelClick("[data-notice-open]", (button) => openConversation(button.dataset.noticeOpen));
 }
 
 // 15/12 UBKT đợt 4 mục 9: created profiles whose task list was set aside by "Làm lại từ đầu" / re-read.

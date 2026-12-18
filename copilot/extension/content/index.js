@@ -18,7 +18,7 @@ import {
 } from "./checklist/checklist-view.js";
 import { checklist, closeChecklist, startChecklistPolling } from "./checklist/checklist-store.js";
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
-import { restoreSession, restoreViewAs, startSessionSync } from "./auth/session.js";
+import { onUserChange, restoreSession, restoreViewAs, startSessionSync } from "./auth/session.js";
 import { renderAttentionNotes } from "./context/attention-notes.js";
 import { bindContextTabEvents, renderContextTab } from "./context/tab.js";
 import { startDailyTasks } from "./cskh/daily-tasks.js";
@@ -64,6 +64,7 @@ import {
   leaveOnPageHide,
   noteSendFailure,
   refreshUnreadGuardSwitch,
+  endVisitsForUserChange,
   notePancakeMarkedUnread,
   refreshLetDriftOffer,
   rememberRowState,
@@ -433,6 +434,7 @@ function bootstrap() {
   });
   // Dấu chưa đọc phải đọc TRƯỚC khi Pancake mở hội thoại (và xoá dấu): bắt lúc bấm dòng ở cột trái, kể cả bấm do công cụ.
   const noteRowBeforeOpen = (event) => {
+    if (event.button) return; // chuột phải / giữa không mở hội thoại (Uỷ ban lượt 22, ĐẸP)
     const box = conversationBoxOf(event.target?.closest?.(".conversation-list-item"));
     if (!box) return; // không phải dòng hội thoại, hoặc bình luận / nhóm Messenger: không áp dụng
     rememberRowState(box.id, readRowUnread(box));
@@ -447,6 +449,14 @@ function bootstrap() {
     if (event.target?.closest?.('[aria-label="Đánh dấu chưa đọc"]')) notePancakeMarkedUnread();
   }, true);
   window.addEventListener("pagehide", leaveOnPageHide);
+  // 19/12: cảnh báo và lần mở của người cũ không sang người mới. Lần đăng nhập đầu (chưa có ai ⇒ có người) không tính là đổi:
+  // lần mở ngay lúc tải trang vẫn là của người vừa đăng nhập lại.
+  let lastUserId = null;
+  onUserChange((user) => {
+    const before = lastUserId;
+    lastUserId = user?.id || null;
+    if (before && before !== lastUserId) endVisitsForUserChange();
+  });
   // Đăng nhập / đăng xuất ở tab Pancake khác: phiên chung đổi ⇒ hỏi lại công tắc ngay (tầng chưa đọc nhớ sẵn phiên cho lúc đóng tab).
   chrome.storage.onChanged?.addListener?.((changes, area) => {
     if (area === "local" && changes.phien) refreshUnreadGuardSwitch(true);

@@ -56,7 +56,7 @@ export function configureUnreadGuard(next) {
 /** Chỉ cho bài kiểm. */
 export function resetUnreadGuard() {
   for (const p of state.pending.values()) deps.cancel(p.timer);
-  Object.assign(state, { enabled: false, checkedAt: 0, checking: null, current: null, failures: [], history: [], phien: "" });
+  Object.assign(state, { enabled: false, checkedAt: 0, checking: null, current: null, failures: [], history: [], phien: "", carried: null });
   state.pending.clear();
   state.rows.clear();
   state.loose.clear();
@@ -157,6 +157,9 @@ export function trackActiveConversation(conv, name = "") {
     if (!state.current.name && name) state.current.name = String(name).slice(0, 60);
     return;
   }
+  // 19/12 thầy: cảnh báo đang chờ mà hội thoại đang mở đổi bằng đường khác (bấm dòng trong Pancake, F5, ?c_id=) ⇒ cảnh báo
+  // tự đóng, tính như Quay lại (Trợ lý không chuyển nữa). Lần rời hội thoại cũ vẫn theo luật thường.
+  if (confirmBox) closeLeaveConfirm("doi-hoi-thoai");
   const left = state.current;
   const back = state.pending.get(id);
   if (back) {
@@ -166,9 +169,17 @@ export function trackActiveConversation(conv, name = "") {
     state.current = back.visit;
   } else {
     // Lần mở mới: dấu chưa đọc lấy từ lần thấy TRƯỚC (lúc bấm, hoặc nhịp quét trước khi Pancake xoá dấu).
-    state.current = { conv: id, wasUnread: state.rows.get(id)?.unread === true, at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false };
+    // phien: của người ĐANG đăng nhập lúc mở. Đổi người giữa chừng thì lần mở này vẫn được đánh dấu lại theo người cũ (19/12).
+    // Hội thoại đang mở sẵn lúc đổi người (Uỷ ban lượt 23): người mới không tự mở nó, lần ghé này không tính là "lúc mở chưa đọc".
+    const carried = state.carried === id;
+    state.carried = null;
+    state.current = { conv: id, wasUnread: !carried && state.rows.get(id)?.unread === true, at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false, phien: state.phien || "" };
+    if (!state.current.phien) {
+      const visit = state.current;
+      Promise.resolve(deps.getPhien()).then((p) => { if (!visit.phien) visit.phien = p || ""; }).catch(() => {});
+    }
     state.loose.delete(id); // đã xử lý chỉ tính cho lần mở đó
-    deps.log("mo", id, state.current.wasUnread ? "luc mo CHUA DOC" : (state.rows.has(id) ? "luc mo da doc" : "chua thay dong nay o cot trai"));
+    deps.log("mo", id, carried ? "mo san luc doi nguoi" : state.current.wasUnread ? "luc mo CHUA DOC" : (state.rows.has(id) ? "luc mo da doc" : "chua thay dong nay o cot trai"));
   }
   state.rows.set(id, { unread: false, at: deps.now() }); // đang mở thì Pancake coi là đã đọc
   if (left) leave(left, "doi");
@@ -212,18 +223,18 @@ async function settle(visit, reason) {
   return sendMark(visit, reason);
 }
 
-async function sendMark(visit, reason) {
+async function sendMark(visit, reason, { quiet = false } = {}) {
   // Đóng tab (Uỷ ban lượt 15, Chrome thật): sau một lần await trang đã mất, tin không đi. Dùng phiên đã nhớ để gửi ngay
   // trong cùng nhịp; lệnh đi qua tiện ích nền, nền vẫn chạy tiếp khi tab đã đóng.
-  const phien = reason === "dong-tab" && state.phien ? state.phien : await deps.getPhien();
-  state.phien = phien || state.phien;
+  // Phiên của người đã mở hội thoại (19/12: đổi người giữa chừng thì vẫn tính cho người cũ).
+  const phien = visit.phien || (reason === "dong-tab" && state.phien ? state.phien : await deps.getPhien());
   const body = { phien, conv: visit.conv, tu: visit.at, ly: reason, ...(visit.sendFailed ? { guiLoi: true } : {}) };
   const r = await deps.api("/api/chua-doc/danh-dau", "POST", body).catch((e) => ({ loi: String(e?.message || e) }));
   deps.log("gui", visit.conv, reason, r?.ok ? (r.boQua || "da danh dau lai") : `LOI: ${r?.loi || "khong ro"}`);
   if (r?.ok) {
     state.rows.set(visit.conv, { unread: true, at: deps.now() });
     state.failures = state.failures.filter((f) => f.conv !== visit.conv);
-  } else {
+  } else if (!quiet) {
     state.failures = [{ conv: visit.conv, name: visit.name, loi: String(r?.loi || "không rõ lỗi").slice(0, 120), at: deps.now() },
       ...state.failures.filter((f) => f.conv !== visit.conv)].slice(0, MAX_FAILURES);
   }
@@ -273,6 +284,37 @@ export async function confirmLeaveBefore(target) {
     confirmBox = { conv: visit.conv, resolve };
     deps.onChange();
   });
+}
+
+function closeLeaveConfirm(why) {
+  const box = confirmBox;
+  confirmBox = null;
+  deps.log("dong-hoi", box.conv, why);
+  box.resolve(false);
+  deps.onChange();
+}
+
+/** Đổi người đăng nhập trong tab này (đăng nhập, đăng xuất, tab khác đổi). 19/12 thầy: "test ở đức hiếu, ô cảnh báo bật, qua
+ *  tuấn vinh ô cảnh báo vẫn đang ở đó". Cảnh báo của người cũ đóng (như Quay lại); mọi lần mở của người cũ kết thúc NGAY:
+ *  chưa xử lý thì đánh dấu lại theo phiên người cũ. Người mới không thừa hưởng câu hỏi, dòng đỏ hay việc đã xử lý của người cũ. */
+export function endVisitsForUserChange() {
+  if (confirmBox) closeLeaveConfirm("doi-nguoi");
+  const visits = [];
+  if (state.current) visits.push(state.current);
+  state.carried = state.current?.conv || null;
+  state.phien = ""; // phiên đã nhớ là của người cũ: lần mở mới tự lấy phiên của người mới
+  for (const p of state.pending.values()) { deps.cancel(p.timer); visits.push(p.visit); }
+  state.current = null;
+  state.pending.clear();
+  state.loose.clear();
+  state.failures = [];
+  state.history = [];
+  for (const visit of visits) {
+    const send = visit.wasUnread && !visit.handled.size && visit.phien;
+    deps.log("roi", visit.conv, "doi-nguoi", send ? "danh dau lai theo nguoi cu" : "khong gui");
+    if (send) sendMark(visit, "doi-nguoi", { quiet: true }); // người mới không thấy dòng đỏ của người cũ
+  }
+  deps.onChange();
 }
 
 /** Trả lời cảnh báo: "chuyen" hoặc "quay-lai". */

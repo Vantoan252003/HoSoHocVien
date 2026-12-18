@@ -1640,10 +1640,11 @@ button.is-label:disabled { opacity: 1; cursor: default; }
 .leave-confirm {
   margin: 6px 10px 0;
   padding: 8px;
-  border: 1px solid #e0b252;
+  border: 1px solid #d97a7a; /* 19/12 thầy: "tôi muốn ô này hiện đỏ nha, đừng hiện vàng" */
   border-radius: 6px;
-  background: #fdf3dc;
-  color: #6b4a07;
+  background: #fcebeb;
+  color: #a32d2d;
+  font-weight: 600;
   font-size: 12.5px;
   line-height: 1.5;
 }

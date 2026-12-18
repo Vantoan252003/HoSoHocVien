@@ -179,15 +179,27 @@ export function openAway(task) {
 }
 
 // Click a name ⇒ that conversation opens and Bối cảnh (or Sales Hội thoại) comes to front.
-export function openTask(task) {
-  closeChecklist();
-  checklist.salesTab = "chat";
-  const session = appState.sessions.get(task.conv);
-  if (session) session.tab = "ctx";
-  if (getPanelMode() === "gv") post("mo", { conv: task.conv });
-  if (task.conv === appState.activeConvId) requestRender();
-  else openConversation(task.conv, task.ma || task.ten);
-  requestRender();
+// 19/12 thầy ("cho ô cảnh báo hiện chỗ checklist, nói chung hiện liền ở vị trí công tác, bất cứ tab nào, sao cần đẩy qua tab
+// bối cảnh làm gì"): Checklist đóng, đổi sang Bối cảnh và báo máy chủ "mo" CHỈ SAU khi được chuyển (không có cảnh báo, hoặc
+// người chọn Chuyển). Chọn Quay lại ⇒ Checklist giữ nguyên, không báo "mo".
+export async function openTask(task) {
+  let moved = false;
+  const leaveChecklist = () => {
+    if (moved) return;
+    moved = true;
+    closeChecklist();
+    checklist.salesTab = "chat";
+    const session = appState.sessions.get(task.conv);
+    if (session) session.tab = "ctx";
+    if (getPanelMode() === "gv") post("mo", { conv: task.conv });
+    requestRender();
+  };
+  if (task.conv === appState.activeConvId) return leaveChecklist();
+  // openConversation calls onSearchStateChange only after the warning let it through: the search path (several seconds)
+  // and the ?c_id= reload still close the Checklist at once.
+  const opened = await openConversation(task.conv, task.ma || task.ten, leaveChecklist);
+  if (opened === false) return requestRender(); // Quay lại: stay where the person was working
+  leaveChecklist();
 }
 
 async function send(action, body) {

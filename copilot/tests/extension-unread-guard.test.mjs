@@ -403,3 +403,76 @@ test("Uỷ ban lượt 22: bấm nút 'Đánh dấu chưa đọc' của Pancake 
   assert.deepEqual(marks(), []);
   G.configureUnreadGuard({ rowUnreadNow: () => null });
 });
+
+// ---- 19/12 thầy: "test ở đức hiếu, ô cảnh báo bật, qua tuấn vinh ô cảnh báo vẫn đang ở đó" ----
+const askNow = async (target) => {
+  reply = (body) => (body && "tu" in body && !("ly" in body) ? { daTraLoi: false } : { ok: true });
+  let ok = null;
+  G.confirmLeaveBefore(target).then((v) => { ok = v; });
+  await flush(); await flush();
+  assert.match(G.renderLeaveConfirm(), /Cảnh báo/, "cảnh báo đang chờ");
+  return () => ok;
+};
+
+test("hai tài khoản: đang có cảnh báo của người A thì đổi sang người B ⇒ cảnh báo đóng (như Quay lại); lần mở của A đánh dấu lại NGAY theo phiên A; B không thừa hưởng", async () => {
+  G.configureUnreadGuard({ getPhien: async () => "phien-nguoi-A" });
+  await G.refreshUnreadGuardSwitch(true);
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  const ok = await askNow(B);
+  G.configureUnreadGuard({ getPhien: async () => "phien-nguoi-B" }); // tab khác đăng nhập người B (kho phiên chung đổi)
+  G.endVisitsForUserChange();
+  await flush();
+  assert.equal(ok(), false, "Trợ lý không chuyển");
+  assert.equal(G.renderLeaveConfirm(), "", "người B không thấy cảnh báo của A");
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly, m.phien]), [[A, "doi-nguoi", "phien-nguoi-A"]]);
+  assert.equal(G.getCurrentVisit(), null);
+  assert.equal(G.renderLetDriftButton(), "", "nút để trôi của A cũng mất");
+  // B mở lại chính hội thoại đó: lần mở mới của B, không phải lần của A
+  G.rememberRowState(A, false); G.trackActiveConversation(A);
+  assert.equal(G.getCurrentVisit().wasUnread, false);
+  G.configureUnreadGuard({ getPhien: async () => "phien-gia" });
+});
+
+test("đăng xuất khi đang có cảnh báo ⇒ cảnh báo đóng; lần rời đang chờ 20 giây của người cũ gửi ngay theo phiên cũ, không hiện dòng đỏ cho người sau", async () => {
+  G.configureUnreadGuard({ getPhien: async () => "phien-cu" });
+  await G.refreshUnreadGuardSwitch(true);
+  G.rememberRowState(C, true); G.trackActiveConversation(C);
+  G.rememberRowState(A, true); G.trackActiveConversation(A); // rời C: đang chờ 20 giây
+  const ok = await askNow(B);
+  reply = { loi: "Pancake báo lỗi (500)" };
+  G.configureUnreadGuard({ getPhien: async () => "" });
+  G.endVisitsForUserChange();
+  await flush(); await flush();
+  assert.equal(ok(), false);
+  assert.deepEqual(marks().map((m) => [m.conv, m.phien]).sort(), [[A, "phien-cu"], [C, "phien-cu"]]);
+  assert.deepEqual(G.getUnreadFailures(), [], "không có dòng đỏ của người cũ");
+  await tick();
+  assert.equal(marks().length, 2, "hẹn 20 giây cũ đã huỷ, không gửi lần hai");
+  G.configureUnreadGuard({ getPhien: async () => "phien-gia" });
+});
+
+test("đang có cảnh báo thì người tự bấm dòng khác trong Pancake ⇒ cảnh báo đóng (Trợ lý không chuyển), lần rời theo luật thường", async () => {
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  const ok = await askNow(B);
+  G.rememberRowState(C, false); G.trackActiveConversation(C); // bấm dòng C ở cột trái
+  await flush();
+  assert.equal(ok(), false);
+  assert.equal(G.renderLeaveConfirm(), "");
+  await tick();
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly]), [[A, "doi"]]);
+});
+
+test("Uỷ ban lượt 23: hội thoại đang mở sẵn lúc đổi người không tính là người mới mở lúc chưa đọc (không nút, không hỏi); mở hội thoại khác thì như thường", async () => {
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  G.endVisitsForUserChange();
+  await flush();
+  G.rememberRowState(A, true); // máy vừa đánh dấu lại A, Pancake vẫn để A mở
+  G.trackActiveConversation(A);
+  assert.equal(G.getCurrentVisit().wasUnread, false);
+  assert.equal(G.renderLetDriftButton(), "");
+  assert.equal(await G.confirmLeaveBefore(B), true, "không hỏi người mới về hội thoại họ không mở");
+  G.rememberRowState(B, true); G.trackActiveConversation(B);
+  assert.equal(G.getCurrentVisit().wasUnread, true, "lần mở sau của người mới tính như thường");
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.equal(G.getCurrentVisit().wasUnread, true, "tự mở lại A sau đó thì tính như thường");
+});
