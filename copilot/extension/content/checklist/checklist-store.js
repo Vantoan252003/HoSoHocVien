@@ -3,6 +3,7 @@
 // when it sees the reply on Pancake; this side only shows it, opens conversations and reports "cannot do".
 /* global chrome */
 
+import { onUserChange } from "../auth/session.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { getActiveCustomerName, openConversation } from "../shared/pancake-dom.js";
@@ -10,7 +11,12 @@ import { markConversationHandled, unmarkConversationHandled } from "../shared/un
 import { wakeUndoBar } from "./undo-bar.js"; // BÍ THƯ 17/12: mọi đếm ngược gửi lệnh có thanh Hoàn tác chung ở mọi tab
 
 const POLL_MS = 15e3;
-const HIDDEN_POLL_MS = 120e3; // no checklist for this person yet: only ask now and then
+const HIDDEN_POLL_MS = 120e3; // the server said "no checklist for this person" ({ an: true }): only ask now and then
+// 18/12 tối (thầy đổi qua lại Đức Hiếu / Trần Huy, Đức Hiếu không có tab): ngay sau khi đăng nhập hay đổi người mà chưa có
+// câu trả lời (máy chủ đang bận, lỗi mạng, phiên chưa kịp ghi) thì hỏi lại mỗi RETRY_MS trong FRESH_MS đầu, không đợi 2 phút.
+const RETRY_MS = 3e3;
+const FRESH_MS = 120e3;
+const STUCK_MS = 8e3; // a question still unanswered after this long (server hung): ask again beside it
 
 export const checklist = {
   data: null, // last answer of /xem; { an: true } = this person has no checklist yet
@@ -59,9 +65,14 @@ async function post(action, body = {}) {
 }
 
 let sequence = 0;
+let applied = 0; // ticket of the newest answer drawn: an older one arriving later is dropped, an older one arriving FIRST is kept
 let lastShown = "";
 let lastUserId = null;
 let lastAsked = 0;
+let asking = 0; // questions still on their way: no second one beside them before STUCK_MS
+let freshUntil = 0; // until then (just signed in / switched person) a missing answer is asked again every RETRY_MS
+/** No answer worth keeping yet: nothing came back, or only an error. `{ an: true }` is an answer. */
+const noAnswer = () => !checklist.data;
 
 // What the panel would draw; minutes are drawn from timestamps, so the minute itself is part of it.
 const fingerprint = (data) => JSON.stringify([data, Math.floor(Date.now() / 60e3)]);
@@ -105,8 +116,15 @@ export async function loadChecklist() {
   const userId = appState.user.id;
   const conv = openConv();
   const ten = conv ? getActiveCustomerName() : "";
-  const answer = await post("xem", { conv, gv: checklist.viewGv, ...(ten ? { ten } : {}) });
-  if (ticket !== sequence || appState.user?.id !== userId) return; // a newer answer or another person
+  asking++;
+  let answer;
+  try {
+    answer = await post("xem", { conv, gv: checklist.viewGv, ...(ten ? { ten } : {}) });
+  } finally {
+    asking--;
+  }
+  if (ticket < applied || appState.user?.id !== userId) return; // a newer answer already drawn, or another person
+  applied = ticket;
   if (answer.loi) {
     // An older server has no such door: stay silent, the panel keeps its two tabs.
     checklist.error = hasChecklist() ? answer.loi : "";
@@ -681,25 +699,34 @@ export function viewGv(id, name = "") {
   loadChecklist();
 }
 
+/** Another person in this tab (or nobody): drop everything of the previous one at once, then ask for the new one. */
+function switchPerson(userId) {
+  if (userId === lastUserId) return;
+  lastUserId = userId;
+  lastShown = "";
+  cancelAsk(); // another person signed in: a countdown of the previous one never sends
+  cancelAskSales();
+  cancelExitCountdown();
+  cancelStartWait();
+  cancelCloseWait();
+  cancelReplySales();
+  cancelAnswer();
+  cancelUnfollow();
+  Object.assign(checklist, { data: null, error: "", open: false, salesTab: "chat", viewGv: null, exit: null, exitWait: null, answer: null, replySales: null, followEdit: null, ask: null, askSales: null, msg: "", salesMsg: "" });
+  freshUntil = userId ? Date.now() + FRESH_MS : 0;
+  if (userId) loadChecklist();
+}
+
 export function startChecklistPolling() {
   let lastConversation = null;
+  // Uỷ ban lượt 19: sign-in / sign-out (here or in another Pancake tab) clears the previous person's checklist BEFORE the
+  // panel is drawn with the new name, instead of up to 0.5 s later.
+  onUserChange((user) => switchPerson(user?.id || null));
   setInterval(() => {
     const userId = appState.user?.id || null;
-    if (userId !== lastUserId) {
-      lastUserId = userId;
-      lastShown = "";
-      cancelAsk(); // another person signed in: a countdown of the previous one never sends
-      cancelAskSales();
-      cancelExitCountdown();
-      cancelStartWait();
-      cancelCloseWait();
-      cancelReplySales();
-      cancelAnswer();
-      cancelUnfollow();
-      Object.assign(checklist, { data: null, open: false, salesTab: "chat", viewGv: null, exit: null, exitWait: null, answer: null, replySales: null, followEdit: null, ask: null, askSales: null, msg: "", salesMsg: "" });
-      if (userId) loadChecklist();
-      return;
-    }
+    if (userId !== lastUserId) return switchPerson(userId); // set without session.js (tests): caught here within 0.5 s
+    // Just signed in or switched person, and still no answer: ask again soon; a question still on its way gets STUCK_MS first.
+    if (userId && noAnswer() && Date.now() < freshUntil && Date.now() - lastAsked >= (asking ? STUCK_MS : RETRY_MS)) loadChecklist();
     // Another conversation came to front: ask at once, somebody else may be on it.
     if (userId && openConv() !== lastConversation) {
       lastConversation = openConv();
@@ -712,7 +739,8 @@ export function startChecklistPolling() {
     }
   }, 500);
   setInterval(() => {
-    if (appState.user && !document.hidden && (hasChecklist() || Date.now() - lastAsked > HIDDEN_POLL_MS)) loadChecklist();
+    // No answer yet (error): every 15 s. "No checklist for this person": every 2 minutes.
+    if (appState.user && !document.hidden && (hasChecklist() || (noAnswer() && !asking) || Date.now() - lastAsked > HIDDEN_POLL_MS)) loadChecklist();
   }, POLL_MS);
   // 16/12 (Uỷ ban): the Pancake tab comes back to front ⇒ ask at once instead of waiting for the next 15-second turn.
   document.addEventListener?.("visibilitychange", () => {

@@ -1635,3 +1635,27 @@ button.is-label:disabled { opacity: 1; cursor: default; }
 .let-drift-row:hover {
   text-decoration: underline;
 }
+
+/* 18/12: cảnh báo trước khi Trợ lý chuyển khỏi hội thoại lúc mở chưa đọc, chưa xử lý */
+.leave-confirm {
+  margin: 6px 10px 0;
+  padding: 8px;
+  border: 1px solid #e0b252;
+  border-radius: 6px;
+  background: #fdf3dc;
+  color: #6b4a07;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.leave-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.leave-actions button {
+  padding: 3px 10px;
+  border: 1px solid #c9c4b5;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}

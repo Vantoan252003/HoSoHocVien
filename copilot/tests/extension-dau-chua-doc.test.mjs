@@ -73,7 +73,7 @@ test("Uỷ ban lượt 12, Pancake thật: lớp 'unread' trên .conversation-li
   assert.equal(readRowUnread(row(el("Khách Giả"), el("12:01"))), false, "không lớp unread, không chấm đỏ ⇒ đã đọc");
 });
 
-test("ca Kim Oanh: khung dòng là tổ tiên gần nhất có mã hội thoại hợp lệ, không phải div[id] đầu tiên", async () => {
+test("ca mở ngay lúc tải: khung dòng là tổ tiên gần nhất có mã hội thoại hợp lệ, không phải div[id] đầu tiên", async () => {
   const { conversationBoxOf } = await import("../extension/content/shared/pancake-dom.js");
   const outer = { id: "900000000000001_7", parentElement: null };
   const wrapper = { id: "rc-virtual-list-1", parentElement: outer }; // khung chứa có id lạ

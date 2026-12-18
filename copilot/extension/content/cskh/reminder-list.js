@@ -99,6 +99,8 @@ function renderGroupRunBanner() {
   const arrived = row && row.conv === appState.activeConvId && isFrameShowingConversation(row.conv);
   const waiting = arrived
     ? ""
+    : reminderState.dungMo === row?.conv // 18/12: "Quay lại" at the unread warning ⇒ not opening; wait for "Mở lại"
+    ? `<div><button class="link-btn" data-group-run="reopen">Mở lại</button></div>`
     : `<div class="muted">Đang mở ${escapeHtml(row?.ten || row?.ma?.join(", ") || "người kế")}…${
         Date.now() - (reminderState.choLuc || 0) > 8000 ? ` <button class="link-btn" data-group-run="reopen">Mở lại</button>` : ""
       }</div>`;
@@ -132,7 +134,9 @@ function renderWebRunBanner() {
   if (sent) state = `<div class="muted run-ok">✓ Đã gửi</div>`;
   // 15/12 Uỷ ban đợt 4 mục 2: sent, not yet written ⇒ the run waits here; the card below has "Ghi lại".
   else if (work?.daGui) state = work.daGui.loi ? `<div class="error-text">Tin đã gửi, chưa ghi được</div>` : `<div class="muted">Tin đã gửi · đang ghi…</div>`;
-  else if (item?.conv !== appState.activeConvId || !isFrameShowingConversation(item?.conv)) {
+  else if ((item?.conv !== appState.activeConvId || !isFrameShowingConversation(item?.conv)) && reminderState.dungMo === item?.conv) {
+    state = `<div class="reminder-actions"><button data-web-run="reopen">Mở lại</button></div>`; // 18/12: "Quay lại" at the unread warning
+  } else if (item?.conv !== appState.activeConvId || !isFrameShowingConversation(item?.conv)) {
     state = `<div class="muted">Đang mở hội thoại…</div>${
       Date.now() - (reminderState.choLuc || 0) > 8000
         ? `<div class="reminder-actions"><button data-web-run="reopen">Mở lại</button></div>`

@@ -18,7 +18,7 @@ import {
 } from "./checklist/checklist-view.js";
 import { checklist, closeChecklist, startChecklistPolling } from "./checklist/checklist-store.js";
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
-import { restoreSession, restoreViewAs } from "./auth/session.js";
+import { restoreSession, restoreViewAs, startSessionSync } from "./auth/session.js";
 import { renderAttentionNotes } from "./context/attention-notes.js";
 import { bindContextTabEvents, renderContextTab } from "./context/tab.js";
 import { startDailyTasks } from "./cskh/daily-tasks.js";
@@ -64,6 +64,7 @@ import {
   leaveOnPageHide,
   noteSendFailure,
   refreshUnreadGuardSwitch,
+  refreshLetDriftOffer,
   rememberRowState,
   trackActiveConversation,
 } from "./shared/unread-guard.js";
@@ -377,10 +378,11 @@ function bootstrap() {
     if (!appState.user) return;
 
     // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc. Mọi vai. Công tắc máy chủ, mặc định TẮT.
-    // Ghi lần mở và dấu chưa đọc luôn (chỉ trong bộ nhớ); công tắc chỉ quyết lúc gửi (ca Kim Oanh: bấm ngay lúc Pancake vừa tải).
+    // Ghi lần mở và dấu chưa đọc luôn (chỉ trong bộ nhớ); công tắc chỉ quyết lúc gửi (ca mở ngay lúc tải: bấm ngay lúc Pancake vừa tải).
     refreshUnreadGuardSwitch();
     trackActiveConversation(getActiveUnreadGuardConversationId(), getActiveCustomerName());
     for (const row of scanConversationRows()) rememberRowState(row.conv, row.unread);
+    refreshLetDriftOffer();
 
     // 13/12: Sales closing slip on Zalo. Zalo ids (pzl_u_…) never become activeConvId; Sales mode tracks them here.
     if (getPanelMode() === "sales") {
@@ -422,6 +424,10 @@ function bootstrap() {
     onChange: () => render(),
     open: (conv) => openConversation(conv),
     isManager: () => appState.user?.vai === "ql",
+    rowUnreadNow: (conv) => {
+      const box = document.getElementById(conv);
+      return box ? readRowUnread(box) : null;
+    },
     log: (...parts) => console.debug("[Trợ lý chưa đọc]", ...parts),
   });
   // Dấu chưa đọc phải đọc TRƯỚC khi Pancake mở hội thoại (và xoá dấu): bắt lúc bấm dòng ở cột trái, kể cả bấm do công cụ.
@@ -436,11 +442,16 @@ function bootstrap() {
   document.addEventListener("pointerdown", noteRowBeforeOpen, true);
   document.addEventListener("click", noteRowBeforeOpen, true);
   window.addEventListener("pagehide", leaveOnPageHide);
+  // Đăng nhập / đăng xuất ở tab Pancake khác: phiên chung đổi ⇒ hỏi lại công tắc ngay (tầng chưa đọc nhớ sẵn phiên cho lúc đóng tab).
+  chrome.storage.onChanged?.addListener?.((changes, area) => {
+    if (area === "local" && changes.phien) refreshUnreadGuardSwitch(true);
+  });
   // Facebook báo tin không tới: tin đó không tính là đã trả lời khách (SYT 18/12).
   addSendFailureListener((conv) => noteSendFailure(conv));
 
   render();
   restoreViewAs().then(() => restoreSession());
+  startSessionSync(); // 18/12 tối (S3): đăng nhập / đăng xuất ở tab Pancake khác thì tab này theo
   initStudentCardStorage();
   loadPackageRules(); // 15/12: package list (DH, TH…) from the shared rules on the server
   startSyncWarningPolling();

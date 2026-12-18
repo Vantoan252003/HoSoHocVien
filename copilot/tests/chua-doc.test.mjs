@@ -168,6 +168,18 @@ test("thầy 18/12 ca A → B → C: máy chủ KHÔNG nhớ lần dìm theo h�
   assert.equal(goi.length, 1);
 });
 
+test("da-tra-loi (cảnh báo trước khi chuyển): đã gửi tin sau lúc mở ⇒ true; chưa ⇒ false; công tắc tắt hay loại không áp dụng ⇒ null; không gọi /unread", async () => {
+  H.ghi("chua-doc/che-do.json", { bat: true });
+  const tu = Date.parse("2026-12-18T05:00:00Z"), iso = (ms) => new Date(ms).toISOString().slice(0, 19);
+  globalThis.__TIN_LON = { [`${LON}_11`]: [{ vai: "gv", utc: iso(tu + 5e3) }], [`${LON}_12`]: [{ vai: "hv", utc: iso(tu + 5e3) }] };
+  assert.deepEqual(await M.xuLyChuaDoc("da-tra-loi", { conv: `${LON}_11`, tu }, GV), [200, { daTraLoi: true }]);
+  assert.deepEqual(await M.xuLyChuaDoc("da-tra-loi", { conv: `${LON}_12`, tu }, GV), [200, { daTraLoi: false }]);
+  assert.deepEqual(await M.xuLyChuaDoc("da-tra-loi", { conv: `${LON}_111_222`, tu }, GV), [200, { daTraLoi: null }]);
+  H.xoa("chua-doc/che-do.json");
+  assert.deepEqual(await M.xuLyChuaDoc("da-tra-loi", { conv: `${LON}_11`, tu }, GV), [200, { daTraLoi: null }]);
+  assert.equal(goi.length, 0);
+});
+
 function require_log() {
   const fs = globalThis.process.getBuiltinModule("node:fs");
   return fs.readFileSync(`${H.goc}/data-private/chua-doc/nhat-ky.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l));

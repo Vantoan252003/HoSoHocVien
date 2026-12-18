@@ -110,6 +110,12 @@ export async function xuLyChuaDoc(viec, b, ai) {
   if (!ai) return [401, { loi: "Chưa đăng nhập" }];
   if (viec === "che-do") return [200, { bat: batCho(ai) }];
   if (viec === "lich-su") return ai.vai === "ql" ? [200, { ds: lichSu() }] : [403, { loi: "Chỉ Quản lý xem lịch sử" }];
+  if (viec === "da-tra-loi") {
+    // Cảnh báo trước khi chuyển (18/12): đã gửi tin cho khách sau lúc mở chưa. null = không biết (tiện ích sẽ hỏi người).
+    const conv = String(b?.conv || "").trim().slice(0, 80);
+    if (!batCho(ai) || !trangChuaDoc(conv)) return [200, { daTraLoi: null }];
+    return [200, { daTraLoi: await daTraLoiTu(conv, Number(b?.tu)) }];
+  }
   if (viec === "de-troi") {
     // 18/12 thầy: "thực ra ta chỉ KHÔNG làm gì, chứ ko phải thực sự đánh dấu đã đọc hội thoại đó". Chỉ ghi ai, lúc nào, hội thoại nào.
     const conv = String(b?.conv || "").trim().slice(0, 80);

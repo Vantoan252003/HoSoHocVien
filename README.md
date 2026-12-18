@@ -79,7 +79,7 @@ Nút ‹ › cạnh ngày trên cùng để xem thử một ngày khác (chỉ �
 ./scripts/sao-luu.sh
 ```
 
-Ra một file trong `sao-luu/`.
+Ra một file trong `sao-luu/`. Khôi phục: `./scripts/khoi-phuc.sh <file> --vao <csdl thử>` (hoặc `--that` để đè lên CSDL đang dùng). Chi tiết, kể cả cho VPS: `docs/sao-luu-khoi-phuc-csdl.md`.
 
 ## Nạp lại dữ liệu từ file HTML cũ
 

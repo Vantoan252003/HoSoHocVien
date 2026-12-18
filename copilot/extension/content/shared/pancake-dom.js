@@ -2,6 +2,7 @@
 // Never mutates Pancake's React-managed DOM tree (keeps host overlay mounted directly on document.body).
 
 import { PANCAKE_SELECTORS } from "./constants.js";
+import { confirmLeaveBefore } from "./unread-guard.js";
 
 function detectCurrentPageId() {
   const segment = globalThis.location?.pathname?.split("/")[1] || "";
@@ -95,7 +96,7 @@ export function readRowUnread(rowBox) {
 
 // 18/12: các dòng đang hiện ở cột trái: [{ conv, unread }]. Chỉ đọc.
 // Khung của một dòng = tổ tiên gần nhất có id là mã hội thoại hợp lệ. Không dừng ở div[id] đầu tiên: ở chế độ tìm kiếm
-// hoặc khi Pancake bọc thêm lớp, div[id] gần nhất có thể là khung chứa, không phải dòng (ca Kim Oanh 18/12).
+// hoặc khi Pancake bọc thêm lớp, div[id] gần nhất có thể là khung chứa, không phải dòng (ca mở ngay lúc tải 18/12).
 export function conversationBoxOf(el) {
   for (let node = el, up = 0; node && up < 8; node = node.parentElement, up++) {
     if (node.id && isUnreadGuardConversation(node.id)) return node;
@@ -364,7 +365,9 @@ function findConversationRow(conversationId) {
 
 // Open a conversation: click its row; otherwise paste the course code into Pancake's search box
 // (no page reload); last resort navigates to `?c_id=`. Read-only: only selects a conversation.
+// Trả false khi người chọn Quay lại ở cảnh báo "hội thoại chưa được Đánh dấu chưa đọc" (18/12 thầy): không chuyển.
 export async function openConversation(conversationId, searchCode, onSearchStateChange = () => {}) {
+  if (!(await confirmLeaveBefore(conversationId))) return false;
   if (findConversationRow(conversationId)) {
     findConversationRow(conversationId).click();
     return;

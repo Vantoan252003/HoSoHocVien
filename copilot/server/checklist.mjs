@@ -403,7 +403,17 @@ async function docAI(S, d, ns, che) {
 }
 
 const traLai = (v) => { v.nguoiCu = v.nguoiCu || v.giu?.id || null; v.tt = "cho"; delete v.giu; delete v.hoTro; };
-const dangGiu = (S, id) => Object.values(S.viec).filter((v) => v.tt === "giu" && v.giu.id === id);
+// 18/12 tối (thầy thử Đức Hiếu không thấy tab): hỏi "ai đang giữ gì" lục cả sổ mỗi lần, lặp trong nhiều vòng lồng nhau ⇒
+// một lượt xem của GV đang trong ca tốn ~1 giây, máy chủ đứng từng quãng. Trong đoạn CHỈ ĐỌC (docMotLan) bảng dựng một lần.
+let bangGiu = null;
+const dangGiu = (S, id) => bangGiu ? (bangGiu.get(id) || []).slice() : Object.values(S.viec).filter((v) => v.tt === "giu" && v.giu.id === id);
+/** Chạy fn với bảng "ai giữ gì" dựng sẵn. CHỈ dùng cho đoạn không giao, không trả việc (sổ không đổi người giữ trong lúc chạy). */
+function docMotLan(S, fn) {
+  if (bangGiu) return fn();
+  bangGiu = new Map();
+  for (const v of Object.values(S.viec)) if (v.tt === "giu") (bangGiu.get(v.giu.id) || bangGiu.set(v.giu.id, []).get(v.giu.id)).push(v);
+  try { return fn(); } finally { bangGiu = null; }
+}
 /** WU một người đang giữ cùng lúc [thầy 15/12]. bo = hội thoại đang xét, không tính chính nó. */
 const daGiao = (S, id, bo = null) => Math.round(dangGiu(S, id).filter((v) => v.conv !== bo).reduce((s, v) => s + K.wu(v), 0) * 10) / 10;
 const choGiao = (S) => Object.values(S.viec).filter((v) => v.tt === "cho");
@@ -437,10 +447,13 @@ function giao(S, gvs, now) {
   const chia = (loc) => {
     for (let con = true; con; ) {
       con = false;
-      for (const g of Object.values(gvs).sort((a, b) => daGiao(S, a.id) - daGiao(S, b.id) || (a.id < b.id ? -1 : 1))) {
-        const v = choGiao(S).filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
+      for (const g of docMotLan(S, () => Object.values(gvs).sort((a, b) => daGiao(S, a.id) - daGiao(S, b.id) || (a.id < b.id ? -1 : 1)))) {
+        // chọn việc và người: chỉ đọc; giao (ghi sổ) ở ngoài docMotLan
+        const [v, trong] = docMotLan(S, () => {
+          const v = choGiao(S).filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
+          return [v, v ? ungVien(v, gvs, now, S, m).filter((x) => vua(x, v)) : null];
+        });
         if (!v) continue;
-        const trong = ungVien(v, gvs, now, S, m).filter((x) => vua(x, v));
         giaoCho(v, K.chonNguoi(v, trong)); con = true;
       }
     }
@@ -466,6 +479,9 @@ function giao(S, gvs, now) {
 }
 /** Phần "Kế tiếp": chia thử hàng chờ cho mọi người đang trực, mỗi việc chỉ hiện ở một người. Chỉ để xem trước. */
 export function keTiep(S, gvs, now, moi = 3) {
+  return docMotLan(S, () => keTiepTho(S, gvs, now, moi));
+}
+function keTiepTho(S, gvs, now, moi) {
   const ra = Object.fromEntries(Object.keys(gvs).map((id) => [id, []])), con = choGiao(S), m = K.TRAN;
   for (let i = 0; i < moi; i++) for (const g of Object.values(gvs).sort((a, b) => a.id.localeCompare(b.id))) {
     const v = con.filter((x) => ungVien(x, gvs, now, S, m).some((y) => y.id === g.id)).sort((a, b) => K.soSanh(a, b, g, now))[0]; if (!v) continue;
@@ -590,6 +606,9 @@ function dsTheoDoi(S, ai) {
   return ra.sort((a, b) => Boolean(a.xong) - Boolean(b.xong) || (a.xong ? (b.xong.luc || 0) - (a.xong.luc || 0) : b.luc - a.luc));
 }
 export function xem(b, ai) {
+  return docMotLan(moSo(), () => xemTho(b, ai)); // xem không giao, không trả việc (chỉ sửa tên "Học viên")
+}
+function xemTho(b, ai) {
   const S = moSo(), now = Date.now(), che = cheDo(), ql = ai.vai === "ql", that = che.che === "that";
   if (!ql && !that) return { an: true };
   if (ai.vai === "gv" && !che.gv.includes(ai.id)) return { an: true };

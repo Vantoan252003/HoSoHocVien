@@ -32,7 +32,7 @@ import {
 } from "./daily-tasks.js";
 import { formatDayText } from "./day-text.js";
 import { getStepLabel } from "./quick-reply-text.js";
-import { goToConversation } from "./reminder-store.js";
+import { goToConversation, reminderState } from "./reminder-store.js";
 
 export { countOpenTasks, isTaskListFresh };
 
@@ -89,6 +89,8 @@ function renderRunBanner() {
   if (work.ghi) {
     // Uỷ ban đợt 4 mục 3: sent, not written yet ⇒ no ✓, no fill button; the error says not to send again.
     state = work.ghi === "dang" ? `<div class="muted">Tin đã gửi · đang ghi…</div>` : `<div class="reminder-actions"><button class="primary-btn" data-task-record="${escapeHtml(task.id)}">Ghi lại</button></div>`;
+  } else if ((task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) && reminderState.dungMo === task.conv) {
+    state = `<div><button class="link-btn" data-task-run="reopen">Mở lại</button></div>`; // 18/12: "Quay lại" at the unread warning
   } else if (task.conv !== appState.activeConvId || !isFrameShowingConversation(task.conv)) {
     state = `<div class="muted">Đang mở hội thoại…${
       Date.now() - (dailyTasks.choLuc || 0) > 8000 ? ` <button class="link-btn" data-task-run="reopen">Mở lại</button>` : ""

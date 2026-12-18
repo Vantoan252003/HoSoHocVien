@@ -20,6 +20,7 @@ export const reminderState = {
   kiem: null, // live new-message check { conv, tt: "dang"|"ok"|"xet"|"loi"|"dien", ... }
   boLy: null, // skip-reason input text while asking for a reason
   tim: null, // course code currently being searched in Pancake
+  dungMo: null, // 18/12: "Quay lại" at the unread warning ⇒ this conversation was not opened; the run waits on "Mở lại"
 };
 
 // Run chosen on web Hồ sơ (30/11): fixed sentences + order. Persisted as storage `luot`.
@@ -149,16 +150,32 @@ export async function loadQuickReplyTexts() {
 }
 
 // Open a person's conversation from the list. `forReminder` = auto-fill the reminder on arrival.
-export function goToConversation(conversationId, searchCode = null, forReminder = true) {
+// 18/12 (thầy, TƯ): openConversation first waits for the warning "hội thoại chưa được Đánh dấu chưa đọc" when the
+// conversation being left was unread and not handled. "Quay lại" ⇒ false: nothing opens, so nothing may wait to be
+// filled; runs stay where they are and show only "Mở lại" (never move on by themselves).
+// Returns false only for the latest open; an open replaced by a newer one (Mở lại, Bỏ qua…) returns undefined.
+let openSeq = 0;
+export async function goToConversation(conversationId, searchCode = null, forReminder = true) {
+  const seq = ++openSeq;
+  reminderState.dungMo = null;
   if (forReminder) {
     reminderState.cho = conversationId;
     reminderState.kiem = null;
   }
   const code = searchCode || findReminderRow(conversationId)?.ma?.[0];
-  return openConversation(conversationId, code, (searching) => {
+  const opened = await openConversation(conversationId, code, (searching) => {
     reminderState.tim = searching;
     requestRender();
   });
+  if (seq !== openSeq) return undefined;
+  if (opened === false) {
+    if (reminderState.cho === conversationId) reminderState.cho = null;
+    if (reminderState.kiem?.conv === conversationId) reminderState.kiem = null;
+    if (reminderState.diDaMo === conversationId) reminderState.diDaMo = null; // never opened ⇒ arriving later still fills
+    reminderState.dungMo = conversationId;
+    requestRender();
+  }
+  return opened;
 }
 
 let sessionVersion = null;

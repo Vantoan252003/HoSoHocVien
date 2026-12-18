@@ -244,7 +244,7 @@ test("Uỷ ban lượt 10: bấm dồn nhiều dòng chưa đọc (cú bấm là
   assert.deepEqual(marks().map((m) => m.conv).sort(), [A, B, D].sort());
 });
 
-test("ca Kim Oanh: bấm dòng chưa đọc NGAY lúc Pancake vừa tải (công tắc chưa hỏi xong), rời bằng cách bấm sang hội thoại khác ⇒ vẫn đánh dấu lại", async () => {
+test("ca mở ngay lúc tải: bấm dòng chưa đọc NGAY lúc Pancake vừa tải (công tắc chưa hỏi xong), rời bằng cách bấm sang hội thoại khác ⇒ vẫn đánh dấu lại", async () => {
   G.resetUnreadGuard(); // tiện ích vừa nạp: chưa biết công tắc
   assert.equal(G.isUnreadGuardOn(), false);
   G.rememberRowState(A, true); G.trackActiveConversation(A); // cú bấm đầu tiên
@@ -254,7 +254,7 @@ test("ca Kim Oanh: bấm dòng chưa đọc NGAY lúc Pancake vừa tải (công
   assert.deepEqual(marks().map((m) => [m.conv, m.ly]), [[A, "doi"]]);
 });
 
-test("ca Kim Oanh, công tắc thật sự TẮT: rời đi thì chỉ hỏi công tắc, không gửi đánh dấu, không dòng đỏ", async () => {
+test("ca mở ngay lúc tải, công tắc thật sự TẮT: rời đi thì chỉ hỏi công tắc, không gửi đánh dấu, không dòng đỏ", async () => {
   G.resetUnreadGuard();
   G.configureUnreadGuard({ api: async (path, m, body) => { calls.push({ path, body }); return path === "/api/chua-doc/che-do" ? { bat: false } : { ok: true }; } });
   G.rememberRowState(A, true); G.trackActiveConversation(A); G.trackActiveConversation(B);
@@ -284,4 +284,90 @@ test("thầy 18/12, ca A → B → C: dìm chỉ có hiệu lực cho đúng L�
   await G.letConversationDrift();
   G.trackActiveConversation(C); await tick();
   assert.deepEqual(marks().map((m) => m.conv), [A], "không thêm lần nào");
+});
+
+test("Uỷ ban lượt 15: đóng tab thật ⇒ lệnh đánh dấu phải đi NGAY trong cùng nhịp (không chờ gì), cả hội thoại đang mở lẫn đang chờ", () => {
+  G.rememberRowState(A, true); G.rememberRowState(B, true);
+  G.trackActiveConversation(A); G.trackActiveConversation(B); // A đang chờ, B đang mở
+  G.leaveOnPageHide(); // KHÔNG await: trang đã mất sau nhịp này
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly, m.phien]).sort(), [[A, "dong-tab", "phien-gia"], [B, "dong-tab", "phien-gia"]]);
+});
+
+// ---- Cảnh báo trước khi Trợ lý chuyển hội thoại (thầy 18/12) ----
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+test("cảnh báo: hội thoại đang mở lúc vào chưa đọc, chưa xử lý ⇒ KHÔNG chuyển ngay; câu chữ thường, chỉ 2 nút; Quay lại ⇒ ở lại", async () => {
+  reply = (body) => (body && "tu" in body && !("ly" in body) ? { daTraLoi: false } : { ok: true });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  let ok = null;
+  G.confirmLeaveBefore(B).then((v) => { ok = v; });
+  await flush(); await flush();
+  assert.equal(ok, null, "chưa chuyển");
+  const html = G.renderLeaveConfirm();
+  assert.match(html, /Cảnh báo: hội thoại chưa được <b>Đánh dấu chưa đọc<\/b>\. Chuyển qua hội thoại khác bây giờ\?/);
+  assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]), ["Quay lại", "Chuyển"], "chỉ 2 nút (thầy: 'câu chữ thường, không có nút')");
+  G.answerLeaveConfirm("quay-lai");
+  await flush();
+  assert.equal(ok, false);
+  assert.equal(G.renderLeaveConfirm(), "");
+  assert.deepEqual(marks(), [], "cảnh báo không gọi /unread");
+});
+
+test("cảnh báo: Chuyển ⇒ chuyển, lưới 20 giây vẫn đánh dấu lại", async () => {
+  reply = (body) => (body && "tu" in body && !("ly" in body) ? { daTraLoi: false } : { ok: true });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  let ok = null;
+  G.confirmLeaveBefore(B).then((v) => { ok = v; }); await flush(); await flush();
+  G.answerLeaveConfirm("chuyen"); await flush();
+  assert.equal(ok, true);
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly]), [[A, "doi"]]);
+});
+
+test("không hỏi khi người đã tự bấm Đánh dấu chưa đọc của Pancake (dòng đang có dấu); rời cũng không gửi lần nữa", async () => {
+  let dau = false;
+  G.configureUnreadGuard({ rowUnreadNow: () => dau });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  dau = true; // bấm nút của Pancake
+  assert.equal(await G.confirmLeaveBefore(B), true);
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks(), []);
+  G.configureUnreadGuard({ rowUnreadNow: () => null });
+});
+
+test("không hỏi: lúc mở đã đọc; đã xử lý (việc trong khung, dìm); đã gửi tin (máy chủ báo); cùng hội thoại; công tắc tắt", async () => {
+  G.rememberRowState(A, false); G.trackActiveConversation(A);
+  assert.equal(await G.confirmLeaveBefore(B), true, "lúc mở đã đọc");
+  G.rememberRowState(B, true); G.trackActiveConversation(B);
+  G.markConversationHandled(B, "checklist");
+  assert.equal(await G.confirmLeaveBefore(C), true, "việc trong khung");
+  G.rememberRowState(C, true); G.trackActiveConversation(C);
+  await G.letConversationDrift();
+  assert.equal(await G.confirmLeaveBefore(A), true, "dìm");
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.equal(await G.confirmLeaveBefore(A), true, "cùng hội thoại");
+  reply = (body) => (body && "tu" in body && !("ly" in body) ? { daTraLoi: true } : { ok: true });
+  assert.equal(await G.confirmLeaveBefore(B), true, "đã gửi tin cho khách (CSKH gửi nhắc rồi đi tiếp)");
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks(), [], "đã gửi tin thì rời cũng không đánh dấu");
+  G.resetUnreadGuard();
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.equal(await G.confirmLeaveBefore(B), true, "công tắc tắt");
+  assert.equal(G.renderLeaveConfirm(), "");
+});
+
+test("Uỷ ban lượt 17: người tự đánh dấu chưa đọc bằng Pancake ⇒ nút Đánh dấu đã đọc ẩn NGAY ở nhịp kế (vẽ lại), không chờ", () => {
+  let dau = false;
+  G.configureUnreadGuard({ rowUnreadNow: () => dau });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  G.refreshLetDriftOffer();
+  const before = changes;
+  assert.match(G.renderLetDriftButton(), />Đánh dấu đã đọc</);
+  dau = true;
+  G.refreshLetDriftOffer();
+  assert.equal(changes, before + 1, "gọi vẽ lại");
+  assert.equal(G.renderLetDriftButton(), "");
+  G.refreshLetDriftOffer();
+  assert.equal(changes, before + 1, "không vẽ lại khi không đổi");
+  G.configureUnreadGuard({ rowUnreadNow: () => null });
 });
