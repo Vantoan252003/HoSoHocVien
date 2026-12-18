@@ -103,6 +103,17 @@ export function markConversationHandled(conv, source = "khung") {
   }
 }
 
+/** Người bấm nút "Đánh dấu chưa đọc" của chính Pancake (thanh đầu hội thoại đang mở): coi là đã xử lý, không hỏi, rời không
+ * đánh dấu lại, ẩn nút "Đánh dấu đã đọc". Uỷ ban lượt 22: Pancake GIỮ lớp "unread" trên dòng đang mở suốt lần mở, nên
+ * không thể suy ra cú bấm này từ dấu trên dòng; phải bắt chính cú bấm. */
+export function notePancakeMarkedUnread() {
+  const visit = state.current;
+  if (!visit || visit.handled.has("pancake-chua-doc")) return;
+  visit.handled.add("pancake-chua-doc");
+  deps.log("pancake-chua-doc", visit.conv);
+  deps.onChange();
+}
+
 /** Hoàn tác việc vừa báo: bỏ đúng nguồn đó. Còn nguồn khác thì vẫn tính đã xử lý. */
 export function unmarkConversationHandled(conv, source = "khung") {
   for (const visit of visitsOf(conv)) visit.handled.delete(String(source));
@@ -128,7 +139,10 @@ function visitsOf(conv) {
 /** Ghi dấu chưa đọc của một dòng ở cột trái (null = không biết, bỏ qua). */
 export function rememberRowState(conv, unread) {
   if (!conv || typeof unread !== "boolean") return;
-  if (state.current?.conv === String(conv)) return; // hội thoại đang mở: Pancake đã xoá dấu, giữ giá trị lúc mở
+  if (state.current?.conv === String(conv)) { // hội thoại đang mở: giữ giá trị lúc mở
+    if (!unread) state.current.sawRead = true; // đã thấy Pancake xoá dấu trong lần mở này
+    return;
+  }
   state.rows.set(String(conv), { unread, at: deps.now() });
 }
 
@@ -233,13 +247,17 @@ export async function returnToFailed(conv) {
 // Chỉ chặn đường Trợ lý chuyển hội thoại (openConversation). Không hỏi khi: lúc mở đã đọc; đã xử lý; người đã tự đánh dấu
 // chưa đọc bằng nút của Pancake (dòng đang có dấu); đã gửi tin cho khách (hỏi máy chủ tối đa ASK_MS, không kịp thì hỏi người).
 const ASK_MS = 4e3;
+// Người TỰ đánh dấu chưa đọc bằng Pancake = dòng đang mở đã từng hết dấu trong lần mở này rồi CÓ LẠI dấu.
+// 19/12 (thầy thử bằng GV: "cảnh báo ko có, mà trôi thì vẫn trôi"): chỉ nhìn "dòng đang có dấu" thì dòng vừa bấm mà Pancake
+// chưa kịp xoá dấu cũng bị coi là đã tự đánh dấu ⇒ không hỏi, rời cũng không đánh dấu lại.
+const markedUnreadInPancake = (visit) => Boolean(visit?.sawRead) && deps.rowUnreadNow(visit.conv) === true;
 let confirmBox = null; // { conv, resolve }
 
 /** Trả true = được chuyển. false = người chọn Quay lại (hoặc một lần chuyển khác thay chỗ). */
 export async function confirmLeaveBefore(target) {
   const visit = state.current;
   if (!state.enabled || !visit?.wasUnread || visit.handled.size || String(target || "") === visit.conv) return true;
-  if (deps.rowUnreadNow(visit.conv) === true) { visit.handled.add("pancake-chua-doc"); return true; }
+  if (markedUnreadInPancake(visit)) { visit.handled.add("pancake-chua-doc"); deps.log("khong-hoi", visit.conv, "pancake-chua-doc"); return true; }
   const phien = await deps.getPhien();
   let timer = null;
   const r = await Promise.race([
@@ -276,7 +294,7 @@ export function renderLeaveConfirm() {
 /** Hội thoại đang mở có thuộc diện sẽ bị đánh dấu lại không (lúc mở chưa đọc, chưa xử lý) — khi đó mới hiện nút. */
 // Người đã tự đánh dấu chưa đọc bằng Pancake (dòng đang có dấu) thì không còn gì để dìm: ẩn nút (Uỷ ban lượt 16b, ĐẸP).
 export const shouldOfferLetDrift = () =>
-  Boolean(state.enabled && state.current?.wasUnread && !state.current.handled.size && deps.rowUnreadNow(state.current.conv) !== true);
+  Boolean(state.enabled && state.current?.wasUnread && !state.current.handled.size && !markedUnreadInPancake(state.current));
 // Gọi mỗi nhịp: nút "Đánh dấu đã đọc" đổi trạng thái (vd người vừa tự đánh dấu chưa đọc bằng Pancake) thì vẽ lại ngay
 // (Uỷ ban lượt 17, VƯỚNG: trước phải chờ khung tự vẽ lại).
 let lastOffer = false;

@@ -328,6 +328,7 @@ test("không hỏi khi người đã tự bấm Đánh dấu chưa đọc của 
   let dau = false;
   G.configureUnreadGuard({ rowUnreadNow: () => dau });
   G.rememberRowState(A, true); G.trackActiveConversation(A);
+  G.rememberRowState(A, false); // Pancake xoá dấu khi mở
   dau = true; // bấm nút của Pancake
   assert.equal(await G.confirmLeaveBefore(B), true);
   G.trackActiveConversation(B); await tick();
@@ -363,11 +364,42 @@ test("Uỷ ban lượt 17: người tự đánh dấu chưa đọc bằng Pancak
   G.refreshLetDriftOffer();
   const before = changes;
   assert.match(G.renderLetDriftButton(), />Đánh dấu đã đọc</);
+  G.rememberRowState(A, false);
   dau = true;
   G.refreshLetDriftOffer();
   assert.equal(changes, before + 1, "gọi vẽ lại");
   assert.equal(G.renderLetDriftButton(), "");
   G.refreshLetDriftOffer();
   assert.equal(changes, before + 1, "không vẽ lại khi không đổi");
+  G.configureUnreadGuard({ rowUnreadNow: () => null });
+});
+
+test("19/12 thầy thử bằng GV ('cảnh báo ko có, mà trôi thì vẫn trôi'): dòng vừa bấm Pancake CHƯA kịp xoá dấu ⇒ vẫn hỏi, rời vẫn đánh dấu lại", async () => {
+  G.configureUnreadGuard({ rowUnreadNow: () => true }); // dòng đang mở vẫn mang dấu chưa đọc suốt lần mở
+  reply = (body) => (body && "tu" in body && !("ly" in body) ? { daTraLoi: false } : { ok: true });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  G.rememberRowState(A, true); // nhịp quét: vẫn chưa đọc
+  assert.match(G.renderLetDriftButton(), />Đánh dấu đã đọc</, "nút để trôi vẫn hiện");
+  let ok = null;
+  G.confirmLeaveBefore(B).then((v) => { ok = v; }); await flush(); await flush();
+  assert.equal(ok, null, "có cảnh báo");
+  assert.match(G.renderLeaveConfirm(), /Cảnh báo/);
+  G.answerLeaveConfirm("chuyen"); await flush();
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly]), [[A, "doi"]], "rời vẫn đánh dấu lại");
+  G.configureUnreadGuard({ rowUnreadNow: () => null });
+});
+
+test("Uỷ ban lượt 22: bấm nút 'Đánh dấu chưa đọc' của Pancake (dòng vẫn giữ lớp unread suốt lần mở) ⇒ không hỏi, nút Đánh dấu đã đọc ẩn, rời không gửi", async () => {
+  G.configureUnreadGuard({ rowUnreadNow: () => true });
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.match(G.renderLetDriftButton(), />Đánh dấu đã đọc</);
+  const before = changes;
+  G.notePancakeMarkedUnread();
+  assert.equal(changes, before + 1, "vẽ lại ngay");
+  assert.equal(G.renderLetDriftButton(), "");
+  assert.equal(await G.confirmLeaveBefore(B), true, "không hỏi");
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks(), []);
   G.configureUnreadGuard({ rowUnreadNow: () => null });
 });

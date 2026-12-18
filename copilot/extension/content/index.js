@@ -64,6 +64,7 @@ import {
   leaveOnPageHide,
   noteSendFailure,
   refreshUnreadGuardSwitch,
+  notePancakeMarkedUnread,
   refreshLetDriftOffer,
   rememberRowState,
   trackActiveConversation,
@@ -441,6 +442,10 @@ function bootstrap() {
   };
   document.addEventListener("pointerdown", noteRowBeforeOpen, true);
   document.addEventListener("click", noteRowBeforeOpen, true);
+  // Nút "Đánh dấu chưa đọc" của chính Pancake (thanh đầu hội thoại đang mở): người đã tự đánh dấu (Uỷ ban lượt 22).
+  document.addEventListener("click", (event) => {
+    if (event.target?.closest?.('[aria-label="Đánh dấu chưa đọc"]')) notePancakeMarkedUnread();
+  }, true);
   window.addEventListener("pagehide", leaveOnPageHide);
   // Đăng nhập / đăng xuất ở tab Pancake khác: phiên chung đổi ⇒ hỏi lại công tắc ngay (tầng chưa đọc nhớ sẵn phiên cho lúc đóng tab).
   chrome.storage.onChanged?.addListener?.((changes, area) => {
