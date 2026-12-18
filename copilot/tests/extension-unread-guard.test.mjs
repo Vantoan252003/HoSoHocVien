@@ -33,7 +33,7 @@ const tick = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-test("mặc định TẮT: máy chủ không bật (hay máy chủ cũ, lỗi) thì không nhớ, không gửi gì", async () => {
+test("mặc định TẮT: máy chủ không bật (hay máy chủ cũ, lỗi) thì không gửi gì (lần mở chỉ nhớ trong bộ nhớ)", async () => {
   G.resetUnreadGuard();
   G.configureUnreadGuard({ api: async (path) => { calls.push({ path }); return { loi: "Không có đường này" }; } });
   calls = [];
@@ -42,7 +42,6 @@ test("mặc định TẮT: máy chủ không bật (hay máy chủ cũ, lỗi) t
   G.trackActiveConversation(A); G.trackActiveConversation(B); G.leaveOnPageHide();
   await tick();
   assert.deepEqual(calls.map((c) => c.path), ["/api/chua-doc/che-do"]);
-  assert.equal(G.getCurrentVisit(), null);
 });
 
 test("mở hội thoại CHƯA ĐỌC rồi rời mà chưa xử lý ⇒ đánh dấu lại chưa đọc đúng hội thoại, kèm lúc mở", async () => {
@@ -243,4 +242,46 @@ test("Uỷ ban lượt 10: bấm dồn nhiều dòng chưa đọc (cú bấm là
   assert.equal(G.getCurrentVisit().name, "Khách C");
   await tick();
   assert.deepEqual(marks().map((m) => m.conv).sort(), [A, B, D].sort());
+});
+
+test("ca Kim Oanh: bấm dòng chưa đọc NGAY lúc Pancake vừa tải (công tắc chưa hỏi xong), rời bằng cách bấm sang hội thoại khác ⇒ vẫn đánh dấu lại", async () => {
+  G.resetUnreadGuard(); // tiện ích vừa nạp: chưa biết công tắc
+  assert.equal(G.isUnreadGuardOn(), false);
+  G.rememberRowState(A, true); G.trackActiveConversation(A); // cú bấm đầu tiên
+  G.rememberRowState(B, false); G.trackActiveConversation(B); // bấm sang hội thoại khác
+  await tick(); // hết thời gian chờ: hỏi công tắc (bật) rồi gửi
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(marks().map((m) => [m.conv, m.ly]), [[A, "doi"]]);
+});
+
+test("ca Kim Oanh, công tắc thật sự TẮT: rời đi thì chỉ hỏi công tắc, không gửi đánh dấu, không dòng đỏ", async () => {
+  G.resetUnreadGuard();
+  G.configureUnreadGuard({ api: async (path, m, body) => { calls.push({ path, body }); return path === "/api/chua-doc/che-do" ? { bat: false } : { ok: true }; } });
+  G.rememberRowState(A, true); G.trackActiveConversation(A); G.trackActiveConversation(B);
+  await tick(); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(marks(), []);
+  assert.equal(G.renderUnreadFailures(), "");
+});
+
+test("thầy 18/12, ca A → B → C: dìm chỉ có hiệu lực cho đúng LẦN MỞ đó", async () => {
+  // A mở (chưa đọc), bấm Đánh dấu đã đọc, rời ⇒ không đánh dấu lại
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  await G.letConversationDrift();
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks(), []);
+  // B mở hội thoại đã đọc (không có dấu) ⇒ không có gì xảy ra
+  G.rememberRowState(A, false); G.trackActiveConversation(A);
+  assert.equal(G.shouldOfferLetDrift(), false);
+  G.trackActiveConversation(C); await tick();
+  assert.deepEqual(marks(), []);
+  // B đánh dấu chưa đọc bằng menu Pancake (dòng có lại dấu); C mở, rời chưa xử lý ⇒ đánh dấu lại như bình thường
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.equal(G.shouldOfferLetDrift(), true, "lần dìm của A không chặn");
+  G.trackActiveConversation(B); await tick();
+  assert.deepEqual(marks().map((m) => m.conv), [A]);
+  // C dìm thì mới trôi tiếp
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  await G.letConversationDrift();
+  G.trackActiveConversation(C); await tick();
+  assert.deepEqual(marks().map((m) => m.conv), [A], "không thêm lần nào");
 });

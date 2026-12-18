@@ -49,9 +49,11 @@ import { SESSION_TASKS } from "./shared/constants.js";
 import { formatTimeHm } from "./shared/dates.js";
 import { escapeHtml } from "./shared/dom.js";
 import {
+  conversationBoxOf,
   createOverlayController,
   getActiveConversationId,
   getActiveCustomerName,
+  getActiveUnreadGuardConversationId,
   getActiveZaloConversationId,
   openConversation,
   readRowUnread,
@@ -59,7 +61,6 @@ import {
 } from "./shared/pancake-dom.js";
 import {
   configureUnreadGuard,
-  isUnreadGuardOn,
   leaveOnPageHide,
   noteSendFailure,
   refreshUnreadGuardSwitch,
@@ -376,11 +377,10 @@ function bootstrap() {
     if (!appState.user) return;
 
     // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc. Mọi vai. Công tắc máy chủ, mặc định TẮT.
+    // Ghi lần mở và dấu chưa đọc luôn (chỉ trong bộ nhớ); công tắc chỉ quyết lúc gửi (ca Kim Oanh: bấm ngay lúc Pancake vừa tải).
     refreshUnreadGuardSwitch();
-    if (isUnreadGuardOn()) {
-      trackActiveConversation(getActiveConversationId() || getActiveZaloConversationId(), getActiveCustomerName());
-      for (const row of scanConversationRows()) rememberRowState(row.conv, row.unread);
-    }
+    trackActiveConversation(getActiveUnreadGuardConversationId(), getActiveCustomerName());
+    for (const row of scanConversationRows()) rememberRowState(row.conv, row.unread);
 
     // 13/12: Sales closing slip on Zalo. Zalo ids (pzl_u_…) never become activeConvId; Sales mode tracks them here.
     if (getPanelMode() === "sales") {
@@ -422,12 +422,12 @@ function bootstrap() {
     onChange: () => render(),
     open: (conv) => openConversation(conv),
     isManager: () => appState.user?.vai === "ql",
+    log: (...parts) => console.debug("[Trợ lý chưa đọc]", ...parts),
   });
   // Dấu chưa đọc phải đọc TRƯỚC khi Pancake mở hội thoại (và xoá dấu): bắt lúc bấm dòng ở cột trái, kể cả bấm do công cụ.
   const noteRowBeforeOpen = (event) => {
-    if (!isUnreadGuardOn()) return;
-    const box = event.target?.closest?.(".conversation-list-item")?.closest?.("div[id]");
-    if (!box?.id) return;
+    const box = conversationBoxOf(event.target?.closest?.(".conversation-list-item"));
+    if (!box) return; // không phải dòng hội thoại, hoặc bình luận / nhóm Messenger: không áp dụng
     rememberRowState(box.id, readRowUnread(box));
     // Uỷ ban lượt 10: cú bấm dòng (kể cả công cụ tự bấm) là một lần mở luôn, không chờ nhịp 700 ms.
     // Mở rồi rời trong một nhịp thì trước đây bị sót, không bao giờ được đánh dấu lại.

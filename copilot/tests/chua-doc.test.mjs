@@ -60,13 +60,42 @@ test("đánh dấu: gọi ĐÚNG một cửa unread, đúng page và khoá của
   assert.equal(JSON.stringify(log).includes("tk-"), false, "không log khoá");
 });
 
-test("hội thoại lạ (nhóm Zalo, page không có khoá) thì báo lỗi, không gọi Pancake", async () => {
+test("KHÔNG áp dụng: bình luận bài viết, nhóm Messenger, page lạ ⇒ bỏ qua êm, không gọi Pancake (thầy 18/12: 'Ko áp dụng với cmt')", async () => {
   H.ghi("chua-doc/che-do.json", { bat: true });
-  for (const conv of ["pzl_g_700000000000001_1", "123456_789", ""]) {
-    const [ma, r] = await M.xuLyChuaDoc("danh-dau", { conv }, GV);
-    assert.ok(ma >= 400 && r.loi, conv);
+  const khong = [
+    `${LON}_111_222`, // bình luận: {post}_{comment}, bài của page ⇒ 3 phần
+    "111_222", // bình luận dạng {post}_{comment} không mang mã page
+    `${NHO}_111_222`,
+    "t_700000000000009", // kiểu mã nhóm Messenger
+    `${LON}_t_700000000000009`,
+    "123456_789", // page lạ
+    "pzl_x_700000000000001_1",
+  ];
+  for (const conv of khong) {
+    assert.equal(M.trangChuaDoc(conv), null, conv);
+    assert.deepEqual(await M.xuLyChuaDoc("danh-dau", { conv }, GV), [200, { ok: true, boQua: "khong-ap-dung" }], conv);
   }
+  assert.equal((await M.xuLyChuaDoc("danh-dau", { conv: "" }, GV))[0], 400);
   assert.equal(goi.length, 0);
+});
+
+test("nhóm Zalo (pzl_g_) CÓ áp dụng (thầy 18/12 'chỉ nhóm Zalo thôi'): đánh dấu bằng khoá Zalo; nhân viên đã gửi trong nhóm sau lúc mở ⇒ bỏ qua", async () => {
+  H.ghi("chua-doc/che-do.json", { bat: true });
+  const nhom = "pzl_g_700000000000001_55";
+  assert.equal(M.trangChuaDoc(nhom), "ZALO");
+  const tu = Date.parse("2026-12-18T05:00:00Z");
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 19);
+  // chỉ thành viên nhóm nhắn, và tin nhân viên TRƯỚC lúc mở ⇒ đánh dấu
+  globalThis.__TIN_NHO = [{ id: "a", inserted_at: iso(tu - 600e3), from: { id: "nv", uid: "u1" } }, { id: "b", inserted_at: iso(tu + 5e3), from: { id: "tv1" } }];
+  assert.deepEqual(await M.xuLyChuaDoc("danh-dau", { conv: nhom, tu }, GV), [200, { ok: true }]);
+  assert.match(goi.at(-1).url, /\/pages\/pzl_700000000000001\/conversations\/pzl_g_700000000000001_55\/unread\?page_access_token=tk-zalo$/);
+  // nhân viên gửi trong nhóm sau lúc mở ⇒ đã xử lý
+  globalThis.__TIN_NHO = [...globalThis.__TIN_NHO, { id: "c", inserted_at: iso(tu + 9e3), from: { id: "nv", uid: "u1" } }];
+  assert.deepEqual(await M.xuLyChuaDoc("danh-dau", { conv: nhom, tu }, GV), [200, { ok: true, boQua: "da-tra-loi" }]);
+  assert.equal(goi.length, 1);
+  // Checklist dùng chung vẫn không đọc nhóm
+  const { trangCua } = await H.nap("server/checklist-tin.mjs");
+  assert.equal(trangCua(nhom), null);
 });
 
 test("Pancake trả lỗi hay không trả success thì báo lỗi rõ, để tiện ích hiện dòng đỏ", async () => {
@@ -130,6 +159,13 @@ test("nút Đánh dấu đã đọc (de-troi): KHÔNG gọi Pancake, chỉ ghi a
   assert.equal(ma, 200);
   assert.deepEqual([r.ds[0].ai, r.ds[0].ten, r.ds[0].conv, r.ds[0].deTroi], ["S1", "Sales Giả", `${LON}_8`, true]);
   assert.equal((await M.xuLyChuaDoc("lich-su", {}, GV))[0], 403);
+});
+
+test("thầy 18/12 ca A → B → C: máy chủ KHÔNG nhớ lần dìm theo hội thoại; danh-dau sau đó vẫn gọi Pancake", async () => {
+  H.ghi("chua-doc/che-do.json", { bat: true });
+  assert.deepEqual(await M.xuLyChuaDoc("de-troi", { conv: `${LON}_9` }, SALES), [200, { ok: true }]);
+  assert.deepEqual(await M.xuLyChuaDoc("danh-dau", { conv: `${LON}_9` }, GV), [200, { ok: true }]);
+  assert.equal(goi.length, 1);
 });
 
 function require_log() {

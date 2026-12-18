@@ -15,7 +15,8 @@
 // Ngoài trạng thái chưa đọc KHÔNG đổi gì trên Pancake. Công tắc ở máy chủ (data-private/chua-doc/che-do.json), mặc định TẮT:
 // chưa bật thì module không đọc cột trái, không gửi gì, không hiện nút.
 
-const CHECK_MS = 5 * 60e3;
+// Hỏi công tắc mỗi phút (trước là 5 phút: thầy bật công tắc lúc 13:21, tiện ích nạp trước đó còn TẮT tới 5 phút, ca Kim Oanh).
+const CHECK_MS = 60e3;
 const MAX_FAILURES = 5;
 // 20 giây: Tạo hồ sơ đếm 10 giây Hoàn tác rồi còn lượt gọi máy chủ (tạo hồ sơ + ghi chú Pancake) vài giây (SCT 18/12).
 export const GRACE_MS = 20e3;
@@ -42,6 +43,7 @@ let deps = {
   onChange: () => {},
   open: async () => {},
   isManager: () => false,
+  log: () => {}, // tiện ích: console.debug "[Trợ lý chưa đọc]" (chỉ mã hội thoại, không tên, không nội dung) để soi khi thử thật
 };
 
 /** Nối module với tiện ích (index.js) hoặc với bài kiểm. */
@@ -70,11 +72,11 @@ export async function refreshUnreadGuardSwitch(force = false) {
     const phien = await deps.getPhien();
     const r = phien ? await deps.api("/api/chua-doc/che-do", "POST", { phien }).catch(() => null) : null;
     const on = r?.bat === true;
-    if (!on && state.enabled) { // vừa tắt: bỏ mọi lần mở đang nhớ, không gửi gì
-      state.current = null;
+    if (!on && state.enabled) { // vừa tắt: bỏ mọi lần rời đang chờ, không gửi gì
       for (const p of state.pending.values()) deps.cancel(p.timer);
       state.pending.clear();
     }
+    if (on !== state.enabled) deps.log("cong-tac", on ? "BAT" : "TAT");
     state.enabled = on;
     state.checkedAt = deps.now();
     state.checking = null;
@@ -128,8 +130,10 @@ export function rememberRowState(conv, unread) {
 
 // ---- Mở / rời --------------------------------------------------------------------------------------------------------
 /** Gọi mỗi nhịp với hội thoại đang mở (null khi không đọc được: bỏ qua, không coi là rời). */
+// Ghi lần mở LUÔN (chỉ trong bộ nhớ), kể cả lúc chưa biết công tắc: ca Kim Oanh 18/12, thầy "bấm ngay đầu lúc vào pancake",
+// lúc đó tiện ích chưa hỏi xong công tắc nên cú bấm đầu bị bỏ. Công tắc chỉ quyết lúc GỬI (settle hỏi lại nếu đang tắt).
 export function trackActiveConversation(conv, name = "") {
-  if (!state.enabled || !conv) return;
+  if (!conv) return;
   const id = String(conv);
   if (state.current?.conv === id) { // cùng lần mở (bấm dòng rồi nhịp quét thấy): chỉ bổ sung tên khách nếu chưa có
     if (!state.current.name && name) state.current.name = String(name).slice(0, 60);
@@ -146,6 +150,7 @@ export function trackActiveConversation(conv, name = "") {
     // Lần mở mới: dấu chưa đọc lấy từ lần thấy TRƯỚC (lúc bấm, hoặc nhịp quét trước khi Pancake xoá dấu).
     state.current = { conv: id, wasUnread: state.rows.get(id)?.unread === true, at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false };
     state.loose.delete(id); // đã xử lý chỉ tính cho lần mở đó
+    deps.log("mo", id, state.current.wasUnread ? "luc mo CHUA DOC" : (state.rows.has(id) ? "luc mo da doc" : "chua thay dong nay o cot trai"));
   }
   state.rows.set(id, { unread: false, at: deps.now() }); // đang mở thì Pancake coi là đã đọc
   if (left) leave(left, "doi");
@@ -153,7 +158,14 @@ export function trackActiveConversation(conv, name = "") {
 
 /** Đóng tab, tải lại trang: rời hội thoại đang mở, gửi NGAY mọi lần rời đang chờ (trang sắp mất). */
 export function leaveOnPageHide() {
-  if (!state.enabled) return;
+  // Không chờ được câu trả lời công tắc lúc trang sắp mất. Biết chắc đang TẮT (vừa hỏi) ⇒ không gửi gì.
+  // Chưa biết (chưa hỏi xong lần nào, hoặc đã cũ) ⇒ gửi luôn, máy chủ tự từ chối (403) nếu tắt.
+  if (!state.enabled && state.checkedAt && deps.now() - state.checkedAt < CHECK_MS) {
+    state.current = null;
+    for (const p of state.pending.values()) deps.cancel(p.timer);
+    state.pending.clear();
+    return;
+  }
   if (state.current) { const left = state.current; state.current = null; leave(left, "dong-tab"); }
   for (const [conv, p] of [...state.pending]) {
     deps.cancel(p.timer);
@@ -163,6 +175,7 @@ export function leaveOnPageHide() {
 }
 
 function leave(visit, reason) {
+  deps.log("roi", visit.conv, reason, !visit.wasUnread ? "khong lam gi (luc mo da doc)" : visit.handled.size ? `da xu ly: ${[...visit.handled].join(",")}` : "cho roi danh dau lai");
   if (!visit.wasUnread || visit.handled.size) return;
   const entry = { visit, reason, timer: null };
   state.pending.set(visit.conv, entry);
@@ -174,8 +187,10 @@ function leave(visit, reason) {
   }, GRACE_MS);
 }
 
-function settle(visit, reason) {
-  if (!visit.wasUnread || visit.handled.size) return null;
+async function settle(visit, reason) {
+  if (!visit.wasUnread || visit.handled.size) { deps.log("bo", visit.conv, "da xu ly trong luc cho"); return null; }
+  if (reason !== "dong-tab" && !state.enabled && !(await refreshUnreadGuardSwitch(true))) { deps.log("bo", visit.conv, "cong tac tat"); return null; }
+  if (visit.handled.size) return null; // báo xử lý trong lúc hỏi công tắc
   return sendMark(visit, reason);
 }
 
@@ -183,6 +198,7 @@ async function sendMark(visit, reason) {
   const phien = await deps.getPhien();
   const body = { phien, conv: visit.conv, tu: visit.at, ly: reason, ...(visit.sendFailed ? { guiLoi: true } : {}) };
   const r = await deps.api("/api/chua-doc/danh-dau", "POST", body).catch((e) => ({ loi: String(e?.message || e) }));
+  deps.log("gui", visit.conv, reason, r?.ok ? (r.boQua || "da danh dau lai") : `LOI: ${r?.loi || "khong ro"}`);
   if (r?.ok) {
     state.rows.set(visit.conv, { unread: true, at: deps.now() });
     state.failures = state.failures.filter((f) => f.conv !== visit.conv);

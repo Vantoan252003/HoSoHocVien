@@ -15,10 +15,10 @@ export const PANCAKE_SELECTORS = {
   frameCustomerAvatar: "#messageCol .selected-customer [class*='customer-avatar-']",
   conversationSearchInput: "input.conversation-menu-search-input",
   conversationListItem: ".conversation-list-item",
-  // 18/12 (đánh dấu chưa đọc khi rời): dấu "chưa đọc" của một dòng ở cột trái. CHƯA BIẾT Pancake thật đánh dấu bằng gì
-  // (chờ xem DOM thật). Tạm dùng một lớp GIẢ chỉ có trên trang thử của Uỷ ban; Pancake thật không có lớp này ⇒ mọi dòng
-  // đọc ra "đã đọc" ⇒ tính năng không làm gì trên Pancake thật. Có DOM thật thì thay bằng dấu thật.
-  unreadRowMarker: ".tro-ly-thu-chua-doc",
+  // 18/12 (đánh dấu chưa đọc khi rời): dấu chưa đọc của dòng cột trái. Uỷ ban lượt 12 đọc trên Pancake thật (Page nhỏ):
+  // dòng chưa đọc có lớp "unread" ngay trên .conversation-list-item (khớp seen=false của API cả 10 dòng). Dự phòng: chấm đỏ
+  // có số (pancake-dom.js hasRedCountBadge). .tro-ly-thu-chua-doc chỉ có trên trang thử của Uỷ ban.
+  unreadRowMarker: ".conversation-list-item.unread, .tro-ly-thu-chua-doc",
   quickReplySuggestion: ".suggestions-list .suggestion-element",
   quickReplySuggestionRow: ".suggestion-row",
   messageList: ".message-list",

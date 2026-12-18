@@ -40,22 +40,73 @@ export function getActiveZaloConversationId() {
   return pattern.test(fromUrl) ? fromUrl : null;
 }
 
-// 18/12: dấu chưa đọc của một dòng cột trái (khung div[id] của dòng). true / false, hoặc null khi chưa biết dấu (selector trống).
+// 18/12 (đánh dấu lại chưa đọc): loại hội thoại áp dụng = hội thoại riêng của 3 page + nhóm Zalo.
+// Nhóm Zalo: thầy 18/12 "áp dụng full nhé" rồi "chỉ nhóm Zalo thôi. Ko áp dụng với cmt". Bình luận (mã 3 phần),
+// nhóm Messenger: không. Pattern Zalo dùng chung (Checklist) giữ nguyên pzl_u_; ở đây có pattern riêng.
+const UNREAD_GUARD_ZALO = /^pzl_[ug]_\d+_\d+$/;
+export const isUnreadGuardConversation = (id) =>
+  PANCAKE_SELECTORS.conversationIdPattern.test(String(id || "")) || UNREAD_GUARD_ZALO.test(String(id || ""));
+
+/** Hội thoại đang mở cho tính năng đánh dấu lại chưa đọc (kể cả nhóm Zalo). null khi không đọc được / không áp dụng. */
+export function getActiveUnreadGuardConversationId() {
+  const fixed = getActiveConversationId() || getActiveZaloConversationId();
+  if (fixed) return fixed;
+  const selected = document.querySelector(PANCAKE_SELECTORS.selectedRow);
+  if (selected) return conversationBoxOf(selected)?.id || null;
+  const fromUrl = new URLSearchParams(globalThis.location?.search || "").get("c_id") || "";
+  return UNREAD_GUARD_ZALO.test(fromUrl) ? fromUrl : null;
+}
+
+// 18/12: dấu chưa đọc của một dòng cột trái (khung div[id] của dòng). true / false, hoặc null khi không đọc được.
+// Dấu chính: lớp "unread" trên .conversation-list-item (PANCAKE_SELECTORS.unreadRowMarker, Uỷ ban lượt 12 đọc trên Pancake thật).
+// Dự phòng, theo ảnh thầy 12:55 18/12 ("đây là cách phân biệt giữa đọc và chưa đọc"): chấm ĐỎ ghi số ở góc ảnh đại diện.
+// Nhận theo hình: ô lá chỉ chứa số (1–3 chữ số, có thể "+"), nền đỏ ở chính ô đó hoặc tới 4 lớp bọc ngoài (Pancake thật:
+// span số → span → bdi → sup.ant-badge-count nền đỏ). Nền xám của dòng KHÔNG dùng (trùng nền khi rê chuột).
+const COUNT_TEXT = /^\d{1,3}\+?$/;
+function isReddish(color) {
+  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(String(color || ""));
+  if (!m) return false;
+  const [r, g, b, a] = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  return a > 0.5 && r >= 180 && g <= 110 && b <= 110;
+}
+
+export function hasRedCountBadge(rowBox) {
+  const getStyle = globalThis.getComputedStyle;
+  if (!rowBox?.querySelectorAll || typeof getStyle !== "function") return false;
+  for (const el of rowBox.querySelectorAll("span, div, sup, i, b")) {
+    if (el.childElementCount || !COUNT_TEXT.test((el.textContent || "").trim())) continue;
+    for (let node = el, up = 0; node && node !== rowBox && up < 5; node = node.parentElement, up++) {
+      if (isReddish(getStyle(node).backgroundColor)) return true;
+    }
+  }
+  return false;
+}
+
 export function readRowUnread(rowBox) {
-  const marker = PANCAKE_SELECTORS.unreadRowMarker;
-  if (!marker || !rowBox?.querySelector) return null;
+  if (!rowBox?.querySelector) return null;
   try {
-    return Boolean(rowBox.matches?.(marker) || rowBox.querySelector(marker));
+    const marker = PANCAKE_SELECTORS.unreadRowMarker;
+    if (marker && (rowBox.matches?.(marker) || rowBox.querySelector(marker))) return true;
+    return hasRedCountBadge(rowBox);
   } catch {
     return null;
   }
 }
 
 // 18/12: các dòng đang hiện ở cột trái: [{ conv, unread }]. Chỉ đọc.
+// Khung của một dòng = tổ tiên gần nhất có id là mã hội thoại hợp lệ. Không dừng ở div[id] đầu tiên: ở chế độ tìm kiếm
+// hoặc khi Pancake bọc thêm lớp, div[id] gần nhất có thể là khung chứa, không phải dòng (ca Kim Oanh 18/12).
+export function conversationBoxOf(el) {
+  for (let node = el, up = 0; node && up < 8; node = node.parentElement, up++) {
+    if (node.id && isUnreadGuardConversation(node.id)) return node;
+  }
+  return null;
+}
+
 export function scanConversationRows() {
   return [...document.querySelectorAll(PANCAKE_SELECTORS.conversationListItem)]
-    .map((item) => item.closest("div[id]"))
-    .filter((box) => box?.id)
+    .map((item) => conversationBoxOf(item))
+    .filter(Boolean)
     .map((box) => ({ conv: box.id, unread: readRowUnread(box) }));
 }
 

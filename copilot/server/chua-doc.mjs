@@ -6,6 +6,10 @@
 // (OpenAPI chính thức developer.pancake.biz). KHÔNG đổi gì khác: không tag, không ghi chú, không gửi tin.
 // Công tắc: data-private/chua-doc/che-do.json { "bat": true, "chiNguoi": ["mã nhân viên", ...] }.
 //   Không có file, hoặc "bat" khác true ⇒ TẮT với mọi người. Có "chiNguoi" ⇒ chỉ những người đó (để thử thật trên máy thầy).
+// Phạm vi: hội thoại riêng của 3 page (Page lớn, Page nhỏ, Zalo cá nhân pzl_u_) VÀ nhóm Zalo (pzl_g_).
+//   Nhóm Zalo: thầy 18/12 "áp dụng full nhé" rồi "chỉ nhóm Zalo thôi. Ko áp dụng với cmt".
+//   KHÔNG áp dụng: bình luận bài viết, nhóm Messenger, mọi loại khác (giữ như cũ, có bài kiểm chặn).
+//   trangCua dùng chung (Checklist) KHÔNG đổi: Checklist vẫn không đọc nhóm. Ở đây dùng trangChuaDoc riêng.
 // Nhật ký: data-private/chua-doc/nhat-ky.jsonl (lúc, ai, hội thoại, đạt hay lỗi). Không log khoá, không log nội dung tin.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -38,9 +42,18 @@ function ghiLog(dong) {
   } catch {}
 }
 
+const NHOM_ZALO = /^pzl_g_\d+_\d+$/;
+
+/** Page của hội thoại cho tính năng này: như trangCua, thêm nhóm Zalo. null = không áp dụng (bình luận, nhóm Messenger, lạ). */
+export function trangChuaDoc(conv) {
+  const t = trangCua(conv);
+  if (t) return t;
+  return String(env.PANCAKE_PAGE_ZALO_ID || "").trim() && NHOM_ZALO.test(String(conv || "")) ? "ZALO" : null;
+}
+
 /** Gọi cửa unread của Pancake cho một hội thoại. Trả { ok } hoặc { loi }. */
 export async function danhDauChuaDoc(conv, hanMs = 15e3) {
-  const t = trangCua(conv);
+  const t = trangChuaDoc(conv);
   if (!t) return { loi: "Hội thoại không thuộc page nào máy chủ có khoá" };
   const pid = String(env[`PANCAKE_PAGE_${t}_ID`] || "").trim(), tk = String(env[`PANCAKE_PAGE_${t}_TOKEN`] || "").trim();
   if (!pid || !tk) return { loi: `Máy chủ chưa có khoá ${TEN[t]}` };
@@ -64,8 +77,24 @@ export async function daTraLoiTu(conv, tuMs) {
       const { list } = await layTinNhan(conv, 30, 15e3);
       return list.some((m) => m.vai === "gv" && Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")) >= moc);
     }
+    if (NHOM_ZALO.test(String(conv))) return (await tinNhomZalo(conv)).some((ms) => ms >= moc);
     return (await tinTrang(conv)).some((m) => m.gv && m.loai !== "ghi-chu" && m.ms >= moc); // ghi chú nội bộ không phải tin gửi khách
   } catch { return null; }
+}
+
+/** Nhóm Zalo: giờ (ms) các tin do trang gửi (nhân viên), trong 30 tin mới nhất. Chỉ đọc tin, không đọc ghi chú. */
+async function tinNhomZalo(conv, hanMs = 15e3) {
+  const pid = String(env.PANCAKE_PAGE_ZALO_ID || "").trim(), tk = String(env.PANCAKE_PAGE_ZALO_TOKEN || "").trim();
+  if (!pid || !tk) throw new Error("Máy chủ chưa có khoá Zalo");
+  const cho = last + GAP_MS - Date.now(); if (cho > 0) await ngu(cho); last = Date.now();
+  const f = globalThis.__PANCAKE_FETCH || fetch;
+  const r = await f(`https://pages.fm/api/public_api/v1/pages/${encodeURIComponent(pid)}/conversations/${encodeURIComponent(conv)}/messages?page_access_token=${encodeURIComponent(tk)}`,
+    { headers: { accept: "application/json" }, signal: AbortSignal.timeout(hanMs) }).catch(() => ({ ok: false, status: 0, json: async () => null }));
+  const b = await r.json().catch(() => null);
+  if (!r.ok || !b || b.success === false) throw new Error("đọc tin nhóm không được");
+  return (Array.isArray(b.messages) ? b.messages : []).filter((m) => m?.id && !m.is_removed)
+    .filter((m) => !!m.from?.uid || String(m.from?.id) === pid)
+    .map((m) => Date.parse(String(m.inserted_at).replace(/(\.\d+)?$/, "Z"))).filter(Number.isFinite);
 }
 
 /** Lịch sử cho Quản lý: các dòng mới nhất trước. */
@@ -92,6 +121,8 @@ export async function xuLyChuaDoc(viec, b, ai) {
   if (!batCho(ai)) return [403, { loi: "Tính năng đánh dấu chưa đọc đang tắt" }];
   const conv = String(b?.conv || "").trim().slice(0, 80);
   if (!conv) return [400, { loi: "Thiếu hội thoại" }];
+  // Loại không áp dụng (bình luận bài viết, nhóm Messenger, page lạ): bỏ qua êm, không gọi Pancake, không hiện dòng đỏ.
+  if (!trangChuaDoc(conv)) return [200, { ok: true, boQua: "khong-ap-dung" }];
   const dong = { luc: new Date().toISOString(), ai: ai.id, ten: String(ai.ten || "").slice(0, 60), vai: ai.vai, conv, ly: String(b?.ly || "").slice(0, 20), ...(b?.guiLoi === true ? { guiLoi: true } : {}) };
   // Facebook báo tin không tới (tiện ích thấy): tin trang ghi nhận nhưng khách không nhận ⇒ không tính là đã trả lời.
   if (b?.guiLoi !== true && await daTraLoiTu(conv, Number(b?.tu)) === true) { ghiLog({ ...dong, boQua: "da-tra-loi" }); return [200, { ok: true, boQua: "da-tra-loi" }]; }
