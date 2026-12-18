@@ -1638,6 +1638,12 @@ button.is-label:disabled { opacity: 1; cursor: default; }
 
 /* 18/12: cảnh báo trước khi Trợ lý chuyển khỏi hội thoại lúc mở chưa đọc, chưa xử lý */
 .leave-confirm {
+  /* 19/12 (SXD, Uỷ ban lượt 23c): đã cuộn xuống cuối Checklist / Nhắc trả bài rồi bấm thì cảnh báo vẫn phải thấy ngay ⇒
+     dính ngay dưới đầu khung (đầu khung cũng dính), --leave-top = chiều cao đầu khung, đặt lúc vẽ. */
+  position: sticky;
+  top: var(--leave-top, 0px);
+  z-index: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
   margin: 6px 10px 0;
   padding: 8px;
   border: 1px solid #d97a7a; /* 19/12 thầy: "tôi muốn ô này hiện đỏ nha, đừng hiện vàng" */

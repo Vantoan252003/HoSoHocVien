@@ -42,3 +42,13 @@ test("khung GV: mọi nhánh vẽ (Checklist, chưa chọn hội thoại, đang 
     assert.match(fs.readFileSync(new URL(`../extension/content/${f}`, import.meta.url), "utf8"), /renderPanelHeader\(/, f);
   }
 });
+
+test("Uỷ ban lượt 23c: đã cuộn xuống cuối danh sách rồi bấm ⇒ cảnh báo vẫn thấy: dính ngay dưới đầu khung (đầu khung cũng dính)", () => {
+  const css = fs.readFileSync(new URL("../extension/content/styles/panel.css", import.meta.url), "utf8");
+  const khoi = css.slice(css.indexOf(".leave-confirm {"), css.indexOf("}", css.indexOf(".leave-confirm {")));
+  assert.match(khoi, /position: sticky;/);
+  assert.match(khoi, /top: var\(--leave-top/);
+  assert.match(khoi, /z-index: 1;/);
+  const hd = fs.readFileSync(new URL("../extension/content/panel-header.js", import.meta.url), "utf8");
+  assert.match(hd, /setProperty\("--leave-top", `\$\{headBox\.offsetHeight\}px`\)/);
+});

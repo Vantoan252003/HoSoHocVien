@@ -67,6 +67,10 @@ export function bindPanelHeader() {
   onPanelClick("[data-unread-return]", (button) => returnToFailed(button.dataset.unreadReturn));
   onPanelClick("#letDriftBtn", () => letConversationDrift());
   onPanelClick("[data-leave]", (button) => answerLeaveConfirm(button.dataset.leave));
+  // Cảnh báo dính ngay dưới đầu khung (cũng dính) và luôn thấy khi đã cuộn (Uỷ ban lượt 23c).
+  const leaveBox = queryPanel(".leave-confirm");
+  const headBox = queryPanel(".header");
+  if (leaveBox && headBox) leaveBox.style.setProperty("--leave-top", `${headBox.offsetHeight}px`);
   const history = queryPanel(".let-drift-history");
   if (history) history.ontoggle = () => setLetDriftHistoryOpen(history.open);
   onPanelClick("[data-drift-open]", (button) => openConversation(button.dataset.driftOpen));
