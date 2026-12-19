@@ -106,9 +106,15 @@ const clockText = (seconds) => {
   if (d) return `${d} ngày ${two(h)}:${two(m)}:${two(s)}`;
   return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 };
+// BÍ THƯ 19/12: "quá hạn" from one day on drops the seconds: "quá hạn 2 ngày 03 giờ". The countdown before the deadline keeps them.
+const overdueText = (seconds) => {
+  if (seconds < 86400) return clockText(seconds);
+  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600);
+  return `${d} ngày ${String(h).padStart(2, "0")} giờ`;
+};
 export function formatLeft(deadline, now = Date.now()) {
   const left = Math.ceil((deadline - now) / 1000);
-  return left > 0 ? clockText(left) : `quá hạn ${clockText(Math.floor((now - deadline) / 1000))}`;
+  return left > 0 ? clockText(left) : `quá hạn ${overdueText(Math.floor((now - deadline) / 1000))}`;
 }
 const URGENT = 5 * 60e3;
 export function tickClocks(spans, now = Date.now()) {

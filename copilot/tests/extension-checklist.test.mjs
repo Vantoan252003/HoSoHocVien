@@ -60,6 +60,10 @@ test("countdown: a running clock mm:ss (h:mm:ss past an hour), then quá hạn +
   assert.equal(view.formatLeft(now + (23 * 3600 + 59 * 60 + 59) * 1e3, now), "23:59:59");
   assert.equal(view.formatLeft(now - 1, now), "quá hạn 00:00");
   assert.equal(view.formatLeft(now - 135e3, now), "quá hạn 02:15");
+  // BÍ THƯ 19/12: quá hạn từ 1 ngày trở lên thì bỏ giây (đếm ngược trước hạn vẫn giữ giây, như trên)
+  assert.equal(view.formatLeft(now - (23 * 3600 + 59 * 60 + 59) * 1e3, now), "quá hạn 23:59:59");
+  assert.equal(view.formatLeft(now - 24 * 3600e3, now), "quá hạn 1 ngày 00 giờ");
+  assert.equal(view.formatLeft(now - (2 * 86400 + 3 * 3600 + 25 * 60 + 20) * 1e3, now), "quá hạn 2 ngày 03 giờ");
   assert.match(view.renderChecklist(), /data-han="\d+"/);
 });
 
