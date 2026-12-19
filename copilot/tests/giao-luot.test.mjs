@@ -168,16 +168,16 @@ test("04/12: 'quay trên 50 lần rồi' là kể chuyện tập, không phải 
 
 test("04/12: ca Sales đã pin trong nhóm GV & Sales thì bot không giao; pin cũ trước khi học viên chờ, nhóm khác, hoặc trùng tên thì vẫn giao", () => {
   const N = "Team GV & Sales Online", pin = (g, ten, o = {}) => ({ gio: t(g), ten, noiDung: `${ten} - dạ thầy cô check gấp case này giúp em`, loai: "khac", tim: false, ...o });
-  const k = kho(bai("p1", "Nga MacTo", "12:00"), bai("p2", "Pin Cũ", "12:00"), bai("p3", "Nhóm Khác", "12:00"), bai("p4", "Trùng Tên", "12:00"), bai("p5", "Trùng Tên", "12:10"), bai("p6", "Không Pin", "12:00"));
-  const banGiao = { [N]: { tin: [pin("13:30", "Nga MacTo"), pin("09:00", "Pin Cũ"), pin("13:00", "Trùng Tên")] }, "Nhóm lạ": { tin: [pin("13:00", "Nhóm Khác")] } };
+  const k = kho(bai("p1", "Hoc Vien MacThu", "12:00"), bai("p2", "Pin Cũ", "12:00"), bai("p3", "Nhóm Khác", "12:00"), bai("p4", "Trùng Tên", "12:00"), bai("p5", "Trùng Tên", "12:10"), bai("p6", "Không Pin", "12:00"));
+  const banGiao = { [N]: { tin: [pin("13:30", "Hoc Vien MacThu"), pin("09:00", "Pin Cũ"), pin("13:00", "Trùng Tên")] }, "Nhóm lạ": { tin: [pin("13:00", "Nhóm Khác")] } };
   const b = ban(k, "14:00", { viec: {} }, { banGiao });
-  assert.doesNotMatch(b.text, /Nga MacTo/); assert.equal(b.salesPin, 1); assert.equal(b.soCho, 5);
+  assert.doesNotMatch(b.text, /Hoc Vien MacThu/); assert.equal(b.salesPin, 1); assert.equal(b.soCho, 5);
   assert.equal(ban(k, "14:00", { viec: {} }).soCho, 6); // không có sổ Messenger thì giao như cũ
-  const N2 = (tin) => ({ banGiao: { [N]: { tin } } }), k2 = kho(bai("q1", "Thủy Nguyên", "12:00"));
-  assert.equal(ban(k2, "14:00", { viec: {} }, N2([pin("13:00", "Thuy Nguyen")])).soCho, 1); // khác dấu là người khác
-  assert.equal(ban(k2, "14:00", { viec: {} }, N2([pin("13:00", "Thủy Nguyên", { tim: true })])).soCho, 1); // GV đã ❤️ mà học viên vẫn chờ → giao
-  const st = { viec: {} }, tre = N2([pin("12:30", "Thủy Nguyên")]); // pin quá 60 phút chưa ai làm → báo quản lý một lần
-  assert.match(ban(k2, "14:00", st, tre).text, /👤[^]*quá 60 phút chưa ai trả lời:\nThủy Nguyên - pin lúc /); assert.doesNotMatch(ban(k2, "14:30", st, tre).text || "", /Thủy Nguyên/);
+  const N2 = (tin) => ({ banGiao: { [N]: { tin } } }), k2 = kho(bai("q1", "Thủy Mộc Thử", "12:00"));
+  assert.equal(ban(k2, "14:00", { viec: {} }, N2([pin("13:00", "Thuy Moc Thu")])).soCho, 1); // khác dấu là người khác
+  assert.equal(ban(k2, "14:00", { viec: {} }, N2([pin("13:00", "Thủy Mộc Thử", { tim: true })])).soCho, 1); // GV đã ❤️ mà học viên vẫn chờ → giao
+  const st = { viec: {} }, tre = N2([pin("12:30", "Thủy Mộc Thử")]); // pin quá 60 phút chưa ai làm → báo quản lý một lần
+  assert.match(ban(k2, "14:00", st, tre).text, /👤[^]*quá 60 phút chưa ai trả lời:\nThủy Mộc Thử - pin lúc /); assert.doesNotMatch(ban(k2, "14:30", st, tre).text || "", /Thủy Mộc Thử/);
 });
 
 test("05/12: AI đọc cả đoạn chat quyết loại việc và gấp; có clip luôn là Sửa bài; hoàn tiền luôn báo quản lý; AI chưa đọc thì dò chữ như cũ", () => {

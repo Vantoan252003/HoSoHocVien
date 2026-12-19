@@ -23,7 +23,7 @@ for (const x of them) {
   if (!x?.luc || !Number.isFinite(x.tien) || isNaN(ms(x.luc))) { console.error("Bỏ dòng sai dạng:", JSON.stringify(x).slice(0, 120)); continue; }
   const k = khoa(x); if (!m.has(k)) moi++; m.set(k, { ...m.get(k), ...x });
 }
-// 27/11: nội dung CK không có giờ (vd "IB TRAN M LY", "IB TR VINH") thì giờ = giờ email, mà email ACB về TRỄ 1–4 tiếng ⇒ ghép sai giờ.
+// 27/11: nội dung CK không có giờ (vd "IB HO TEN A", "IB TEN B") thì giờ = giờ email, mà email ACB về TRỄ 1–4 tiếng ⇒ ghép sai giờ.
 // Ước giờ thật theo chuỗi số dư: GD đứng ngay sau dòng có số dư = số dư dòng này − tiền ⇒ lucThat = giờ dòng đó + 30 giây.
 const coGio = (x) => /\d{6}-\d{2}:\d{2}:\d{2}/.test(x.noiDung || "");
 const fmt = (t) => { const x = new Date(t + 7 * 3600e3); const p = (n) => String(n).padStart(2, "0"); return `${p(x.getUTCDate())}/${p(x.getUTCMonth() + 1)}/${x.getUTCFullYear()} ${p(x.getUTCHours())}:${p(x.getUTCMinutes())}:${p(x.getUTCSeconds())}`; };

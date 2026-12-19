@@ -26,16 +26,20 @@ TREN="${QUET_TU:-$TREN}" # muốn quét rộng hơn (vd QUET_TU=origin/main) th�
 CA_DANG_SUA=0
 [ "${1:-}" = "--ca-dang-sua" ] && CA_DANG_SUA=1
 
-{
-  git diff -U0 --no-color --no-ext-diff "$TREN..HEAD"
-  if [ "$CA_DANG_SUA" = 1 ]; then
-    git diff -U0 --no-color --no-ext-diff HEAD
-    # tệp mới chưa theo dõi (trừ ban-goc/, không bao giờ commit)
-    git ls-files --others --exclude-standard | grep -v '^ban-goc/' | while IFS= read -r f; do
-      git diff -U0 --no-color --no-index /dev/null "$f"
-    done
-  fi
-} | python3 -I -c '
+# 19/12 (BÍ THƯ gật): git không so được (mốc sai, kho hỏng) thì KHÔNG được báo "Sạch". Trước đây lỗi git bị nuốt trong ống
+# nên lệnh vẫn in "Sạch" và thoát 0. Nay phần so ghi ra tệp tạm, so hỏng là thoát 2.
+khong_quet() { echo "KHÔNG quét được: $1. KHÔNG đẩy." >&2; exit 2; }
+TAM="$(mktemp)" || khong_quet "không tạo được tệp tạm"
+trap 'rm -f "$TAM"' EXIT
+git diff -U0 --no-color --no-ext-diff "$TREN..HEAD" > "$TAM" || khong_quet "git không so được $TREN..HEAD"
+if [ "$CA_DANG_SUA" = 1 ]; then
+  git diff -U0 --no-color --no-ext-diff HEAD >> "$TAM" || khong_quet "git không so được phần đang sửa"
+  # tệp mới chưa theo dõi (trừ ban-goc/, không bao giờ commit); --no-index trả 1 khi hai bên khác nhau, đó không phải lỗi
+  git ls-files --others --exclude-standard | grep -v '^ban-goc/' | while IFS= read -r f; do
+    git diff -U0 --no-color --no-index /dev/null "$f"; [ $? -le 1 ] || exit 1
+  done >> "$TAM" || khong_quet "git không so được tệp mới chưa theo dõi"
+fi
+python3 -I -c '
 import json, os, re, sys, unicodedata
 
 goc = sys.argv[1]
@@ -116,7 +120,7 @@ if thay:
 print("Sạch: không thấy số điện thoại, Gmail thật, đường dẫn máy" + ("" if ten is None else ", tên học viên") + " trong phần sắp đẩy.")
 if ten is None:
     sys.exit(3)
-' "$GOC_DU_LIEU"
+' "$GOC_DU_LIEU" < "$TAM"
 KQ=$?
 echo "(phạm vi: $TREN..HEAD$([ "$CA_DANG_SUA" = 1 ] && echo " + phần đang sửa"))"
 exit $KQ

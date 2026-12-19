@@ -42,7 +42,7 @@ const out = [`# Gợi ý hội thoại để gán màu Chemistry tay`, ``,
   `Lập ${new Date().toLocaleString("vi-VN")} từ dữ liệu Pancake ngày 03/11 và 14/11/2026 (mỗi ngày + 24 giờ trước đó).`,
   `**Đây chỉ là gợi ý chỗ nên xem, KHÔNG phải màu dự đoán.** Nhóm dựa trên vài tín hiệu thô trong 2 ngày dữ liệu; ông gán theo toàn bộ cảm nhận của ông về học viên.`,
   `Cách làm: tìm tên học viên trong Pancake → mở hội thoại → kéo xuống cuối khung Trợ lý → bấm màu. Bỏ qua người ông không đủ căn cứ, hoặc gán ⚪.`, ``,
-  `- [ ] **Casey Khuc** (hội thoại thử, đã biết lịch sử mắc xương 04/08)`, ``];
+  `- [ ] **một học viên** (hội thoại thử, đã biết lịch sử mắc xương 04/08)`, ``];
 for (const [ten, loc, diem] of nhom) {
   const chon = ds.filter((k) => !daChon.has(k.convId) && loc(k)).sort((a, b) => diem(b) - diem(a)).slice(0, 10);
   chon.forEach((k) => daChon.add(k.convId));
@@ -51,5 +51,5 @@ for (const [ten, loc, diem] of nhom) {
   out.push("");
 }
 writeFileSync("data-private/chemistry-nhan/DANH_SACH_GOI_Y.md", out.join("\n"));
-console.log(`Đã lập gợi ý: ${daChon.size} hội thoại (+ Casey Khuc) trên ${hs.size} hội thoại có trả bài. Bỏ qua ${daGan.size} hội thoại đã gán.`);
+console.log(`Đã lập gợi ý: ${daChon.size} hội thoại (+ một học viên) trên ${hs.size} hội thoại có trả bài. Bỏ qua ${daGan.size} hội thoại đã gán.`);
 console.log(nhom.map(([t]) => t).join(" | "));

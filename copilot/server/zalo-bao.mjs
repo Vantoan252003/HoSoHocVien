@@ -331,7 +331,7 @@ export function locCa({ ds, kho, lich, now, cfg, z, traMa = maKhoa, banGiao = nu
   // (ảnh trơn có thể là bill chuyển khoản, ảnh lỗi app… nên không tính). Câu hỏi không kèm bài (app, sách, lịch…) bỏ khỏi ca thường.
   const NHO_SUA = /sửa|\bsua (bai|giup|dum|ho)\b|chấm|\bcham bai\b|xem (giúp|dùm|hộ|bài)|trả bài|\btra bai\b|nộp bài|\bnop bai\b|gửi bài|bài (tập|này) (em|e|chị|c) (gửi|tập)|nốt|ngón|nhịp/i;
   // 03/12 (anh Dũng duyệt): link (YouTube, Drive…) chỉ tính là bài khi kèm lời nhờ sửa; nhắc "sheet / soạn / bản nhạc / bài hát" thì
-  // link là bài hát mẫu, không phải bài nộp (ca Lam Nguyen: gửi link YouTube nhờ soạn sheet tặng theo gói gia hạn).
+  // link là bài hát mẫu, không phải bài nộp (ca một học viên: gửi link YouTube nhờ soạn sheet tặng theo gói gia hạn).
   const SHEET = /sheet|soạn|\bsoan\b|bản nhạc|\bban nhac\b|bài hát|\bbai hat\b/i;
   const coBai = (v) => {
     const a = L.phanTichCho(v.cv, cfg); if (!a) return v.clip > 0;

@@ -48,7 +48,7 @@ import { chenClip, galleryChoTienIch } from "./gallery.mjs"; // 03/12 (DL-049): 
 import { maHv, cauTrongNhap, ghiPhien } from "./nho-cau.mjs"; // DL-046: nghỉ 5 học viên
 import { xuLyVanHanh } from "./van-hanh.mjs"; // bot Zalo giao ca theo lượt (Quốc Dũng)
 import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, choNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
-// 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
+// 20/11 (ca một học viên): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
 // 22/11 (founder "nối vào luôn"): thêm SỔ GIỌNG VĂN bản C (có luật từ nguồn ref 21–22/11 và lời chấm vòng 2); ca mẫu ghi rõ học gì.
 // 23/11 (anh Dũng): thêm sổ giọng các tác vụ ngoài Sửa bài (giongKhac) theo tác vụ GV chọn.

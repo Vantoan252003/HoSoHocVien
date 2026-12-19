@@ -240,7 +240,7 @@ export function phutTrongGioTruc(t0, t1, lich) {
 // ---------------------------------------------------------------- phân tích 1 hội thoại (theo bf_hourly.py)
 const TRIVIAL = /^\W*(dạ+|vâng+|ok+|oke+|okie+|okay|ạ|vg|v|uhm*|ừ+|hihi+|haha+|hehe+|kk+|thanks?|thank you|tks|(em |e |mình |chị |c |anh |a )?(xin )?c[ảá]m [ơo]n( thầy| thầy nhiều| nhiều)?( ạ| nha| nhé| nhen| ha)?|dạ (em |e )?(cảm ơn|cám ơn) thầy( ạ)?|dạ thầy|vâng thầy|dạ vâng|dạ em hiểu|em hiểu rồi|dạ được|được ạ|oki thầy|ok thầy)[\s\W]*(ạ|nha|nhé|nhen|ạaa|à)?[\s\W]*$/i;
 const HOLD = /(đợi|chờ) (thầy|t|mình)? ?(1 |một )?(chút|xíu|lát|tí)|thầy (xem|check|kiểm tra)( lại)?( rồi)? (báo|trả lời|rep)|lát (nữa )?thầy|thầy (đang )?(kiểm tra|check) (lại )?(nhé|nha|nhen|ạ)/i;
-// 03/12 (anh Dũng duyệt): bỏ "xem giúp em với" — câu nhờ sửa bài lịch sự khi nộp bài, không phải réo (ca Annie Le bị xếp gấp oan).
+// 03/12 (anh Dũng duyệt): bỏ "xem giúp em với" — câu nhờ sửa bài lịch sự khi nộp bài, không phải réo (ca một học viên bị xếp gấp oan).
 // 03/12: bỏ "??" khỏi mẫu réo. Nhiều học viên viết "????" trong câu hỏi thường, không phải hối thúc.
 // 04/12 (anh Dũng duyệt): "thầy ơi còn…" chỉ là réo khi hỏi thầy còn đó không ("còn đó / đấy / ở đó / thức / onl"). Ca A04233 bị xếp gấp oan vì
 // "Thầy ơi còn chương trình này nữa không thầy"; đo trên 12.007 tin học viên 72 giờ: nhánh "còn" khớp 3 tin, cả 3 đều là hỏi khoá, sale, chương trình.

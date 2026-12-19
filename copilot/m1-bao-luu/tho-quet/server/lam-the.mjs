@@ -18,7 +18,7 @@ export const CACHE = join(ROOT, "data-private", "the-boi-canh"); mkdirSync(CACHE
 export const maskId = (id) => String(id).replace(/\d(?=\d{4})/g, "•");
 const log = (s) => console.log(`[${new Date().toLocaleTimeString("vi-VN")}] ${s}`);
 
-// 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
+// 20/11 (ca một học viên): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 export const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.

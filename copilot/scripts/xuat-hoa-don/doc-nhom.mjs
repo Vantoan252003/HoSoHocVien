@@ -1,6 +1,6 @@
 // ĐỌC GROUP KẾ TOÁN (Thầy dặn 26/11): bên offline (tài khoản "Kim Lân Music And Arts Academy") gửi BIÊN LAI THU TIỀN (pdf/ảnh) vào group
 // để kế toán xuất. Tiền offline cũng vào TK công ty ⇒ thấy trong email ACB nhưng KHÔNG có trong Pancake Thầy Minh ⇒ trước đây bị đỏ "chưa rõ của ai"
-// (25/11: IBFT LINH 4.320.000 + PHAM NGOC ANH LINH 280.000 đều là offline của Phạm Ngọc Ánh Linh). Đọc group để loại các khoản này.
+// (25/11: IBFT TEN 4.320.000 + HO TEN DAY DU 280.000 đều là offline của một học viên). Đọc group để loại các khoản này.
 // CHỈ ĐỌC. Dùng: node doc-nhom.mjs <dd-mm-yyyy>   ⇒ DATA/nhom-<ngay>.json { bienLai:[...], tin:[...] }
 import { env } from "../../lib/ai.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

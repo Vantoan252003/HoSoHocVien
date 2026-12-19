@@ -151,7 +151,7 @@ function prioritizeAttentionItems(data) {
 
   const baseOrder = [...recentOrActive, ...olderItems];
   // Major life events lead (bereavement first), then the pinned order. Same kind: NEWEST first by the
-  // source quote's time. thầy 21/11 (ca Hoang Hoang): collapsed view shows exactly ONE item, however many
+  // source quote's time. thầy 21/11 (ca một học viên): collapsed view shows exactly ONE item, however many
   // major events exist; the rest go behind "Xem thêm".
   const newerFirst = (a, b) =>
     String(b.lucGoc || parseDateSortableNumber(b.ngay) * 1e4).localeCompare(
