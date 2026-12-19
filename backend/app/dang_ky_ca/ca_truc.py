@@ -344,7 +344,8 @@ def nhan_tra_ve(body: TraVeDs, req: Request, db: Session = Depends(get_db)):
         db.add(r)
         nhan += 1
     db.commit()
-    return {"ok": True, "nhan": nhan, "khongRo": la}
+    # Uỷ ban ĐẸP lượt 37, BÍ THƯ 20/12: "nhan" giữ nghĩa cũ (số dòng gửi đã nhận); "luu" = số dòng thật trong sổ sau khi gộp cùng mã.
+    return {"ok": True, "nhan": nhan, "luu": len(da_gap), "khongRo": la}
 
 
 def tra_ve_json(db: Session, w: dt.date, ten: dict[str, str], sid: str | None = None) -> list[dict]:

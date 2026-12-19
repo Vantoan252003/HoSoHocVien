@@ -74,3 +74,25 @@ def test_vai_rieng_khong_vao_khung_tro_ly(c, monkeypatch):
     assert "NS09" in ids and "NS70" not in ids and "NS71" not in ids
     r = cl.post("/api/auth/tro-ly/ma", headers=K, json={"code": "9" + "70" * 2 + "1"})
     assert r.status_code == 403 and "chưa được mở khung Trợ lý" in r.json()["detail"]
+
+
+def _duong_dang_ky_ca():
+    from app.dang_ky_ca import api, ca_truc, so_cai, them
+    for r in (api.router, them.router, ca_truc.router, so_cai.router):
+        for x in r.routes:
+            for m in sorted(x.methods - {"HEAD", "OPTIONS"}):
+                yield m, x.path.replace("{", "").replace("}", "")
+
+
+@pytest.mark.parametrize("i", ["NS70", "NS71"])
+def test_vai_rieng_moi_duong_dang_ky_ca_403(c, i):
+    """BÍ THƯ 19/12 (ĐẸP lượt 35): Vận đơn, Kế toán không vào Đăng ký ca. Mọi đường của Đăng ký ca đều 403 (hoặc 401/403 đường khoá Trợ lý)."""
+    cl, _ = c
+    ds = list(_duong_dang_ky_ca())
+    assert len(ds) > 20
+    for m, u in ds:
+        x = cl.request(m, u, headers=H(i), json={})
+        if u.startswith("/api/tro-ly/"):  # đường khoá Trợ lý: phiên người không mở được (thiếu khoá ⇒ 403, sai dạng ⇒ 422 trước khi tới khoá)
+            assert x.status_code in (401, 403, 422), (m, u, x.status_code)
+        else:
+            assert x.status_code in (401, 403), (m, u, x.status_code)

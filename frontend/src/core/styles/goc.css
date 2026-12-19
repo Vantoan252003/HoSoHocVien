@@ -442,7 +442,7 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
   .row{grid-template-columns:1fr auto}
   .row .viec{grid-column:1/-1;order:3;margin-top:-6px}
   .grid2,.two,.two.ba{grid-template-columns:minmax(0,1fr)} /* minmax: cột không phình quá màn hình theo nội dung */
-  .grid2>.cot{display:contents}.c-dk{order:1}.c-td{order:2}.c-tl{order:3}.c-gc{order:4}
+  .grid2>.cot{display:contents}.c-dk{order:1}.c-td{order:2}.c-tl{order:3}.c-gc{order:4}.c-vd{order:5}
   .ngay{margin-left:0}
 }
 @media (max-width:600px){.dn-ds{grid-template-columns:minmax(0,1fr)}}
@@ -491,3 +491,12 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
 .don-cuoi{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
 .don-cuoi>form,.don-cuoi>details[open]{flex-basis:100%}
 .don-xoa ul{list-style:none;margin:4px 0 0;padding:0}.don-xoa summary{cursor:pointer}
+/* 19/12 Chuyển hồ sơ: chọn kiểu (4 ô), dòng các lần chuyển dưới khoá, thẻ "Khoá vừa chuyển" */
+.chuyen-kieu{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+.chuyen-kieu .ck{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
+.chuyen-kieu .ck.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.chuyen-kieu .ck.tat{opacity:.55;cursor:not-allowed}
+.chuyen-kieu .ck input{margin-top:3px}.chuyen-kieu .ck b{display:block}
+.chuyen-ds{margin-top:6px;display:grid;gap:4px}
+.the-vua{display:inline-block;padding:0 6px;border-radius:6px;background:var(--warn-bg);color:var(--warn-fg);font-weight:600}
+.hoan-tac-chuyen{display:flex;align-items:center;gap:8px;margin:10px 0}

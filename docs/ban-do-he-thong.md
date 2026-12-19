@@ -481,3 +481,19 @@ Các thư mục `gui-thu/`, `quyen-video/`, `tro-ly/` có file khoá. Không in 
   - Page lớn lấy hồ sơ làm chuẩn, cách giao không đổi. Khung Quản lý có "N ca lệch tag HỌC VIÊN và hồ sơ" (gập sẵn): ca đang chờ trả lời có tag mà không có khoá đang chạy (không giao), hoặc có khoá đang chạy mà chưa có tag (vẫn giao). Tag đọc ở `bo-dem.json` ô `tagHV` (bộ quét nhắc trả bài ghi); quá 2 ngày chưa quét lại thì không so. Học viên đang bảo lưu không tính lệch.
   - Biết ai đang mở hội thoại: chưa có nguồn. Tiện ích biết hội thoại đang mở (tầng chung của TƯ) nhưng không báo máy chủ mỗi lần mở; chưa làm.
 - Checklist cần dạng khác thì SGD trao đổi với SXD WEB. Dạng dữ liệu: sổ chung BÍ THƯ `q12-noi-bot-lich-web.md` (đã ghi "Bỏ" phần gửi Dũng).
+
+### 8.13 Quyền xem video và tài khoản xem video (19/12)
+
+- Thầy 19/12, nguyên văn: "Còn việc lịch sử cấp đóng quyền xem video hiện tại tôi đã nói dự phóng về cách hoạt động bên platform rồi ông, chỉ còn thiếu ý 1 account hết hạn ko gia hạn, thì sẽ để ở trạng thái khoá mõm standby như vậy trong vòng 1 năm. Hết 1 năm tài khoản đó tự bị delete, muốn thì phải tạo acc mới"
+- Luật (theo nền tảng video riêng, đã bỏ Drive):
+  - Bảo lưu: khoá xem, không xoá. Hết bảo lưu thì tự mở.
+  - Tạm dừng – nợ học phí: khoá xem như bảo lưu; Quản lý mở lại thì mở.
+  - Hết hạn mà không gia hạn: khoá xem (standby) trong 1 năm.
+  - Đủ 1 năm (cùng ngày năm sau, tính từ ngày khoá) thì tài khoản tự xoá. Muốn học lại phải tạo tài khoản mới.
+  - Gia hạn trong vòng 1 năm thì mở lại tài khoản cũ. Gia hạn đã đăng ký mà chưa kích hoạt cũng tính là gia hạn (không xoá).
+- Trang hồ sơ học viên, khối "Lịch sử quyền xem video" (`views.lich_su_video`, mốc lấy từ `World.video_events`): lịch theo hồ sơ, chưa phải nhật ký cấp, gỡ thật.
+  - Thầy 19/12: "lịch sử quyền xem video nên để bảng riêng, để bên phải khung đi (bên trái đang là khung lịch sử khác đúng ko). Và nên giấu đi, bấm vào mới xổ ra lịch sử. vậy là chiếm diện tích đúng 1 hàng ngang nhỏ (1 item) thôi" ⇒ đầu cột phải, mặc định gập một hàng "Lịch sử quyền xem video · Đang có quyền / Đã khoá / Chưa có quyền ›"; bấm mới xổ. Màn hẹp: xuống cuối trang, vẫn gập.
+  - Mỗi dòng: ngày · Bật/Tắt · lý do · ai (hoặc "Tự động"). Mới nhất trước, chỉ tới hôm nay. CSKH bấm "Giữ lại" / "Không cấp" (bảng `video_holds`) hiện thành dòng riêng kèm tên người bấm.
+  - Dòng hết hạn ghi "khoá, giữ tài khoản tới dd/mm/yyyy".
+  - Chưa gia hạn: thêm dòng dự kiến (chữ mờ, trên cùng) "Tự xoá tài khoản xem video (1 năm sau hết hạn, nếu không gia hạn)". Quá 1 năm thì dòng này thành mốc đã qua.
+  - Nền tảng video sau này ghi nhật ký thật vào cùng khối.

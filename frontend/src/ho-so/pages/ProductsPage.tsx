@@ -2,10 +2,12 @@
 // khi có giao diện giám đốc thì chuyển trang này sang đó. Máy chủ: backend/app/ho_so/san_pham.py. Phiếu chốt của Sales đọc từ đây.
 // 15/12 thầy: tạo hồ sơ chỉ còn các món (Tự học, Sửa bài, Đồng hành); gói ngừng bán = nghỉ hưu, khoá cũ vẫn chạy như cũ.
 import { useState, type ReactNode } from 'react'
-import { useMeta, useProducts, useWrite } from '../api'
+import { useCauHinhChuyen, useMeta, useProducts, useWrite } from '../api'
+import { CaiDatChuyen } from '../features/ChuyenHoSo'
 import type { Product, ProductKind } from '../types'
 import { bao } from '../../core/components/GocUi'
 import { fmtTime } from '../../core/lib/format'
+import { ChinhSachTraNot } from '../features/TraNot'
 
 interface Nhap { id?: number; kind: ProductKind; name: string; package: string; price: string; bookPrice: string; books: number[]; active: boolean; tagDH: boolean }
 
@@ -21,6 +23,7 @@ const OTien = ({ id, nhan, v, dat }: { id: string; nhan: string; v: string; dat:
 
 export function ProductsPage() {
   const q = useProducts()
+  const cfg = useCauHinhChuyen().data
   const goiLuat = useMeta()?.packages || []
   /** Món đang sửa hoặc đang thêm (không có id) */
   const [f, datF] = useState<Nhap | null>(null)
@@ -106,6 +109,9 @@ export function ProductsPage() {
         undefined, 'Cho nghỉ hưu', 'Gói nghỉ hưu không bán mới, khoá cũ vẫn chạy như cũ.')}
       {bang('sach', 'Sách & học liệu', ['Tên', 'Giá'], (p) => [<b>{p.name}</b>, tien(p.price)], '+ Thêm sách')}
       {bang('combo', 'Combo', ['Tên', 'Gồm', 'Học phí', 'Tiền sách', 'Tổng'], (p) => [<b>{p.name}</b>, `${tenGoi(p.package)} + ${tenSach(p.books)}`, tien(p.price), tien(p.bookPrice ?? 0), tien((p.price || 0) + (p.bookPrice || 0))], '+ Thêm combo')}
+      {/* 19/12 thầy duyệt Chuyển hồ sơ: điều kiện và phí do Quản lý cài (mặc định không chặn, 0đ) */}
+      {cfg && <CaiDatChuyen cfg={cfg} />}
+      <ChinhSachTraNot />
       {!!history.length && (
         <details className="nhom"><summary className="lbl" style={{ cursor: 'pointer' }}>Lịch sử sửa</summary>
           <div className="list">{history.map((x, i) => <div key={i} className="row" style={{ gridTemplateColumns: '1fr auto' }}><div>{x.text}</div><div className="meta">{x.by} · {fmtTime(Date.parse(x.at))}</div></div>)}</div>

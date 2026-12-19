@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../core/api/client'
 import { useSession } from '../core/session'
-import type { HopTag, HopTagThat, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products, DangBan } from './types'
+import type { HopTag, HopTagThat, Meta, Ntb, Approvals, Overview, PeopleList, PersonDetail, Recent, Suggestions, TaskBoard, EnrollmentSummary, MissingCodes, Products, DangBan, CauHinhChuyen } from './types'
 
 export const useTabs = (o: { enabled?: boolean } = {}) =>
   useQuery({ queryKey: ['tabs'], queryFn: () => api<Record<string, number>>('/tabs'), refetchInterval: 60_000, enabled: o.enabled ?? true })
@@ -25,6 +25,7 @@ export const useRecent = () => useQuery({ queryKey: ['recent'], queryFn: () => a
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/overview') })
 export const useSuggestions = (enabled = true) => useQuery({ queryKey: ['suggestions'], queryFn: () => api<Suggestions | null>('/suggestions'), refetchInterval: 60_000, enabled })
 /** 14/12: Sản phẩm & giá (chỉ quản lý) */
+export const useCauHinhChuyen = () => useQuery({ queryKey: ['chuyen-cau-hinh'], queryFn: () => api<CauHinhChuyen>('/chuyen/cau-hinh') })
 export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: () => api<Products>('/san-pham') })
 /** 15/12: món và gói đang bán, cho form Hồ sơ mới */
 export const useDangBan = () => useQuery({ queryKey: ['dang-ban'], queryFn: () => api<DangBan>('/san-pham/dang-ban'), staleTime: 60_000 })

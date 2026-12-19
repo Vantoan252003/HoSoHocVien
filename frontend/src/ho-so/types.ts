@@ -240,7 +240,31 @@ export interface EnrollmentDetail extends EnrollmentSummary {
   activateBy: string | null
   activationExpired: boolean
   reopened: { on: string; by: string; reason: string } | null
+  /** 19/12 SCT mục 10: khách trả một phần (chỉ Sales, Quản lý nhận được) */
+  traNot: { daTra: number; conLai: number; han: string; traDuAt: string | null; traDuBy: string | null } | null
+  /** 19/12 thầy: Tạm dừng – nợ học phí, khoảng trống, mở lại thì hạn lùi đúng số ngày dừng; chỉ Quản lý bấm */
+  tamDung: { id: number; tu: string; den: string | null; days: number | null; lyDo: string; tamBy: string; tamAt: string; moBy: string | null; moAt: string | null }[]
+  dangTamDung: boolean
+  /** 19/12 Chuyển hồ sơ: các lần chuyển của khoá (cả yêu cầu chờ duyệt, đã rút, không duyệt) */
+  chuyen: Chuyen[]
+  /** Ngày khoá chuyển sang người học này (14 ngày đầu) */
+  vuaChuyen: string | null
 }
+
+/** 19/12 Chuyển hồ sơ. A đổi tài khoản · A2 thêm nick phụ · B đổi người học trong nhà · C nhượng khoá */
+export type LoaiChuyen = 'A' | 'A2' | 'B' | 'C'
+export interface ThongTinChuyen { fb: string; ten: string; gmail: string; sdt: string; conv: string; page: string; xung: string }
+export interface ConLai { ngay: number | null; pct: number; dangBaoLuu: boolean; hetHanKichHoat: boolean; lan: number; trangThai: string; ketThuc: string | null }
+export interface Chuyen {
+  id: number; loai: LoaiChuyen; ten: string; tt: 'cho' | 'ok' | 'no' | 'rut' | 'hoan-tac'
+  moi: ThongTinChuyen; cu: (Partial<ThongTinChuyen> & { sid?: number; tienDo?: { ten: string; ngay: string } | null }) | null
+  ly: string; phi: number; canCheck: boolean; con: ConLai | null; aiGui: string; aiDuyet: string | null; lyQl: string | null
+  at: string; hieuLuc: string | null; enrollment: EnrollmentSummary | null
+}
+export interface KiemChuyen { error: string | null; warnings: string[]; phi: number; canCheck: boolean; con: ConLai; nguoiMoi: { sid: number; fb: string; code: string } | null }
+export interface MucChuyen { phi: number; conToiThieu: number; lanToiDa: number; check: 'bat-buoc' | 'neu-moi' | 'khong' }
+export interface CauHinhChuyen { B: MucChuyen; C: MucChuyen; choDangBaoLuu: boolean; choHetHanKichHoat: boolean }
+export interface ChuyenDi { id: number; loai: LoaiChuyen; ten: string; code: string; ngay: string; fbMoi: string; sidMoi: number | null; tienDo: { ten: string; ngay: string } | null; ly: string }
 
 export interface PersonDetail {
   student: {
@@ -260,11 +284,16 @@ export interface PersonDetail {
   currentId: number
   cards: { goi: string; course: string | null; code: string; end: string | null; remaining: number | null; sd: string | null; regCount: number; firstReg: string | null }
   enrollments: EnrollmentDetail[]
-  timeline: { d: number; text: string; future: boolean; ongoing: boolean; day: string; day2: string | null; range?: boolean; pending?: boolean; actor?: string; code?: string }[]
+  timeline: { d: number; text: string; future: boolean; ongoing: boolean; day: string; day2: string | null; range?: boolean; pending?: boolean; actor?: string; code?: string; tam?: boolean }[]
   notes: { body: string; author: string; on: string | null; code: string; source: 'web' | 'sheet' }[]
   gmailChanges: { old: string; new: string; reason: string; by: string; on: string; code: string }[]
+  /** Lịch sử quyền xem video theo hồ sơ (chưa phải nhật ký cấp/gỡ thật), mới nhất trước. cskh = CSKH bấm Giữ lại / Không cấp */
+  lichVideo: { ngay: string; bat: boolean; lyDo: string; ai: string; cskh: boolean; duKien?: boolean }[]
   /** 12/12: các khoá được lên Khoá Đồng Hành (rỗng = không có huy hiệu) */
   dongHanh: { code: string; notActivated: boolean }[]
+  /** 19/12: khoá người này đã chuyển cho người khác (B, C); daChuyenHet: không còn khoá nào, chỉ còn phần đã chuyển đi */
+  daChuyenHet?: boolean
+  chuyenDi?: ChuyenDi[]
   progress: {
     code: string
     range: string
@@ -316,6 +345,7 @@ export interface Approvals {
   over: { enrollment: EnrollmentSummary; used: number; count: number; note: string }[]
   requests: (ExtraRequest & { enrollment: EnrollmentSummary; endOld?: string; endNew?: string })[]
   deletions: { id: number; reason: string; by: string; on: string; regLabel: string; range: string; warnings: string[]; enrollment: EnrollmentSummary }[]
+  chuyen: Chuyen[]
 }
 
 export interface Recent { todayCount: number; rows: (EnrollmentSummary & { rd: string; regType: string })[] }

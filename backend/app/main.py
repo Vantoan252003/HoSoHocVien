@@ -32,6 +32,8 @@ from .ho_so import kich_hoat_tro_ly
 from .ho_so import read as ho_so_read
 from .ho_so import san_pham
 from .ho_so import don as ho_so_don
+from .ho_so import tra_not as ho_so_tra_not
+from .ho_so import chuyen as ho_so_chuyen
 from .ho_so import write as ho_so_write
 
 
@@ -73,6 +75,8 @@ app.include_router(bao_luu_tro_ly.router)
 app.include_router(kich_hoat_tro_ly.router)
 app.include_router(san_pham.router)
 app.include_router(ho_so_don.router)
+app.include_router(ho_so_tra_not.router)
+app.include_router(ho_so_chuyen.router)
 
 
 @app.exception_handler(RequestValidationError)

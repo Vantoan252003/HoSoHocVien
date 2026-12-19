@@ -73,6 +73,9 @@ def _codes_touched_on_web(db: Session) -> set[int]:
     ids |= set(db.scalars(select(M.Reminder.enrollment_id).where(M.Reminder.source == "manual")))
     ids |= {i for i in db.scalars(select(M.DeletionRequest.enrollment_id)) if i}
     ids |= {i for i in db.scalars(select(M.Enrollment.previous_enrollment_id)) if i}
+    from .chuyen import HoSoChuyen
+
+    ids |= set(db.scalars(select(HoSoChuyen.enrollment_id).where(HoSoChuyen.tt == "ok")))
     return ids
 
 
@@ -244,15 +247,30 @@ def cap_nhat(db: Session, D: dict, S: dict | None, nguon: str, now: dt.datetime)
     # ---- mã mới trên sheet
     deleted_on_web = {c for c in db.scalars(select(M.DeletionRequest.code).where(M.DeletionRequest.status == "approved"))}
     group = nhom_hoc_vien(recs, D.get("gop"))
+    # 19/12 Chuyển hồ sơ: khoá đã đổi người học (B, C) thì sheet vẫn ghi Gmail người cũ. Không lấy khoá đó làm mốc gom người,
+    # kẻo lần gia hạn của người cũ (hay của người mới) về nhầm người.
+    from .chuyen import HoSoChuyen
+
+    chuyen_ok = list(db.scalars(select(HoSoChuyen).where(HoSoChuyen.tt == "ok", HoSoChuyen.loai.in_(["B", "C"])).order_by(HoSoChuyen.id)))
+    da_doi_nguoi = {x.enrollment_id for x in chuyen_ok}
     sid_of_group: dict[str, int] = {}
     for code, e in enr.items():
-        if code in group:
+        if code in group and e.id not in da_doi_nguoi:
             sid_of_group.setdefault(group[code], e.student_id)
     sid_of_gmail = {}
     for e in enr.values():
+        if e.id in da_doi_nguoi:
+            continue
         g = (e.gmail or "").strip().lower()
         if g:
             sid_of_gmail.setdefault(g, e.student_id)
+    for x in chuyen_ok:  # người cũ gia hạn bằng Gmail cũ (sheet còn ghi Gmail cũ ở khoá đã chuyển) ⇒ về đúng người cũ
+        g, sid = ((x.cu or {}).get("gmail") or "").strip().lower(), (x.cu or {}).get("sid")
+        if g and sid and db.get(M.Student, sid):
+            sid_of_gmail.setdefault(g, sid)
+            for code, e in enr.items():
+                if e.id == x.enrollment_id and code in group:
+                    sid_of_group.setdefault(group[code], sid)
     for rec in recs:
         code = rec["code"]
         if code in enr:

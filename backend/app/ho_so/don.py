@@ -156,14 +156,17 @@ def ds_don(q: str = "", loai: str = "", ma: str = "", db: Session = Depends(get_
     if ids:
         for g in db.scalars(select(DonGhiChu).where(DonGhiChu.enrollment_id.in_(ids)).order_by(DonGhiChu.id)):
             gc.setdefault(g.enrollment_id, []).append(g)
+    tn = {t.enrollment_id: t for t in db.scalars(select(M.TraNot).where(M.TraNot.enrollment_id.in_(ids)))} if ids else {}  # 19/12 SCT mục 10
     ds = []
     for e in es[:DS_MAX]:
         d = dc.get(e.id)
+        t = tn.get(e.id)
         ds.append({
             "id": e.id, "code": e.code, "studentId": e.student_id, "fb": e.fb_name, "goi": e.package_code, "regType": e.reg_type,
             "rd": e.registered_on.isoformat() if e.registered_on else None, "createdBy": e.created_by or "",
             "diaChi": d.dia_chi if d else "", "khuVuc": d.khu_vuc if d else "", "diaChiBy": d.updated_by if d else "", "diaChiAt": _gio(d.updated_at) if d else None,
             "ghiChu": [_gc(g) for g in gc.get(e.id, [])],
+            "traNot": t.json() if t else None,
         })
     return {"loai": LOAI, "ds": ds, "conNua": len(es) > DS_MAX}
 

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../core/api/client'
+import { VAI_RIENG } from '../core/api/types'
 import { Loading } from '../core/components/bits'
 import { useSession } from '../core/session'
 import { Ava, useAvaDs } from '../core/shell/Ava'
@@ -70,7 +71,7 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
         <div className="who-me">
           <button type="button" className="ava-nut" data-ava-mo={user.name} title="Chọn ava" aria-label="Chọn ava"><Ava ten={user.name} px={30} /></button>
           <b>{user.name}{laQl ? ' · Quản lý' : ''}</b>
-          {user.role && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>}
+          {user.role && !VAI_RIENG[user.role] && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>}
           <button className="link-btn" id="logout" onClick={logout}>Đăng xuất</button>
         </div>
       )}

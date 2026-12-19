@@ -74,7 +74,7 @@ def test_tra_ve_luu_va_hien(may):
          "giaoLuc": "2026-12-16T02:00:00Z", "traLuc": "2026-12-16T03:00:00Z"}
     assert c.post("/api/tro-ly/tra-ve", json={"ds": [x]}).status_code == 403
     r = c.post("/api/tro-ly/tra-ve", json={"ds": [x, {**x, "ma": "v2", "gv": "Ai lạ"}]}, headers=K).json()
-    assert r["nhan"] == 2 and r["khongRo"] == [{"ma": "v2", "loi": "không biết GV 'Ai lạ'"}]
+    assert r["nhan"] == 2 and r["luu"] == 2 and r["khongRo"] == [{"ma": "v2", "loi": "không biết GV 'Ai lạ'"}]
     # Gửi lại cùng mã: cập nhật người nhận, không thêm dòng
     c.post("/api/tro-ly/tra-ve", json={"ds": [{**x, "giaoLai": "GV Hai", "giaoLaiLuc": 1765854000000}]}, headers=K)
     assert db.query(M.CaTraVe).count() == 2
@@ -103,6 +103,7 @@ def test_tra_ve_hai_dong_cung_ma_mot_lan_gop_lai(may):
     x = {"ma": "trung@1", "gv": "Một", "hv": "HV giả", "lyDo": "hết ca", "traLuc": "2026-12-16T03:00:00Z"}
     r = c.post("/api/tro-ly/tra-ve", json={"ds": [x, {**x, "giaoLai": "GV Hai", "giaoLaiLuc": "2026-12-16T03:05:00Z"}]}, headers=K)
     assert r.status_code == 200 and r.json()["khongRo"] == []
+    assert r.json()["nhan"] == 2 and r.json()["luu"] == 1  # Uỷ ban ĐẸP: nhan = dòng gửi đã nhận, luu = dòng thật sau khi gộp
     ds = db.query(M.CaTraVe).filter(M.CaTraVe.ma == "trung@1").all()
     assert len(ds) == 1 and ds[0].giao_lai == "GV Hai"
     # Dòng sau không có giaoLai thì giữ người nhận của dòng trước; gửi lại lần nữa vẫn một dòng

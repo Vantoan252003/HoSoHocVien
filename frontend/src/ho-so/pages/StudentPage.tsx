@@ -4,6 +4,7 @@ import { GhiDH, HuyHieuDH } from '../features/DongHanh'
 import { DongPhieu } from '../features/PhieuDanhGia'
 import { DriveThat } from '../features/DriveThat'
 import { ChonXungHo } from '../features/ChonXungHo'
+import { TraNotKhoa } from '../features/TraNot'
 import { notifications } from '@mantine/notifications'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -16,9 +17,10 @@ import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot, MoLaiKichHoat } from 
 import { copyText, fmt, fmtS, hienSDT, pancakeUrl } from '../../core/lib/format'
 import { useSession } from '../../core/session'
 import { Ava } from '../../core/shell/Ava'
+import { DaChuyenDi, DongChuyen, FormChuyen, HoanTacChuyen } from '../features/ChuyenHoSo'
 
 /** Form đang mở (S.fHS bản gốc): mỗi lúc một form, gắn vào một mã khoá */
-type HopThoai = { kind: 'hs' | 'them' | 'gm'; id: number; sua?: ExtraRequest } | null
+type HopThoai = { kind: 'hs' | 'them' | 'gm' | 'chuyen'; id: number; sua?: ExtraRequest } | null
 
 const bao = (message: string) => notifications.show({ message })
 const ten1 = (ai: string) => String(ai).split(' · ')[0]
@@ -61,7 +63,7 @@ function NutPancake({ d }: { d: PersonDetail }) {
 
 const VIDEO = {
   on: <Pill tone="ok">Đang có quyền xem video</Pill>,
-  off: <Pill tone="mute">Đã gỡ quyền xem video</Pill>,
+  off: <Pill tone="mute">Đã khoá quyền xem video</Pill>,
   none: <Pill tone="mute">Chưa có quyền xem video</Pill>,
 }
 
@@ -221,7 +223,9 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
       </div>
       <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : h.activationExpired ? 'Hết hạn kích hoạt' : 'Chưa kích hoạt'}</div>
       {!h.sd && <MoLaiKichHoat h={h} />}
+      <DongChuyen h={h} />
       {h.sd && <BangCong h={h} mo={mo} fhs={fhs} />}
+      <TraNotKhoa h={h} />
       {h.deletion && (
         <div className="meta" style={{ color: 'var(--danger-fg)', marginTop: 6 }}>
           Đề nghị xoá hồ sơ · <AvaAi ai={ten1(h.deletion.by)} px={15} /> · {fmtS(h.deletion.on)} · Lý do: {h.deletion.reason} · Chờ quản lý duyệt
@@ -257,11 +261,11 @@ function MocThoiGian({ x }: { x: PersonDetail['timeline'][number] }) {
     const [dau, ...sau] = x.text.split(' · ')
     return (
       <li className={`ky${x.future ? ' toi' : ''}`}>
-        <span className="d2 ky-d"><span>{fmt(x.day)}</span><i /><span>{fmt(x.day2)}</span></span>
+        <span className="d2 ky-d"><span>{fmt(x.day)}</span><i /><span>{x.tam && !x.day2 ? 'nay' : fmt(x.day2)}</span></span>
         <span>
           <b className="ky-t">{dau}</b>{sau.length ? ' · ' + sau.join(' · ') : ''} {x.code && <span className="meta">{x.code}</span>}
           {x.pending ? ' · chờ quản lý duyệt' : ''}
-          {x.future ? ' · sắp tới' : x.ongoing ? <> · <b className="ky-t">đang bảo lưu</b></> : ''}
+          {x.future ? ' · sắp tới' : x.ongoing && !x.tam ? <> · <b className="ky-t">đang bảo lưu</b></> : ''}
         </span>
       </li>
     )
@@ -311,6 +315,31 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
 }
 
 /** Cột Ghi chú (gc bản gốc): ghi chú trên web mới nhất trước, rồi ghi chú từ sheet cũ */
+const VD_TOM = { on: 'Đang có quyền', off: 'Đã khoá', none: 'Chưa có quyền' } as const
+
+/** BÍ THƯ 19/12 (việc tồn của thầy): lịch sử bật/tắt quyền xem video, lấy theo hồ sơ; nền tảng video sau này ghi thật vào đây.
+ *  Thầy 19/12: "lịch sử quyền xem video nên để bảng riêng, để bên phải khung đi … nên giấu đi, bấm vào mới xổ ra lịch sử.
+ *  vậy là chiếm diện tích đúng 1 hàng ngang nhỏ (1 item) thôi" ⇒ cột phải, mặc định gập một hàng. */
+function LichVideo({ ds, video }: { ds: PersonDetail['lichVideo']; video: keyof typeof VD_TOM }) {
+  const [mo, datMo] = useState(false)
+  return (
+    <details className="card c-vd" open={mo} onToggle={(e) => datMo(e.currentTarget.open)}>
+      <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }} aria-label="Lịch sử quyền xem video">
+        <h3 style={{ margin: 0 }}>Lịch sử quyền xem video</h3>
+        <span className="meta">· {VD_TOM[video]}</span>
+        <span aria-hidden="true" style={{ marginLeft: 'auto', fontSize: 18, lineHeight: 1, color: 'var(--fg-3)', transform: mo ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
+      </summary>
+      {mo && <>
+        <p className="meta" style={{ marginTop: 8 }}>Theo hồ sơ, chưa phải nhật ký cấp, gỡ thật.</p>
+        {ds.length ? <ul className="tl">{ds.map((x, i) => (
+          <li key={i} className={x.duKien ? 'toi' : ''}><span className="d2">{fmt(x.ngay)}</span>
+            <span><Pill tone={x.bat ? 'ok' : 'mute'}>{x.bat ? 'Bật' : x.lyDo.startsWith('Tự xoá') ? 'Xoá' : 'Tắt'}</Pill> {x.lyDo} <span className="meta">· {x.duKien ? 'dự kiến' : x.ai}</span></span></li>
+        ))}</ul> : <p className="meta">Chưa có mốc nào.</p>}
+      </>}
+    </details>
+  )
+}
+
 function GhiChu({ d }: { d: PersonDetail }) {
   const [txt, datTxt] = useState('')
   const them = useWrite<void>(() => ({ path: `/enrollments/${d.currentId}/notes`, body: { body: txt.trim() } }), { ok: 'Đã thêm ghi chú.' })
@@ -346,6 +375,15 @@ export function StudentPage() {
   if (q.isError) return <div className="trong">Không thấy học viên này (có thể đã bị xoá hoặc gộp). <Link className="lk" to="/hoc-vien">Về danh sách</Link></div>
   if (!q.data) return <Loading />
   const d = q.data
+  // 19/12 Chuyển hồ sơ: người đã chuyển hết khoá đi vẫn mở được, chỉ xem lại
+  if (d.daChuyenHet) return (
+    <>
+      <button className="lk" style={{ fontSize: 14, marginBottom: 10 }} onClick={() => nav(-1)}>‹ Quay lại</button>
+      <HoanTacChuyen sid={sid} />
+      <div className="card ph"><h2>{d.student.fb}</h2><div className="meta">{d.student.fullName ? d.student.fullName + ' · ' : ''}{d.student.gmail} · không còn khoá nào</div></div>
+      <DaChuyenDi d={d} />
+    </>
+  )
   const s = d.student
   const c = d.enrollments.find((e) => e.id === d.currentId) || d.enrollments[0]
   const k = d.cards
@@ -377,6 +415,7 @@ export function StudentPage() {
         </div>
         <div className="nut-hv">
           {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ kind: 'gm', id: c.id })}>Đổi Gmail</button>}
+          <button className="btn phu" onClick={() => mo({ kind: 'chuyen', id: c.id })}>Chuyển hồ sơ</button>
           {coBL && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
           {c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày</button>}
@@ -387,6 +426,8 @@ export function StudentPage() {
         const g = d.enrollments.find((e) => e.id === hop.id) || c
         return <FormDoiGmail key={'gm' + g.id} d={d} c={g} dong={dong} daDoi={role === 'ql' ? (cu, moi) => datDv({ sid: c.studentId, cu, moi }) : undefined} />
       })()}
+      {hop?.kind === 'chuyen' && <FormChuyen key={'ch' + c.id} d={d} c={d.enrollments.find((e) => e.id === hop.id) || c} dong={dong} />}
+      <HoanTacChuyen sid={sid} />
       {dv && <DriveThat key={dv.moi} cu={dv.cu} moi={dv.moi} dong={() => datDv(null)} />}
 
       <div className="tk">
@@ -409,11 +450,13 @@ export function StudentPage() {
           </section>
         </div>
         <div className="cot">
+          <LichVideo ds={d.lichVideo ?? []} video={s.video} />
           <section className="card c-td">
             <h3 className="h-td"><span className="gt-icon">{SACH}</span>Tiến độ học</h3>
             {d.progress.length ? d.progress.map((p) => <HopTienDo key={p.code} p={p} h={d.enrollments.find((e) => e.code === p.code)} />)
               : <p className="meta">Chưa có dữ liệu tiến độ.</p>}
           </section>
+          <DaChuyenDi d={d} />
           <GhiChu d={d} />
         </div>
       </div>

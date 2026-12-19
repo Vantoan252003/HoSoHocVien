@@ -73,6 +73,10 @@ class NewIn(BaseModel):
     diaChi: Any = ""
     khuVuc: Any = ""
     ghiChu: Any = None
+    # 19/12 SCT mục 10: khách trả một phần học phí (học ngay, nợ phần sau). Trả đủ thì không gửi. tra_not.py kiểm, báo tiếng Việt.
+    daTra: Any = None
+    conLai: Any = None
+    hanTraNot: Any = None
 
 
 def _kiem_moi(db: Session, w: World, body: NewIn, T: int) -> dict:
@@ -92,6 +96,12 @@ def _kiem_moi(db: Session, w: World, body: NewIn, T: int) -> dict:
         k["ghiChu"] = don.chuan_ghi_chu(body.ghiChu)
     except HTTPException as exc:
         k["errors"]["ghiChu"] = exc.detail
+    from . import tra_not
+
+    try:
+        k["traNot"] = tra_not.kiem_tra_not(body.daTra, body.conLai, body.hanTraNot)
+    except HTTPException as exc:
+        k["errors"]["traNot"] = exc.detail
     return k
 
 
@@ -152,11 +162,13 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
     )
     db.add(e)
     db.flush()
-    from . import don
+    from . import don, tra_not
 
     don.luu_tu_tao_ho_so(db, e.id, me.label, *k["diaChi"], k["ghiChu"])
+    tra_not.luu_tu_tao_ho_so(db, e.id, me.label, k.get("traNot"))
     db.execute(delete(M.ReleasedCode).where(M.ReleasedCode.code == code))
-    log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi}{_ten_mon(db, body.mon)})")
+    log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi}{_ten_mon(db, body.mon)})"
+        + (f", {tra_not.chu_tra_not(k['traNot'])}" if k.get("traNot") else ""))
     if xung:
         dat_xung_ho(db, T, me, sid, xung, code)
     done(db)

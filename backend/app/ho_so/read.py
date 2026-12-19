@@ -88,7 +88,7 @@ def students(
 
 @router.get("/students/{sid}")
 def student(sid: int, db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    d = views.person_detail(db, w, sid, T, me.label)
+    d = views.person_detail(db, w, sid, T, me.label, me.role)
     if not d:
         raise HTTPException(404, "Không thấy học viên")
     return d
@@ -225,7 +225,7 @@ def the_hv(me: Me = Depends(current_user), w: World = Depends(world), T: int = D
         out[h.code] = {
             "ma": h.base, "goi": h.goi, "khoa": h.course if h.course and h.course != "—" else "", "loai": REG_LABEL.get(h.reg_type, ""),
             "rd": h.rd, "sd": h.sd, "goc": h.end_without_res(), "ed": h.end(), "blTinh": h.pkg["res"],
-            "bl": sorted([r.s, r.e] for r in h.res if not r.pending), "them": [[x.kind, x.days] for x in h.extras],
+            "bl": sorted([r.s, r.e] for r in h.res if not r.pending), "td": [[s, e] for _, s, e in h.tam], "them": [[x.kind, x.days] for x in h.extras],
             "gh": (ren.get(h.id) or (None, ""))[0] or "", "blgc": (h.sheet_res_note or "")[:160], "gm": gm if gm.find("@") > 0 else "",
             "nguon": h.legacy_book or "",
             # 04/12 (xuat-the-hv.py): máy chủ tự tính Việc hôm nay của CSKH ⇒ thêm tên, tên Pancake, ngày sheet ghi đã nhắc 1/2

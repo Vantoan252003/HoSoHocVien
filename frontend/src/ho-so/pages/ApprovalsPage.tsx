@@ -9,6 +9,7 @@ import { NutPK } from '../pancake'
 import { Pill } from '../../core/components/Pill'
 import { fmt, fmtS } from '../../core/lib/format'
 import { Ava } from '../../core/shell/Ava'
+import { HangChuyen } from '../features/ChuyenHoSo'
 
 const BL_MAX = 90
 const ten1 = (ai: string) => String(ai || '').split(' · ')[0]
@@ -39,7 +40,7 @@ function TuChoi({ placeholder, nut, ghi, dang, gui, huy }: { placeholder: string
         <input id="tc-l" autoFocus value={ly} placeholder={placeholder} onChange={(x) => datLy(x.currentTarget.value)} /></div>
       <div className="soan-n">
         <button className="btn" id="tcOk" disabled={!ly.trim() || dang} onClick={() => gui(ly.trim())}>{nut}</button>
-        <button className="btn phu" onClick={huy}>Huỷ</button>
+        <button className="btn phu" onClick={huy}>Quay lại</button>
         <span className="meta">{ghi}</span>
       </div>
     </div>
@@ -136,8 +137,12 @@ export function ApprovalsPage() {
           <div className="list">{d.deletions.map((x) => <HangXoa key={x.id} x={x} />)}</div>
         </section>
       )}
-      {!d.deletions.length && !d.requests.length && !d.reservations.length && !d.over.length && <p className="meta">Không có việc chờ duyệt.</p>}
-      {d.requests.length > 0 && <section className="nhom" style={d.deletions.length ? undefined : { marginTop: 0 }}>
+      {!d.deletions.length && !d.requests.length && !d.reservations.length && !d.over.length && !d.chuyen.length && <p className="meta">Không có việc chờ duyệt.</p>}
+      {d.chuyen.length > 0 && <section className="nhom" style={d.deletions.length ? undefined : { marginTop: 0 }}>
+        <h2 title="Sales hoặc CSKH gửi. Duyệt xong khoá mới sang người học mới, mã khoá giữ nguyên.">Chuyển hồ sơ <span className="n">{d.chuyen.length}</span></h2>
+        <div className="list">{d.chuyen.map((x) => <HangChuyen key={x.id} x={x} Ten={Ten} TuChoi={TuChoi} mo={tuChoi === 'c' + x.id} datMo={moi('c' + x.id)} />)}</div>
+      </section>}
+      {d.requests.length > 0 && <section className="nhom" style={d.deletions.length || d.chuyen.length ? undefined : { marginTop: 0 }}>
         <h2 title="Ngày cộng thêm chỉ áp dụng vào hồ sơ sau khi duyệt.">Đề nghị cộng ngày <span className="n">{d.requests.length}</span></h2>
         <div className="list">{d.requests.map((x) => <HangXin key={x.id} x={x} mo={tuChoi === 'x' + x.id} datMo={moi('x' + x.id)} />)}</div>
       </section>}

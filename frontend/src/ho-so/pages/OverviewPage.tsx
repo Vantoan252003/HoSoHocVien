@@ -8,7 +8,7 @@ import { GoiY } from '../../core/components/GocUi'
 import { fmt, fmtS } from '../../core/lib/format'
 
 const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
-const TT_LIST = ['Đang học', 'Đang bảo lưu', 'Sắp hết hạn', 'Hết hạn hôm nay', 'Đã hẹn ngày học', 'Chưa kích hoạt', 'Hết hạn kích hoạt', 'Đã hết hạn']
+const TT_LIST = ['Đang học', 'Đang bảo lưu', 'Tạm dừng – nợ học phí', 'Sắp hết hạn', 'Hết hạn hôm nay', 'Đã hẹn ngày học', 'Chưa kích hoạt', 'Hết hạn kích hoạt', 'Đã hết hạn']
 /** Dòng đang mở (S.tqMo), giữ lại khi đổi tab */
 const nho = { mo: null as string | null }
 

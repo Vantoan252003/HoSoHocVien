@@ -7,14 +7,18 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../core/api/client'
 import { Loading } from '../../core/components/bits'
-import { fmt } from '../../core/lib/format'
+import { fmt, fmtDu, isoOf } from '../../core/lib/format'
 import { useWrite } from '../api'
+
+const homNay = () => isoOf(new Date()) || ''
 
 type Loai = 'van-don' | 'thanh-toan' | 'don-hoc' | 'khac'
 interface GhiChu { id: number; loai: Loai; noiDung: string; by: string; at: string | null; suaBy: string | null; suaAt: string | null; xoaBy: string | null; xoaAt: string | null }
 interface Don {
   id: number; code: string; studentId: number; fb: string; goi: string; regType: 'first' | 'renewal'; rd: string | null; createdBy: string
   diaChi: string; khuVuc: string; diaChiBy: string; diaChiAt: string | null; ghiChu: GhiChu[]
+  /** 19/12 SCT mục 10: khách trả một phần học phí */
+  traNot: { daTra: number; conLai: number; han: string; traDuAt: string | null; traDuBy: string | null } | null
 }
 interface DsDon { loai: Record<Loai, string>; ds: Don[]; conNua: boolean }
 
@@ -172,6 +176,9 @@ function TheDon({ d, loc }: { d: Don; loc: Loai | '' }) {
         <Link to={`/hoc-vien/${d.studentId}`}><b>{d.code}</b></Link>
         <span>{d.fb}</span>
         <span className="meta">{d.regType === 'renewal' ? 'Gia hạn' : 'Mới'} · Gói {d.goi} · {fmt(d.rd)}{d.createdBy && ` · ${ten1(d.createdBy)}`}</span>
+        {d.traNot && !d.traNot.traDuAt && <span className="meta" style={{ color: d.traNot.han < homNay() ? 'var(--danger-fg)' : undefined }}>
+          Hạn trả nốt <b>{fmtDu(d.traNot.han)}</b> · còn {d.traNot.conLai.toLocaleString('vi-VN')}đ (đã trả {d.traNot.daTra.toLocaleString('vi-VN')}đ)</span>}
+        {d.traNot?.traDuAt && <span className="meta">Đã trả đủ {fmtDu(d.traNot.traDuAt)}</span>}
       </div>
       <DiaChi d={d} />
       <ul className="don-ds">{hien.map((g) => <DongGhiChu key={g.id} g={g} />)}</ul>

@@ -302,3 +302,27 @@ def test_ho_so_web_o_trong_thi_lay_sheet(db):
     cap_nhat(db, sheet(*D["hv"]), None, "gia.html", NOW)
     db.commit()
     assert e_of(db, "A00010").full_name == "Họ tên trên sheet"
+
+
+# ------------------------------------------------------------------ 19/12 Chuyển hồ sơ: nạp sheet không gom ngược, không đè
+def test_khoa_da_chuyen_nguoi_khong_bi_nap_de(db):
+    from types import SimpleNamespace
+
+    from app.ho_so import chuyen
+    from app.ho_so.engine import World
+
+    nap_dau(db, goc())
+    e1 = e_of(db, "A00001")
+    sid_cu = e1.student_id
+    QL = SimpleNamespace(id="NS99", name="QL giả", label="QL giả · Quản lý", role="ql")
+    T = d2n(NOW.date())
+    r = chuyen.chuyen(e1.id, chuyen.ChuyenIn(loai="C", fb="Người nhận", gmail="nhan@example.com", ly="nhượng khoá"), db, QL, World(db, 900), T)
+    sid_moi = r["sid"]
+    D = goc()  # sheet vẫn ghi FB, Gmail người cũ ở A00001
+    D["hv"].append(hv("A00005", "mot@example.com", goi="12W"))  # người cũ gia hạn bằng Gmail cũ
+    D = sheet(*D["hv"], gop=[("A00001", "A00005")])
+    cap_nhat(db, D, None, "gia.html", NOW)
+    db.commit()
+    e1 = e_of(db, "A00001")
+    assert e1.student_id == sid_moi and e1.gmail == "nhan@example.com" and e1.fb_name == "Người nhận"
+    assert e_of(db, "A00005").student_id == sid_cu

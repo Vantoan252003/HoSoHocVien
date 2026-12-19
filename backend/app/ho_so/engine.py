@@ -37,9 +37,10 @@ from .rules import (
     package_rule,
 )
 
-ACTIVE = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu")
+TAM_DUNG = "Tạm dừng – nợ học phí"  # 19/12 thầy: khách không trả nốt ⇒ khoá dừng ngay; mở lại thì hạn lùi đúng số ngày dừng
+ACTIVE = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", TAM_DUNG)
 RUNNING = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay")
-STATUS_ORDER = ["Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", "Đã hẹn ngày học", "Chưa kích hoạt", "Hết hạn kích hoạt", "Đã hết hạn"]
+STATUS_ORDER = ["Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", TAM_DUNG, "Đã hẹn ngày học", "Chưa kích hoạt", "Hết hạn kích hoạt", "Đã hết hạn"]
 TASK_NAMES = {"kh": "Nhắc kích hoạt", "hoc": "Nhắc học", "l1": "Nhắc lần 1", "l2": "Nhắc lần 2", "bl": "Hết bảo lưu"}
 # 19/12 thầy chốt (câu 15) "Gập trong Còn tồn": việc chưa xong KHÔNG rơi khỏi Còn tồn sau 7 ngày nữa; việc quá 7 ngày gắn "old"
 # để trang Việc gom vào nhóm gập "Quá 7 ngày". Mốc: việc từ 12/12/2026 trở đi; việc cũ hơn đã rơi từ trước, không kéo về.
@@ -114,6 +115,7 @@ class Enr:
     merged: bool = False  # gộp vì ghi chú Pancake (khác Gmail)
     han_kh: int | None = None  # 18/12: hạn kích hoạt (World tính lúc nạp, chỉ khoá chưa kích hoạt)
     mo_lai: dict | None = None  # 18/12: Quản lý đã mở lại khoá hết hạn kích hoạt {ngay, ai, lyDo, han}
+    tam: list[tuple[int, int, int | None]] = field(default_factory=list)  # 19/12: tạm dừng – nợ học phí (id, từ, đến; đến trống = đang dừng)
 
     # ---------- tính
     @property
@@ -131,7 +133,14 @@ class Enr:
         if self.sd is None:
             return None
         g = self.pkg
-        return self.sd + g["days"] + (self.bonus if self.bonus is not None else g["bonus"]) + sum(x.days for x in self.extras)
+        return self.sd + g["days"] + (self.bonus if self.bonus is not None else g["bonus"]) + sum(x.days for x in self.extras) + self.ngay_tam_dung()
+
+    def ngay_tam_dung(self) -> int:
+        """19/12 thầy: ngày tạm dừng là khoảng trống, mở lại thì hạn lùi đúng đến − từ ngày. Đợt đang dừng chưa cộng (chưa biết ngày mở)."""
+        return sum(e - s for _, s, e in self.tam if e is not None)
+
+    def on_tam(self, T: int) -> bool:
+        return any(s <= T and (e is None or T < e) for _, s, e in self.tam)
 
     def end(self) -> int | None:
         b = self.end_without_res()
@@ -152,6 +161,8 @@ class Enr:
             return ("Hết hạn kích hoạt", "mute") if self.het_han_kh(T) else ("Chưa kích hoạt", "mute")
         if self.sd > T:
             return ("Đã hẹn ngày học", "moi")
+        if self.on_tam(T):
+            return (TAM_DUNG, "bad")
         if self.on_res(T):
             return ("Đang bảo lưu", "bl")
         if T > e:
@@ -163,7 +174,8 @@ class Enr:
         return ("Đang học", "ok")
 
     def running_on(self, D: int) -> bool:
-        return self.sd is not None and self.sd <= D and self.end() >= D and not any(not r.pending and r.s <= D < r.e for r in self.res)
+        return (self.sd is not None and self.sd <= D and self.end() >= D and not any(not r.pending and r.s <= D < r.e for r in self.res)
+                and not self.on_tam(D))
 
     def res_sorted(self) -> list[Res]:
         return sorted(self.res, key=lambda r: (r.s, r.id))
@@ -208,6 +220,10 @@ class World:
                                   "gui": r.requested_by or "", "id": r.id})
         for e in self.E.values():
             e.res.sort(key=lambda x: (x.s, x.id))
+        for r in db.execute(select(M.TamDungNo).order_by(M.TamDungNo.tu, M.TamDungNo.id)).scalars():
+            e = self.E.get(r.enrollment_id)
+            if e:
+                e.tam.append((r.id, d2n(r.tu), d2n(r.den) if r.den else None))
         for r in db.execute(select(M.ExtraDay)).scalars():
             e = self.E.get(r.enrollment_id)
             if e:
@@ -227,6 +243,25 @@ class World:
             e = self.by_code.get(r.enrollment_code)
             if e:
                 e.pk_phones.append(r.phone)
+        # 19/12 thầy duyệt Chuyển hồ sơ: hội thoại đã chuyển thắng hội thoại máy quét đọc từ ghi chú (hội thoại cũ vẫn còn mã khoá).
+        # Nick phụ (A2) chỉ thêm vào bảng hội thoại → mã. Khoá đổi người học (B, C): nhớ ngày chuyển để tiến độ chỉ tính từ đó.
+        from .chuyen import da_hieu_luc
+
+        self.chuyen_nguoi: dict[int, int] = {}
+        for x in da_hieu_luc(db):
+            e = self.E.get(x.enrollment_id)
+            conv = (x.moi or {}).get("conv")
+            if not e:
+                continue
+            if x.loai in ("B", "C") and x.hieu_luc_at:
+                self.chuyen_nguoi[e.id] = d2n(x.hieu_luc_at.date())
+            if not conv:
+                continue
+            if x.loai != "A2" and e.pk and e.pk[3]:
+                self.conv_codes[e.pk[3]].discard(e.code)
+            self.conv_codes[conv].add(e.code)
+            if x.loai != "A2":
+                e.pk = ((x.moi or {}).get("fb") or (e.pk[0] if e.pk else e.fb), False, (x.moi or {}).get("page") or "LON", conv)
         for r in db.execute(select(M.ExtraDayRequest).where(M.ExtraDayRequest.status == "pending")).scalars():
             e = self.E.get(r.enrollment_id)
             if e:
@@ -474,7 +509,7 @@ class World:
         if h.sd == D and h.sd - h.rd >= 3:
             out.append({"key": "hoc", "group": "hoc", "text": "Bắt đầu học"})
         e = h.end()
-        if e is not None:
+        if e is not None and not h.on_tam(D):  # 19/12: đang tạm dừng – nợ học phí thì không nhắc hết hạn
             kq, ly = self.renewals(T)[h.id]
             gh = f" · đã gia hạn: {ly}" if kq == "Đã gia hạn" else ""
             if e - 7 == D:
@@ -669,7 +704,16 @@ class World:
         for h in self.E.values():
             e = h.end()
             ds = self.person(h.sid)
-            if e is not None and e == T - 1:
+            for _, s, en in h.tam:  # 19/12: tạm dừng – nợ học phí khoá video như bảo lưu, mở lại thì cấp lại; không xoá gì
+                if s == T:
+                    k = self.other_running(h, T)
+                    if k:
+                        keep.append({"e": h, "why": f"tạm dừng – nợ học phí nhưng khoá {k.code} đang chạy, giữ quyền"})
+                    else:
+                        go.append({"e": h, "k": f"td{s}", "why": f"Tạm dừng – nợ học phí từ {fmt_s(s)}"})
+                if en is not None and en == T and en > s:
+                    give.append({"e": h, "k": f"mtd{s}", "why": f"Mở lại sau tạm dừng – nợ học phí từ {fmt_s(s)}"})
+            if e is not None and e == T - 1 and not h.on_tam(T - 1):
                 k = self.other_running(h, T)
                 if k:
                     keep.append({"e": h, "why": f"hết hạn {fmt_s(e)} nhưng khoá {k.code} đang chạy nối liền, giữ quyền"})
@@ -722,9 +766,16 @@ class World:
                     ev.append({"d": r.s + 1, "give": False, "by": "Máy", "why": f"Bảo lưu đợt {i + 1} từ {fmt_s(r.s)} ({h.code})"})
                 if not other(h, r.e - 1):
                     ev.append({"d": r.e - 1, "give": True, "by": "Máy", "why": f"Mai hết bảo lưu đợt {i + 1}, học lại {fmt_s(r.e)} ({h.code})"})
+            for tid, s, en in h.tam:
+                if not other(h, s):
+                    ev.append({"d": s, "give": False, "by": "Quản lý", "why": f"Tạm dừng – nợ học phí từ {fmt_s(s)} ({h.code})", "tam": (tid, "tam")})
+                if en is not None and en > s and not other(h, en):
+                    ev.append({"d": en, "give": True, "by": "Quản lý", "why": f"Mở lại sau tạm dừng – nợ học phí ({h.code})", "tam": (tid, "mo")})
             if not other(h, e + 1):
-                ev.append({"d": e + 1, "give": False, "by": "Máy", "why": f"Hết hạn {h.code} ngày {fmt_s(e)}"})
-        ev.sort(key=lambda x: (x["d"], 1 if x["give"] else 0))
+                ev.append({"d": e + 1, "give": False, "by": "Máy", "why": f"Hết hạn {h.code} ngày {fmt_s(e)}", "het": h.id})
+        # Cùng ngày: tắt trước, bật sau (hết hạn khoá cũ, khoá gia hạn bắt đầu ⇒ vẫn có quyền). Riêng Tạm dừng – nợ học phí đứng sau cùng:
+        # chốt khoá rồi Quản lý tạm dừng ngay trong ngày thì phải là đã khoá (8128 thử 19/12).
+        ev.sort(key=lambda x: (x["d"], 2 if x.get("tam", (0, ""))[1] == "tam" else 1 if x["give"] else 0))
         return ev
 
     def video_state(self, sid: int, T: int) -> str:

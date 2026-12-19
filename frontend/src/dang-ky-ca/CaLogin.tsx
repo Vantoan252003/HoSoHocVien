@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../core/api/client'
+import { VAI_RIENG } from '../core/api/types'
 import { useSession } from '../core/session'
 import { useKhoaDangNhap } from '../core/useKhoaDangNhap'
 import { MaThu } from '../core/MaThu'
@@ -37,8 +38,9 @@ export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
       <div className="login-wrap">
         <section className="card login" aria-label="Đăng nhập">
           <h2>Chào {user.name}.</h2>
-          <p>Mã này không có lịch ca ở công cụ này.</p>
-          <p className="muted" style={{ margin: '12px 0 0' }}>{user.role && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>} <button className="link-btn" onClick={logout}>Đăng xuất</button></p>
+          {/* ĐẸP lượt 35: Vận đơn, Kế toán không vào Đăng ký ca, cũng không có link sang Hồ sơ (giao diện riêng đang làm) */}
+          <p>{user.role && VAI_RIENG[user.role] ? `Vai ${VAI_RIENG[user.role]} không dùng Đăng ký ca. Giao diện riêng đang làm.` : 'Mã này không có lịch ca ở công cụ này.'}</p>
+          <p className="muted" style={{ margin: '12px 0 0' }}>{user.role && !VAI_RIENG[user.role] && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>} <button className="link-btn" onClick={logout}>Đăng xuất</button></p>
         </section>
       </div>
     )
