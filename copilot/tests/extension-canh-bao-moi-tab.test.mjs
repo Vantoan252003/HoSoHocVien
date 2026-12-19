@@ -52,3 +52,30 @@ test("Uỷ ban lượt 23c: đã cuộn xuống cuối danh sách rồi bấm �
   const hd = fs.readFileSync(new URL("../extension/content/panel-header.js", import.meta.url), "utf8");
   assert.match(hd, /setProperty\("--leave-top", `\$\{headBox\.offsetHeight\}px`\)/);
 });
+
+// 19/12 thầy "Cắt cả 3" (tinh gọn, chỗ 2): khối lịch sử "Đánh dấu đã đọc (N)" của Quản lý chỉ ở tab Checklist khung GV.
+test("lịch sử Đánh dấu đã đọc chỉ ở tab Checklist khung GV; tab khác, vai Xem như khác không vẽ; nút và cảnh báo vẫn như cũ", async () => {
+  Object.assign(appState, { user: { ten: "QL giả", id: "q", vai: "ql", tenVai: "Quản lý" }, activeConvId: A, overlay: { isDocked: true } });
+  const ds = [{ luc: "2026-12-18T01:05:00.000Z", ai: "S1", ten: "Sales Giả", conv: B, khach: "Khách giả", deTroi: true }];
+  G.configureUnreadGuard({
+    api: async (path) => (path === "/api/chua-doc/che-do" ? { bat: true } : path === "/api/chua-doc/lich-su" ? { ds } : { ok: true }),
+    getPhien: async () => "phien-gia", schedule: () => null, cancel: () => {}, onChange: () => {}, isManager: () => true,
+  });
+  await G.refreshUnreadGuardSwitch(true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.match(G.renderLetDriftHistory(), /Đánh dấu đã đọc \(1\)/, "máy chủ vẫn trả lịch sử, tầng chưa đọc vẫn vẽ được");
+  assert.match(renderPanelHeader({ mode: "gv", tabsHtml: '<div class="tabs">Checklist</div>', letDriftHistory: true }), /let-drift-history[^]*Khách giả/);
+  for (const [mode, tabsHtml] of [["gv", '<div class="tabs">Bối cảnh</div>'], ["gv", '<div class="tabs">Soạn trả lời</div>'], ["cskh", ""], ["sales", '<div class="tabs">Hội thoại</div>']]) {
+    assert.doesNotMatch(renderPanelHeader({ mode, tabsHtml }), /let-drift-history|Khách giả/, `${mode} ${tabsHtml}`);
+  }
+  // Nút "Đánh dấu đã đọc" của hội thoại đang mở không đổi: vẫn ở mọi tab khi hội thoại sắp bị đánh dấu lại.
+  G.rememberRowState(A, true); G.trackActiveConversation(A);
+  assert.match(renderPanelHeader({ mode: "sales", tabsHtml: "" }), /id="letDriftBtn"/);
+  G.resetUnreadGuard();
+});
+
+test("index.js chỉ bật lịch sử ở tab Checklist; các khung Sales, CSKH không truyền cờ", () => {
+  const read = (p) => fs.readFileSync(new URL(`../extension/content/${p}`, import.meta.url), "utf8");
+  assert.match(read("index.js"), /letDriftHistory: activeTab === "list"/);
+  for (const p of ["sales/panel.js", "sales/closing-slip.js", "cskh/panel.js"]) assert.doesNotMatch(read(p), /letDriftHistory/, p);
+});

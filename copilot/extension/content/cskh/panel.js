@@ -1,12 +1,13 @@
 // CSKH panel: three tabs — "Việc hôm nay" (server task list + runs), "Nhắc trả bài" (homework reminders),
 // "Học viên" (student card). No AI except the "CẦN LƯU Ý" block for real students.
 
+import { checklist, openConv } from "../checklist/checklist-store.js";
 import { bindAskGv, renderAskGv } from "../checklist/checklist-view.js";
 import { bindStaffAttention, renderStaffAttention } from "../context/staff-attention.js";
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { bindStudentCard, renderStudentCard } from "../profile-bridge/student-card.js";
 import { bindReservationPanel, renderReservationPanel } from "../reservation/reservation-panel.js";
-import { getReservationState } from "../reservation/reservation-store.js";
+import { getReservationState, loadReservation } from "../reservation/reservation-store.js";
 import { appState, onPanelClick, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 import { dailyTasks, loadDailyTasks } from "./daily-tasks.js";
@@ -26,18 +27,21 @@ function renderTabs() {
   )}${tab("hv", "Học viên")}</div>`;
 }
 
-// 15/12: CẦN LƯU Ý (tang, bệnh) always sits above the Bảo lưu block, so opening Bảo lưu never pushes it out of view.
-// `notes` = CẦN LƯU Ý + Bảo lưu of the open person; each tab puts it right under the person being worked on.
+// 19/12 thầy ("phần cần lưu ý đang đc thể hiện ở cả 3 tab luôn … nằm ở bên tab học viên là đủ rồi"): CẦN LƯU Ý and
+// Bảo lưu show only in Học viên. CẦN LƯU Ý (tang, bệnh) sits above Bảo lưu (15/12), so opening Bảo lưu never pushes it
+// out of view. The profile still loads on every tab: getOpenStudentName gives the request to GV the student's name.
 function renderBody() {
   const conversationId = appState.activeConvId;
-  const notes = conversationId ? renderStaffAttention() + renderReservationPanel({ quiet: true }) : "";
-  if (reminderState.tab === "viec") return renderDailyTasksTab(notes);
+  if (conversationId) loadReservation(conversationId);
+  if (reminderState.tab === "viec") return renderDailyTasksTab();
   if (reminderState.tab === "hv") {
-    return conversationId ? renderStudentCard() + notes : `<p class="note-text">Bấm vào hội thoại của học viên.</p>`;
+    return conversationId
+      ? renderStudentCard() + renderStaffAttention() + renderReservationPanel({ quiet: true })
+      : `<p class="note-text">Bấm vào hội thoại của học viên.</p>`;
   }
-  if (reminderState.loi && !reminderState.ds) return `<p class="note-text error-text">${escapeHtml(reminderState.loi)}</p>${notes}`;
-  if (!reminderState.ds) return `<p class="note-text">Đang tải danh sách…</p>${notes}`;
-  return renderReminderTab(notes);
+  if (reminderState.loi && !reminderState.ds) return `<p class="note-text error-text">${escapeHtml(reminderState.loi)}</p>`;
+  if (!reminderState.ds) return `<p class="note-text">Đang tải danh sách…</p>`;
+  return renderReminderTab();
 }
 
 // 15/12 SỞ GIÁO DỤC: a request to GV must carry the student's name (on Page nhỏ and Zalo the GV saw only "Học viên").
@@ -50,6 +54,16 @@ export function getOpenStudentName(conversationId = appState.activeConvId) {
   return row?.ten || "";
 }
 
+// 19/12 thầy ("Cắt cả 3", tinh gọn khung mục A): "Gửi yêu cầu cho GV" and its "Đã gửi GV · N đang chờ" line are only in
+// Học viên. On the other two tabs the block shows only while a send is in progress (10 s Hoàn tác), the "Dặn GV" form is
+// open, or there is a message to read: a button or a message never disappears because the tab changed.
+export function renderAskGvForTab() {
+  if (reminderState.tab === "hv") return renderAskGv();
+  const conv = openConv();
+  const busy = (conv && (checklist.pending?.conv === conv || checklist.ask?.conv === conv)) || checklist.msg;
+  return busy ? renderAskGv({ compact: true }) : "";
+}
+
 export function renderCskhPanel(panelEl) {
   if (!reminderState.ds && !reminderState.dang && !reminderState.loi) loadReminders();
   if (reminderState.ds && !reminderState.mau) loadQuickReplyTexts();
@@ -60,7 +74,7 @@ export function renderCskhPanel(panelEl) {
     actionsHtml: `<button class="icon-btn" id="reloadRemindersBtn" title="Tải lại danh sách" aria-label="Tải lại">↻</button>`,
     tabsHtml: renderTabs(),
   });
-  panelEl.innerHTML = header + renderAskGv({ compact: reminderState.tab !== "hv" }) + renderBody();
+  panelEl.innerHTML = header + renderAskGvForTab() + renderBody();
 
   bindPanelHeader();
   bindAskGv(() => getOpenStudentName());

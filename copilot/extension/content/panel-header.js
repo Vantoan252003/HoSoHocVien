@@ -27,7 +27,9 @@ const VIEW_AS_BUTTON = {
   cskh: ["Xem như GV", "Đang xem như CSKH. Bấm để về khung GV"],
 };
 
-// options: { mode, badge, tabsHtml, actionsHtml }
+// options: { mode, badge, tabsHtml, actionsHtml, letDriftHistory }
+// 19/12 thầy "Cắt cả 3" (tinh gọn, chỗ 2): khối lịch sử "Đánh dấu đã đọc" của Quản lý chỉ ở tab Checklist khung GV
+// (letDriftHistory: true do index.js truyền). Các tab khác và mọi vai "Xem như" không vẽ. Máy chủ vẫn ghi lịch sử như cũ.
 export function renderPanelHeader(options = {}) {
   const overlay = appState.overlay;
   const title = `<b title="Bản ${escapeHtml(appState.version)}">Trợ lý</b>`;
@@ -55,7 +57,7 @@ export function renderPanelHeader(options = {}) {
     ${renderUserButton()}
     ${dockControls}
     ${options.tabsHtml || ""}
-  </div>${renderUndoBar()}${renderLeaveConfirm()}${renderUnreadFailures()}${renderLetDriftButton()}${renderLetDriftHistory()}`;
+  </div>${renderUndoBar()}${renderLeaveConfirm()}${renderUnreadFailures()}${renderLetDriftButton()}${options.letDriftHistory ? renderLetDriftHistory() : ""}`;
 }
 
 export function bindPanelHeader() {

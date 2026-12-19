@@ -230,6 +230,7 @@ function bootstrap() {
     const header = renderPanelHeader({
       mode: "gv",
       tabsHtml,
+      letDriftHistory: activeTab === "list",
       actionsHtml: session?.data
         ? `<button class="icon-btn" id="rereadBtn" title="Đọc lại toàn bộ chat" aria-label="Đọc lại">↻</button>`
         : "",

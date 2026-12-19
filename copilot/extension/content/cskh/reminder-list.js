@@ -174,8 +174,8 @@ function renderMoreButton(attribute, shown, total) {
     : "";
 }
 
-// `notes`: CẦN LƯU Ý + Bảo lưu of the open person, drawn under the person's card (15/12).
-export function renderReminderTab(notes = "") {
+// 19/12 thầy: CẦN LƯU Ý and Bảo lưu are only in the Học viên tab (cskh/panel.js), no longer here.
+export function renderReminderTab() {
   const data = reminderState.ds;
   const counts = data.dem;
   const activeId = appState.activeConvId;
@@ -203,7 +203,7 @@ export function renderReminderTab(notes = "") {
   const failedLine = failed
     ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-open-conv="${escapeHtml(failed.conv)}">Mở</button><button class="link-btn" data-send-failed="seen">Đã xem</button></div></div>`
     : "";
-  return `<div class="reminder-panel">${failedLine}${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}${notes}
+  return `<div class="reminder-panel">${failedLine}${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}
     ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
     ${data.quetLuc && Date.now() - data.quetLuc > STALE_SCAN_MS ? `<div class="reminder-alert is-red">Máy quét dừng từ ${formatClockVN(data.quetLuc)}. Báo quản lý.</div>` : ""}
     ${review.length ? `<div class="group-heading is-red">CẦN XEM TRƯỚC KHI NHẮC · ${review.length}${runButton("xem")}</div>${review.slice(0, shownReview).map(renderRow).join("")}${renderMoreButton('data-more="xem"', shownReview, review.length)}` : ""}

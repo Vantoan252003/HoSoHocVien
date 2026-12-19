@@ -30,12 +30,16 @@ test("Lỗi cần người xử lý vẫn hiện", () => {
   assert.doesNotMatch(src, /isCskh \? "" : `<div class="muted reply-missing">/);
 });
 
-test("15/12: CẦN LƯU Ý luôn nằm trên khối Bảo lưu, khối Bảo lưu không còn đứng đầu khung CSKH", () => {
+test("15/12 + 19/12 thầy: CẦN LƯU Ý và Bảo lưu chỉ ở tab Học viên, CẦN LƯU Ý trên Bảo lưu; hồ sơ vẫn tải ở mọi tab", () => {
   const panel = fs.readFileSync(new URL("../extension/content/cskh/panel.js", import.meta.url), "utf8");
-  assert.match(panel, /renderStaffAttention\(\) \+ renderReservationPanel\(/);
+  assert.match(panel, /renderStudentCard\(\) \+ renderStaffAttention\(\) \+ renderReservationPanel\(/);
   assert.equal(panel.match(/renderReservationPanel\(/g).length, 1);
+  assert.equal(panel.match(/renderStaffAttention\(/g).length, 1);
   assert.doesNotMatch(panel, /renderAskGv\(\) \+ renderReservationPanel/);
-  for (const tab of ["renderDailyTasksTab(notes)", "renderStudentCard() + notes", "renderReminderTab(notes)"]) assert.ok(panel.includes(tab), tab);
+  for (const tab of ["renderDailyTasksTab()", "renderReminderTab()"]) assert.ok(panel.includes(tab), tab);
+  assert.match(panel, /if \(conversationId\) loadReservation\(conversationId\)/, "tên học viên cho yêu cầu GV vẫn có ở mọi tab");
+  assert.match(panel, /bindReservationPanel\(\)/, "Bảo lưu ở tab Học viên vẫn mở, lưu được");
+  assert.match(panel, /bindStaffAttention\(\)/);
 });
 
 test("15/12 thầy: ngày năm nay ghi dd/mm, ngày khác năm ghi đủ dd/mm/yyyy", async () => {

@@ -212,17 +212,18 @@ test("server down: staff wording without a terminal command, and the sign-in is 
 });
 
 // ---- 15/12 Uỷ ban kiểm tra: khung CSKH gọn mà không mất bước.
-test("Việc hôm nay: CẦN LƯU Ý nằm ngay dưới người đang làm, trên các nhóm việc; nhóm trống và dòng Nhắc trả bài không còn", () => {
+test("Việc hôm nay: người đang làm nằm trên các nhóm việc, không còn CẦN LƯU Ý (19/12: chỉ ở tab Học viên); nhóm trống và dòng Nhắc trả bài không còn", () => {
   openTask();
-  const html = renderDailyTasksTab('<div id="CAN-LUU-Y"></div>');
-  const [run, note, group] = ["ĐANG LÀM", "CAN-LUU-Y", 'data-task-group="bl"'].map((part) => html.indexOf(part));
-  assert.ok(run >= 0 && run < note && note < group, html);
+  const html = renderDailyTasksTab();
+  const [run, group] = ["ĐANG LÀM", 'data-task-group="bl"'].map((part) => html.indexOf(part));
+  assert.ok(run >= 0 && run < group, html);
+  assert.doesNotMatch(html, /CẦN LƯU Ý|class="resv/);
   assert.doesNotMatch(html, /data-cskh-tab|VIỆC HÔM NAY/);
   // bản 2: nhóm trống không ẩn, dồn xuống dưới nhóm có việc, ghi "· 0"; tổng "còn x/y" vẫn còn
   assert.ok(html.indexOf('data-task-group="l2" disabled><b>Hết hạn hôm nay</b> · 0') > group, html);
   assert.match(html, /còn 1\/1/);
   dailyTasks.ds = null; dailyTasks.luc = 0;
-  assert.match(renderDailyTasksTab('<div id="CAN-LUU-Y"></div>'), /CAN-LUU-Y/); // still shown while the list loads
+  assert.match(renderDailyTasksTab(), /Đang lấy việc hôm nay/);
 });
 
 test("Việc hôm nay: ô soạn có chữ ⇒ máy không điền, khối ĐANG LÀM có nút Điền; xoá chữ rồi bấm thì điền", async () => {

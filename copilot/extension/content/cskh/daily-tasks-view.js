@@ -161,11 +161,11 @@ function renderDataDay() {
     : `<div class="mt-8 muted">Dữ liệu hồ sơ ngày ${day}</div>`;
 }
 
-// `attention`: the CẦN LƯU Ý block of the open person, drawn right under the running person (15/12).
-export function renderDailyTasksTab(attention = "") {
+// 19/12 thầy: CẦN LƯU Ý and Bảo lưu are only in the Học viên tab (cskh/panel.js), no longer here.
+export function renderDailyTasksTab() {
   if (!isTaskListFresh()) {
     if (!dailyTasks.loi && dailyTasks.ds) loadDailyTasks();
-    return attention + (dailyTasks.loi
+    return (dailyTasks.loi
       ? `<div class="reminder-panel"><div class="my-8 muted">${escapeHtml(dailyTasks.loi)}</div><div class="reminder-actions"><button data-task-run="reload">Thử lại</button></div></div>`
       : `<div class="reminder-panel"><div class="my-8 muted">Đang lấy việc hôm nay…</div></div>`);
   }
@@ -215,7 +215,7 @@ export function renderDailyTasksTab(attention = "") {
   const failedLine = failed
     ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-task-open="${escapeHtml(failed.id)}">Mở</button><button class="link-btn" data-task-failed="seen">Đã xem</button></div></div>`
     : "";
-  return `<div class="reminder-panel">${failedLine}${renderRunBanner()}${paused}${renderOpenPersonTasks()}${attention}
+  return `<div class="reminder-panel">${failedLine}${renderRunBanner()}${paused}${renderOpenPersonTasks()}
     ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">✓ Xong lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}</div>` : ""}
     <div class="mt-8 muted">còn ${open}/${total}</div>${groups}${empty}
     ${renderDataDay()}</div>`;
