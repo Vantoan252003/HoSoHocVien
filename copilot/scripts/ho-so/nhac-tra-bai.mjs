@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { timDauHieu, laCSKH, laTinMay } from "../../lib/dau-hieu-nhac.mjs";
 import { nhanMau, demXung, gomThang, canDocLai, canDocThang } from "../../lib/thang-nhac.mjs"; // 14/12: /new và /group cũng là câu mẫu
 import { layTinNhan } from "../../server/pancake.mjs";
+import { ghiChuTre } from "../../lib/xung-ho.mjs"; // 19/12: ghi chú "te" / "PH" là dấu hiệu trẻ em
 // 30/11 thầy: màn duyệt cần CHỨNG CỨ ⇒ bộ đệm giữ thêm (vẫn KHÔNG lưu chữ tin nhắn):
 //   ev = 8 sự kiện gần nhất {ms, ai: hv|cs|gv, k: mau|clip|anh|tim|hoi|tin}; dh = mã dấu hiệu nhạy cảm {ms, ma, ai} trong 60 ngày.
 const LINK_CLIP = /drive\.google|youtu\.?be|tiktok|facebook\.com\/.*video|fb\.watch|instagram\.com\/(reel|p)\//i, BAN = 6;
@@ -40,13 +41,14 @@ const GC_DAY = /\b(nu|nam) (tre|gia)\s*'?\s*(\d{1,2})\b|\b(tre em|te|be)\s*'\s*(
 const DAY_GC = { "nu tre": "nt", "nam tre": "nat", "nu gia": "ng", "nam gia": "nag" };
 const GC_HEN = /\bntb sau (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/;
 function docGhiChu(notes) {
-  const ra = { khong: [], gian: [], gc: null, hen: null };
+  const ra = { khong: [], gian: [], gc: null, hen: null, teGc: 0 }; // 19/12: teGc = ghi chú đánh dấu trẻ em ("te", "PH")
   const ds = (Array.isArray(notes) ? notes : []).filter((n) => n && !n.removed_at && n.message)
     .map((n) => { const x = Number(n.updated_at || n.created_at); return { ms: x > 1e12 ? x : x * 1000, t: String(n.message).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }; })
     .sort((a, b) => a.ms - b.ms);
   for (const n of ds) {
     const b = bo(n.t);
     if (GC_KHONG.test(b)) ra.khong.push(n.t.slice(0, 160)); else if (GC_GIAN.test(b)) ra.gian.push(n.t.slice(0, 160));
+    if (ghiChuTre(n.t)) ra.teGc = n.ms;
     let m, cuoi = null; GC_DAY.lastIndex = 0;
     while ((m = GC_DAY.exec(b))) cuoi = m[1] ? { s: DAY_GC[m[1] + " " + m[2]], i: +m[3] } : { s: "te", i: +m[5] };
     if (cuoi && cuoi.i >= 1 && cuoi.i <= 35) ra.gc = { ...cuoi, ms: n.ms };
@@ -114,6 +116,7 @@ async function doc(conv, cu, sauLop) {
       if (!gv) { if (!o.hv || ms > o.hv) o.hv = ms; if (kieu === "clip" && (!o.bai || ms > o.bai)) o.bai = ms; continue; } // 12/12: ngày bài cuối (luật Giãn)
       if (nm?.k === "new") o.nw = Math.max(o.nw || 0, ms); else if (nm?.k === "group") o.gr = Math.max(o.gr || 0, ms);
       else if (nm && (!o.nh || ms > o.nh.ms)) o.nh = { ms, i: nm.i, ds: nm.ds };
+      if (nm && !nm.k && nm.ds.length === 1 && nm.ds[0] === "te" && ms > (o.teMs || 0)) o.teMs = ms; // 19/12: đã từng gửi câu chỉ dãy te ⇒ dấu hiệu trẻ em
       demXung(txt, xh); // 14/12: đếm trên chữ còn dấu
     }
     count += arr.length;
@@ -186,7 +189,7 @@ const docThang = () => { try { return JSON.parse(fs.readFileSync(F_THANG)); } ca
 const THANG_LUOT = 25; // mỗi lượt quét đọc trọn lịch sử tối đa bấy nhiêu người, để không chậm việc chính
 async function boSungThang(dem, act) {
   const th = docThang(), can = [...act.keys()].filter((c) => canDocThang(dem.hoi[c], th[c])).slice(0, THANG_LUOT); let n = 0;
-  for (const c of can) { const luc = Date.now(); try { const { list } = await layTinNhan(c, 6000); if (list.length) { th[c] = gomThang(list, luc); n++; } } catch {} }
+  for (const c of can) { const luc = Date.now(); try { const { list, meta } = await layTinNhan(c, 6000); if (list.length) { th[c] = gomThang(list, luc); if ((meta?.ghiChu || []).some((g) => ghiChuTre(g.text))) th[c].teGc = 1; n++; } } catch {} }
   if (n) { const p = fileURLToPath(F_THANG); fs.writeFileSync(p + ".tam", JSON.stringify(th)); fs.renameSync(p + ".tam", p); console.log(`thang câu nhắc: đọc trọn lịch sử ${n} hội thoại`); }
 }
 

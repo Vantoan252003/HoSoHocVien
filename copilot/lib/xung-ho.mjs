@@ -32,3 +32,30 @@ export function dayTheoXung(dayCu, xung, nam) {
   if (!xung || CHU_DAY[dayCu] === xung) return dayCu;
   return xung === "chị" ? "ng" : xung === "anh" ? "nag" : CHU_DAY[dayCu] === "em" ? dayCu : nam ? "nat" : "nt";
 }
+
+// 19/12 thầy duyệt ("1. ok"): xưng "con" KHÔNG suy ra là trẻ em (có người lớn xưng con). Chỉ dùng dãy te và mẫu …K (/nhac1AK, /nhac1BK)
+// khi có dấu hiệu chắc: CSKH đã từng gửi câu chỉ dãy te mới có, CSKH bấm "Trẻ em" ở thẻ nhắc, hoặc ghi chú Pancake có "te" / "PH".
+// Không dò chữ trong tin ("bé", "phụ huynh"…): dễ bắt nhầm. Câu mẫu đầu dãy giống nhau ở cả 5 dãy ⇒ chỉ tính câu có đúng một dãy là te.
+// "PH" phải viết hoa ("ph" thường hay là "phút": "gọi lại sau 15 ph"); không tính chữ dính gạch nối ("note-te"). Ghi chú thật 19/12: CSKH viết
+// "TRẺ EM' 14" (đã đọc là dãy te qua ghi chú dãy), "XƯNG CON - NỮ TRẺ ' 4" (người lớn xưng con), "FB phụ" (không phải phụ huynh).
+const TRE_GHI_CHU = /(^|[^\p{L}\p{N}_-])(te|TE|Te|PH|Ph)(?=$|[^\p{L}\p{N}_-])/u;
+/** Ghi chú Pancake (chữ còn dấu) có đánh dấu trẻ em: chữ "te" hoặc "PH" (viết hoa) đứng riêng. "tê", "tế", "phụ", "15 ph" không tính. */
+export const ghiChuTre = (t) => TRE_GHI_CHU.test(String(t ?? ""));
+/** Câu mẫu gần nhất (để biết dãy, số câu): máy quét thấy (o.nh), lịch sử đầy đủ (th.nh), CSKH đánh dấu tay (tayNhac), ghi chú dãy (o.gc). Dùng chung nhắc trả bài và Việc hôm nay. */
+export function mauGanNhat(o, th, tayNhac) {
+  const mauTay = tayNhac && !tayNhac.rieng && tayNhac.i ? { ms: tayNhac.ms, i: tayNhac.i, s: tayNhac.s } : null;
+  return [o?.nh && { ms: o.nh.ms, i: o.nh.i, ds: o.nh.ds }, th?.nh, mauTay, o?.gc && { ms: o.gc.ms, i: o.gc.i, s: o.gc.s }].filter(Boolean).sort((a, b) => b.ms - a.ms)[0] || null;
+}
+/** Dãy CSKH đã chọn, đúng thứ tự thẻ nhắc trả bài dùng (server/nhac-tra-bai.mjs goiY): nút ở thẻ, rồi câu mẫu gần nhất, ghi chú dãy, câu chỉ có một dãy. null = chưa rõ. */
+export const dayDaChon = ({ tay, mau, o }) => tay || mau?.s || o?.gc?.s || (mau?.ds?.length === 1 ? mau.ds[0] : null) || null;
+/**
+ * Có dấu hiệu chắc là trẻ em không. tay: dãy CSKH bấm ở thẻ; mau: mauGanNhat(…);
+ * o: bộ đệm máy quét (nh, gc, teGc: ghi chú te/PH, teMs: lần cuối gửi câu chỉ dãy te); th: thang đọc trọn lịch sử (nh, te, teGc).
+ * 19/12 (Uỷ ban VƯỚNG): theo dãy CSKH chọn sau cùng, ĐÚNG dãy thẻ nhắc đang dùng (dayDaChon): dãy đó là te ⇒ có; dãy khác ⇒ không,
+ * dù trước đó từng gửi câu te hay ghi chú có "PH". Chưa rõ dãy (chưa nhắc, hoặc chỉ có câu chung 5 dãy) ⇒ từng gửi câu te, hoặc ghi chú te/PH.
+ */
+export function coDauHieuTre({ tay, mau, o, th } = {}) {
+  const d = dayDaChon({ tay, mau: mau === undefined ? mauGanNhat(o, th) : mau, o });
+  if (d) return d === "te";
+  return !!(o?.teMs || th?.te || o?.teGc || th?.teGc);
+}

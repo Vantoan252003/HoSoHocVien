@@ -14,13 +14,13 @@ const JXA = fileURLToPath(new URL("../server/pdf-ra-anh.js", import.meta.url));
 const lenh = (cmd, args, ms) => new Promise((ok, no) => execFile(cmd, args, { timeout: ms, maxBuffer: 20e6 }, (e, so) => (e ? no(e) : ok(String(so)))));
 
 /** Đọc hội thoại + gọi AI. x = thẻ khoá (the-hoc-vien.json), conv = mã hội thoại Page lớn. JSON hỏng thì hỏi lại đúng một lần. */
-export async function docHoiThoai({ ma, x, conv, ten, hom }) {
+export async function docHoiThoai({ ma, x, conv, ten, hom, kem = false }) {
   const den = Math.min(x.ed, hom), { list, meta } = await layTinNhan(conv, 1500);
   const info = { ma, ten: String(ten || meta?.name || x.fb || "Học viên").slice(0, 60), khoa: x.khoa || "NLCB", sd: x.sd, ed: x.ed, bl: x.bl || [], tuan: TUAN_GOI[x.goi] || "" };
   const soClip = list.filter((m) => m.vai === "hv" && m.clip && ngayTin(m.utc) >= x.sd && ngayTin(m.utc) <= den).length;
   const nhip = nhipKhoa(x, list, den);
-  const { tin, bo } = chonTin(list, x.sd, den), g = { info, tin, boTin: bo, soClip, den, nhip, usd: 0, model: null, ai: { bai: [] } };
-  if (nhip.kem) return g; // 14/12 thầy: trả bài kém thì không làm phiếu, khỏi gọi AI
+  const { tin, bo } = chonTin(list, x.sd, den), g = { info, tin, boTin: bo, soClip, den, nhip, kem: !!kem, usd: 0, model: null, ai: { bai: [] } };
+  if (g.kem) return g; // 14/12 thầy: trả bài kém thì không làm phiếu, khỏi gọi AI. 19/12: kém theo câu Nhắc 1 đã gửi (kemNhac2, lib/tra-bai-kem.mjs), máy chủ truyền vào
   if (tin.filter((m) => m.vai === "gv" && !m.truoc).length < 3) return g; // gần như không có lời GV: khỏi gọi AI
   const t0 = Date.now();
   for (let lan = 1; ; lan++) {
@@ -53,9 +53,10 @@ export async function xuatPhieu(g, goc, tam) {
 }
 
 /** Máy chủ gọi: viết một phiếu. D = data-private/phieu-danh-gia/, D_WEB = …/ho-so-hoc-vien/phieu/ (đường dẫn có / cuối). Không gửi ai. */
-export async function vietKhungMoi({ ma, x, conv, ten, hom }, { D, D_WEB, ghi, log = () => {} }) {
-  const g = await docHoiThoai({ ma, x, conv, ten, hom }), m = encodeURIComponent(ma), kem = g.nhip.kem;
-  const r = kem ? { loi: `Trả bài quá thưa (${g.nhip.clip} clip, ${g.nhip.im} ngày cuối không gửi), không làm phiếu.` } : await xuatPhieu(g, D_WEB + m + "-moi", D + "khung/"), luc = Date.now();
+export async function vietKhungMoi({ ma, x, conv, ten, hom, kem: kemVao = false }, { D, D_WEB, ghi, log = () => {} }) {
+  const g = await docHoiThoai({ ma, x, conv, ten, hom, kem: kemVao }), m = encodeURIComponent(ma), kem = g.kem;
+  const r = kem ? { loi: "Nhắc 1 đã gửi câu B, không làm phiếu." } // 19/12 Uỷ ban: lý do theo luật mới (câu Nhắc 1), không phải số clip
+    : await xuatPhieu(g, D_WEB + m + "-moi", D + "khung/"), luc = Date.now();
   ghi(D + m + ".json", JSON.stringify({ khung: 3, luc, info: g.info, soClip: g.soClip, nhip: g.nhip, soTin: g.tin.length, usd: g.usd, model: g.model, tin: g.tin, ai: g.ai, loi: r.loi || null }));
   if (r.loi) { log(`phiếu khung mới: không viết được 1 phiếu (${r.loi}), $${g.usd.toFixed(4)}`); return { loi: r.loi, usd: g.usd, luc, kem }; }
   ghi(D + m + "-can-cu.md", canCu(r.p, r.kq, g));

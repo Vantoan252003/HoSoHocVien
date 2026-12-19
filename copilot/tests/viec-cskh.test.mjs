@@ -368,20 +368,38 @@ test("BÍ THƯ 19/12 (Uỷ ban lượt 30, câu 17): mảnh tin phải đủ m�
   assert.deepEqual(M2.duManh(["gtl3", "txn", "x"]), ["gtl3"]);
 });
 
-test("19/12 thầy (câu 20): hồ sơ có xưng hô ⇒ không dùng mẫu trẻ em (…AK, …BK, có chữ mẹ), dùng mẫu thường rồi đổi nhân xưng; hồ sơ trống mới dùng …K", async () => {
+test("19/12 thầy (câu 20, rồi duyệt dãy te \"1. ok\"): mẫu trẻ em (…AK, …BK, có chữ mẹ) chỉ khi xưng con VÀ có dấu hiệu chắc; không thì mẫu thường đổi nhân xưng", async () => {
   const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
-  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: { A99061: hs({ ed: T + 7 }), A99062: hs({ ed: T + 7 }), A99063: hs({ ed: T + 7 }) } });
-  H2.ghi("ho-so-hoc-vien/noi-pancake.json", { A99061: { conv: "111_61", page: "LON" }, A99062: { conv: "111_62", page: "LON" }, A99063: { conv: "111_63", page: "LON" } });
-  H2.ghi("nhac-tra-bai/bo-dem.json", { hoi: { "111_61": { xh: "con", ev: [] }, "111_62": { xh: "con", ev: [] }, "111_63": { xh: "con", ev: [] } } });
-  H2.ghi("ho-so-hoc-vien/xung-ho.json", { ds: { A99061: "con", A99062: "cô" } });
+  const MA = ["A99061", "A99062", "A99063", "A99064", "A99065", "A99066", "A99067", "A99068", "A99069", "A99070"], cv = (m) => "111_" + m.slice(-2);
+  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: Object.fromEntries(MA.map((m) => [m, hs({ ed: T + 7 })])) });
+  H2.ghi("ho-so-hoc-vien/noi-pancake.json", Object.fromEntries(MA.map((m) => [m, { conv: cv(m), page: "LON" }])));
+  H2.ghi("nhac-tra-bai/bo-dem.json", { hoi: {
+    ...Object.fromEntries(MA.map((m) => [cv(m), { xh: "con", ev: [] }])),
+    "111_64": { xh: "con", ev: [], teGc: 1 },                                           // ghi chú Pancake "te"/"PH"
+    "111_65": { xh: "con", ev: [], nh: { ms: 1, i: 4, ds: ["te"] } },                   // câu cuối là câu chỉ dãy te
+    "111_68": { xh: "con", ev: [], nh: { ms: 1, i: 4, ds: ["nt", "nat", "ng", "nag", "te"] } }, // câu chung 5 dãy: KHÔNG là dấu hiệu
+    "111_69": { xh: "con", ev: [], teMs: 5 },                                           // từng gửi câu te, rồi CSKH bấm Nữ trẻ
+    "111_70": { xh: "con", ev: [], teMs: 5, gc: { s: "nt", i: 24, ms: 9 } },            // từng gửi câu te, ghi chú dãy nữ trẻ sau đó
+  } });
+  H2.ghi("nhac-tra-bai/thang.json", { "111_66": { luc: 1, te: 5 } });                    // lịch sử có câu chỉ dãy te
+  H2.ghi("nhac-tra-bai/trang-thai.json", { nhac: {}, luat: {}, day: { "111_67": "te", "111_69": "nt" } }); // CSKH bấm "Trẻ em" / "Nữ trẻ" ở thẻ
+  H2.ghi("ho-so-hoc-vien/xung-ho.json", { ds: { A99061: "con", A99062: "cô", A99064: "con" } });
   const t = Object.fromEntries(M2.viecCSKH(LUC).ds.map((x) => [x.ma, x])), sc = (x) => x.kieu.slice(0, 2).map((k) => [k.buoc[0].sc, k.buoc[0].xung ?? null]);
-  assert.deepEqual(sc(t.A99061), [["nhac1AT", "con"], ["nhac1BT", "con"]]);  // hồ sơ "con": cả A lẫn B dùng mẫu thường, đổi em → con
+  const thuong = [["nhac1AT", "con"], ["nhac1BT", "con"]], tre = [["nhac1AK", null], ["nhac1BK", null]];
+  assert.deepEqual(sc(t.A99061), thuong);                                  // hồ sơ "con", không dấu hiệu
   assert.deepEqual(sc(t.A99062), [["nhac1AT", "cô"], ["nhac1BT", "cô"]]);
-  assert.deepEqual(sc(t.A99063), [["nhac1AK", null], ["nhac1BK", null]]);   // hồ sơ trống, hội thoại xưng con ⇒ như CSKH vẫn chọn
-  // khoá mới chưa kích hoạt: hồ sơ "con" ⇒ …T + đổi chữ; không hồ sơ ⇒ …K
-  const h = { e: T + 7 }, moi = { rd: T - 5 };
-  assert.deepEqual([M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, true)[1].buoc[0].sc, M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, true)[1].buoc[0].xung], ["nhac1BT", "con"]);
-  assert.deepEqual([M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, false)[1].buoc[0].sc, M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, false)[1].buoc[0].xung], ["nhac1BK", undefined]);
+  assert.deepEqual(sc(t.A99063), thuong);                                  // hồ sơ trống, hội thoại xưng con, không dấu hiệu: TRƯỚC 19/12 là …K
+  assert.deepEqual(sc(t.A99064), tre);                                     // ghi chú te/PH, kể cả khi hồ sơ ghi "con"
+  assert.deepEqual(sc(t.A99065), tre);
+  assert.deepEqual(sc(t.A99066), tre);
+  assert.deepEqual(sc(t.A99067), tre);
+  assert.deepEqual(sc(t.A99068), thuong);                                  // câu đầu dãy giống nhau ở 5 dãy: chưa chắc là dãy te
+  assert.deepEqual(sc(t.A99069), thuong);                                  // Uỷ ban VƯỚNG 19/12: theo dãy CSKH chọn sau cùng
+  assert.deepEqual(sc(t.A99070), thuong);
+  // khoá mới chưa kích hoạt: có dấu hiệu ⇒ …K; không ⇒ …T + đổi chữ
+  const h = { e: T + 7 }, moi = { rd: T - 5 }, b = (tr) => M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, tr)[1].buoc[0];
+  assert.deepEqual([b(false).sc, b(false).xung], ["nhac1BT", "con"]);
+  assert.deepEqual([b(true).sc, b(true).xung], ["nhac1BK", undefined]);
   H2.don();
 });
 

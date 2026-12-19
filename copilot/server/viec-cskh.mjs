@@ -34,7 +34,7 @@ const hanKH = (rd) => { const d = D_(rd), y = d.getUTCFullYear(), m = d.getUTCMo
 const dauThang = (n) => { const d = D_(n); return dn(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
 const gonGm = (g) => { g = String(g || "").replace(/\s/g, "").toLowerCase(); if (!g.includes("@")) return ""; let [u, d] = g.split("@"); if (d === "googlemail.com" || /^(gmai|gmal|gmial)/.test(d)) d = "gmail.com"; u = u.split("+")[0]; if (d === "gmail.com") u = u.replace(/\./g, ""); return u + "@" + d; };
 
-import { xungHoSo } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
+import { xungHoSo, coDauHieuTre, mauGanNhat } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
 import { TUAN_GOI } from "../lib/luat-goi.mjs"; // 12/12: số tuần mỗi gói đọc từ file chung data/luat-goi.json
 const KIEU = {
   l1: [{ k: "A", ten: "Có kết quả tập", sc: { em: "nhac1AT", "chị": "nhac1AG", con: "nhac1AK" } }, { k: "B", ten: "Không có clip trả bài", sc: { em: "nhac1BT", "chị": "nhac1BG", con: "nhac1BK" } }, { k: "C", ten: "Học từ kỳ thứ 2", sc: { "*": "nhac1C" } }],
@@ -83,9 +83,25 @@ function baiCuoi(h) {
 export const hanKichHoatMoi = (h, moi) => hanKH(Math.max(moi.rd, h.e));
 // 19/12 thầy (câu 20): máy chủ động đổi nhân xưng theo hồ sơ. Hồ sơ có xưng hô ⇒ không dùng mẫu viết cho trẻ em (…K, có chữ "mẹ"),
 // dùng mẫu …T rồi đổi chữ "em". Mẫu …K chỉ còn dùng khi hồ sơ trống mà hội thoại xưng "con" (như CSKH vẫn chọn).
-const mauTreEm = (x, hoSo) => x === "con" && !hoSo;
-export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan, hoSo = false) {
-  const X = hoa(x), tre = x !== "con" || mauTreEm(x, hoSo), hau = (tre && HAU_XUNG[x]) || "T", xung = hau === "T" && x !== "em" ? x : undefined; // mẫu …T viết "em": xưng khác thì đổi
+// 19/12 thầy: mẫu viết cho trẻ em (…AK, …BK có chữ "mẹ") chỉ dùng khi xưng "con" VÀ có dấu hiệu chắc là trẻ em (lib/xung-ho.mjs coDauHieuTre:
+// CSKH đã gửi câu dãy te, bấm "Trẻ em" ở thẻ, ghi chú "te"/"PH"), kể cả khi hồ sơ ghi "con". Không có dấu hiệu ⇒ mẫu thường, đổi chữ thành "con".
+const mauTreEm = (x, tre) => x === "con" && !!tre;
+const P_THANG = fileURLToPath(new URL("../data-private/nhac-tra-bai/thang.json", import.meta.url));
+const P_TT_NHAC = fileURLToPath(new URL("../data-private/nhac-tra-bai/trang-thai.json", import.meta.url));
+let treDoc = { mt: "", th: {}, day: {}, nhac: {} };
+/** Hội thoại (Page lớn) có dấu hiệu trẻ em không: đọc bộ đệm máy quét, thang lịch sử, dãy CSKH bấm. Chỉ đọc file. */
+export function treEm(conv) {
+  if (!conv) return false;
+  try {
+    const mt = [P_THANG, P_TT_NHAC].map((p) => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } }).join("|");
+    if (mt !== treDoc.mt) { const doc = (p, d) => { try { return JSON.parse(fs.readFileSync(p)); } catch { return d; } }; const tt = doc(P_TT_NHAC, {}); treDoc = { mt, th: doc(P_THANG, {}), day: tt.day || {}, nhac: tt.nhac || {} }; }
+  } catch {}
+  boDem(conv); const o = dem.hoi[conv] || null;
+  const th = treDoc.th[conv] || {};
+  return coDauHieuTre({ tay: treDoc.day[conv], mau: mauGanNhat(o, th, treDoc.nhac[conv]), o, th }); // cùng dãy thẻ nhắc trả bài đang dùng
+}
+export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan, treConv = false) { // treConv: hội thoại có dấu hiệu trẻ em (treEm)
+  const X = hoa(x), tre = x !== "con" || mauTreEm(x, treConv), hau = (tre && HAU_XUNG[x]) || "T", xung = hau === "T" && x !== "em" ? x : undefined; // mẫu …T viết "em": xưng khác thì đổi
   const doanA = `Thầy kích hoạt khoá mới cho ${x} từ ngày ${fmt(h.e + 1)} luôn nhen?`;
   const doanB = (hoiHan || `Dạo này ${x} đang bận việc gì, hay tập tới chỗ nào bị vướng mà chưa gửi bài cho thầy được nè? ${X} kể thầy nghe với nha.`) + "\n\n" +
     `${X} vẫn còn 1 khoá chưa kích hoạt (hạn kích hoạt tới ${fmt(hanKichHoatMoi(h, moi))}). Nếu thời gian tới mình chưa sắp xếp tập và trả bài đều được thì ${x} khoan kích hoạt vội nha, để dành tới lúc sẵn sàng rồi nhắn thầy kích hoạt cũng chưa muộn.`;
@@ -281,7 +297,7 @@ function kieuTL(v, T, gh) {
     if (moi && moi.sd == null && L === "l2") return kieuNhac2KhoaMoi(h, moi, x);
     if (moi && moi.sd == null) {
       const hs = xungHoSo(h.ma), conv = h.n?.page === "LON" ? h.n.conv : null, hh = hoiHanCua(h.ma + "|" + v.key, conv, T, hs);
-      return kieuCoKhoaMoi(h, moi, hh?.xh || x, T, baiCuoi(h), hh?.doan, !!hs);
+      return kieuCoKhoaMoi(h, moi, hh?.xh || x, T, baiCuoi(h), hh?.doan, treEm(conv));
     }
   }
   if (L === "kh") {
@@ -297,7 +313,7 @@ function kieuTL(v, T, gh) {
   return ds.map((k) => {
     // 13/12: /nhac1AK viết cho trẻ em (có "mẹ"). "con" người ta chọn trong hồ sơ không có nghĩa là trẻ em ⇒ dùng mẫu thường, đổi "em" thành "con".
     // 19/12 thầy (câu 20): áp cho mọi mẫu trẻ em (…AK, …BK), không riêng /nhac1AK.
-    const rieng = k.sc[x] && !(x === "con" && !mauTreEm(x, !!xungHoSo(h.ma))) ? k.sc[x] : null, sc = rieng || k.sc["*"] || k.sc.em, b = { sc };
+    const rieng = k.sc[x] && !(x === "con" && !mauTreEm(x, treEm(h.n?.page === "LON" ? h.n.conv : null))) ? k.sc[x] : null, sc = rieng || k.sc["*"] || k.sc.em, b = { sc };
     // 13/12 tối: xưng "em" cũng phải gửi xung, vì /nhac1C, /nhac2A, /nhac2B viết "anh/chị/em" (không đổi thì học viên nhận nguyên chữ đó).
     if (!rieng && MAU_CO_EM.has(sc)) b.xung = x;
     if (sc === "hhbl") { const bb = h.bl[+v.key.slice(2)]; b.sua = ["từ ngày \n", "từ ngày " + fmt(bb ? bb.s : v.D) + ".\n"]; }

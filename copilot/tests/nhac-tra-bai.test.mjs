@@ -192,7 +192,7 @@ test("Thang câu nhắc: dòng vì sao · gửi bài giữa /new và /group thì
 
 test("Thang câu nhắc: /new, /group dùng chung mọi dãy · dãy số vẫn theo xưng hô", () => {
   const r = dung([hv(1, { hoi: { xh: "chi", ev: [] } }), hv(2, { hoi: { xh: "anh", ev: [], nw: luc(5) } }), hv(3, { hoi: { xh: "con", ev: [], gr: luc(5) } })], {});
-  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).cau.ma), ["new", "nag1", "te2"]);
+  assert.deepEqual([1, 2, 3].map((k) => cua(r, k).cau.ma), ["new", "nag1", "nt2"]); // 19/12: xưng "con" mà không có dấu hiệu trẻ em ⇒ dãy thường
   assert.deepEqual([1, 2, 3].map((k) => cua(r, k).truoc?.ma ?? null), [null, "new", "group"]);
 });
 
@@ -250,7 +250,7 @@ test("Máy quét nhận ra /new, /group (kể cả đổi 'Mình' thành 'Con', 
   assert.equal(nhanMau("Em đã xem được bài thầy gửi hôm qua chưa, tập tới đâu rồi"), null);
   assert.deepEqual(nhanMau("Hôm nay em đang tập đến đâu rồi ha?"), { i: 2, ds: ["nt"] });
   const t = (n) => new Date(luc(n)).toISOString().replace("Z", "");
-  assert.deepEqual(gomThang([{ utc: t(30), vai: "gv", text: NEW }, { utc: t(28), vai: "hv", clip: true, text: "" }, { utc: t(20), vai: "gv", text: GR }, { utc: t(19), vai: "hv", text: GR }], 1), { luc: 1, nw: luc(30), clip: luc(28), gr: luc(20) });
+  assert.deepEqual(gomThang([{ utc: t(30), vai: "gv", text: NEW }, { utc: t(28), vai: "hv", clip: true, text: "" }, { utc: t(20), vai: "gv", text: GR }, { utc: t(19), vai: "hv", text: GR }], 1), { luc: 1, te: 0, nw: luc(30), clip: luc(28), gr: luc(20) });
   // đọc trọn lịch sử một lần cho người chưa rõ bậc; đọc rồi, đã tới tin đầu tiên, hay đã ở câu 2 trở đi thì thôi
   assert.equal(canDocThang({ doc: 5 }, null), true); assert.equal(canDocThang({ doc: 5, nh: { i: 1 } }, null), true);
   assert.equal(canDocThang({ doc: 5, nh: { i: 2 } }, null), false); assert.equal(canDocThang({ doc: 5, tron: 1 }, null), false);
@@ -325,4 +325,59 @@ test("13/12: tin máy gửi qua API Pancake (\"Public API\", luồng Tạo hồ 
   // máy xác nhận việc CSKH (Nhắc học, Nhắc 1/2, Hết bảo lưu…) không lấy tin máy gửi làm bằng chứng CSKH đã làm
   const xn = (await import("node:fs")).readFileSync(new URL("../server/xac-nhan-nhac.mjs", import.meta.url), "utf8");
   assert.match(xn, /m\.vai === "gv" && !laTinMay\(m\.nguoi\)/);
+});
+
+// 19/12 thầy duyệt dãy te ("1. ok"): xưng "con" KHÔNG suy ra là trẻ em. Dãy te chỉ khi có dấu hiệu chắc:
+// CSKH đã gửi câu chỉ dãy te mới có, CSKH bấm "Trẻ em" ở thẻ, ghi chú Pancake có "te"/"PH". Không thì dãy thường, xưng "con".
+test("Dãy te chỉ khi có dấu hiệu trẻ em; xưng con không có dấu hiệu thì dãy thường đổi chữ con", () => {
+  const CHUNG = ["nt", "nat", "ng", "nag", "te"];
+  const r = dung([
+    hv(1, { hoi: { xh: "con", ev: [] } }),                                             // không dấu hiệu
+    hv(2, { hoi: { xh: "con", ev: [] }, noi: { gender: "male" } }),                    // không dấu hiệu, nam
+    hv(3, { hoi: { xh: "con", ev: [], teGc: 1 } }),                                    // ghi chú te/PH
+    hv(4, { hoi: { xh: "con", ev: [], teMs: luc(40) } }),                              // từng gửi câu chỉ dãy te
+    hv(5, { hoi: { xh: "con", ev: [], nh: { ms: luc(8), i: 3, ds: CHUNG } } }),        // câu chung 5 dãy: chưa chắc
+    hv(6, { hoi: { xh: "con", ev: [] } }),                                             // CSKH bấm "Trẻ em"
+    hv(7, { hoi: { xh: "con", ev: [], nh: { ms: luc(8), i: 3, ds: CHUNG }, teGc: 1 } }),
+    hv(8, { hoi: { xh: "con", ev: [], gc: { s: "nt", i: 24, ms: luc(6) }, teMs: luc(60) } }), // từng nhận câu te, CSKH đã chuyển dãy nữ trẻ
+  ], { nhac: {}, luat: {}, day: { "111_6": "te" } });
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((k) => cua(r, k).cau.s), ["nt", "nat", "te", "te", "nt", "te", "te", "nt"]);
+  assert.equal(cua(r, 1).xung, "con"); // dãy thường nhưng chữ gọi vẫn là "con"
+});
+
+test("Dãy te: hồ sơ ghi \"con\" cũng theo dấu hiệu, không tự sang dãy te", () => {
+  H.ghi("ho-so-hoc-vien/xung-ho.json", { ds: { A90001: "con", A90002: "con" } });
+  try {
+    const r = dung([hv(1, { hoi: { xh: "em", ev: [] } }), hv(2, { hoi: { xh: "em", ev: [], teGc: 1 } })], { nhac: {}, luat: {}, day: {} });
+    assert.deepEqual([1, 2].map((k) => [cua(r, k).cau.s, cua(r, k).xung]), [["nt", "con"], ["te", "con"]]);
+  } finally { H.ghi("ho-so-hoc-vien/xung-ho.json", { ds: {} }); }
+});
+
+test("Dấu hiệu trẻ em: ghi chú Pancake 'te' / 'PH' (viết hoa) đứng riêng; 'tê', 'thực tế', 'phụ', '15 ph', 'note-te' không tính", async () => {
+  const { ghiChuTre, coDauHieuTre } = await H.nap("lib/xung-ho.mjs");
+  assert.deepEqual(["te", "TE", "PH", "Ph", "bé này PH nhắn thay", "(te)", "te' 5", "TE - mẹ nhắn"].map(ghiChuTre), [true, true, true, true, true, true, true, true]);
+  assert.deepEqual(["học viên bị tê tay", "thực tế", "phải tập", "Tết", "nt 24", "", "ph", "gọi lại sau 15 ph", "note-te", "FB phụ: …", "XƯNG CON - NỮ TRẺ ' 4"].map(ghiChuTre),
+    [false, false, false, false, false, false, false, false, false, false, false]);
+  // 19/12 Uỷ ban VƯỚNG: theo dãy CSKH chọn sau cùng
+  assert.equal(coDauHieuTre({ tay: "nt", o: { teMs: 1 } }), false);                       // bấm Nữ trẻ sau khi từng gửi câu te
+  assert.equal(coDauHieuTre({ tay: "te" }), true);
+  assert.equal(coDauHieuTre({ o: { teMs: 5, gc: { s: "nt", i: 24, ms: 9 } } }), false);    // ghi chú dãy nữ trẻ sau câu te
+  assert.equal(coDauHieuTre({ o: { teMs: 9, gc: { s: "nt", i: 24, ms: 5 } } }), false);    // thẻ nhắc lấy ghi chú dãy trước câu không ghi dãy ⇒ …K theo đúng thẻ (A04803)
+  assert.equal(coDauHieuTre({ o: { nh: { ms: 9, i: 11, ds: ["te"] } } }), true);              // câu chỉ dãy te gần nhất
+  assert.equal(coDauHieuTre({ o: { teGc: 1, nh: { ms: 5, i: 3, ds: ["nt"] } } }), false);  // ghi chú PH nhưng CSKH đang dùng dãy nữ trẻ
+  assert.equal(coDauHieuTre({ o: { teGc: 1, nh: { ms: 5, i: 3, ds: ["nt", "nat", "ng", "nag", "te"] } } }), true); // câu chung 5 dãy không tính
+  assert.equal(coDauHieuTre({}), false);
+  assert.equal(coDauHieuTre({ th: { te: 0 } }), false);
+  assert.equal(coDauHieuTre({ th: { te: 5 } }), true);
+  assert.equal(coDauHieuTre({ th: { teGc: 1 } }), true);
+  assert.equal(coDauHieuTre({ mau: { ds: ["nt", "te"] } }), false);
+  assert.equal(coDauHieuTre({ mau: { s: "te" } }), true);
+});
+
+test("Máy quét: người xưng con mà thang chưa có ô te thì đọc trọn lịch sử một lần; gomThang nhớ câu chỉ dãy te", async () => {
+  const { gomThang, canDocThang } = await H.nap("lib/thang-nhac.mjs");
+  assert.equal(canDocThang({ xh: "con", tron: true, nh: { i: 5 } }, { luc: 1 }), true);
+  assert.equal(canDocThang({ xh: "con", tron: true, nh: { i: 5 } }, { luc: 1, te: 0 }), false);
+  assert.equal(canDocThang({ xh: "chi", tron: true, nh: { i: 5 } }, { luc: 1 }), false);
+  assert.equal(gomThang([], 1).te, 0);
 });

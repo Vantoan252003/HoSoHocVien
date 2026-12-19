@@ -46,19 +46,20 @@ export function nhanMau(txt) {
 const ms = (utc) => Date.parse(String(utc).replace(/(\.\d+)?Z?$/, "Z"));
 /** Gom mốc của thang từ TRỌN lịch sử một hội thoại (list của server/pancake.mjs layTinNhan). Chỉ giữ ngày và số câu, không giữ chữ. */
 export function gomThang(list, luc = Date.now()) {
-  const o = { luc };
+  const o = { luc, te: 0 }; // 19/12: te = lần cuối gửi câu chỉ dãy te mới có (0 = chưa từng), dấu hiệu trẻ em (lib/xung-ho.mjs coDauHieuTre)
   for (const m of list || []) {
     const t = ms(m.utc); if (!(t > 0)) continue;
     if (m.vai === "hv") { if (m.clip && t > (o.clip || 0)) o.clip = t; continue; }
     const k = nhanMau(m.text); if (!k) continue;
     if (k.k) { const f = k.k === "new" ? "nw" : "gr"; if (t > (o[f] || 0)) o[f] = t; }
-    else if (t > (o.nh?.ms || 0)) o.nh = { ms: t, i: k.i, ds: k.ds };
+    else { if (t > (o.nh?.ms || 0)) o.nh = { ms: t, i: k.i, ds: k.ds }; if (k.ds.length === 1 && k.ds[0] === "te" && t > o.te) o.te = t; }
   }
   return o;
 }
 
 /** Máy quét thường chỉ đọc 2–4 trang tin. Người chưa thấy câu số nào (hoặc mới thấy câu 1) ⇒ phải đọc trọn lịch sử một lần mới biết đang ở bậc nào. */
-export const canDocThang = (o, t) => !!o && !o.tron && !(t && t.luc >= (o.t ?? o.doc ?? 0)) && (o.nh ? o.nh.i === 1 : !o.gc);
+export const canDocThang = (o, t) => !!o && ((!o.tron && !(t && t.luc >= (o.t ?? o.doc ?? 0)) && (o.nh ? o.nh.i === 1 : !o.gc))
+  || (o.xh === "con" && t?.te === undefined)); // 19/12: người xưng "con" phải biết đã từng nhận câu te chưa ⇒ đọc trọn một lần
 
 /** Hội thoại có tin mới hơn lần đọc cuối (lượt đọc trước hỏng, hoặc lúc đó chưa mang tag) ⇒ đọc lại. capNhat = {conv: ms Pancake ghi có thay đổi}. */
 export const canDocLai = (hoi, capNhat) => Object.keys(capNhat || {}).filter((c) => hoi[c]?.luc && capNhat[c] > hoi[c].luc);

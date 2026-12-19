@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { layTinNhan } from "./pancake.mjs";
 import { vietKhungMoi } from "../nhap-phieu-khung/phieu-khung-may.mjs"; // 14/12 thầy: phiếu theo khung hiện tại + Assessment details y mẫu
-import { nhipKhoa } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
+import { nhipKhoa, kemNhac2 } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
 import { goiAI } from "../lib/ai.mjs";
 
 const D = new URL("../data-private/phieu-danh-gia/", import.meta.url);
@@ -118,7 +118,8 @@ async function vietMoi(ma, b, log) {
   const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {}), x = the[ma];
   if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
   const n = noi[ma.split(" ")[0]] || noi[ma]; if (!n || n.page !== "LON") return { loi: "Chưa nối được hội thoại Pancake của mã này." };
-  const r = await vietKhungMoi({ ma, x, conv: n.conv, ten: b.ten, hom: hom() }, { D: fileURLToPath(D), D_WEB: fileURLToPath(D_WEB), ghi: (p, t) => ghi(pathToFileURL(p), t), log });
+  const kem = kemNhac2(docJ(new URL("ds.json", D_WEB), {})[ma], x.ed); // 19/12 thầy: phiếu theo câu Nhắc 1 đã gửi (câu B ⇒ không phiếu); chưa có Nhắc 1 thì vẫn làm phiếu
+  const r = await vietKhungMoi({ ma, x, conv: n.conv, ten: b.ten, hom: hom(), kem }, { D: fileURLToPath(D), D_WEB: fileURLToPath(D_WEB), ghi: (p, t) => ghi(pathToFileURL(p), t), log });
   if (r.luc) danhDau(ma, { luc: r.luc, xong: true, khung: 3, dang: null, loi: null, kem: r.kem ? 1 : null, ...(r.trang ? { trang: r.trang } : {}) }); // kem ⇒ Nhắc 2 chọn câu không phiếu (viec-cskh.mjs, web engine.py)
   return r.loi ? { loi: r.loi } : { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, luc: r.luc, usd: r.usd };
 }
@@ -234,9 +235,14 @@ ${!ai ? `<p class="trong">Khoá học này thầy chưa nhận đủ bài gửi 
 //   - Ngày trước hết hạn (hoặc bù ngày hết hạn), chưa có phiếu ⇒ viết phiếu (không phụ thuộc Nhắc 1). Lỗi thì thử lại, tối đa 3 lần một ngày.
 const boDau = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ");
 const NHAC1 = /con (1|mot) tuan nua.{0,40}ket thuc khoa hoc/;
-export function thayNhac1(list, ed) {
-  const d = list.filter((m) => m.vai === "gv" && NHAC1.test(boDau(m.text))).map((m) => ngayTin(m.utc)).filter((z) => z >= ed - 12 && z <= ed);
-  return d.length ? d.at(-1) : null;
+// 19/12: câu Nhắc 1 B ("…thầy rất tiếc rằng đã không nhận dc clip…") không có chữ "còn 1 tuần nữa" ⇒ trước đây máy không thấy. Nay thấy cả câu B, ghi lại là câu B.
+const NHAC1_B = /khong nhan (duoc|dc) clip/;
+/** Ngày máy thấy tin Nhắc 1 (12 ngày trước tới ngày hết hạn), null nếu chưa thấy. kieu = true ⇒ trả { d, b } (b: tin cuối là câu B "không nhận được clip"). */
+export function thayNhac1(list, ed, kieu = false) {
+  const d = list.filter((m) => m.vai === "gv" && (NHAC1.test(boDau(m.text)) || NHAC1_B.test(boDau(m.text))))
+    .map((m) => ({ z: ngayTin(m.utc), b: NHAC1_B.test(boDau(m.text)) })).filter((o) => o.z >= ed - 12 && o.z <= ed);
+  const o = d.at(-1);
+  return !o ? null : kieu ? { d: o.z, b: o.b } : o.z;
 }
 const P_N1 = new URL("nhac1.json", D);
 const docN1 = () => docJ(P_N1, {});
@@ -270,8 +276,8 @@ export function batVietSan(log) {
         lanDoc.set(ma, Date.now());
         try {
           const { list } = await layTinNhan(noi[ma.split(" ")[0]].conv, 150);
-          const d = thayNhac1(list, x.ed);
-          if (d != null) { n1[ma] = { d, ed: x.ed, luc: Date.now() }; ghi(P_N1, JSON.stringify(n1)); danhDau(ma, { n1: d, ed: x.ed }); moi++; }
+          const t = thayNhac1(list, x.ed, true);
+          if (t) { n1[ma] = { d: t.d, ed: x.ed, luc: Date.now(), ...(t.b ? { b: 1 } : {}) }; ghi(P_N1, JSON.stringify(n1)); danhDau(ma, { n1: t.d, ed: x.ed, n1b: t.b ? 1 : null, ...(t.b ? { kem: 1 } : {}) }); moi++; } // 19/12: thấy câu B sau lúc làm phiếu ⇒ Nhắc 2 vẫn chọn câu B, ẩn phiếu
         } catch (e) { log("nhắc 1: đọc lỗi " + String(e.message || e).slice(0, 80)); }
       }
       for (const [ma, x] of ds) {

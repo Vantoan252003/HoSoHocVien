@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { dauHieu, cauGoi, timDauHieu, laCSKH, laTinMay } from "../lib/dau-hieu-nhac.mjs";
 import { layTinNhan } from "./pancake.mjs";
 import { bacThang, batDauLaiSauNghi, cauKe, SO_CAU } from "../lib/thang-nhac.mjs"; // 14/12: /new → nt1 → /group → nt2 → …
-import { xungHoSo, phienXungHo, dayTheoXung } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
+import { xungHoSo, phienXungHo, dayTheoXung, coDauHieuTre, mauGanNhat } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
 
 const D = new URL("../data-private/nhac-tra-bai/", import.meta.url);
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
@@ -135,10 +135,9 @@ export function danhSach() {
     if (o.doc && h.rd != null && ngayVN(o.doc) < h.rd - 3) { noiNham++; continue; }
     const tay = tt.nhac?.[conv], luat = tt.luat?.[conv];
     // lần nhắc theo mẫu gần nhất (máy thấy trên Pancake, hoặc CSKH đánh dấu) — để biết câu tiếp theo
-    const mauTay = tay && !tay.rieng && tay.i ? { ms: tay.ms, i: tay.i, s: tay.s } : null;
     // + số câu CSKH tự ghi trong ghi chú Pancake ("nữ trẻ' 21") — chỉ dùng để biết dãy/số câu, không coi là ngày nhắc.
     const th = thang[conv] || {}; // 14/12: mốc lấy từ lịch sử đầy đủ (máy quét đọc trọn một lần)
-    const mau = [o.nh && { ms: o.nh.ms, i: o.nh.i, ds: o.nh.ds }, th.nh, mauTay, o.gc && { ms: o.gc.ms, i: o.gc.i, s: o.gc.s }].filter(Boolean).sort((a, b) => b.ms - a.ms)[0] || null;
+    const mau = mauGanNhat(o, th, tay); // 19/12: hàm chung với Việc hôm nay (mẫu …K theo đúng dãy thẻ này)
     const ngoai = { new: Math.max(o.nw || 0, th.nw || 0, tay?.k === "new" ? tay.ms : 0), group: Math.max(o.gr || 0, th.gr || 0, tay?.k === "group" ? tay.ms : 0) };
     const lanNhac = Math.max(o.nh?.ms || 0, tay?.ms || 0, o.rieng?.ms || 0, ngoai.new, ngoai.group);
     const moc = Math.max(o.doc ? ngayVN(o.doc) : 0, o.hv ? ngayVN(o.hv) : 0, lanNhac ? ngayVN(lanNhac) : 0);
@@ -162,7 +161,9 @@ export function danhSach() {
     const khong = !!khoa;
     const homNay = lanNhac && ngayVN(lanNhac) === T;
     const cuoiLa = lanNhac === (o.rieng?.ms || -1) && lanNhac > Math.max(o.nh?.ms || 0, ngoai.new, ngoai.group) ? "rieng" : lanNhac === (tay?.ms || -1) ? "tay" : "mau";
-    const xhDay = o.xh === "em" ? (h.gt === "male" ? "nat" : "nt") : XH_DAY[o.xh];
+    // 19/12 thầy: xưng "con" (hồ sơ hay hội thoại) KHÔNG suy ra là trẻ em ⇒ dãy te chỉ khi có dấu hiệu chắc (coDauHieuTre); không thì dãy thường, đổi chữ thành "con".
+    const tre = coDauHieuTre({ tay: tt.day?.[conv], mau, o, th }), chuXung = xungHS || XH_CHU[o.xh];
+    const xhDay = chuXung === "con" && tre ? "te" : o.xh === "em" || o.xh === "con" ? (h.gt === "male" ? "nat" : "nt") : XH_DAY[o.xh];
     let nhom = null;
     if (khong) nhom = "khong";
     else if (homNay) nhom = "da";
