@@ -1012,16 +1012,20 @@ function theNhanXet(n){
     ${mau?`<p class="note">Giáo viên không thấy các phần có nhãn mẫu. "Cần xem lại" lấy từ sổ cái thật.</p>`:""}
   </section>`;
 }
+function scThangLich(i){const d=ngayI(i),y=d.getUTCFullYear(),mo=d.getUTCMonth(),I=(yy,mm,dd)=>Math.round((Date.UTC(yy,mm,dd)-NGAY_DAU)/864e5);
+  return {tu:I(y,mo,1),den:I(y,mo+1,0),ten:"Tháng "+(mo+1)+(y!==new Date().getFullYear()?"/"+y:"")};}
 function theSoCai(n){
   if(!SC)return `<section class="card board sc"><div class="board-head"><h2>Sổ cái</h2></div><p class="muted" style="margin:0">Chưa có sổ cái.</p></section>`;
   const m=scMoc==null?SC.den:Math.max(SC.tu,Math.min(SC.den,scMoc));
-  const [kTu,kDen]=scKhung==="ngay"?[m,m]:scKhung==="tuan"?[Math.floor(m/7)*7,Math.floor(m/7)*7+6]:[thangCua(m).tu,thangCua(m).den];
+  const tl=scThangLich(m); // 19/12 BÍ THƯ: tháng của sổ cái cắt theo lịch (01 → cuối tháng) như thẻ Xuất sổ cái, không theo tuần của sheet
+  const [kTu,kDen]=scKhung==="ngay"?[m,m]:scKhung==="tuan"?[Math.floor(m/7)*7,Math.floor(m/7)*7+6]:[tl.tu,tl.den];
   const tu=Math.max(kTu,SC.tu),den=Math.min(kDen,SC.den); // chỉ đếm những ngày sổ cái đã có
   const r=scTrong(n,tu,den);
-  const nhan=scKhung==="ngay"?scNgayTxt(m):scKhung==="tuan"?"Tuần "+tenTuan(Math.floor(m/7)):thangCua(m).ten;
-  const buoc=scKhung==="ngay"?1:7,lui=scKhung!=="thang"&&kTu>SC.tu,toi=scKhung!=="thang"&&kDen<SC.den;
+  const nhan=scKhung==="ngay"?scNgayTxt(m):scKhung==="tuan"?"Tuần "+tenTuan(Math.floor(m/7)):tl.ten;
+  const buoc=scKhung==="ngay"?1:7,lui=kTu>SC.tu,toi=kDen<SC.den;
+  const moLui=scKhung==="thang"?kTu-1:m-buoc,moToi=scKhung==="thang"?kDen+1:m+buoc;
   const khung=`<div class="sc-khung"><div class="seg sm" role="group" aria-label="Khung thời gian sổ cái">${[["ngay","Ngày"],["tuan","Tuần"],["thang","Tháng"]].map(([k,t])=>`<button data-sck="${k}" aria-pressed="${scKhung===k}">${t}</button>`).join("")}</div>
-    <div class="sc-di"><button data-scdi="${m-buoc}" ${lui?"":"disabled"} aria-label="Trước">‹</button><b class="num">${nhan}</b><button data-scdi="${Math.min(SC.den,m+buoc)}" ${toi?"":"disabled"} aria-label="Sau">›</button></div></div>
+    <div class="sc-di"><button data-scdi="${moLui}" ${lui?"":"disabled"} aria-label="Trước">‹</button><b class="num">${nhan}</b><button data-scdi="${Math.min(SC.den,moToi)}" ${toi?"":"disabled"} aria-label="Sau">›</button></div></div>
     ${tu>kTu||den<kDen?`<p class="muted" style="margin:0 0 8px">Sổ cái hiện có ${dmI(SC.tu)}–${dmI(SC.den)}, số dưới đây tính ${tu===den?dmI(tu):dmI(tu)+"–"+dmI(den)}.</p>`:""}`;
   const dat=r.filter(x=>x[4]),loai=r.filter(x=>!x[4]),nhac=r.filter(x=>x[4]===2);
   const wu=r.reduce((s,x)=>s+x[3],0),soCa=new Set(r.map(x=>x[0]*5+x[1])).size;
@@ -1181,7 +1185,7 @@ appOn("change",e=>{const id=e.target.id;
 /*HET_XUAT_SO_CAI*/
 /*NHAP_SO_CAI*/
 // 17/12 thầy: Quản lý nhập file Excel sổ cái audit KQ WU hàng ngày ngay trên web (gộp theo ngày hoặc thay toàn bộ).
-const NS={cheDo:"gop",files:[],xem:null,dang:false,loi:"",kq:"",xoaIdx:-1,keo:false};
+const NS={cheDo:"gop",files:[],xem:null,dang:false,loi:"",kq:"",xoaIdx:-1,keo:false,lsMo:false}; // lsMo: giữ mục Lịch sử mở qua mỗi lần vẽ lại (trước bấm Xoá là mục đóng lại, giấu nút xác nhận)
 function nsBytesToB64(buf){
   const u=new Uint8Array(buf);let bin="";const CHUNK=0x8000;
   for(let i=0;i<u.length;i+=CHUNK)bin+=String.fromCharCode.apply(null,u.subarray(i,i+CHUNK));
@@ -1225,13 +1229,35 @@ async function nsXoaNgay(ngays){
   const r=await H.goi("/ca/so-cai/xoa-ngay",{ngays});
   NS.dang=false;NS.xoaIdx=-1;
   if(!r||!r.ok){render();return;}
+  NS.kq=""; // Uỷ ban lượt 28: xoá xong thì tắt dòng "Đã nhập…" của lần nhập trước
   toast(`Đã xoá ${so(r.daXoa)} việc khỏi sổ cái.`);
   H.lamMoi();
   render();
 }
+// 19/12 BÍ THƯ (sổ nợ A9): một lượt nhập chỉ còn giữ những ngày chưa bị lượt mới hơn nhập lại (gộp), thay toàn bộ hay xoá.
+// Nút Xoá của lượt cũ chỉ xoá các ngày đó, không đụng ngày lượt sau đã ghi đè.
+function nsConGiu(ds){
+  const daCo=new Set();let thay=false;
+  return ds.map(it=>{
+    const goc=Array.isArray(it.ngays)?it.ngays:[];
+    const con=thay?[]:goc.filter(d=>!daCo.has(d));
+    goc.forEach(d=>daCo.add(d));
+    if(it.cheDo==="thay")thay=true;
+    return con;
+  });
+}
+// Các ngày thật, gom ngày liền nhau: "09/11–14/11, 27/11–18/12".
+function nsKhoang(ngays){
+  const ds=[...new Set(ngays)].sort((a,b)=>a-b),doan=[];
+  ds.forEach(d=>{const c=doan[doan.length-1];if(c&&d===c[1]+1)c[1]=d;else doan.push([d,d]);});
+  return doan.map(([a,b])=>a===b?dmI(a):`${dmI(a)}–${dmI(b)}`).join(", ");
+}
 function theNhapSC(){
   if(role!=="ql"||BAN_GV)return "";
-  const trang=SC?`<span class="muted sc-toi">Hiện có ${dmI(SC.tu)}–${dmI(SC.den)}</span>`:'<span class="muted sc-toi">Chưa có sổ cái</span>';
+  // Uỷ ban lượt 28: giữa khoảng có ngày chưa nhập thì ghi rõ ngày thiếu
+  const scCo=new Set();if(SC)Object.values(SC.gv).forEach(rs=>rs.forEach(r=>scCo.add(r[0])));
+  const scThieu=[];if(SC)for(let d=SC.tu;d<=SC.den;d++)if(!scCo.has(d))scThieu.push(d);
+  const trang=SC?`<span class="muted sc-toi">Hiện có ${dmI(SC.tu)}–${dmI(SC.den)}${scThieu.length?` · <b class="ns-thieu">thiếu ${esc(nsKhoang(scThieu))}</b>`:""}</span>`:'<span class="muted sc-toi">Chưa có sổ cái</span>';
   const modeSeg=`<div class="xs-hang"><div class="seg sm" role="group" aria-label="Cách nhập sổ cái"><button data-ns-mode="gop" aria-pressed="${NS.cheDo==="gop"}" title="Chỉ thay đúng các ngày có trong file mới, giữ nguyên mọi ngày khác">Gộp theo ngày</button><button data-ns-mode="thay" aria-pressed="${NS.cheDo==="thay"}" title="Xoá sổ cái cũ và thay hoàn toàn bằng file mới">Thay toàn bộ</button></div></div>`;
   const drop=`<label class="ns-drop${NS.keo?" on":""}" id="ns-drop" for="ns-file">
     <input type="file" id="ns-file" accept=".xlsx" multiple hidden ${NS.dang?"disabled":""}>
@@ -1246,20 +1272,23 @@ function theNhapSC(){
       x.ngayGhiDe&&x.ngayGhiDe.length?`<span class="ns-tag de">Ghi đè: ${esc(x.ngayGhiDe.join(", "))}</span>`:"",
     ].filter(Boolean).join("");
     const cb=(x.canhBao||[]).length?`<ul class="ns-cb">${x.canhBao.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"";
-    const bang=(x.theoGv||[]).length?`<details class="ns-gv"><summary>Chi tiết theo GV (${x.theoGv.length} người)</summary><table class="sc-loai"><thead><tr><th>GV</th><th>Việc</th><th>Đạt</th><th>K.đạt</th><th>WU</th></tr></thead><tbody>${x.theoGv.map(g=>`<tr><td>${esc(g.ten)}</td><td>${g.viec}</td><td>${g.dat}</td><td class="${g.khong?"ns-kd":""}">${g.khong||"–"}</td><td>${so2(g.wu)}</td></tr>`).join("")}</tbody></table></details>`:"";
+    const bang=(x.theoGv||[]).length?`<details class="ns-gv"><summary>Chi tiết theo GV (${x.theoGv.length} người)</summary><table class="sc-loai"><thead><tr><th>GV</th><th>Việc</th><th>Đạt</th><th>Kèm nhắc</th><th>K.đạt</th><th>WU</th></tr></thead><tbody>${x.theoGv.map(g=>`<tr><td>${esc(g.ten)}</td><td>${g.viec}</td><td>${g.dat-g.nhac}</td><td>${g.nhac||"–"}</td><td class="${g.khong?"ns-kd":""}">${g.khong||"–"}</td><td>${so2(g.wu)}</td></tr>`).join("")}</tbody></table></details>`:"";
     xemHtml=`<div class="ns-xem">
-      <div class="ns-xem-dau"><b>${x.files.length} file · ${x.soNgay===1?esc(x.ngayTu):`${esc(x.ngayTu)} – ${esc(x.ngayDen)}`}</b>${chips?`<div class="ns-tags">${chips}</div>`:""}</div>
-      <div class="sc-so ns-so"><div><b>${so(x.soViec)}</b><span>việc</span></div><div><b class="ok">${so(x.soDat)}</b><span>đạt</span></div><div><b class="${x.soKhong?"loai":""}">${x.soKhong}</b><span>k.đạt</span></div><div><b>${so2(x.tongWu)}</b><span>WU</span></div></div>
+      <div class="ns-xem-dau"><b>${x.files.length} file · ${x.soNgay} ngày: ${esc(x.ngayTxt||(x.soNgay===1?x.ngayTu:`${x.ngayTu} – ${x.ngayDen}`))}</b>${chips?`<div class="ns-tags">${chips}</div>`:""}</div>
+      <div class="sc-so ns-so"><div><b>${so(x.soViec)}</b><span>việc</span></div><div><b class="ok">${so(x.soDat-x.soNhac)}</b><span>đạt</span></div><div><b>${so(x.soNhac)}</b><span>kèm nhắc</span></div><div><b class="${x.soKhong?"loai":""}">${x.soKhong}</b><span>k.đạt</span></div><div><b>${so2(x.tongWu)}</b><span>WU</span></div></div>
       ${cb}${bang}
       <div class="xs-cuoi"><button class="btn ghost sm" data-ns-huy="1" ${NS.dang?"disabled":""}>Huỷ</button><button class="btn ${NS.cheDo==="thay"?"danger":"pri"} sm" data-ns-luu="1" ${NS.dang?"disabled":""}>${NS.dang?"Đang lưu…":NS.cheDo==="thay"?"Xác nhận thay toàn bộ":"Xác nhận nhập"}</button></div>
     </div>`;
   }
-  const ls=SC&&Array.isArray(SC.lichSu)&&SC.lichSu.length?`<details class="ns-ls"><summary>Lịch sử nhập gần đây (${SC.lichSu.length})</summary><div class="ns-ls-list">${SC.lichSu.slice(0,10).map((it,idx)=>{
-    const laXoa=it.cheDo==="xoa";
-    const nutXoa=!laXoa&&Array.isArray(it.ngays)&&it.ngays.length
-      ?(NS.xoaIdx===idx?`<button class="ns-xoa-xn" data-ns-xoa-ok="${idx}" ${NS.dang?"disabled":""}>Xoá ${esc(it.ngayTxt||"")}?</button><button class="ns-xoa-huy" data-ns-xoa-huy="1">Quay lại</button>`:`<button class="ns-xoa" data-ns-xoa="${idx}" title="Xoá dữ liệu của ngày này khỏi sổ cái">Xoá</button>`)
+  const lsDs=SC&&Array.isArray(SC.lichSu)?SC.lichSu:[],conGiu=nsConGiu(lsDs);
+  const ls=lsDs.length?`<details class="ns-ls"${NS.lsMo||NS.xoaIdx>=0?" open":""}><summary>Lịch sử nhập gần đây (${lsDs.length})</summary><div class="ns-ls-list">${lsDs.slice(0,10).map((it,idx)=>{
+    const laXoa=it.cheDo==="xoa",goc=Array.isArray(it.ngays)?it.ngays:[],con=conGiu[idx],mat=goc.filter(d=>!con.includes(d));
+    const nutXoa=!laXoa&&con.length
+      ?(NS.xoaIdx===idx?`<button class="ns-xoa-xn" data-ns-xoa-ok="${idx}" ${NS.dang?"disabled":""}>Xoá ${esc(nsKhoang(con))}?</button><button class="ns-xoa-huy" data-ns-xoa-huy="1">Quay lại</button>`:`<button class="ns-xoa" data-ns-xoa="${idx}" title="Xoá khỏi sổ cái các ngày lượt này còn giữ (${esc(nsKhoang(con))})">Xoá</button>`)
       :"";
-    return `<div class="ns-ls-item"><div><b>${esc(it.ngayTxt||"")}</b> <span class="muted">· ${laXoa?`xoá ${Math.abs(it.soViec||0)} việc`:`${so(it.soViec||0)} việc · ${so2(it.tongWu||0)} WU`}</span><div class="muted">${esc(it.luc||"")} · ${esc(it.ai||"")}${it.files&&it.files.length?` · ${esc(it.files[0])}${it.files.length>1?` (+${it.files.length-1})`:""}`:""}</div></div><div class="ns-ls-act">${nutXoa}</div></div>`;
+    const tenFile=it.files&&it.files.length?(it.files.length===1?esc(it.files[0]):`${it.files.length} file`):"";
+    const ghiDe=!laXoa&&mat.length?`<div class="muted">${con.length?"":"Không còn ngày nào: "}lần sau đã thay hoặc xoá ${esc(nsKhoang(mat))}</div>`:"";
+    return `<div class="ns-ls-item"><div><b>${esc(goc.length?nsKhoang(goc):it.ngayTxt||"")}</b> <span class="muted">· ${laXoa?`xoá ${so(Math.abs(it.soViec||0))} việc`:`${so(it.soViec||0)} việc · ${so2(it.tongWu||0)} WU`}</span><div class="muted">${esc(it.luc||"")} · ${esc(it.ai||"")}${tenFile?` · ${tenFile}`:""}</div>${ghiDe}</div><div class="ns-ls-act">${nutXoa}</div></div>`;
   }).join("")}</div></details>`:"";
   return `<section class="card board xs ns" aria-label="Nhập sổ cái audit WU">
     <div class="board-head"><h2>Nhập sổ cái audit WU</h2>${trang}</div>
@@ -1272,13 +1301,18 @@ function theNhapSC(){
   </section>`;
 }
 appOn("click",e=>{
+  // Uỷ ban lượt 28: gập Lịch sử thì huỷ luôn hộp "Xoá …?" (trước gập rồi bấm chỗ khác là mục tự mở lại, hộp vẫn chờ)
+  const lsS=e.target.closest(".ns-ls > summary");if(lsS){e.preventDefault();NS.lsMo=!lsS.parentElement.open;if(!NS.lsMo)NS.xoaIdx=-1;render();return;}
   const m=e.target.closest("[data-ns-mode]");if(m){const v=m.dataset.nsMode;if(v!==NS.cheDo){NS.cheDo=v;if(NS.files.length)nsXemTruoc();else render();}return;}
   if(e.target.closest("[data-ns-huy]")){NS.files=[];NS.xem=null;NS.loi="";render();return;}
   if(e.target.closest("[data-ns-luu]")){nsXacNhan();return;}
   const x=e.target.closest("[data-ns-xoa]");if(x){NS.xoaIdx=Number(x.dataset.nsXoa);render();return;}
   if(e.target.closest("[data-ns-xoa-huy]")){NS.xoaIdx=-1;render();return;}
-  const xok=e.target.closest("[data-ns-xoa-ok]");if(xok){const it=SC?.lichSu?.[Number(xok.dataset.nsXoaOk)];if(it?.ngays)nsXoaNgay(it.ngays);return;}
+  const xok=e.target.closest("[data-ns-xoa-ok]");if(xok){const con=nsConGiu(SC?.lichSu||[])[Number(xok.dataset.nsXoaOk)]||[];if(con.length)nsXoaNgay(con);return;}
 });
+// Uỷ ban lượt 28: Esc hoặc bấm ra ngoài thì đóng hộp "Xoá …?"
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&NS.xoaIdx>=0&&!NS.dang){NS.xoaIdx=-1;render();}});
+document.addEventListener("click",e=>{if(NS.xoaIdx>=0&&!NS.dang&&!(e.target.closest&&e.target.closest(".ns-xoa,.ns-xoa-xn,.ns-xoa-huy,.ns-ls > summary"))){NS.xoaIdx=-1;render();}});
 appOn("change",e=>{
   if(e.target&&e.target.id==="ns-file"&&e.target.files&&e.target.files.length){
     const fs=e.target.files;

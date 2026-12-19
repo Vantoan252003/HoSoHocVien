@@ -24,7 +24,7 @@ import { useNeoDong } from '../features/NeoDong'
 import { mucViec } from '../mucViec'
 
 /** Giữ lựa chọn khi rời tab rồi quay lại (như biến S của bản gốc) */
-const nho: { q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string> } = { q: '', mo: null, tin: {}, kieu: KIEU_CHON }
+const nho: { q: string; mo: string | null; tin: Record<string, string>; kieu: Record<string, string>; qua7: boolean } = { q: '', mo: null, tin: {}, kieu: KIEU_CHON, qua7: false }
 
 const MAU_NHOM: Record<string, string> = { hoc: 'hoc', khoa: 'khoa', bl: 'bl' }
 const TK_TEN: Record<string, string> = { kh: 'Nhắc kích hoạt', hoc: 'Nhắc học', l1: 'Nhắc lần 1', l2: 'Nhắc lần 2', bl: 'Hết bảo lưu' }
@@ -53,7 +53,7 @@ function Soan({ v }: { v: Task }) {
   const [xung, datXung] = useState(v.msg.salutation)
   const [kieu, datKieu] = useState<string | undefined>(nho.kieu[v.id])
   const [sua, datSua] = useState<string | undefined>(nho.tin[v.id])
-  const boSua = () => { delete nho.tin[v.id]; datSua(undefined) }
+  const boSua = () => { for (const k of Object.keys(nho.tin)) if (k === v.id || k.startsWith(v.id + '#')) delete nho.tin[k]; datSua(undefined) }
   // Người khác vừa đổi xưng hô trong hồ sơ ⇒ hiện đúng chữ mới và soạn lại tin
   const [xungGoc, datXungGoc] = useState(v.msg.salutation)
   if (xungGoc !== v.msg.salutation) { datXungGoc(v.msg.salutation); if (xung !== v.msg.salutation) { datXung(v.msg.salutation); boSua() } }
@@ -66,7 +66,40 @@ function Soan({ v }: { v: Task }) {
       </div>
     )
   }
-  const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu)
+  const c = compose({ ...v, msg: { ...v.msg, salutation: xung } }, meta.templates, kieu, (g) => meta.packages.find((p) => p.code === g)?.weeks)
+  const xh = <span className="xh">Xưng hô: <ChonXungHo studentId={v.enrollment.studentId} value={xung} onDoi={(x) => { datXung(x); boSua() }} /></span>
+  const moPK = v.enrollment.pancake ? <button className="btn phu" onClick={() => moPancakeChepTen(v.enrollment)}>Mở Pancake, chép tên</button> : null
+  // 19/12 thầy (câu 17): Nhắc học = bộ tài liệu /gtl1–/gtl4, bỏ tin Sales đã gửi lúc tạo hồ sơ. Web không có chữ các phím tắt này: chỉ ghi phải gửi gì.
+  if (c.phim) {
+    const da = v.msg.salesSent || []
+    return (
+      <div className="soan">
+        <div className="soan-h"><span className="pill p-ok">Bộ tài liệu · {c.phim.length} tin</span></div>
+        <div className="meta">Gửi trên Pancake, khung Trợ lý điền sẵn: {c.phim.map((p) => `/${p.sc}${p.ghi ? ` (${p.ghi})` : ''}`).join(', ')}</div>
+        {da.length > 0 && <div className="meta">Sales đã gửi lúc tạo hồ sơ, không gửi lại: {da.map((m) => '/' + m).join(', ')}</div>}
+        {moPK && <div className="soan-n">{moPK}</div>}
+      </div>
+    )
+  }
+  // 19/12 thầy duyệt (câu 13): Nhắc 2 khi còn khoá mới chưa kích hoạt ⇒ ba tin gửi lần lượt
+  if (c.parts) {
+    const chepTin = (s: string) => copyText(s).then((ok) => bao(!ok ? 'Không chép được, hãy bôi đen rồi chép tay.' : 'Đã chép tin.'))
+    return (
+      <div className="soan">
+        <div className="soan-h"><span className="pill p-ok">Còn khoá chưa kích hoạt · {c.parts.length} tin</span>{xh}</div>
+        {c.parts.map((p, i) => {
+          const k = `${v.id}#${i}`, s = nho.tin[k] ?? p
+          return (
+            <div key={i} style={{ marginBottom: 8 }}>
+              <textarea rows={i === 1 ? 5 : 2} value={s} aria-label={`Tin ${i + 1}`} onChange={(e) => { nho.tin[k] = e.currentTarget.value; datSua(e.currentTarget.value) }} />
+              <div className="soan-n"><button className="btn" onClick={() => chepTin(s)}>Chép tin {i + 1}</button></div>
+            </div>
+          )
+        })}
+        {moPK && <div className="soan-n">{moPK}</div>}
+      </div>
+    )
+  }
   const tin = sua ?? c.text
   const pk = !!v.enrollment.pancake
   const anh = c.hasImage ? <span className="meta" title="Phím tắt gốc kèm 1 ảnh: muốn gửi cả ảnh thì gõ phím tắt trên Pancake">Có ảnh: /{c.shortcut}</span> : null
@@ -75,7 +108,7 @@ function Soan({ v }: { v: Task }) {
     <div className="soan">
       <div className="soan-h">
         {c.shortcut ? <span className="pill p-ok">Phím tắt Pancake /{c.shortcut}</span> : <span className="pill p-warn">Chưa duyệt</span>}
-        <span className="xh">Xưng hô: <ChonXungHo studentId={v.enrollment.studentId} value={xung} onDoi={(x) => { datXung(x); boSua() }} /></span>
+        {xh}
       </div>
       {c.kieu && (
         <div className="xh" style={{ marginBottom: 8 }}>Kiểu: {c.kieu.map((k) => (
@@ -143,14 +176,22 @@ function HangViec({ v, sot, mo, datMo }: { v: Task; sot?: boolean; mo: string | 
 const MAU_SEC: Record<string, string> = { 'n-hoc': 'hoc', 'n-l1': 'khoa', 'n-l2': 'khoa', 'n-bl': 'bl' }
 
 function Nhom({ id, ten, sub, ds, sot, mo, datMo }: { id: string; ten: string; sub?: string; ds: Task[]; sot?: boolean; mo: string | null; datMo: (id: string | null) => void }) {
+  // 19/12 thầy chốt (câu 15) "Gập trong Còn tồn": việc quá 7 ngày vẫn ở Còn tồn, gom cuối ngăn, mặc định gập
+  const cu = sot ? ds.filter((v) => v.old) : []
   return (
     <section className={`nhom${sot ? ' sot' : ''}`} id={id} data-mau={MAU_SEC[id]}>
       <h2>{ten} <span className="n">{con(ds)}</span>{sub && <GoiY t={sub} />}
         {ds.length > 0 && <button className="lk" style={{ marginLeft: 'auto' }} onClick={() => chepDS(ds.map((v) => v.enrollment.fb), 'tên')}>Chép danh sách tên</button>}
       </h2>
       <div className="list">
-        {ds.length ? ds.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : null}
+        {ds.length ? ds.filter((v) => !v.old).map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />) : null}
       </div>
+      {cu.length > 0 && (
+        <details className="go-bo" open={nho.qua7} onToggle={(e) => { nho.qua7 = e.currentTarget.open }}>
+          <summary>Quá 7 ngày · còn {con(cu)}/{cu.length}</summary>
+          <div className="list">{cu.map((v) => <HangViec key={v.id + v.day} v={v} sot={sot} mo={mo} datMo={datMo} />)}</div>
+        </details>
+      )}
     </section>
   )
 }

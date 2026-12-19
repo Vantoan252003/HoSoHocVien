@@ -14,7 +14,7 @@ from ..core.db import get_db
 from ..core.deps import Me, current_staff, real_today, today
 from ..core.ngay import n2d
 from . import models as M
-from .luat import (CA, HS_CHON, SLOTS, TAC, TAC_TEN, han_gui, han_txt, hop_le, hs_txt, ca_txt, key, ngay_cua, ngay_txt,
+from .luat import (CA, HS_CHON, SLOTS, TAC, TAC_TEN, da_qua, han_gui, han_txt, hop_le, hs_txt, ca_txt, key, ngay_cua, ngay_txt,
                    phan_check, slot_cua, ten_tuan, thu_hai, tuan_dang_ky)
 
 router = APIRouter(prefix="/api/ca", tags=["Đăng ký ca"])
@@ -41,6 +41,11 @@ def ql_ca(me: Me = Depends(nguoi_ca)) -> Me:
 
 
 # ---------------------------------------------------------------- tiện
+def bay_gio() -> dt.datetime:
+    """Giờ máy chủ (bài kiểm ghim giờ ở đây)."""
+    return dt.datetime.now()
+
+
 def ghi(db: Session, T: int, me_label: str, viec: str, xau: bool = False) -> None:
     db.add(CM.AuditLog(at=dt.datetime.now(), day=n2d(T), actor=me_label, enrollment_code="", action="ca-xau" if xau else "ca", detail=viec))
 
@@ -235,11 +240,16 @@ def xin_doi(body: XinDoiIn, db: Session = Depends(get_db), me: Me = Depends(gv_c
     if not khoa(db, w):
         raise HTTPException(409, "Lịch chưa chốt, sửa thẳng trên lưới được.")
     r = db.get(M.CaReg, (w, me.id)) or M.CaReg(week=w, staff_id=me.id, sel=[], status="gui", rieng={}, tang=[])
+    if r.yc and r.yc.get("nguon") == "tro-ly":  # đặc tả 19/12 mục 4.4: không đè yêu cầu vào ca sớm đang chờ
+        raise HTTPException(409, "Đang có yêu cầu vào ca sớm chờ Quản lý duyệt. Duyệt xong mới xin đổi giờ được.")
     co = set(r.sel or [])
     them = [k for k in sach(body.them) if k not in co]
     bo = [k for k in sach(body.bo) if k in co]
     if not them and not bo:
         raise HTTPException(400, "Chưa đổi giờ nào.")
+    luc = bay_gio()
+    if any(da_qua(w, k, luc) for k in them + bo):  # thầy 19/12: giờ đã qua chỉ Quản lý sửa
+        raise HTTPException(409, "Có giờ đã qua. Giờ đã qua chỉ Quản lý sửa được.")
     r.yc = {"them": them, "bo": bo, "ly": body.ly.strip()[:300], "at": dt.datetime.now().isoformat(timespec="minutes")}
     r.yc_kq = None
     db.merge(r)
@@ -327,6 +337,7 @@ class TangCaIn(BaseModel):
     k: int
     len: int = Field(1, ge=1, le=4)
     hs: str = "tu"
+    ly: str = ""  # BÍ THƯ 19/12 (vá lượt 29): thêm tăng ca vào giờ đã qua phải có lý do, như Sửa lịch
 
 
 @router.post("/tang-ca")
@@ -341,6 +352,10 @@ def tang_ca(body: TangCaIn, db: Session = Depends(get_db), me: Me = Depends(ql_c
     if not hop_le(body.k) or si + body.len > len(SLOTS):
         raise HTTPException(400, "Giờ không hợp lệ")
     ks = [key(d, si + i) for i in range(body.len)]
+    ly = body.ly.strip()[:300]
+    qua = any(da_qua(w, k, bay_gio()) for k in ks)
+    if qua and len(ly) < 3:
+        raise HTTPException(422, "Có giờ đã qua: cần ghi lý do thêm tăng ca.")
     r = db.get(M.CaReg, (w, p.id)) or M.CaReg(week=w, staff_id=p.id, sel=[], status="gui", rieng={}, tang=[])
     sel, tang, rieng = set(r.sel or []), set(r.tang or []), dict(r.rieng or {})
     moi = [k for k in ks if k not in sel]
@@ -354,10 +369,75 @@ def tang_ca(body: TangCaIn, db: Session = Depends(get_db), me: Me = Depends(ql_c
         r.status = "gui"
     txt = ca_txt(w, ks)
     if moi:
-        ghi(db, T, me.label, f"Thêm {p.name} tăng ca {txt} ({len(moi)}h, {hs_txt(body.hs)})")
+        ghi(db, T, me.label, f"Thêm {p.name} tăng ca {txt} ({len(moi)}h, {hs_txt(body.hs)})" + (f" · lý do: {ly}" if qua else ""))
     db.merge(r)
     db.commit()
     return {"moi": len(moi), "txt": txt}
+
+
+class QlSuaIn(BaseModel):
+    tuan: str
+    sid: str
+    them: list[int] = Field(default_factory=list)
+    bo: list[int] = Field(default_factory=list)
+    ly: str = ""
+    hs: str = "tu"  # hệ số cho giờ thêm
+    tang: bool = False  # chỉ dùng khi Hoàn tác: trả lại dấu tăng ca của giờ vừa bỏ
+    hoanTac: bool = False
+
+
+QL_SUA_HOAN_TAC = dt.timedelta(seconds=30)  # web cho Hoàn tác 10 giây; máy chủ chừa thêm cho đường truyền
+
+
+@router.post("/ql-sua")
+def ql_sua(body: QlSuaIn, db: Session = Depends(get_db), me: Me = Depends(ql_ca), T: int = Depends(today)):
+    """Thầy 19/12: "KHÔNG có quyền yêu cầu xin đổi giờ đã là quá khứ (Quản lý dc sửa)". Quản lý thêm hoặc bỏ giờ của GV
+    ở mọi giờ, kể cả giờ đã qua, bắt buộc lý do. Ghi "Đã xử lý" và nhật ký kèm tên Quản lý và lý do.
+    Hoàn tác (10 giây trên web) chỉ trả lại đúng lần bỏ giờ vừa làm của chính Quản lý đó."""
+    w = doc_tuan(body.tuan, T)
+    if not khoa(db, w):
+        raise HTTPException(409, "Lịch chưa chốt, GV tự sửa trên lưới.")
+    p = db.get(CM.Staff, body.sid)
+    if not p or p.shift_role != "gv" or body.hs not in HS_CHON:
+        raise HTTPException(400, "Không sửa được")
+    ly = body.ly.strip()[:300]
+    if body.hoanTac:
+        cu = db.scalar(select(M.CaChange).where(M.CaChange.week == w, M.CaChange.staff_id == p.id).order_by(M.CaChange.id.desc()))
+        if not cu or not cu.txt.startswith(f"{me.name} bỏ ") or bay_gio() - cu.at > QL_SUA_HOAN_TAC or body.bo:
+            raise HTTPException(409, "Đã quá thời gian Hoàn tác.")
+    elif len(ly) < 3:
+        raise HTTPException(422, "Cần ghi lý do sửa lịch.")
+    r = db.get(M.CaReg, (w, p.id)) or M.CaReg(week=w, staff_id=p.id, sel=[], status="gui", rieng={}, tang=[])
+    sel, tang, rieng = set(r.sel or []), set(r.tang or []), {int(k): v for k, v in (r.rieng or {}).items()}
+    them = [k for k in sach(body.them) if k not in sel]
+    bo = [k for k in sach(body.bo) if k in sel]
+    if not them and not bo:
+        raise HTTPException(409, "Lịch đã đúng như vậy rồi.")
+    if len({ngay_cua(k) for k in them + bo}) > 1:
+        raise HTTPException(400, "Mỗi lần sửa một ngày.")
+    for k in bo:
+        sel.discard(k)
+        tang.discard(k)
+        rieng.pop(k, None)
+    for k in them:
+        sel.add(k)
+        if body.hs != "tu":
+            rieng[k] = float(body.hs)
+        if body.tang:
+            tang.add(k)
+    r.sel, r.tang, r.rieng = sorted(sel), sorted(tang), {str(k): v for k, v in rieng.items()}
+    if r.status != "gui":
+        r.status = "gui"
+    phan = ([f"thêm {ca_txt(w, them)}"] if them else []) + ([f"bỏ {ca_txt(w, bo)}"] if bo else [])
+    if body.hoanTac:
+        txt = f"{me.name} hoàn tác: {', '.join(phan)}"
+    else:
+        txt = f"{me.name} {', '.join(phan)}" + (f" ({hs_txt(body.hs)})" if them else "") + f" · lý do: {ly}"
+    db.merge(r)
+    db.add(M.CaChange(week=w, staff_id=p.id, txt=txt[:200]))
+    ghi(db, T, me.label, f"Sửa lịch {p.name}: {txt.removeprefix(me.name + ' ')}")  # nhật ký đã có tên Quản lý ở cột người làm
+    db.commit()
+    return {"ok": True, "ten": p.name, "txt": ", ".join(phan)}
 
 
 class QuyenIn(BaseModel):

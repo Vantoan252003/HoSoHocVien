@@ -67,6 +67,17 @@ def khoa_moi_info(h: _Hs, moi: _Hs | None, bai_cuoi: int | None, T: int) -> dict
     }
 
 
+def khoa_moi_nhac2(h: _Hs, moi: _Hs | None) -> dict | None:
+    """19/12 thầy duyệt (câu 13): Nhắc lần 2 khi còn khoá mới CHƯA kích hoạt (hoặc Sales đã chốt mà chưa có hồ sơ) ⇒ ba tin CSKH thật.
+    Trả số liệu để giao diện điền: gói khoá mới (số tuần; Sales chốt thì chưa biết gói), mốc 6 tháng và hạn kích hoạt (mọi gói, kể cả 48 tuần).
+    Giống kieuNhac2KhoaMoi (copilot/server/viec-cskh.mjs)."""
+    e = h.end()
+    if moi is None or moi.sd is not None or e is None:
+        return None
+    tu = max(moi.rd, e)
+    return {"code": getattr(moi, "code", ""), "goi": getattr(moi, "goi", "") or "", "since": tu, "sinceOld": tu == e, "activateBy": activation_deadline(tu)}
+
+
 def khoa_moi_tu_don(don_ngay: int | None) -> SimpleNamespace | None:
     """14/12 thầy: Sales đã chốt mà chưa có hồ sơ mới cũng là "đã có khoá mới chưa kích hoạt"; ngày đăng ký tính theo ngày Sales chốt."""
     return None if don_ngay is None else SimpleNamespace(id=0, code="", rd=don_ngay, sd=None)
@@ -77,10 +88,11 @@ def khong_dien(loai: str, da_gia_han: bool, moi: _Hs | None, don_ngay: int | Non
 
     Trả dòng chữ hiện thay cho câu mẫu, hoặc "" khi vẫn soạn như thường. Cùng luật, cùng chữ với khongDien (server/viec-cskh.mjs):
       Nhắc 1, khoá mới chưa kích hoạt hoặc Sales đã chốt mà chưa có hồ sơ ⇒ bộ câu khoá mới (KIEU_KM), không qua đây.
-      Nhắc 1, khoá mới đã có ngày bắt đầu hoặc chỉ có dấu hiệu trên Pancake; Nhắc 2, mọi trường hợp ⇒ chưa có câu được duyệt."""
+      Nhắc 2, cùng trường hợp đó ⇒ ba tin CSKH thật (khoa_moi_nhac2, thầy duyệt 19/12), không qua đây.
+      Khoá mới đã có ngày bắt đầu, hoặc chỉ có dấu hiệu trên Pancake (Nhắc 1 lẫn 2) ⇒ chưa có câu được duyệt."""
     if loai not in ("l1", "l2") or not da_gia_han:
         return ""
-    if loai == "l1" and ((moi is not None and moi.sd is None) or (moi is None and don_ngay is not None)):
+    if (moi is not None and moi.sd is None) or (moi is None and don_ngay is not None):
         return ""
     duoi = " Chưa có câu được duyệt cho trường hợp này, máy không điền câu mời gia hạn."
     if moi is not None and moi.sd is not None:

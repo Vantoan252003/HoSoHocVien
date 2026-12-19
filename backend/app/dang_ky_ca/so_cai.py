@@ -381,6 +381,22 @@ def _dm(day_idx: int) -> str:
     return (NGAY_DAU + dt.timedelta(days=day_idx)).strftime("%d/%m")
 
 
+def _khoang_txt(ngays) -> str:
+    """Các ngày thật, gom ngày liền nhau: [7..12, 25..46] → "09/11–14/11, 27/11–18/12" (19/12: trước ghi min–max, lẫn cả ngày không có trong lượt)."""
+    ds = sorted(set(ngays))
+    if not ds:
+        return ""
+    doan, dau, cuoi = [], ds[0], ds[0]
+    for d in ds[1:]:
+        if d == cuoi + 1:
+            cuoi = d
+            continue
+        doan.append((dau, cuoi))
+        dau = cuoi = d
+    doan.append((dau, cuoi))
+    return ", ".join(_dm(a) if a == b else f"{_dm(a)}–{_dm(b)}" for a, b in doan)
+
+
 def _tom_tat_gv(gv_rows: dict[str, list[list]]) -> dict:
     theo_gv = []
     tong_viec = tong_dat = tong_nhac = tong_khong = 0
@@ -528,6 +544,7 @@ def xem_truoc(body: NhapIn, db: Session = Depends(get_db), _me: Me = Depends(ql_
         "ngayTu": _dmy(min(ngays_all)),
         "ngayDen": _dmy(max(ngays_all)),
         "soNgay": len(ngays_all),
+        "ngayTxt": _khoang_txt(ngays_all),
         "ngays": sorted(ngays_all),
         "ngayMoi": [_dm(d) for d in ngay_moi],
         "ngayGhiDe": [_dm(d) for d in ngay_ghi_de],
@@ -558,7 +575,7 @@ def nhap_so_cai(body: NhapIn, db: Session = Depends(get_db), me: Me = Depends(ql
             "cheDo": body.cheDo,
             "files": [f["ten"] for f in files_kq],
             "ngays": sorted(ngays_all),
-            "ngayTxt": _dm(min(ngays_all)) if len(ngays_all) == 1 else f"{_dm(min(ngays_all))}–{_dm(max(ngays_all))}",
+            "ngayTxt": _khoang_txt(ngays_all),
             "soViec": tom["soViec"],
             "tongWu": tom["tongWu"],
         },
@@ -569,7 +586,7 @@ def nhap_so_cai(body: NhapIn, db: Session = Depends(get_db), me: Me = Depends(ql
         db.merge(M.CaNguon(ten="so-cai-truoc", data=cu, nap_luc=now))
     db.merge(M.CaNguon(ten="so-cai", data=moi, nap_luc=now))
     che_txt = "gộp theo ngày" if body.cheDo == "gop" else "thay toàn bộ"
-    ngay_txt = _dmy(min(ngays_all)) if len(ngays_all) == 1 else f"{_dmy(min(ngays_all))}–{_dmy(max(ngays_all))}"
+    ngay_txt = _khoang_txt(ngays_all)
     ghi(
         db,
         T,
@@ -605,7 +622,7 @@ def xoa_ngay_so_cai(body: XoaNgayIn, db: Session = Depends(get_db), me: Me = Dep
     if da_xoa == 0:
         raise HTTPException(404, "Không có dữ liệu nào thuộc ngày đã chọn")
 
-    ngay_txt = ", ".join(_dmy(d) for d in sorted(bo)[:6])
+    ngay_txt = _khoang_txt(bo)
     db.merge(M.CaNguon(ten="so-cai-truoc", data=dict(sc.data), nap_luc=dt.datetime.now()))  # bản trước khi xoá, lấy lại được
     all_days = [x[0] for ds in gv_out.values() for x in ds]
     if not all_days:
@@ -623,7 +640,7 @@ def xoa_ngay_so_cai(body: XoaNgayIn, db: Session = Depends(get_db), me: Me = Dep
                 "cheDo": "xoa",
                 "files": [],
                 "ngays": sorted(bo),
-                "ngayTxt": ", ".join(_dm(d) for d in sorted(bo)[:6]),
+                "ngayTxt": ngay_txt,
                 "soViec": -da_xoa,
                 "tongWu": 0,
             },

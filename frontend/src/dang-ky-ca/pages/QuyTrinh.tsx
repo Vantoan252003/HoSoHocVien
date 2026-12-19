@@ -141,6 +141,7 @@ export function QuyTrinh() {
         {khoi('Sau khi quản lý chốt lịch', '', buoc([
           [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>.</>, 'dk'],
           ['Lịch chỉ đổi khi quản lý bấm Đồng ý.', 'Trong lúc chờ, giờ đã chốt vẫn là ca của mình. Giờ xin thêm tính hệ số nào là do quản lý đặt.'],
+          ['Giờ đã qua không xin đổi được.', 'Trên lưới, ô giờ đã qua bị khoá. Cần sửa giờ đã qua thì báo quản lý.'],
           ['Ô có chấm tím là giờ tăng ca quản lý thêm vào.', 'Quản lý thêm khi khung đó thiếu người. Không nhận được thì báo quản lý ngay.'],
         ]))}
         {khoi('Xem lịch mỗi ngày', '', buoc([
@@ -172,13 +173,14 @@ export function QuyTrinh() {
         [<>Trước 20:00 Chủ Nhật: mở <K>Độ phủ</K>, xem ai chưa gửi lịch và giờ nào còn thiếu người.</>, 'Ô đỏ là giờ chưa ai trực, ô vàng là thiếu người. Nhắc GV bổ sung trước khi chốt.'],
         [<>Qua hạn gửi: bấm <K>Chốt lịch tuần</K>.</>, 'Từ lúc chốt, GV không tự sửa lịch được nữa, chỉ đổi qua yêu cầu.'],
         [<>Mở <K>Đổi giờ</K> mỗi ngày: bấm <K>Đồng ý</K> hoặc <K>Từ chối</K>.</>, 'Máy báo trước nếu cho bỏ giờ làm khung đó thiếu người. Giờ thêm thì chọn hệ số: Tự tính, x1.0, x1.5 hoặc x2.0.'],
-        [<>Giờ thiếu người sau khi chốt: ở <K>Độ phủ</K> bấm vào ô đó rồi <K>Thêm GV tăng ca</K>.</>, 'GV thấy giờ tăng ca bằng chấm tím trên lịch của mình.'],
+        [<>Giờ thiếu người sau khi chốt: ở <K>Độ phủ</K> bấm vào ô đó rồi <K>Thêm GV tăng ca</K>.</>, 'GV thấy giờ tăng ca bằng chấm tím trên lịch của mình. Thêm tăng ca vào giờ đã qua thì bắt buộc ghi lý do.'],
+        [<>Sửa lịch GV, kể cả giờ đã qua: ở <K>Độ phủ</K> bấm vào ô giờ. Bỏ giờ thì bấm <K>Bỏ</K> cạnh tên GV. Thêm giờ thì chọn <K>Sửa lịch</K>.</>, 'Bắt buộc ghi lý do. Bỏ nhầm thì bấm Hoàn tác trong 10 giây. Lần sửa hiện ở mục Đã xử lý của tab Đổi giờ.'],
       ]))}
       {khoi('Khi cần', '', buoc([
         [<><K>Thẩm quyền</K>: bật hoặc tắt người được check trình độ.</>, 'Máy chỉ chia giờ check cho những người đang bật.'],
         [<>Cuối mỗi quý: mở <K>Cấp bậc</K> và xếp cấp bậc cho quý sau.</>, 'Kỳ xếp mở từ ngày 1 tháng cuối quý, hạn là ngày cuối quý. Trễ hạn thì mọi tab hiện dòng nhắc đỏ.'],
         [<>GV quên hoặc lộ mã: mở <K>Mã đăng nhập</K>, bấm <K>Cấp mã mới</K>.</>, 'Mã cũ mất hiệu lực ngay.'],
-        ['Mọi thao tác chốt, duyệt, thêm tăng ca, cấp mã đều tự ghi vào Nhật ký.', 'Cần đối chiếu ai làm gì, lúc nào thì mở tab Nhật ký.'],
+        ['Mọi thao tác chốt, duyệt, thêm tăng ca, sửa lịch, cấp mã đều tự ghi vào Nhật ký.', 'Cần đối chiếu ai làm gì, lúc nào thì mở tab Nhật ký.'],
       ]))}
     </>,
   }

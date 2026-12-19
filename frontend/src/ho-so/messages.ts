@@ -1,7 +1,7 @@
 // Soạn tin nhắn mẫu cho CSKH, dựa trên phím tắt thật trên Pancake (giữ đúng luật của bản HTML cũ).
 import type { Task, Template } from './types'
 import { cap, fmtDu as fmt, fmtNgan as fmtS } from '../core/lib/format' // câu gửi khách: giữ cách ghi ngày cũ
-import { coKhoaMoi, doanDau, KIEU_KM, type KieuKM } from './khoaMoi'
+import { coKhoaMoi, doanDau, KIEU_KM, nhac2KhoaMoi, type KieuKM } from './khoaMoi'
 
 // 13/12 thầy chốt trình đơn xưng hô: đúng các mục này, đúng thứ tự, rồi tới "khác" = gõ tay ("Bom"). Giống khung Tạo hồ sơ của Sales.
 // Xưng hô KHÔNG suy ra tệp học viên ("con" không phải trẻ em).
@@ -17,7 +17,8 @@ export const KIEU: Record<string, Kieu[]> = {
   l1: [
     // không dùng nhac1AK cho "con": mẫu đó viết cho trẻ em (có "mẹ"), mà người lớn cũng có thể xưng con (13/12)
     { k: 'A', ten: 'Có kết quả tập', sc: { em: 'nhac1AT', chị: 'nhac1AG' } },
-    { k: 'B', ten: 'Không có clip trả bài', sc: { em: 'nhac1BT', chị: 'nhac1BG', con: 'nhac1BK' } },
+    // 19/12 thầy (câu 20): xưng hô lấy từ hồ sơ ⇒ không dùng mẫu trẻ em /nhac1BK (có "mẹ"); "con" dùng /nhac1BT rồi đổi chữ
+    { k: 'B', ten: 'Không có clip trả bài', sc: { em: 'nhac1BT', chị: 'nhac1BG' } },
     { k: 'C', ten: 'Học từ kỳ thứ 2', sc: { '*': 'nhac1C' } },
   ],
   l2: [
@@ -47,11 +48,29 @@ const MAU_EM = /anh\/chị\/em|(?<!\p{L})(?<!(?<!\p{L})(?:[Cc]ác|[Nn]hững|[Tt
 export const doiXung = (t: string, x: string) =>
   t.replace(MAU_EM, (m: string, vt: number) => (m === 'Em' || (m !== 'em' && /(^|\n|[.!?] )$/.test(t.slice(0, vt))) ? cap(x) : x))
 
-export interface Composed { text: string; shortcut: string | null; hasImage: boolean; kieu: Kieu[] | null; chosen: string }
+/** parts: nhiều tin gửi lần lượt (Nhắc 2 khi còn khoá mới chưa kích hoạt). phim: Nhắc học, các phím tắt bộ tài liệu còn phải gửi trên Pancake */
+export interface Composed {
+  text: string; shortcut: string | null; hasImage: boolean; kieu: Kieu[] | null; chosen: string
+  parts?: string[]; phim?: { sc: string; ghi: string }[]
+}
 
-export function compose(v: Task, templates: Record<string, Template>, kieuChoice?: string): Composed {
+// Nhắc học (bắt đầu học) = bộ 4 tin tài liệu /gtl1–/gtl4, Trợ lý điền trên Pancake (copilot/server/viec-cskh.mjs kieuTL)
+const BO_TAI_LIEU = ['gtl1', 'gtl2', 'gtl3', 'gtl4'] as const
+
+export function compose(v: Task, templates: Record<string, Template>, kieuChoice?: string, tuanGoi?: (goi: string) => number | undefined): Composed {
   if (v.msg.noTemplate) return { text: '', shortcut: null, hasImage: false, kieu: null, chosen: '' }
   const x = v.msg.salutation || 'bạn'
+  // 19/12 thầy duyệt (câu 13): Nhắc 2 khi còn khoá mới chưa kích hoạt ⇒ ba tin CSKH thật, không dùng /nhac2A, /nhac2B
+  if (v.kind === 'l2' && v.msg.newCourse2) {
+    const m = v.msg.newCourse2, parts = nhac2KhoaMoi(m, x, m.goi ? tuanGoi?.(m.goi) : undefined)
+    return { text: parts.join('\n\n'), shortcut: null, hasImage: false, kieu: null, chosen: '', parts }
+  }
+  // 19/12 thầy (câu 17): bỏ các tin Sales đã gửi lúc tạo hồ sơ (đủ cả 4 thì máy chủ đã để trống, kèm lý do)
+  if (v.kind === 'hoc') {
+    const da = new Set(v.msg.salesSent || [])
+    const ghi: Record<string, string> = { gtl1: `ngày ${fmt(v.msg.sd)} – ${fmt(v.msg.end)}`, gtl3: 'bài bắt đầu: bài 1' }
+    return { text: '', shortcut: null, hasImage: false, kieu: null, chosen: '', phim: BO_TAI_LIEU.filter((m) => !da.has(m)).map((sc) => ({ sc, ghi: ghi[sc] || '' })) }
+  }
   const ds = dsKieu(v)
   if (ds) {
     const kk = kieuChoice ?? defaultKieu(v)
@@ -73,7 +92,6 @@ export function compose(v: Task, templates: Record<string, Template>, kieuChoice
   const goi = v.enrollment.goi
   const e = v.msg.end
   const texts: Record<string, string> = {
-    hoc: `Chào ${goiTen(x, ten)}, hôm nay (${fmtS(v.msg.sd)}) là ngày ${x} bắt đầu khoá ${goi} rồi nè. ${X} vào học bài đầu tiên nhé, có gì vướng cứ nhắn bên mình nha!`,
     l1: `Chào ${goiTen(x, ten)}, khoá ${goi} của ${x} sẽ hết hạn ngày ${fmt(e)}. ${X} muốn học tiếp thì nhắn bên mình để gia hạn nhé!`,
     l2: `Chào ${goiTen(x, ten)}, khoá ${goi} của ${x} hết hạn ngày ${fmt(e)}. Nếu ${x} muốn học tiếp, bên mình hỗ trợ gia hạn ngay nhé!`,
     kh: `Chào ${goiTen(x, ten)}, khoá ${goi} ${x} đăng ký ngày ${fmt(v.msg.rd)} hiện vẫn chưa kích hoạt. Khoá cần bắt đầu học trước ngày ${fmt(v.key.slice(3))} (6 tháng kể từ ngày đăng ký). ${X} sắp xếp được ngày học thì nhắn thầy để kích hoạt khoá nhé!`,

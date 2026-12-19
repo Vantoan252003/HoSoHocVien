@@ -1,9 +1,9 @@
 // Quản lý · Độ phủ cả đội: chép theo renderQL + formTang bản gốc. Bảng nhiệt số người trực từng giờ, bấm ô xem ai trực;
 // sau khi chốt thì thêm GV tăng ca vào ô đó. Bên phải: danh sách GV, nút Chốt lịch tuần, luật đã chốt.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ava } from '../../core/shell/Ava'
 import { useGhi, useTuan, type Tuan } from '../api'
-import { CA, HS_CHON, hsTxt, key, khoangGio, lbl, SLOTS, THU } from '../luat'
+import { CA, daQua, HS_CHON, hsTxt, key, khoangGio, lbl, ngayCua, SLOTS, THU } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
 import { DemNguoc, Pill, useHep } from './bits'
@@ -16,22 +16,71 @@ export function DoPhu() {
 }
 
 type GvDs = NonNullable<Tuan['ds']>[number]
+type QlSua = { tuan: string; sid: string; them?: number[]; bo?: number[]; hs?: string; ly?: string; tang?: boolean; hoanTac?: boolean }
+type VuaBo = { sid: string; ten: string; k: number; hs: string; tang: boolean; het: number }
+
+/** Thầy 19/12: giờ đã qua GV không tự xin đổi, Quản lý sửa. Bỏ một giờ của GV: lý do bắt buộc, nút đỏ, Hoàn tác 10 giây. */
+function BoGio({ t, k, g, xong, quayLai }: { t: Tuan; k: number; g: GvDs; xong: (v: VuaBo) => void; quayLai: () => void }) {
+  const [ly, datLy] = useState('')
+  const sua = useGhi<QlSua, { ok: boolean; ten: string; txt: string }>('/ca/ql-sua')
+  const r = g.rieng[String(k)]
+  return (
+    <div className="confirm" role="alert"><span>Bỏ <b>{g.ten}</b> khỏi {THU[ngayCua(k)]} {t.ngay[ngayCua(k)]} · {lbl(SLOTS[k % 100].h)}?</span>
+      <textarea className="ql-ly" rows={2} aria-label="Lý do bỏ giờ" placeholder="Lý do (bắt buộc)" autoFocus value={ly} onChange={(e) => datLy(e.currentTarget.value)} />
+      <div className="actions">
+        <button className="btn danger" disabled={ly.trim().length < 3 || sua.isPending} onClick={() => sua.mutate({ tuan: t.tuan, sid: g.id, bo: [k], ly }, {
+          onSuccess: () => xong({ sid: g.id, ten: g.ten, k, hs: r ? String(r) : 'tu', tang: g.tang.includes(k), het: Date.now() + 10_000 }),
+        })}>Bỏ giờ</button>
+        <button className="btn" onClick={quayLai}>Quay lại</button>
+      </div>
+    </div>
+  )
+}
+
+function HoanTac({ t, v, xong }: { t: Tuan; v: VuaBo; xong: () => void }) {
+  const [con, datCon] = useState(Math.max(0, Math.ceil((v.het - Date.now()) / 1000)))
+  const sua = useGhi<QlSua, { ok: boolean; ten: string; txt: string }>('/ca/ql-sua')
+  useEffect(() => {
+    const id = setInterval(() => { const s = Math.ceil((v.het - Date.now()) / 1000); if (s <= 0) xong(); else datCon(s) }, 250)
+    return () => clearInterval(id)
+  }, [v, xong])
+  return (
+    <div className="warn" role="status" style={{ marginBottom: 10 }}><div className="ok">Đã bỏ {v.ten} khỏi {THU[ngayCua(v.k)]} {t.ngay[ngayCua(v.k)]} · {lbl(SLOTS[v.k % 100].h)}.{' '}
+      <button className="btn" disabled={sua.isPending} onClick={() => sua.mutate({ tuan: t.tuan, sid: v.sid, them: [v.k], hs: v.hs, tang: v.tang, hoanTac: true }, {
+        onSuccess: () => { xong(); toast(`Đã hoàn tác, ${v.ten} trở lại giờ này.`) },
+      })}>Hoàn tác ({con} giây)</button></div></div>
+  )
+}
 
 function FormTang({ t, k, ds }: { t: Tuan; k: number; ds: GvDs[] }) {
-  const [f, datF] = useState({ sid: '', len: 1, hs: 'tu' })
-  const tang = useGhi<{ tuan: string; sid: string; k: number; len: number; hs: string }, { moi: number; txt: string }>('/ca/tang-ca')
+  const [f, datF] = useState({ sid: '', len: 1, hs: 'tu', sua: false, ly: '' })
+  const tang = useGhi<{ tuan: string; sid: string; k: number; len: number; hs: string; ly: string }, { moi: number; txt: string }>('/ca/tang-ca')
+  const sua = useGhi<QlSua, { ok: boolean; ten: string; txt: string }>('/ca/ql-sua')
   const si = k % 100, ngoai = ds.filter((g) => !g.sel.includes(k)), maxLen = Math.min(4, SLOTS.length - si)
   const sid = ngoai.some((g) => g.id === f.sid) ? f.sid : ''
   const len = f.len > maxLen ? 1 : f.len
   const kh = (n: number) => khoangGio(Array.from({ length: n }, (_, i) => SLOTS[si + i].h))
+  // BÍ THƯ 19/12 (vá lượt 29): tăng ca vào giờ đã qua phải có lý do như Sửa lịch; giờ chưa tới giữ như cũ
+  const qua = Array.from({ length: len }, (_, i) => k + i).some((x) => daQua(t.tuan, x))
+  const canLy = f.sua || qua
   const them = () => {
     const ten = ds.find((g) => g.id === sid)?.ten || ''
-    tang.mutate({ tuan: t.tuan, sid, k, len, hs: f.hs }, {
-      onSuccess: (r) => { toast(r.moi ? `Đã thêm ${ten} vào ${r.txt} (${hsTxt(f.hs)}).` : `${ten} đã có sẵn các giờ này.`); datF((x) => ({ ...x, sid: '' })) },
+    if (f.sua) {
+      sua.mutate({ tuan: t.tuan, sid, them: Array.from({ length: len }, (_, i) => k + i), hs: f.hs, ly: f.ly }, {
+        onSuccess: (r) => { toast(`Đã sửa lịch ${ten}: ${r.txt}.`); datF((x) => ({ ...x, sid: '', ly: '' })) },
+      })
+      return
+    }
+    tang.mutate({ tuan: t.tuan, sid, k, len, hs: f.hs, ly: qua ? f.ly : '' }, {
+      onSuccess: (r) => { toast(r.moi ? `Đã thêm ${ten} vào ${r.txt} (${hsTxt(f.hs)}).` : `${ten} đã có sẵn các giờ này.`); datF((x) => ({ ...x, sid: '', ly: '' })) },
     })
   }
   return (
-    <div className="tang"><h4>Thêm GV tăng ca</h4>
+    <div className="tang"><h4>{f.sua ? 'Thêm GV vào lịch' : 'Thêm GV tăng ca'}</h4>
+      <div className="seg sm" role="group" aria-label="Cách thêm" style={{ margin: '6px 0 2px' }}>
+        <button aria-pressed={!f.sua} onClick={() => datF({ ...f, sua: false })}>Tăng ca</button>
+        <button aria-pressed={f.sua} title="Sửa lịch GV, kể cả giờ đã qua. Bắt buộc lý do, không đánh dấu tăng ca." onClick={() => datF({ ...f, sua: true })}>Sửa lịch</button>
+      </div>
       <label className="lb" htmlFor="tc-n">GV</label>
       <select id="tc-n" value={sid} onChange={(e) => datF({ ...f, sid: e.target.value })}>
         <option value="">— Chọn GV —</option>
@@ -43,7 +92,9 @@ function FormTang({ t, k, ds }: { t: Tuan; k: number; ds: GvDs[] }) {
       </select>
       <span className="lb">Hệ số</span>
       <div className="seg sm" role="group" aria-label="Hệ số">{HS_CHON.map(([v, tx]) => <button key={v} data-tchs={v} aria-pressed={f.hs === v} onClick={() => datF({ ...f, hs: v })}>{tx}</button>)}</div>
-      <button className="btn pri" id="tc-ok" style={{ marginTop: 10, width: '100%' }} disabled={!sid || tang.isPending} onClick={them}>Thêm vào lịch</button>
+      {canLy && <><label className="lb" htmlFor="tc-ly">{f.sua ? 'Lý do (bắt buộc)' : 'Lý do (bắt buộc vì giờ đã qua)'}</label>
+        <textarea id="tc-ly" className="ql-ly" rows={2} placeholder="VD: GV làm bù, đã báo trong nhóm" value={f.ly} onChange={(e) => datF({ ...f, ly: e.currentTarget.value })} /></>}
+      <button className="btn pri" id="tc-ok" style={{ marginTop: 10, width: '100%' }} disabled={!sid || tang.isPending || sua.isPending || (canLy && f.ly.trim().length < 3)} onClick={them}>Thêm vào lịch</button>
     </div>
   )
 }
@@ -54,6 +105,13 @@ function Bang({ t }: { t: Tuan }) {
   const [day, datDay] = useState(0)
   const [pick, datPick] = useState<number | null>(null)
   const [hoiChot, datHoiChot] = useState(false)
+  const [boAi, datBoAi] = useState<string | null>(null)
+  const [vuaBo, datVuaBo] = useState<VuaBo | null>(null)
+  // Uỷ ban lượt 29 (c): trên điện thoại khung chi tiết nằm dưới lưới ⇒ bấm ô thì cuộn tới, thấy ngay nút Bỏ
+  const oChiTiet = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (hep && pick !== null) oChiTiet.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [hep, pick])
   const chot = useGhi<{ tuan: string }>('/ca/chot')
   const khoa = t.khoa
   const cols = hep ? [day] : [0, 1, 2, 3, 4, 5, 6]
@@ -69,8 +127,12 @@ function Bang({ t }: { t: Tuan }) {
   const ai = pick === null ? null : (() => {
     const d = Math.floor(pick / 100), si = pick % 100, list = ds.filter((g) => g.tt !== 'chua' && g.sel.includes(pick)), ck = t.check?.[String(pick)]
     return (
-      <section className="card panel"><h3>{THU[d]} {t.ngay[d]} · {lbl(SLOTS[si].h)}</h3>
-        {list.length ? <ul className="who">{list.map((g) => <li key={g.id}><span className="ten-ava"><Ava ten={g.ten} px={20} />{g.ten}</span> <Pill t={g.tt} /></li>)}</ul> : <p className="muted" style={{ margin: 0 }}>Chưa ai đăng ký khung này.</p>}
+      <section className="card panel" ref={oChiTiet}><h3>{THU[d]} {t.ngay[d]} · {lbl(SLOTS[si].h)}</h3>
+        {vuaBo && <HoanTac key={vuaBo.het} t={t} v={vuaBo} xong={() => datVuaBo(null)} />}
+        {list.length ? <ul className="who">{list.map((g) => <li key={g.id}><span className="ten-ava"><Ava ten={g.ten} px={20} />{g.ten}</span> <Pill t={g.tt} />
+          {khoa && boAi !== g.id && <button className="btn sm ql-bo" aria-label={`Bỏ ${g.ten} khỏi giờ này`} title="Bỏ giờ này khỏi lịch GV (kể cả giờ đã qua). Bắt buộc lý do." onClick={() => datBoAi(g.id)}>Bỏ</button>}
+          {khoa && boAi === g.id && <BoGio t={t} k={pick!} g={g} quayLai={() => datBoAi(null)} xong={(v) => { datBoAi(null); datVuaBo(v) }} />}
+        </li>)}</ul> : <p className="muted" style={{ margin: 0 }}>Chưa ai đăng ký khung này.</p>}
         <p className="note">Cần {CA[SLOTS[si].ci].can} người. Phụ trách check: {ck ? ck.n + (ck.muon ? ' (mượn giờ sau)' : '') : 'chưa có'}. Gồm cả lịch còn nháp.</p>
         {khoa && <FormTang key={pick} t={t} k={pick} ds={ds} />}
       </section>
@@ -101,7 +163,7 @@ function Bang({ t }: { t: Tuan }) {
               <div key={'sl' + si} className="sl num">{lbl(s.h)}</div>,
               ...cols.map((d) => {
                 const k = key(d, si), n = dem(k), need = c.can, lv = n === 0 ? 0 : n < need ? 1 : n === need ? 2 : 3
-                return <button key={k} className={`heat h${lv} num`} data-pick={k} aria-pressed={pick === k} aria-label={`${THU[d]} ${lbl(s.h)}: ${n} người, cần ${need}`} onClick={() => datPick(pick === k ? null : k)}>{n}/{need}</button>
+                return <button key={k} className={`heat h${lv} num`} data-pick={k} aria-pressed={pick === k} aria-label={`${THU[d]} ${lbl(s.h)}: ${n} người, cần ${need}`} onClick={() => { datPick(pick === k ? null : k); datBoAi(null) }}>{n}/{need}</button>
               }),
             ]),
           ])}

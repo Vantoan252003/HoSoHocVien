@@ -74,7 +74,14 @@ export interface Task {
     /** 14/12: học viên đã gia hạn mà chưa có câu được duyệt ⇒ vì sao để trống, không soạn câu mời gia hạn */
     noTemplate?: string | null
     newCourse?: { code: string; activateFrom: string; activateBy: string; lastWork: string | null; kieu: 'A' | 'B' }
+    /** 19/12 thầy duyệt: nhắc lần 2 khi còn khoá mới chưa kích hoạt (hoặc Sales đã chốt chưa có hồ sơ) ⇒ ba tin CSKH thật.
+     *  goi = gói khoá mới ("" khi chưa biết); since = mốc 6 tháng (sinceOld: là ngày hết hạn khoá cũ) */
+    newCourse2?: { code: string; goi: string; since: string; sinceOld: boolean; activateBy: string }
+    /** 19/12 thầy: Nhắc học, các tin trong bộ tài liệu (/gtl1–/gtl4) Sales đã gửi lúc tạo hồ sơ */
+    salesSent?: string[]
   }
+  /** 19/12 thầy (câu 15): việc Còn tồn quá 7 ngày, gom vào nhóm gập "Quá 7 ngày" */
+  old?: boolean
   /** 02/12: việc Hết bảo lưu: dòng "máy định tháo tag Bảo lưu" (chỉ báo) */
   tag?: string | null
 }

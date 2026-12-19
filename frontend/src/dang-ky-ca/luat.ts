@@ -46,6 +46,12 @@ export function heSo(sel: Set<number>, rieng?: Record<string, number>) {
 }
 
 export const HS_CHON: [string, string][] = [['tu', 'Tự tính'], ['1', 'x1.0'], ['1.5', 'x1.5'], ['2', 'x2.0']]
+/** 19/12 thầy: GV không xin đổi giờ đã qua. Ô đã hết giờ (Ca Khuya 0–3h thuộc ngày vận hành hôm trước). Khớp da_qua ở máy chủ.
+ * Ô đang chạy dở chưa tính là đã qua (chờ thầy chốt câu Q8). */
+export function daQua(tuan: string, k: number, luc = Date.now()) {
+  const [y, m, d] = tuan.split('-').map(Number), h = SLOTS[slotCua(k)].h
+  return new Date(y, m - 1, d + ngayCua(k) + (h < 3 ? 1 : 0), h + 1).getTime() <= luc
+}
 export const hsTxt = (v: string) => (v === 'tu' ? 'hệ số tự tính' : 'x' + (+v).toFixed(1))
 
 export function khac(a: Set<number>, b: Set<number>) {

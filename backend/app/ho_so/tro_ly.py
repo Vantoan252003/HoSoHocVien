@@ -82,6 +82,51 @@ def old_key(h, key: str) -> str:
     return key
 
 
+# ------------------------------------------------------------------ tin Sales đã gửi lúc tạo hồ sơ (19/12 thầy, câu 17)
+BO_TAI_LIEU = ("gtl1", "gtl2", "gtl3", "gtl4")
+_MANH = re.compile(r"^(gtl\d+)[a-z]$")
+_gt: dict[str, Any] = {"mt": -1.0, "theo_ma": {}}
+
+
+def _p_gui_tin(d: Path) -> Path:
+    return d.parent / "tao-ho-so" / "gui-tin.jsonl"
+
+
+def tin_sales_da_gui(ma: str) -> set[str]:
+    """Các phím tắt trong bộ tài liệu (/gtl1–/gtl4) mà nút Tạo hồ sơ của Sales đã gửi cho mã khoá này.
+    Cùng luật với tinSalesDaGui (copilot/server/viec-cskh.mjs): chỉ lượt đã xong hoặc lỗi; mảnh tin (gtl2a…) tính cho tin gốc;
+    lượt dừng vì lỗi thì tin cuối có thể thiếu mảnh nên không tính. Sales gửi tay bằng phím tắt thì không biết."""
+    d = folder()
+    if d is None:
+        return set()
+    p = _p_gui_tin(d)
+    mt = _mtime(p)
+    if mt != _gt["mt"]:
+        theo: dict[str, set[str]] = {}
+        if mt:
+            try:
+                dong = p.read_text(encoding="utf-8").split("\n")
+            except OSError:
+                dong = []
+            for l in dong:
+                try:
+                    o = json.loads(l)
+                except ValueError:
+                    continue
+                if not isinstance(o, dict) or not o.get("ma") or not isinstance(o.get("da"), list) or not (o.get("xong") or o.get("loi")):
+                    continue
+                goc: list[str] = []
+                for x in o["da"]:
+                    m = _MANH.sub(r"\1", str(x.get("ma") if isinstance(x, dict) else x))
+                    if m not in goc:
+                        goc.append(m)
+                if o.get("loi") and goc:
+                    goc.pop()
+                theo.setdefault(str(o["ma"]), set()).update(goc)
+        _gt.update(mt=mt, theo_ma=theo)
+    return set(_gt["theo_ma"].get(ma, set()))
+
+
 # ------------------------------------------------------------------ file "sống": đọc lại khi đổi
 def live() -> dict:
     return _state["live"]
@@ -129,6 +174,11 @@ def refresh(db: Session, force: bool = False) -> bool:
                     L["tm"] = o.get("ds") or {}
                     L["meta"]["tm"] = {"luc": o.get("luc"), "dem": o.get("dem")}
                 changed_live = True
+        # 19/12: nhật ký tin Sales gửi lúc tạo hồ sơ (tin_sales_da_gui) đổi thì dựng lại việc Nhắc học
+        mt = _mtime(_p_gui_tin(d))
+        if mt != _state["mtimes"].get("gt"):
+            _state["mtimes"]["gt"] = mt
+            changed_live = True
         if changed_live:
             _state["ver"] += 1
         return _sync_tables(db, d)

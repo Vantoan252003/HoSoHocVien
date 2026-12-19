@@ -22,7 +22,6 @@ type Chon = { kieu: Kieu; txt: string }
 type TinGoc = { ai: string; n: number; t?: string; hl?: [number, number][]; clip?: boolean; anh?: boolean; tim?: boolean }
 type Xem = { dang?: boolean; loi?: string; ds?: TinGoc[]; cu?: TinGoc[] }
 type Vua = { x: NtbNguoi; sec: string; i: number; viec: string; het: number }
-type Soan = { dang?: boolean; xong?: boolean; loi?: string; canh?: string }
 
 // Trạng thái giữ qua các lần vẽ, như biến toàn cục của bản gốc
 const MO = { da: false, khong: false, gmail: false, cr: false, don: false, donNgay: null as number | null, ql: false, vua: true, gian: false, so: 30 }
@@ -31,7 +30,6 @@ const CHON: Record<string, Chon> = {}
 const XEM: Record<string, Xem> = {}
 const XEM_MO: Record<string, boolean> = {}
 const VUA: Record<string, Vua> = {} // dòng vừa tạm ngưng / ngưng: đứng yên tại chỗ, đếm ngược
-const SOAN: Record<string, Soan> = {} // máy soạn câu riêng
 const GIU = 10 // giây
 let TN: string | null = null // dòng đang mở hàng chọn tạm ngưng
 let CHOT = false
@@ -132,8 +130,8 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     hoi('nhac-tb', { path, body: { ...body, ai } }).then((k) => { delete CHO[conv]; bao(k.loi || 'Đã cập nhật.'); taiLai().then(ve) })
   }
   const chotGui = () => {
-    const can = vaoLuot(ntb)
-    const ds = can.filter(canXem).concat(can.filter((x) => !canXem(x))).map((x) => {
+    // 19/12 thầy (câu 16): ca cần xem chỉ quyết trên Pancake (khung Trợ lý); web chỉ xem nên không đưa vào lượt
+    const ds = vaoLuot(ntb).filter((x) => !canXem(x)).map((x) => {
       const c = chonCua(x)
       return c.kieu === 'mau' ? { conv: x.conv, kieu: 'mau', s: x.cau.s, i: x.cau.i, k: x.cau.k }
         : c.kieu === 'rieng' && c.txt.trim() ? { conv: x.conv, kieu: 'rieng', txt: c.txt.trim() }
@@ -171,20 +169,6 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     ghim(c, 'Ngưng nhắc')
     TN = null
     gui('luat', { conv: c, loai: 'khong', lydo: 'CSKH duyệt lượt' + (dh ? ': ' + dh : '') })
-  }
-
-  // 02/12: "Máy soạn": máy chủ Trợ lý đọc các tin gần nhất rồi soạn câu riêng (cau-rieng.mjs), điền vào ô Tự viết
-  const maySoan = (conv: string) => {
-    if (!troLy || SOAN[conv]?.dang) return
-    const cu = SOAN[conv]
-    SOAN[conv] = { dang: true }
-    lam()
-    hoi('nhac-tb', { path: 'xem', body: { conv, soan: 1, xem: 1, lai: cu && cu.xong ? 1 : 0 } }, { ms: 90_000, loi: 'Máy soạn quá lâu. Bấm Máy soạn lần nữa.' }).then((k) => {
-      const x = ntb.ds.find((z) => z.conv === conv)
-      if (k.loi || !k.cau) SOAN[conv] = { loi: k.loi || 'Máy chưa soạn được. Bấm Máy soạn lần nữa.' }
-      else { SOAN[conv] = { xong: true, canh: (k.canh as string) || '' }; if (x) { const c = chonCua(x); c.kieu = 'rieng'; c.txt = k.cau as string; CHOT = false } }
-      ve()
-    })
   }
 
   const bang = (x: NtbNguoi, xem: boolean) => {
@@ -236,16 +220,17 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         : (x.canh || []).map((t, i) => <div key={'c' + i} className="meta" style={{ color: 'var(--danger-fg)' }}>⚠ {t}</div>)}
       {x.gianGC.map((t, i) => <div key={'g' + i} className="meta" style={{ color: 'var(--warn-fg)' }}>Ghi chú Pancake: {t}</div>)}
     </>
-    const viec = x.dh ? [...new Set(x.dh.map((d) => d.viec).filter((v): v is string => !!v))] : [], sn = SOAN[x.conv]
-    const them = xem && troLy ? (
-      <button disabled={!!sn?.dang} title="Máy đọc các tin gần nhất của học viên rồi soạn một câu đúng người, đúng chuyện. Đọc lại và sửa trước khi chốt." onClick={() => maySoan(x.conv)}>
-        {sn?.dang ? 'Đang soạn…' : sn?.xong ? 'Máy soạn lại' : 'Máy soạn'}</button>
-    ) : null
+    const viec = x.dh ? [...new Set(x.dh.map((d) => d.viec).filter((v): v is string => !!v))] : []
     const mau = `/${x.cau.ma}`
     const CACH: [Kieu, string][] = x.cr ? [['may', 'Câu riêng · máy soạn'], ['rieng', 'Tự viết'], ['mau', mau], ['bo', 'Để mai']] : [['mau', mau], ['rieng', 'Tự viết'], ['bo', 'Để mai']]
     let giua: ReactNode
     if (x.nhom === 'da') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.kq && x.kq.rieng ? 'câu riêng' : mau}{x.kq && x.kq.ai ? ' · ' + x.kq.ai : ''}</span></>
     else if (x.nhom === 'khong') giua = <><span className={`pill ${c}`}>{n}</span> <span className="meta">{x.khoa?.nguon === 'gc' ? 'theo ghi chú Pancake' : x.khoa?.nguon === 'may' ? 'máy tự ngưng' : x.khoa?.ai || ''}{x.khoa?.lydo ? ' · ' + x.khoa.lydo : ''}</span></>
+    else if (ch && xem) giua = <>
+      <span className={`pill ${c}`}>{n}</span>{' '}<span className="meta">Ca cần xem: quyết trên Pancake, khung Trợ lý.</span>
+      {viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
+      <div>{canh}</div>{bang(x, xem)}
+    </>
     else if (ch) giua = <>
       <span className={`pill ${c}`}>{n}</span>{' '}
       <span className="xh ntb-ch">
@@ -254,21 +239,16 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
             title={k === 'bo' ? 'Không vào lượt hôm nay, mai vẫn hiện trong Còn tồn' : k === 'may' ? 'Tới người này, máy soạn một câu riêng theo giọng thầy (đọc tin mới nhất), điền vào ô soạn. CSKH đọc, sửa rồi bấm gửi.' : undefined}
             onClick={() => doiChon(x, (cc) => { cc.kieu = k })}>{t}</button>
         ))}
-        {them}
       </span>
       {ch.kieu === 'mau' && x.cau.vi ? <span className="meta"> {x.cau.vi}</span> : null}
-      {ch.kieu === 'cho' && <span className="meta" style={{ color: 'var(--danger-fg)' }}> chưa chọn</span>}
-      {xem && viec.includes('bao_gv') && <span className="meta" style={{ color: 'var(--warn-fg)' }}> · nên báo GV sửa bài trước</span>}
-      <div>{canh}</div>{bang(x, xem)}
+      <div>{canh}</div>{bang(x, false)}
       {ch.kieu === 'rieng' && <textarea className="ntb-txt" rows={2} placeholder="Câu riêng" title="Máy điền sẵn trên Pancake, CSKH tự gửi" value={ch.txt}
         onChange={(e) => { ch.txt = e.currentTarget.value; lam() }} />}
-      {sn?.loi ? <div className="meta" style={{ color: 'var(--danger-fg)' }}>{sn.loi}</div>
-        : sn?.xong && ch.kieu === 'rieng' ? <div className="meta" title="Máy soạn theo các tin gần nhất của học viên">Đọc lại trước khi chốt.{sn.canh ? ' ' + sn.canh : ''}</div> : null}
       {TN === x.conv && hangTam(x, viec)}
     </>
     const mo = x.nhom === 'khong' && troLy && !CHO[x.conv]
       ? <button className="btn phu" onClick={() => gui('luat', { conv: x.conv, loai: x.khoa?.nguon === 'gc' || x.khoa?.nguon === 'may' ? 'van' : 'xoa' })}>{x.khoa?.nguon === 'tool' ? 'Hoàn tác' : 'Mở khoá'}</button>
-      : due && troLy && !CHO[x.conv] ? <button className="lk nho" onClick={() => { TN = TN === x.conv ? null : x.conv; lam() }}>{TN === x.conv ? 'Đóng' : 'Tạm ngưng'}</button> : null
+      : due && !xem && troLy && !CHO[x.conv] ? <button className="lk nho" onClick={() => { TN = TN === x.conv ? null : x.conv; lam() }}>{TN === x.conv ? 'Đóng' : 'Tạm ngưng'}</button> : null
     return (
       <div className="row" key={x.conv} data-neo={'ntb@' + x.conv}>{dauDong}
         <div className="viec">{giua}</div><div className="nut2">{mo}</div>
@@ -329,7 +309,7 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
     return <>
       <p className="sub">Dồn từ đợt nghỉ {ten} · {don.length} <button className="lk" onClick={() => { MO.don = !MO.don; lam() }}>{MO.don ? 'Ẩn' : 'Xem'}</button><GoiY t="Những người tới hạn trong lúc CSKH nghỉ nhắc. Không tính là tồn. Bù dần: đưa từng ngày vào lượt, ngày cũ nhất trước." /></p>
       {MO.don && ngay.map((k) => {
-        const ds = theo[k], vao = ds.filter((x) => chonCua(x).kieu !== 'bo').length, m = MO.donNgay === k
+        const ds = theo[k], vao = ds.filter((x) => !canXem(x) && chonCua(x).kieu !== 'bo').length, m = MO.donNgay === k
         return (
           <Fragment key={k}>
             <div className="ntb-chot" style={{ margin: '4px 0' }}><b>Tới hạn {ds[0].don!.han}</b><span className="meta">{ds.length} người{vao ? ` · ${vao} đã vào lượt` : ''}</span>
@@ -362,9 +342,9 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
   // người CSKH tạm ngưng / ngưng trong hôm nay: gom ngay đầu trang để tìm lại và hoàn tác
   const vuaNgung = ntb.ds.filter((x) => x.nhom === 'khong' && !x.gmail && x.khoa && x.khoa.nguon === 'tool' && x.khoa.luc && Math.floor((x.khoa.luc + 7 * 3600e3) / 864e5) === T0 && !VUA[x.conv])
   const guiDuoc = (c: Chon) => c.kieu === 'mau' || c.kieu === 'may' || (c.kieu === 'rieng' && !!c.txt.trim())
-  const chon = vao.map((x) => [x, chonCua(x)] as const)
+  const chon = vao.filter((x) => !canXem(x)).map((x) => [x, chonCua(x)] as const)
   const guiDS = chon.filter(([, c]) => guiDuoc(c))
-  const chua = chon.filter(([, c]) => c.kieu === 'cho' || (c.kieu === 'rieng' && !c.txt.trim())).length
+  const chua = chon.filter(([, c]) => c.kieu === 'rieng' && !c.txt.trim()).length
   const nRieng = guiDS.filter(([, c]) => c.kieu !== 'mau').length
   const L = ntb.luot
   const daL = L ? L.ds.filter((it) => ntb.ds.find((z) => z.conv === it.conv)?.nhom === 'da').length : 0
@@ -384,18 +364,18 @@ export function NhomNTB({ ntb, troLy }: { ntb: Ntb; troLy: boolean }) {
         <p className="sub">Hôm nay đã tạm ngưng, ngưng nhắc · {vuaNgung.length} <button className="lk" onClick={() => { MO.vua = !MO.vua; lam() }}>{MO.vua ? 'Ẩn' : 'Xem'}</button></p>
         {MO.vua && <div className="list">{vuaNgung.map(hang)}</div>}
       </>}
-      {xem.length > 0 && <><p className="sub" style={{ color: 'var(--danger-fg)' }}>📌 Cần xem tay · {xem.length}</p>{tach(xem)}</>}
+      {xem.length > 0 && <><p className="sub" style={{ color: 'var(--danger-fg)' }}>📌 Cần xem tay · {xem.length} <span className="meta">quyết trên Pancake, ở đây chỉ xem</span></p>{tach(xem)}</>}
       {cr.length > 0 && <><p className="sub">Câu riêng, đã nhắc 5 lần chưa đáp · {cr.length} <button className="lk" onClick={() => { MO.cr = !MO.cr; lam() }}>{MO.cr ? 'Ẩn' : 'Xem'}</button></p>{MO.cr && tach(cr)}</>}
       {an.length > 0 && <><p className="sub">An toàn, gửi phím tắt · {an.length}</p>{tach(an, so)}</>}
       {nhomDon(don)}
       {nhomGian()}
       {vao.length > 0 && troLy && (
         <div className="ntb-chot">{CHOT ? <>
-          <span>Chốt lượt <b>{guiDS.length}</b> người: {guiDS.length - nRieng} phím tắt, {nRieng} câu riêng{chua ? ` · ${chua} người chưa chọn sẽ không vào lượt` : ''}.</span>
+          <span>Chốt lượt <b>{guiDS.length}</b> người: {guiDS.length - nRieng} phím tắt, {nRieng} câu riêng{chua ? ` · ${chua} người chưa có câu riêng sẽ không vào lượt` : ''}.</span>
           <button className="btn" onClick={chotGui}>Xác nhận chốt</button><button className="lk" onClick={() => { CHOT = false; lam() }}>Quay lại</button>
         </> : <>
           <button className="btn" disabled={!guiDS.length} onClick={() => { CHOT = true; lam() }}>{L ? 'Chốt lại lượt' : 'Chốt lượt nhắc'} · {guiDS.length} người</button>
-          {chua > 0 && <span className="meta">{chua} người cần xem chưa chọn</span>}
+          {chua > 0 && <span className="meta">{chua} người chưa có câu riêng</span>}
         </>}</div>
       )}
       {d.da > 0 && <><p className="sub">Đã nhắc hôm nay · {d.da} <button className="lk" onClick={() => { MO.da = !MO.da; lam() }}>{MO.da ? 'Ẩn' : 'Xem'}</button></p>{MO.da && <div className="list">{ds('da').map(hang)}</div>}</>}

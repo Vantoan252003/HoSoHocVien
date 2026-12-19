@@ -10,6 +10,9 @@ Lệnh này được launchd gọi 15 phút một lần (scripts/tu-dong/com.kim
   - Hỏng: giữ nguyên dữ liệu cũ, ghi lý do; quản lý thấy một dòng đỏ ở dải THÔNG BÁO. Bản HTML đó không thử lại (đợi bản sau).
 App tự thấy dữ liệu mới (không cần khởi động lại).
 
+  - 19/12: sheet Đăng ký ca tải về mới (TRO_LY_DIR/sheet-tai-ve/DANG-KY-CA_*.xlsx) → nạp lại bản ca-that (giờ, WU từng ca)
+    cho tab Kết quả, Kết quả đội, Chi phí, Phiếu lương. Chạy riêng, hỏng chỉ ghi log. Trước 19/12 chỉ nạp tay (lần cuối 01/12).
+
 Cách chạy tay (trong thư mục backend):
     .venv/bin/python -m scripts.nap_lai --thu     chạy thử: nạp rồi bỏ, in số đếm, không ghi gì
     .venv/bin/python -m scripts.nap_lai --ep      nạp ngay (bỏ qua giờ 01–07 và mốc file), vẫn sao lưu trước
@@ -42,6 +45,7 @@ SAO_LUU = GOC / "sao-luu" / "tu-dong"
 GIU_SAO_LUU = 14
 TEN_HTML = "Ho-so-hoc-vien-DU-LIEU-THAT.html"
 KHOA = "nap_lai"  # data_snapshots.key giữ trạng thái lần nạp
+KHOA_CA = "nap_ca"  # lần nạp sheet Đăng ký ca hỏng gần nhất (không thử lại cùng file)
 DOI_FILE_GIAY = 120
 GIO_NGHI = (1, 7)
 
@@ -123,6 +127,41 @@ def gop_doanh_thu(st) -> None:
         log(f"doanh thu hỏng: {type(e).__name__}")
 
 
+def nap_sheet_ca(st) -> None:
+    """19/12: sheet Đăng ký ca mới tải về → thay bản ca-that. Đã nạp file này rồi, hoặc file này từng hỏng, thì thôi.
+    Chỉ đọc file trên máy, không ghi sheet, không đụng lịch đăng ký trên web."""
+    if not st.tro_ly_dir:
+        return
+    fs = sorted(Path(st.tro_ly_dir, "sheet-tai-ve").glob("DANG-KY-CA_*.xlsx"))
+    if not fs or dt.datetime.now().timestamp() - fs[-1].stat().st_mtime < DOI_FILE_GIAY:
+        return
+    f = fs[-1]
+    from app.dang_ky_ca import models as CA
+    from scripts import nap_ca
+    db = SessionLocal()
+    try:
+        cu = db.get(CA.CaNguon, "ca-that")
+        tt = db.get(M.DataSnapshot, KHOA_CA)
+        if (cu and (cu.data or {}).get("nguon") == f.name) or (tt and (tt.value or {}).get("loi_file") == f.name):
+            return
+        try:
+            cau = nap_ca.nap_ca_that(db, str(f))
+            db.commit()
+            log(f"{cau} · file {f.name}")
+        except (Exception, SystemExit) as e:  # noqa: BLE001  (doc_ca báo file hỏng bằng SystemExit)
+            db.rollback()
+            ly = (str(e) if isinstance(e, (SystemExit, ValueError, KeyError)) else type(e).__name__)[:200]
+            log(f"sheet Đăng ký ca hỏng (giữ bản cũ): {ly} · file {f.name}")
+            v = {"loi_file": f.name, "loi": ly, "loi_luc": dt.datetime.now().isoformat(timespec="seconds")}
+            if tt is None:
+                db.add(M.DataSnapshot(key=KHOA_CA, value=v))
+            else:
+                tt.value = v
+            db.commit()
+    finally:
+        db.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--thu", action="store_true", help="chạy thử: nạp rồi bỏ, không ghi gì")
@@ -145,6 +184,7 @@ def main() -> int:
     st = get_settings()
     if not a.thu:
         gop_doanh_thu(st)
+        nap_sheet_ca(st)
     html = a.html or (Path(st.tro_ly_dir) / TEN_HTML if st.tro_ly_dir else None)
     if html is None or not html.exists():
         log("hỏng: không thấy file HTML dữ liệu sheet (kiểm TRO_LY_DIR trong .env)")

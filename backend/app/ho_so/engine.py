@@ -5,6 +5,7 @@ Toàn bộ hồ sơ được nạp một lần vào bộ nhớ (World), các ph�
 """
 from __future__ import annotations
 
+import datetime as dt
 import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -40,6 +41,11 @@ ACTIVE = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang b�
 RUNNING = ("Đang học", "Sắp hết hạn", "Hết hạn hôm nay")
 STATUS_ORDER = ["Đang học", "Sắp hết hạn", "Hết hạn hôm nay", "Đang bảo lưu", "Đã hẹn ngày học", "Chưa kích hoạt", "Hết hạn kích hoạt", "Đã hết hạn"]
 TASK_NAMES = {"kh": "Nhắc kích hoạt", "hoc": "Nhắc học", "l1": "Nhắc lần 1", "l2": "Nhắc lần 2", "bl": "Hết bảo lưu"}
+# 19/12 thầy chốt (câu 15) "Gập trong Còn tồn": việc chưa xong KHÔNG rơi khỏi Còn tồn sau 7 ngày nữa; việc quá 7 ngày gắn "old"
+# để trang Việc gom vào nhóm gập "Quá 7 ngày". Mốc: việc từ 12/12/2026 trở đi; việc cũ hơn đã rơi từ trước, không kéo về.
+# Cùng luật với MOC_TON, TON_GAN (copilot/server/viec-cskh.mjs).
+MOC_TON = d2n(dt.date(2026, 12, 12))
+TON_GAN = 7
 
 
 @dataclass
@@ -443,6 +449,20 @@ class World:
                 self._per_day[T] = {}
             return self._per_day[T]
 
+    def task_days(self, h: Enr) -> set[int]:
+        """Các ngày tasks_on có thể ra việc (ngayCo của Trợ lý): đầu tháng nhắc kích hoạt, ngày bắt đầu, hết hạn - 7, hết hạn, hết bảo lưu.
+        Còn tồn giữ việc từ MOC_TON (câu 15) nên không lặp từng ngày."""
+        out: set[int] = set()
+        if h.sd is None and h.rd is not None:
+            out.add(month_start(self.activation(h)[0]))
+        if h.sd is not None:
+            out.add(h.sd)
+        e = h.end()
+        if e is not None:
+            out.update((e - 7, e))
+        out.update(r.e for r in h.res_sorted() if not r.pending and r.e is not None)
+        return out
+
     def tasks_on(self, h: Enr, D: int, T: int) -> list[dict]:
         out = []
         if h.sd is None and h.rd is not None:
@@ -484,13 +504,15 @@ class World:
             r = next((x for x in h.res if f"bl:{x.id}" == key), None)
             if r and r.source == "sheet" and r.e < TS:
                 return -1
+        # sheet cũ không ghi ngày nhắc ⇒ việc trước mốc coi như đã xong (trước 19/12: trước TS - 7; nay trước MOC_TON, câu 15)
+        cu = min(TS - TON_GAN, MOC_TON)
         if k == "l1":
             e = d2n_iso(key[3:])
-            if e is not None and e - 7 < TS - 7:
+            if e is not None and e - 7 < cu:
                 return -1
         if k == "l2":
             e = d2n_iso(key[3:])
-            if e is not None and e < TS - 7:
+            if e is not None and e < cu:
                 return -1
         return None
 
@@ -593,6 +615,16 @@ class World:
             v["msg"]["noReport"] = True
         if loai == "l1" and self.it_clip(h):
             v["msg"]["fewClips"] = True
+        if loai == "l2" and v["msg"]["noTemplate"] is None and self.renewals(T)[h.id][0] == "Đã gia hạn":
+            k2 = kich_hoat.khoa_moi_nhac2(h, moi or kich_hoat.khoa_moi_tu_don(don["d"] if don else None))
+            if k2:
+                v["msg"]["newCourse2"] = {**k2, "since": iso(k2["since"]), "activateBy": iso(k2["activateBy"])}
+        # 19/12 thầy (câu 17): Nhắc học bỏ các tin trong bộ tài liệu mà Sales đã gửi lúc tạo hồ sơ; đủ cả 4 thì không điền
+        if key == "hoc":
+            da = tro_ly.tin_sales_da_gui(h.code) or tro_ly.tin_sales_da_gui(h.base)
+            v["msg"]["salesSent"] = [m for m in tro_ly.BO_TAI_LIEU if m in da]
+            if len(v["msg"]["salesSent"]) == len(tro_ly.BO_TAI_LIEU):
+                v["msg"]["noTemplate"] = "Sales đã gửi đủ bộ tài liệu lúc tạo hồ sơ, không cần gửi lại."
         if loai == "l1":
             km = kich_hoat.khoa_moi_info(h, moi or kich_hoat.khoa_moi_tu_don(don["d"] if don else None), self.last_work(h), T)
             if km:
@@ -610,14 +642,19 @@ class World:
         if "tasks" in cache:
             return cache["tasks"]
         today, overdue = [], []
+        tu = min(T - TON_GAN, MOC_TON)
         for h in self.E.values():
-            for D in range(T - 7, T + 1):
+            for D in sorted(self.task_days(h)):
+                if D < tu or D > T:
+                    continue
                 for t in self.tasks_on(h, D, T):
                     if D == T:
                         today.append(self.task_view(h, t, D, T, False))
                     else:
                         v = self.task_view(h, t, D, T, True)
                         if not v["done"] or (v["manual"] and v["manual"]["on"] == iso(T)):
+                            if D < T - TON_GAN:
+                                v["old"] = True
                             overdue.append(v)
         # như bản gốc (dsViec): giữ thứ tự hồ sơ trong sheet, không xếp lại theo tên
         cache["tasks"] = {"today": today, "overdue": overdue}

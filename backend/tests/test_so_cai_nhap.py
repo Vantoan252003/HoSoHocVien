@@ -283,3 +283,13 @@ def test_file_sai_thi_400_va_so_cai_cu_giu_nguyen_ban_truoc_lay_lai_duoc():
         assert nap(f16).status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_khoang_txt_ghi_dung_cac_ngay_that():
+    # 19/12 BÍ THƯ: lịch sử nhập ghi đúng các ngày có trong lượt, không ghi min–max lẫn ngày không có
+    from app.dang_ky_ca.so_cai import _khoang_txt
+
+    assert _khoang_txt([]) == ""
+    assert _khoang_txt([25]) == "27/11"
+    assert _khoang_txt([7, 8, 9, 10, 11, 12, 25, 26, 27]) == "09/11–14/11, 27/11–29/11"
+    assert _khoang_txt({30, 28, 29, 40}) == "30/11–02/12, 12/12"

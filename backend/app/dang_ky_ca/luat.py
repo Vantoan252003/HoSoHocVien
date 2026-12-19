@@ -78,6 +78,18 @@ def tuan_dang_ky(hom_nay: dt.date) -> dt.date:
     return thu_hai(hom_nay) + dt.timedelta(days=7)
 
 
+def gio_bat_dau(tuan: dt.date, k: int) -> dt.datetime:
+    """Lúc bắt đầu thật của ô k trong tuần: Ca Khuya (0–3h) thuộc ngày vận hành hôm trước, nên rơi vào ngày lịch sau."""
+    h = SLOTS[slot_cua(k)]["h"]
+    return dt.datetime.combine(tuan + dt.timedelta(days=ngay_cua(k) + (1 if h < 3 else 0)), dt.time(h))
+
+
+def da_qua(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
+    """Thầy 19/12: GV KHÔNG được xin đổi giờ đã là quá khứ (Quản lý được sửa).
+    Ở đây "đã qua" = ô đã hết giờ. Ô đang chạy dở (VD 9:20 xin bỏ 9–10h) chờ thầy chốt (câu Q8 đặc tả luat-doi-gio-19-12)."""
+    return gio_bat_dau(tuan, k) + dt.timedelta(hours=1) <= luc
+
+
 def han_gui(tuan: dt.date) -> dt.datetime:
     return dt.datetime.combine(tuan - dt.timedelta(days=1), dt.time(HAN_GIO, 0))
 

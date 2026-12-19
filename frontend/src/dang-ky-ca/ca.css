@@ -117,6 +117,7 @@ main{max-width:1240px;margin:0 auto;padding-block:14px 40px;padding-left:max(16p
 .cell.one{outline:2px solid var(--danger-fg);outline-offset:-2px}
 .cell .need{position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--danger-fg)}
 .cell:disabled{cursor:not-allowed;opacity:.85}
+.cell.qua{opacity:.4;background-image:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 6px)}
 /* 29/11 thầy: gửi xong thì bảng khoá lại thật, nhìn là biết; muốn sửa phải bấm Điều chỉnh lịch đăng ký (khi quản lý chưa chốt) */
 .bang-khoa .grid{filter:saturate(.45);opacity:.78}
 .bang-khoa .cell:disabled,.bang-khoa .ca-sum:disabled{cursor:not-allowed;opacity:1}
@@ -236,6 +237,9 @@ ul.doi li.bo b{background:var(--danger-bg);color:var(--danger-fg)}
 .yc-hs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
 .tang{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .tang h4{margin:0;font-size:13px}
+/* 19/12: Quản lý sửa lịch GV (bỏ giờ, thêm giờ kèm lý do) */
+.who li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.who .ql-bo{margin-left:auto;padding:2px 9px}.who .confirm{flex-basis:100%;margin-top:4px}
+.ql-ly{width:100%;font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);resize:vertical}
 .bot-nut{position:fixed;right:18px;bottom:18px;z-index:25;display:flex;align-items:center;gap:7px;height:44px;padding:0 16px 0 14px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font:600 14px var(--font);box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
 .bot-nut[hidden],.bot[hidden]{display:none}
 .bot-nut svg{width:18px;height:18px}
@@ -809,7 +813,7 @@ main:has(.rong){max-width:1720px}.solo.rong{max-width:none}.wrap2.rong{grid-temp
 .ns-tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px}
 .ns-tag.moi{background:var(--accent-bg);color:var(--ok-fg)}
 .ns-tag.de{background:var(--warn-bg);color:var(--warn-fg)}
-.ns-so{margin-bottom:6px}.ns-so b{font-size:17px}
+.ns-so{margin-bottom:6px;grid-template-columns:repeat(5,1fr)}.ns-thieu{color:var(--warn-fg);font-weight:600}.ns-so b{font-size:17px}
 .ns-cb{margin:6px 0;padding:7px 10px 7px 22px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);font-size:12px;line-height:1.45}
 .ns-gv{margin-top:6px;font-size:12px}.ns-gv summary{cursor:pointer;color:var(--accent);font-weight:600}
 .ns-kd{color:var(--danger-fg);font-weight:600}

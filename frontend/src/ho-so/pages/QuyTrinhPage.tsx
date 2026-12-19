@@ -48,7 +48,7 @@ export function QuyTrinhPage() {
       ])}</section>
 
       <section className="qt-k"><h2>Làm lần lượt 7 ngăn <small>việc gấp đứng trước</small></h2>{buoc([
-        ['Còn tồn', 'Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ.', 'sot'],
+        ['Còn tồn', 'Việc của mấy ngày trước chưa xong. Làm đầu tiên, vì những học viên này đã bị trễ. Việc quá 7 ngày vẫn ở đây, gom trong nhóm Quá 7 ngày (bấm để mở).', 'sot'],
         ['Hết hạn hôm nay', <>Khoá kết thúc đúng hôm nay. Gửi câu nhắc lần 2, rồi dán ảnh phiếu đánh giá: bấm <K>Chép ảnh</K>, vào ô soạn nhấn Ctrl+V. Không có phiếu thì chỉ gửi câu nhắc.</>, 'l2'],
         ['Sắp hết hạn', 'Còn 7 ngày nữa hết khoá. Gửi câu nhắc lần 1 để học viên kịp gia hạn.', 'l1'],
         ['Hết bảo lưu', 'Đợt bảo lưu kết thúc hôm nay. Gửi câu /hhbl, ngày đã điền sẵn. Gỡ tag Bảo lưu trên Pancake.', 'bl'],

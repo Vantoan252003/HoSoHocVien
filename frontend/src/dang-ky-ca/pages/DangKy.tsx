@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent } from 'react'
 import { useSession } from '../../core/session'
 import { useGhi, useTuan, type LichGv, type Tuan } from '../api'
-import { CA, gioCa, heSo, khac, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
+import { CA, daQua, gioCa, heSo, khac, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
 import { DemNguoc, IcKhoa, Pill, useHep } from './bits'
@@ -63,6 +63,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   const cols = hep ? [nho.day] : [0, 1, 2, 3, 4, 5, 6]
   const dis = (khoa && !nho.doiGio) || daGui
   const dem = (k: number) => t.dem?.[String(k)] || 0
+  const qua = (k: number) => !!nho.doiGio && daQua(t.tuan, k) // đang xin đổi giờ: ô đã qua khoá lại (thầy 19/12)
 
   // ---- tự lưu nháp (đang chọn trên lưới) ----
   const henLuu = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -104,7 +105,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
     const c1 = cols.indexOf(ngayCua(a)), c2 = cols.indexOf(ngayCua(k))
     const s1 = Math.min(slotCua(a), slotCua(k)), s2 = Math.max(slotCua(a), slotCua(k))
     const s = new Set(g.base)
-    for (let ci = Math.min(c1, c2); ci <= Math.max(c1, c2); ci++) for (let si = s1; si <= s2; si++) { const kk = key(cols[ci], si); if (g.mode) s.add(kk); else s.delete(kk) }
+    for (let ci = Math.min(c1, c2); ci <= Math.max(c1, c2); ci++) for (let si = s1; si <= s2; si++) { const kk = key(cols[ci], si); if (qua(kk)) continue; if (g.mode) s.add(kk); else s.delete(kk) }
     setWs(s); changed(); focusK.current = k; veLai()
   }
   const oCua = (e: { target: EventTarget }) => (e.target as HTMLElement).closest<HTMLButtonElement>('.cell')
@@ -139,7 +140,8 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
     const cs = (e.target as HTMLElement).closest<HTMLButtonElement>('.ca-sum')
     if (cs && !cs.disabled) {
       const [d, ci] = cs.dataset.ca!.split('-').map(Number), s = ws(); snap()
-      const ks = SLOTS.map((x, si) => (x.ci === ci ? key(d, si) : null)).filter((x): x is number => x !== null)
+      const ks = SLOTS.map((x, si) => (x.ci === ci ? key(d, si) : null)).filter((x): x is number => x !== null && !qua(x))
+      if (!ks.length) return
       const full = ks.every((k) => s.has(k))
       ks.forEach((k) => (full ? s.delete(k) : s.add(k)))
       changed(); focusK.current = null; veLai()
@@ -182,7 +184,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
           <div className="ca-lbl">{c.ten}{c.chieu && <> <span className="tag c">x1.5</span></>}</div>
           {cols.map((d) => {
             const n = gioCa(sel, d, ci), full = n === c.slots.length, nhan = `${full ? 'Bỏ cả ca' : 'Chọn cả ca'} ${c.ten} ${THU[d]}`
-            return <button key={d} className="ca-sum num" data-ca={`${d}-${ci}`} disabled={dis} title={nhan} aria-label={nhan}><span className="v">{n ? n + 'h' : ''}</span><span className="add">{full ? 'bỏ cả ca' : '+ cả ca'}</span></button>
+            return <button key={d} className="ca-sum num" data-ca={`${d}-${ci}`} disabled={dis || SLOTS.every((x, si) => x.ci !== ci || qua(key(d, si)))} title={nhan} aria-label={nhan}><span className="v">{n ? n + 'h' : ''}</span><span className="add">{full ? 'bỏ cả ca' : '+ cả ca'}</span></button>
           })}
         </div>,
         ...SLOTS.flatMap((s, si) => s.ci !== ci ? [] : [
@@ -191,9 +193,10 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
             const k = key(d, si), on = sel.has(k), info = hs.get(k), kh = dem(k)
             const thieu = CA[ci].can - kh - (on ? 1 : 0)
             const cu = nho.sel.has(k), them = !!nho.doiGio && on && !cu, bo = !!nho.doiGio && !on && cu
-            const cls = ['cell', on ? 'on' : '', on && c.chieu ? 'chieu' : '', info?.vuot ? 'vuot' : '', info?.rieng ? 'rieng' : '', them ? 'them' : '', bo ? 'bo' : ''].join(' ')
-            const aria = `${THU[d]} ${lbl(s.h)}, ${on ? 'đã chọn' : 'chưa chọn'}${info ? `, hệ số dự kiến x${info.f.toFixed(1)}${info.rieng ? ' (quản lý đặt)' : ''}` : ''}${them ? ', giờ xin thêm' : ''}${bo ? ', giờ xin bỏ' : ''}${thieu > 0 ? `, khung này còn thiếu ${thieu} người` : ''}`
-            return <button key={k} className={cls} data-k={k} aria-pressed={on} aria-label={aria} disabled={dis}>{on ? '✓' : bo ? '✕' : ''}{kh === 0 && !on && <span className="need" aria-hidden="true" />}</button>
+            const daQ = qua(k)
+            const cls = ['cell', on ? 'on' : '', on && c.chieu ? 'chieu' : '', info?.vuot ? 'vuot' : '', info?.rieng ? 'rieng' : '', them ? 'them' : '', bo ? 'bo' : '', daQ ? 'qua' : ''].join(' ')
+            const aria = `${THU[d]} ${lbl(s.h)}, ${on ? 'đã chọn' : 'chưa chọn'}${info ? `, hệ số dự kiến x${info.f.toFixed(1)}${info.rieng ? ' (quản lý đặt)' : ''}` : ''}${them ? ', giờ xin thêm' : ''}${bo ? ', giờ xin bỏ' : ''}${thieu > 0 ? `, khung này còn thiếu ${thieu} người` : ''}${daQ ? ', giờ đã qua, chỉ Quản lý sửa' : ''}`
+            return <button key={k} className={cls} data-k={k} aria-pressed={on} aria-label={aria} disabled={dis || daQ} title={daQ ? 'Giờ đã qua. Chỉ Quản lý sửa được.' : undefined}>{on ? '✓' : bo ? '✕' : ''}{kh === 0 && !on && <span className="need" aria-hidden="true" />}</button>
           }),
         ]),
       ])}
@@ -289,7 +292,7 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
           })}>Gửi yêu cầu</button>
           <button className="btn" id="yc-huy" onClick={() => { nho.doiGio = null; nho.undo = []; veLai() }}>Huỷ</button>
         </div>
-        <p className="note">Chưa đổi tới khi quản lý đồng ý.</p>
+        <p className="note">Chưa đổi tới khi quản lý đồng ý. Giờ đã qua bị khoá, chỉ Quản lý sửa được.</p>
       </section>
     )
   }
@@ -299,7 +302,7 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
         <p style={{ margin: '0 0 8px' }}><span className="pill nhap">Chờ quản lý duyệt</span> <span className="muted">{y.luc}</span></p>
         <DsDoi them={y.them} bo={y.bo} ngay={t.ngay} />{y.ly && <p className="yc-ly">“{y.ly}”</p>}
         <div className="actions" style={{ marginTop: 10 }}>
-          <button className="btn" id="yc-sua" onClick={() => { const n = new Set(nho.sel); y.bo.forEach((k) => n.delete(k)); y.them.forEach((k) => n.add(k)); nho.doiGio = n; nho.ycLy = y.ly; nho.undo = []; veLai() }}>Sửa yêu cầu</button>
+          {y.nguon !== 'tro-ly' && <button className="btn" id="yc-sua" onClick={() => { const n = new Set(nho.sel); y.bo.filter((k) => !daQua(t.tuan, k)).forEach((k) => n.delete(k)); y.them.filter((k) => !daQua(t.tuan, k)).forEach((k) => n.add(k)); nho.doiGio = n; nho.ycLy = y.ly; nho.undo = []; veLai() }}>Sửa yêu cầu</button>}
           <button className="btn" id="yc-rut" onClick={() => rut.mutate({ tuan: t.tuan }, { onSuccess: () => toast('Đã rút yêu cầu.') })}>Rút yêu cầu</button>
         </div>{tang}
       </section>
