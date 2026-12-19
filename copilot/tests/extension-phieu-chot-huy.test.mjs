@@ -30,8 +30,8 @@ appState.root = {
 const draw = () => { elements.clear(); renderClosingSlip(panelEl, CONV); };
 const press = async (id) => { const el = appState.root.querySelector(`#${id}`); assert.ok(el?.onclick, `có nút ${id}`); el.onclick({}); await settle(); draw(); };
 const slipData = (daChot) => ({ trang: "NHO", nguon: "Page nhỏ", conv: CONV, ten: "Khách Giả", dauChot: true,
-  deXuat: { sdt: ["0900000001"], sdtTuTin: true, gmail: ["khach.gia@example.com"], diaChi: "", khuVuc: "" },
-  daChot: daChot && { id: "phieu1", luc: "2026-12-19T04:00:00.000Z", nguoi: "Sales Giả", phieu: { sdt: "0900000001", gmail: "khach.gia@example.com", xung: "chị" }, daNoi: false, ...daChot } });
+  deXuat: { sdt: ["0966666666"], sdtTuTin: true, gmail: ["khach.gia@example.com"], diaChi: "", khuVuc: "" },
+  daChot: daChot && { id: "phieu1", luc: "2026-12-19T04:00:00.000Z", nguoi: "Sales Giả", phieu: { sdt: "0966666666", gmail: "khach.gia@example.com", xung: "chị" }, daNoi: false, ...daChot } });
 
 beforeEach(() => {
   calls = [];
@@ -101,4 +101,45 @@ test("máy chủ từ chối ⇒ báo lỗi ngay trên phiếu, phiếu giữ ng
   assert.doesNotMatch(panelEl.innerHTML, /dropSlipBtn|editSlipBtn/);
   assert.match(panelEl.innerHTML, /<div class="handover-done">✓ Đã tạo hồ sơ A09997<\/div>/);
   assert.doesNotMatch(panelEl.innerHTML, /Đã tạo hồ sơ ở Page lớn/, "dòng chữ mờ cũ không còn");
+});
+
+test("Uỷ ban lượt 26c bước 5: Chốt gửi kèm phiếu khung đang thấy; người khác đã chốt ⇒ không lưu, câu báo đỏ, tự đọc lại; người khác đã huỷ ⇒ báo ai huỷ", async () => {
+  const state = getSalesState(CONV);
+  state.slip = { data: slipData({}) };
+  draw();
+  await press("editSlipBtn");
+  reply = (m) => (m.path === "/api/tao-ho-so/phieu-chot" ? { loi: "Sales Hai đã chốt phiếu này lúc 19/12 11:40. Xem lại phiếu, cần đổi thì bấm Sửa phiếu.", doiLai: true }
+    : m.path === "/api/tao-ho-so/phieu-de-xuat" ? slipData({ id: "phieu1", luc: "2026-12-19T04:40:00.000Z", nguoi: "Sales Hai" }) : { loi: "không có" });
+  appState.root.querySelector("#slipPhoneInput").value = "0966666666"; // ô trên trang giả: khung đọc lại chữ trong ô khi bấm Chốt
+  appState.root.querySelector("#slipGmailInput").value = "khach.gia@example.com";
+  appState.root.querySelector("#slipNoteInput").value = "gọi trước khi giao";
+  await press("closeSlipBtn");
+  await settle(); draw();
+  const chot = calls.find((m) => m.path === "/api/tao-ho-so/phieu-chot");
+  assert.deepEqual(chot.body.nen, { id: "phieu1", luc: "2026-12-19T04:00:00.000Z" }, "gửi đúng phiếu khung đang thấy");
+  assert.ok(calls.some((m) => m.path === "/api/tao-ho-so/phieu-de-xuat"), "tự đọc lại");
+  assert.match(panelEl.innerHTML, /Đã chốt phiếu[^<]*· Sales Hai/);
+  assert.match(panelEl.innerHTML, /class="error-text">Sales Hai đã chốt phiếu này lúc 19\/12 11:40/);
+  // Uỷ ban lượt 27: chữ vừa gõ không mất; chỉ hiện ô khác với phiếu của người kia
+  assert.match(panelEl.innerHTML, /Bản vừa gõ, chưa lưu: Ghi chú: <b>gọi trước khi giao<\/b><\/div>/);
+  // 27b: bấm Sửa phiếu (lúc cần gõ lại) thì dòng "Bản vừa gõ" vẫn còn, câu đỏ tắt
+  await press("editSlipBtn");
+  assert.match(panelEl.innerHTML, /Bản vừa gõ, chưa lưu: Ghi chú: <b>gọi trước khi giao<\/b>/);
+  assert.doesNotMatch(panelEl.innerHTML, /đã chốt phiếu này lúc/);
+  await press("cancelSlipEditBtn");
+  await press("rereadSlipBtn");
+  await settle(); draw();
+  assert.doesNotMatch(panelEl.innerHTML, /đã chốt phiếu này lúc|Bản vừa gõ/, "Đọc lại ⇒ tắt câu báo");
+
+  // người khác huỷ trước: Huỷ ⇒ câu báo ai huỷ (không đỏ), về phiếu chưa lưu
+  calls = [];
+  reply = (m) => (m.path === "/api/tao-ho-so/phieu-huy" ? { loi: "Sales Hai đã huỷ phiếu này lúc 19/12 11:42.", daHuy: true }
+    : m.path === "/api/tao-ho-so/phieu-de-xuat" ? slipData(null) : { loi: "không có" });
+  G.markConversationHandled(CONV, "phieu-chot");
+  await press("dropSlipBtn");
+  await press("dropSlipYesBtn");
+  await settle(); draw();
+  assert.match(panelEl.innerHTML, /class="muted">Sales Hai đã huỷ phiếu này lúc 19\/12 11:42\./);
+  assert.doesNotMatch(panelEl.innerHTML, /Đã chốt phiếu/);
+  assert.equal(G.isConversationHandled(CONV), false);
 });

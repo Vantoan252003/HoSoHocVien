@@ -208,6 +208,7 @@ function renderClosedSlip(form, closed, conversationId, state = {}) {
     <div class="handover-done">✓ Đã chốt phiếu${closed?.luc ? ` lúc ${formatVnTime(closed.luc)}` : ""}${closed?.nguoi ? ` · ${escapeHtml(closed.nguoi)}` : ""}</div>
     ${closed?.daNoi ? `<div class="handover-done">✓ Đã tạo hồ sơ${closed.maHoSo ? ` ${escapeHtml(closed.maHoSo)}` : ""}</div>` : ""}
     ${form.msg || state.slipDropErr ? `<div class="error-text">${escapeHtml(form.msg || state.slipDropErr)}</div>` : ""}
+    ${renderKeptTyping(state, closed?.phieu)}
     ${renderSlipActions(state, form, closed, receiptBtn)}
     ${renderReceiptLauncher(conversationId, { mode: "embedded" })}</div>`;
 }
@@ -276,7 +277,7 @@ let lastSlipConversation = null;
 
 export function renderClosingSlip(panelEl, conversationId) {
   if (lastSlipConversation !== conversationId) {
-    if (lastSlipConversation) getSalesState(lastSlipConversation).slipDropErr = "";
+    if (lastSlipConversation) Object.assign(getSalesState(lastSlipConversation), { slipDropErr: "", slipKept: null });
     lastSlipConversation = conversationId;
   }
   const state = getSalesState(conversationId);
@@ -298,6 +299,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     bindSalesTabs(() => syncInputs?.());
     onPanelClick("#rereadSlipBtn", () => {
       state.slipDropErr = "";
+      state.slipKept = null;
       state.slip = null;
       state.slipForm = null;
       requestRender();
@@ -342,6 +344,8 @@ export function renderClosingSlip(panelEl, conversationId) {
     <div class="card-label">PHIẾU CHỐT · ${escapeHtml(data.nguon)}</div>
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
     ${state.slipNote && form.buoc !== "xong" ? `<div class="muted">${escapeHtml(state.slipNote)}</div>` : ""}
+    ${state.slipDropErr && form.buoc !== "xong" ? `<div class="error-text">${escapeHtml(state.slipDropErr)}</div>` : ""}
+    ${form.buoc !== "xong" ? renderKeptTyping(state, closed?.phieu) : ""}
   </div>`;
   let body;
   if (form.buoc === "cho") {
@@ -513,8 +517,10 @@ function bindSlip(state, form, conversationId) {
       form.dang = true;
       form.msg = "";
       requestRender();
+      const seen = state.slip?.data?.daChot; // Uỷ ban lượt 26c: phiếu khung đang thấy ⇒ máy chủ chặn chốt đè
       const response = await callCopilotApi("/api/tao-ho-so/phieu-chot", "POST", {
         conv: conversationId,
+        nen: { id: seen?.id || "", luc: seen?.luc || "" },
         phieu: {
           sdt: form.sdt,
           gmail: form.gmail,
@@ -536,6 +542,14 @@ function bindSlip(state, form, conversationId) {
         phien: await readSession(),
       });
       form.dang = false;
+      if (response.doiLai) {
+        // người khác đã chốt hoặc huỷ phiếu này sau lúc khung mở ⇒ không lưu, giữ câu báo, đọc lại phiếu
+        state.slipDropErr = response.loi;
+        state.slipKept = Object.fromEntries(KEPT_FIELDS.map(([, key]) => [key, keptValue(form, key)])); // Uỷ ban lượt 27: chữ vừa gõ không mất
+        state.slip = null;
+        state.slipForm = null;
+        return requestRender();
+      }
       if (response.loi) {
         form.msg = response.loi;
         return requestRender();
@@ -543,6 +557,7 @@ function bindSlip(state, form, conversationId) {
       markConversationHandled(conversationId, "phieu-chot"); // 18/12 thầy: handled ⇒ not marked unread again on leaving
       state.slipNote = "";
       state.slipDropErr = "";
+      state.slipKept = null;
       state.slipAskDrop = false;
       state.slip = null; // read again ⇒ shows the closed slip
       state.slipForm = null;
@@ -550,6 +565,22 @@ function bindSlip(state, form, conversationId) {
     };
   }
   return readInputs;
+}
+
+// Uỷ ban lượt 27: bị chặn chốt đè thì chữ Sales vừa gõ không mất: hiện cạnh phiếu của người kia những ô khác với phiếu đó.
+// Chỉ hiện cùng câu báo đỏ, nên tắt cùng lúc (Đọc lại, đổi hội thoại, Sửa phiếu, chốt xong).
+// 27b: dòng còn hiện khi bấm Sửa phiếu (đúng lúc cần gõ lại); có cả Gói, Tiền sách, Khu vực. Tắt khi Đọc lại, đổi hội thoại, Huỷ, chốt xong.
+const KEPT_FIELDS = [["SĐT", "sdt"], ["Gmail", "gmail"], ["Xưng hô", "xung"], ["Địa chỉ", "diaChi"], ["Khu vực", "khuVuc"], ["Gói", "goi"], ["Học phí", "hocPhi"],
+  ["Sách", "sach"], ["Tiền sách", "tienSach"], ["Nhận tiền", "nganHang"], ["Ghi chú", "ghiChu"]];
+const keptValue = (form, key) => (key === "diaChi" && form.nuocNgoai ? "" : key === "goi" ? choiceText(form) : String(form[key] ?? ""));
+function renderKeptTyping(state, other) {
+  if (!state.slipKept) return "";
+  const same = (key, value) =>
+    key === "hocPhi" || key === "tienSach" ? parseMoney(value) === Number(other?.[key] || 0)
+    : key === "goi" ? value === (other ? choiceText(other) : "")
+    : value === String(other?.[key] ?? "").trim();
+  const rows = KEPT_FIELDS.map(([label, key]) => [label, String(state.slipKept[key] ?? "").trim(), key]).filter(([, value, key]) => value && !same(key, value));
+  return rows.length ? `<div class="muted">Bản vừa gõ, chưa lưu: ${rows.map(([label, value]) => `${label}: <b>${escapeHtml(value)}</b>`).join(" · ")}</div>` : "";
 }
 
 // Huỷ phiếu: hỏi lại một dòng, rồi máy chủ xoá mềm.
@@ -563,9 +594,18 @@ function bindSlipDrop(state, form, conversationId) {
     requestRender();
     const response = await callCopilotApi("/api/tao-ho-so/phieu-huy", "POST", { conv: conversationId, id: closed.id, phien: await readSession() });
     state.slipBusy = false;
+    if (response.daHuy) {
+      // Uỷ ban lượt 26c: người khác huỷ trước ⇒ báo ai huỷ, lúc nào
+      unmarkConversationHandled(conversationId, "phieu-chot");
+      state.slipNote = response.loi;
+      state.slip = null;
+      state.slipForm = null;
+      return requestRender();
+    }
     if (response.loi) {
       // Uỷ ban lượt 26: máy chủ chặn (vd Page lớn vừa tạo hồ sơ từ phiếu này) ⇒ đọc lại ngay để khung đúng trạng thái, giữ câu báo
       state.slipDropErr = response.loi;
+      state.slipKept = null;
       state.slip = null;
       state.slipForm = null;
       return requestRender();
@@ -579,6 +619,7 @@ function bindSlipDrop(state, form, conversationId) {
   onPanelClick("#dropSlipBtn", () => {
     state.slipAskDrop = true;
     state.slipDropErr = "";
+    state.slipKept = null;
     form.msg = "";
     requestRender();
   });

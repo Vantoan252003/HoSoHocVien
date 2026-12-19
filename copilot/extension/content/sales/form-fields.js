@@ -33,13 +33,17 @@ export function renderPronounField(form, reminder = "") {
     : `<select id="pronounSelect"><option value="">— chọn —</option>${PRONOUNS.map(
         (pronoun) => `<option value="${pronoun}"${form.xung === pronoun ? " selected" : ""}>${pronoun}</option>`,
       ).join("")}<option value="khác">khác</option></select>`;
-  return `${field}<div class="muted" id="pronounHint">${reminder ? "" : renderPronounHint(form)}</div>`;
+  // Uỷ ban lượt 26c: câu đỏ "Bấm “đúng” hoặc chọn lại" mà nút "đúng" lại mất ⇒ khi đang nhắc, chỉ giữ NÚT "đúng" (không lặp chữ "đoán từ …").
+  const hint = !reminder ? renderPronounHint(form) : form.xung && isPronounUnsure(form) && !isPronounInvalid(form.xung) ? PRONOUN_OK_BUTTON : "";
+  return `${field}<div class="muted" id="pronounHint">${hint}</div>`;
 }
+
+const PRONOUN_OK_BUTTON = `<button class="link-btn" id="pronounOkBtn">đúng</button>`;
 
 function renderPronounHint(form) {
   if (!form.xung) return "";
   if (isPronounInvalid(form.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
-  if (isPronounUnsure(form)) return `đoán từ ${escapeHtml(form.xungTu)} · <button class="link-btn" id="pronounOkBtn">đúng</button>`;
+  if (isPronounUnsure(form)) return `đoán từ ${escapeHtml(form.xungTu)} · ${PRONOUN_OK_BUTTON}`;
   // The slip wins over what Hồ sơ has saved, so Sales must see that the two differ.
   if (form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung) return `hồ sơ đang ghi: ${escapeHtml(form.xungHS)}`;
   return "";

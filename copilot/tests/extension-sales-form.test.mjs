@@ -210,6 +210,11 @@ test("15/12 Uỷ ban: red reminder under Xưng hô hides the grey hint (said onc
   const form = { xung: "chị", xungTu: "giới tính" };
   assert.match(renderPronounField(form), /đoán từ giới tính/);
   assert.doesNotMatch(renderPronounField(form, pronounReminder(form)), /đoán từ/);
+  // Uỷ ban lượt 26c: câu đỏ bảo "Bấm “đúng”" thì nút "đúng" phải còn đó
+  assert.equal(pronounReminder(form), "Bấm “đúng” hoặc chọn lại");
+  assert.match(renderPronounField(form, pronounReminder(form)), /id="pronounOkBtn">đúng</);
+  assert.doesNotMatch(renderPronounField({ xung: "" }, pronounReminder({ xung: "" })), /pronounOkBtn/, "chưa chọn thì không có nút đúng");
+  assert.doesNotMatch(renderPronounField({ xung: "chị" }, ""), /pronounOkBtn/, "người đã chọn thì không có nút");
   assert.match(formatVnTime("2026-12-14T07:05:00Z"), /^14\/12(\/2026)? 14:05$/);
 });
 
