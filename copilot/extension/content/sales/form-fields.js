@@ -39,7 +39,9 @@ export function renderPronounField(form, reminder = "") {
 }
 
 // Gia hạn: xưng hô lấy theo phiếu chốt mà hồ sơ đang ghi khác.
-export const pronounDiffersFromProfile = (form) => Boolean(form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung);
+const slipPronounDiffers = (form) => Boolean(form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung);
+// Uỷ ban lượt 32: chữ đỏ chỉ khi Gia hạn (câu 27 nói về gia hạn); Học viên mới giữ dòng chữ mờ như trước.
+export const pronounDiffersFromProfile = (form) => Boolean(form.gh) && slipPronounDiffers(form);
 
 const PRONOUN_OK_BUTTON = `<button class="link-btn" id="pronounOkBtn">đúng</button>`;
 
@@ -50,6 +52,7 @@ function renderPronounHint(form) {
   // The slip wins over what Hồ sơ has saved, so Sales must see that the two differ.
   // 19/12 thầy (câu 27): "theo phiếu, nhưng có cảnh báo" ⇒ chữ đỏ, không còn là chữ mờ.
   if (pronounDiffersFromProfile(form)) return `<span class="error-text">⚠ khác hồ sơ đang ghi: ${escapeHtml(form.xungHS)}</span>`;
+  if (slipPronounDiffers(form)) return `hồ sơ đang ghi: ${escapeHtml(form.xungHS)}`;
   return "";
 }
 

@@ -6,7 +6,7 @@
 import { onPanelClick, queryPanel, queryPanelAll, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 
-export const NOTE_TYPES = [["", "Tự xếp"], ["van-don", "Vận đơn"], ["thanh-toan", "Thanh toán"], ["don-hoc", "Đơn - học"], ["khac", "Khác"]];
+export const NOTE_TYPES = [["", "Tự xếp"], ["van-don", "Vận đơn"], ["thanh-toan", "Thanh toán"], ["don-hoc", "Đơn-học"], ["khac", "Khác"]];
 export const MAX_NOTE_LINES = 8; // same cap as the server (SO_DONG_GHI_CHU)
 const TYPE_LABEL = Object.fromEntries(NOTE_TYPES);
 
@@ -66,8 +66,8 @@ export function bindNoteLines(owner, key, prefix, onChange) {
       const index = Number(element.dataset.noteIndex), isNew = index >= lines().length;
       lineAt(index).noiDung = element.value;
       onChange?.();
-      // first letter in the empty row ⇒ redraw so a new empty row appears (focus and caret come back after the redraw)
-      if (isNew && element.value.trim() && lines().length < MAX_NOTE_LINES) requestRender();
+      // first letter in the empty row ⇒ redraw: a new empty row appears and this row gets its ✕ (Uỷ ban lượt 32: also the 8th row)
+      if (isNew && element.value.trim()) requestRender();
     });
   });
   queryPanelAll(`[id^="${prefix}Type"][data-note-index]`).forEach((element) => {

@@ -697,7 +697,8 @@ export function applySlip(flow, slip, how, late = false) {
   if (!noteText(Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow)) && noteLinesOf(data).length) {
     flow.ghiChuDong = noteLinesOf(data);
     flow.ghiChu = noteText(flow.ghiChuDong);
-    filled.push("ghiChu", "ghiChuDong");
+    flow.ghiChuPhieu = flow.ghiChuDong.map((line) => line.noiDung); // the lines the slip brought; "không phải khách này" drops only these
+
   }
   // a package Sales pressed on this form (goiNguoi) stays; otherwise the item closed on the small page / Zalo wins
   if (data.goi && PACKAGE_DAYS[data.goi] && !flow.goiNguoi) {
@@ -735,6 +736,13 @@ export function dropSlip(flow) {
   flow.phieu = null;
   // only what the slip filled goes; a box Sales typed stays
   for (const key of flow.phieuDien || []) flow[key] = key === "sdt" ? undefined : "";
+  // Uỷ ban lượt 32: note lines are dropped one by one — a line Sales typed after the slip filled the box stays
+  if (flow.ghiChuPhieu?.length) {
+    const fromSlip = new Set(flow.ghiChuPhieu);
+    flow.ghiChuDong = (Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow)).filter((line) => !fromSlip.has(line.noiDung));
+    flow.ghiChu = noteText(flow.ghiChuDong);
+  }
+  flow.ghiChuPhieu = undefined;
   flow.phieuDien = [];
   flow.phCho ??= [];
   resetProfileCheck(flow); // code, warnings and end date on the form were for the wrong customer's Gmail / package

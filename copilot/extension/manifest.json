@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Trợ lý",
-  "version": "0.7.39",
+  "version": "0.7.40",
   "description": "Khung Trợ lý trên Pancake cho GV, Sales, CSKH: bối cảnh học viên, viết nháp, thẻ học viên, bảo lưu, nhắc trả bài, tạo hồ sơ.",
   "host_permissions": [
     "http://127.0.0.1:8787/*",

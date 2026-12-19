@@ -70,12 +70,21 @@ async function app(ai, path, body) {
 // b.don: { thanhTien, nganHang, ptgd, ngayGd, sach, tienSach, diaChi, khuVuc, ghiChu, ghiChuDong, gioiTinh, nguon }
 // 19/12 câu 28: ghi chú đơn nhiều dòng có loại (khung bản cũ gửi một chuỗi ghiChu).
 const dongGhiChu = (d) => chuanGhiChu(d?.ghiChuDong, d?.ghiChu);
+const hanMacDinh = (luc) => { const t = Date.parse(luc || "") || Date.now(); const ngay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(t));
+  let n = 30; try { n = Number(JSON.parse(fs.readFileSync(new URL("../data-private/tao-ho-so/tra-not-cai-dat.json", import.meta.url), "utf8")).hanNgay) || 30; } catch {}
+  return new Date(Date.parse(ngay + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10); };
 function hoSoVao(b) {
   const h = b?.hs || {}, d = b?.don || {};
   // 19/12 câu 28 (dạng chốt với SXD WEB): địa chỉ, khu vực, ghi chú đơn đi kèm hồ sơ, cả đơn mới lẫn gia hạn; trống thì không gửi trường đó.
   const diaChi = String(d.diaChi || "").replace(/\s+/g, " ").trim().slice(0, 400), khuVuc = String(d.khuVuc || "").trim().slice(0, 20), ghiChu = dongGhiChu(d);
+  // 19/12 trả nốt (mục 10 gửi SXD WEB): khách trả một phần ⇒ khoá mang đã trả / còn lại / hạn trả nốt. Chỉ lấy từ phiếu trên máy chủ (server.mjs gán).
+  // Hạn trống trên phiếu = ngày chốt + số ngày Quản lý cài. Web bản cũ bỏ qua trường lạ.
+  const traNot = d.thanhToan === "mot-phan" && Number(d.conLai) > 0
+    ? { daTra: Number(d.daTra) || 0, conLai: Number(d.conLai), hanTraNot: d.hanTraNot || hanMacDinh(d.luc) } : {};
+  // Uỷ ban lượt 36 VƯỚNG 2: dòng ghi chú Thanh toán máy viết đi theo hạn đang có hiệu lực (đã "Đổi hạn" thì ngày mới), không lệch với khoá
+  if (traNot.hanTraNot) for (const g of ghiChu) g.noiDung = g.noiDung.replace(/^((?:Cọc|Trả trước) [\d.]+đ, còn [\d.]+đ), hạn \d\d\/\d\d$/, `$1, hạn ${traNot.hanTraNot.slice(8, 10)}/${traNot.hanTraNot.slice(5, 7)}`);
   return {
-    ...(diaChi ? { diaChi } : {}), ...(khuVuc ? { khuVuc } : {}), ...(ghiChu.length ? { ghiChu } : {}),
+    ...(diaChi ? { diaChi } : {}), ...(khuVuc ? { khuVuc } : {}), ...(ghiChu.length ? { ghiChu } : {}), ...traNot,
     regType: h.loai === "gh" ? "renewal" : "first", previousId: h.loai === "gh" ? Number(h.previousId) || null : null,
     fb: String(h.fb || "").trim(), gmail: String(h.gmail || "").trim().toLowerCase(), fullName: String(h.ten || "").trim(), phone: String(h.sdt || "").trim(),
     goi: String(h.goi || ""), course: h.khoa || null, studyPath: "", rd: homNayIso(), sd: h.loai === "gh" ? null : (h.sd || null),

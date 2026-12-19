@@ -123,7 +123,10 @@ test("14/12 12:37 thầy: the pronoun on the slip is taken as picked by a person
   applySavedPronoun(flow, profile, { xungHo: "chị" }); // renewal: Hồ sơ has another word ⇒ the slip wins and Sales sees the old one
   assert.equal(flow.xung, "Bom");
   assert.match(renderPronounField(flow), /hồ sơ đang ghi: chị/);
-  // 19/12 thầy câu 27: "theo phiếu, nhưng có cảnh báo" ⇒ chữ đỏ
+  // Uỷ ban lượt 32: Học viên mới ⇒ chữ mờ như trước, không đỏ
+  assert.doesNotMatch(renderPronounField(flow), /error-text/); assert.equal(pronounDiffersFromProfile(flow), false);
+  flow.gh = true;
+  // 19/12 thầy câu 27: "theo phiếu, nhưng có cảnh báo" ⇒ chữ đỏ khi Gia hạn
   assert.match(renderPronounField(flow), /<span class="error-text">⚠ khác hồ sơ đang ghi: chị<\/span>/);
   assert.equal(pronounDiffersFromProfile(flow), true);
   applySavedPronoun(flow, profile, { xungHo: "Bom" });
@@ -339,7 +342,7 @@ test("15/12 Uỷ ban: money boxes keep the caret before đ — typing, deleting,
   // all three boxes use it: Thành tiền (Tạo hồ sơ), Học phí and Tiền sách (phiếu chốt); none counts from the end any more
   const read = (file) => fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
   assert.match(read("panel.js"), /formatMoneyInput\(amountInput\.value, amountInput\.selectionStart/);
-  assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"\]\)[\s\S]{0,400}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
+  assert.match(read("closing-slip.js"), /for \(const selector of \["#slipFeeInput", "#slipBookPriceInput"(, "#slipPaidInput")?\]\)[\s\S]{0,400}formatMoneyInput\(moneyInput\.value, moneyInput\.selectionStart/);
   for (const file of ["panel.js", "closing-slip.js"]) assert.equal(/pretty\.length - 2/.test(read(file)), false, file);
 });
 

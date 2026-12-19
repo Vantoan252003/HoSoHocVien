@@ -27,6 +27,7 @@ import { xuLyBaoLuu } from "./bao-luu-tro-ly.mjs"; // 14/12: bảo lưu trong kh
 import { xuLyKichHoat } from "./kich-hoat-tro-ly.mjs"; // 17/12: kích hoạt khoá học trong khung
 import { xuLyBienLai } from "./bien-lai.mjs"; // 17/12: xuất biên lai thu tiền (Sales và Quản lý xuất; chỉ Quản lý sửa chính sách)
 import { xuLyChuaDoc } from "./chua-doc.mjs"; // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc (công tắc tắt mặc định)
+import { traNot, chanTaoHoSo, hanTraNotCua as phieuHanTraNot } from "./tra-not.mjs"; // 19/12 SCT: máy nhớ hạn trả nốt (cọc / trả một phần)
 import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC, huy as phieuHuy } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
@@ -509,9 +510,11 @@ http.createServer(async (req, res) => {
       if (viec === "gan-tag") { const r = await ganTagHS(b, ai); log(`gắn tag tạo hồ sơ ${b.ma || ""}: ${r.ok ? r.da.join(", ") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 13/12 20:20 thầy: "Có, gắn giùm" (chỉ thêm, không gỡ)
       if (viec === "gui-tin") { const r = await guiTinHS(b, ai); log(`gửi tin tạo hồ sơ ${b.ma || ""}: ${r.ok ? "xong " + r.da.length + " tin" : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
       if (viec === "kiem") { const r = await kiemTaoHS(b, ai); return send(res, 200, r); }
+      if (viec.startsWith("tra-not")) { const r = traNot(viec, b, ai); if (viec !== "tra-not") log(`trả nốt ${viec.slice(8)}: ${r.ok ? (r.dong?.viec || "cài đặt") + " " + String(b.id || "") : r.loi}`); return send(res, r.loi ? 400 : 200, r); }
       if (viec === "tao") {
         const ph = b.phieuId ? phieuTheoId(b.phieuId) : null; // nguồn + người chốt lấy từ phiếu trên máy chủ, không lấy từ tiện ích
-        if (ph && !ph.daNoi) b.don = { ...(b.don || {}), nguon: ph.nguon, nguoiChot: ph.nguoi?.ten || "" };
+        const chan = chanTaoHoSo(ph); if (chan) return send(res, 400, { loi: chan }); // 19/12: cọc chưa trả đủ thì chưa tạo hồ sơ
+        if (ph && !ph.daNoi) b.don = { ...(b.don || {}), nguon: ph.nguon, nguoiChot: ph.nguoi?.ten || "", thanhToan: ph.phieu?.thanhToan || "du", daTra: ph.phieu?.daTra || 0, conLai: ph.phieu?.conLai || 0, hanTraNot: ph.phieu?.thanhToan === "mot-phan" ? phieuHanTraNot(ph) : ph.phieu?.hanTraNot || "", luc: ph.luc }; // 19/12: trả một phần ⇒ web nhớ phần còn nợ
         const r = await taoHS(b, ai, log);
         if (ph && r.ma && !r.daCo) phieuDaNoi(ph.id, b.conv, r.ma, ai);
         return send(res, r.loi ? 400 : 200, r);

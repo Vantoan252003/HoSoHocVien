@@ -41,6 +41,7 @@ import { escapeHtml } from "../shared/dom.js";
 import { openConversation } from "../shared/pancake-dom.js";
 import { bindNoteLines, noteLinesOf, readNoteLines, noteText, renderNoteLines } from "./note-lines.js";
 import { renderBookChoices, renderClosingSlip, renderSaleChoices, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
+import { bindDebtCards, debts, renderDebtCards } from "./debt-cards.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, pronounDiffersFromProfile, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import {
   applySlip,
@@ -191,15 +192,18 @@ function renderReviewForm(profile, flow) {
     </div></details>`;
 
   const checkLine = !flow.kqDang && check.ma && !appErrors.length ? `<div class="muted">Mã mới: <b>${escapeHtml(check.ma)}</b></div>` : "";
+  // 19/12 trả nốt: khách mới cọc (chưa trả đủ) ⇒ chưa tạo hồ sơ; Sales bấm "Đã trả đủ" ở Checklist (hoặc máy thấy tiền về) thì mở
+  const depositBlock = flow.phieu?.goc?.choTraDu || "";
   const actions = flow.canhBaoTao
     ? `<button class="primary-btn" id="acceptWarningsBtn">Vẫn tạo hồ sơ</button><button id="editAfterWarningBtn">Sửa lại</button>`
-    : `<button class="primary-btn" id="confirmHandoverBtn"${flow.taoDang ? " disabled" : ""}>${flow.taoDang ? "Đang tạo…" : "Tạo hồ sơ"}</button><button id="postponeHandoverBtn">Để sau</button>`;
+    : `<button class="primary-btn" id="confirmHandoverBtn"${flow.taoDang || depositBlock ? " disabled" : ""}${depositBlock ? ' style="opacity:.45;cursor:not-allowed"' : ""}>${flow.taoDang ? "Đang tạo…" : "Tạo hồ sơ"}</button><button id="postponeHandoverBtn">Để sau</button>`;
   const oldProfile = flow.gh ? `<div class="muted">mã cũ ${escapeHtml(flow.prevMa || (check.cu?.length ? "…" : "chưa tìm thấy trong Hồ sơ"))}${flow.prevMa ? previousCourseEnd(flow) : ""}</div>` : "";
 
   const slipLine = flow.phieu
     ? `<div class="muted"${flow.phieu.cach ? ` title="khớp theo ${escapeHtml(flow.phieu.cach)}"` : ""}>✓ Phiếu chốt <b>${escapeHtml(flow.phieu.nguon)}</b>${
         flow.phieu.nguoi ? ` · ${escapeHtml(flow.phieu.nguoi)}` : ""
-      } · ${formatVnTime(flow.phieu.luc)} · <button class="link-btn" id="dropSlipBtn">không phải khách này</button></div>`
+      } · ${formatVnTime(flow.phieu.luc)} · <button class="link-btn" id="dropSlipBtn">không phải khách này</button></div>${
+        flow.phieu.goc?.choTraDu ? `<div class="error-text">${escapeHtml(flow.phieu.goc.choTraDu)}</div>` : ""}`
     : (flow.phCho || []).length
       ? `<div class="card-label">PHIẾU CHỐT ĐANG CHỜ</div>${renderSlipChoices(flow)}`
       : "";
@@ -581,13 +585,13 @@ export function renderSalesPanel(panelEl) {
         actionsHtml: renderFollowHeaderBtn(),
         tabsHtml: renderSalesTabs(),
       }) + renderCreateNotices();
-    panelEl.innerHTML = tabHeader + (salesTab === "wait" ? renderSalesWaitingTab() : renderSalesFollowingTab());
+    panelEl.innerHTML = tabHeader + (salesTab === "wait" ? renderDebtCards() + renderSalesWaitingTab() : renderSalesFollowingTab()); // 19/12: thẻ Trả nốt trên đầu tab Chờ
     const studentName = () => state?.profile?.data?.ten || "";
     bindPanelHeader();
     bindFollowHeaderBtn(studentName);
     bindSalesTabs();
     bindCreateNotices();
-    if (salesTab === "wait") bindSalesWaitingTab();
+    if (salesTab === "wait") bindSalesWaitingTab(), bindDebtCards();
     if (salesTab === "follow") bindSalesFollowingTab(studentName);
     return;
   }
@@ -625,6 +629,7 @@ export function renderSalesPanel(panelEl) {
     bindCreateNotices();
     if (state) bindKeptFlows(state);
     onPanelClick("#rereadSalesBtn", () => {
+      debts.at = 0; // ↻ cũng hỏi lại khối Trả nốt
       cancelCreateCountdown(state?.flow); // re-reading during the countdown = cancel, nothing is created
       resetSalesState(conversationId);
       requestRender();

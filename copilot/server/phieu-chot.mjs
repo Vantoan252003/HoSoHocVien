@@ -104,6 +104,17 @@ export function khuVucTu(diaChi) {
 }
 const NUOC_NGOAI = /nuoc ngoai|dinh cu|du hoc|(?:\bo|ben|tai|song o|dang o) (?:my|uc|nhat|duc|canada|sing|singapore|han|han quoc|phap|dai loan|chau au|anh|ha lan|thuy si|new zealand|malaysia|thai lan|sec|ba lan|na uy|usa|us)(?![a-z])/;
 const TIN_NGAN_HANG = /(?<![a-z])(stk|so tai khoan|ngan hang|chuyen khoan|vcb|acb|tcb|vib|bidv|vietcombank|techcombank|vietinbank|agribank|sacombank|tpbank|mbbank|mb bank)(?![a-z])/; // tin khách báo tài khoản / chuyển khoản không phải địa chỉ
+// Uỷ ban lượt 32: tin khách nói chuyện tiền ("em cọc 500k còn lại chuyển nốt sau") không phải địa chỉ
+// "Toà 2k", "Lô 5tr", "Kiot 10k" là tên chỗ, không phải tiền (Uỷ ban lượt 32 thử lại)
+const TIN_TIEN = /(?<![a-z])(coc|tra not|chuyen not|dong not|thanh toan|tra gop)(?![a-z])|(?<![\d.,])(?<!(?:lo|kiot|kios|toa|block|lau|tang|can|nha|so) )\d+ ?(k|tr|trieu)(?![a-z])/;
+const KHUC_TIN = /\s*(?:[,;]|[.:](?=\s)|\s[-–](?=\s))\s*/;
+/** Khúc tin còn dáng địa chỉ: có từ địa chỉ, hoặc có số mà không phải "3 tháng", "2 tuần"… */
+// khúc chỉ toàn số (số tài khoản "123456789") không phải địa chỉ: số nhà luôn đi kèm tên đường
+const khucDiaChi = (khuc) => { const x = bo(khuc); return TU_DIA_CHI.test(x) || (/\d/.test(x) && /[a-z]/.test(x) && !/\d+ ?(thang|tuan|ngay|buoi|lan|hom)(?![a-z])/.test(x)); };
+/** Uỷ ban lượt 32: tin CHỈ nói chuyện tiền thì không phải địa chỉ. Tin có cả địa chỉ thì giữ, phần tiền tachDanGiao cắt sang ghi chú. */
+// lượt 32 thử lại lần 2: chuyện ngân hàng (chuyển khoản, STK, VCB…) cũng vậy — tin chỉ có thế thì bỏ, có địa chỉ kèm thì giữ địa chỉ
+const laTien = (x) => TIN_TIEN.test(x) || TIN_NGAN_HANG.test(x);
+const chiNoiTien = (text) => laTien(bo(text)) && !String(text).split(KHUC_TIN).some((k) => k.trim() && !laTien(bo(k)) && khucDiaChi(k));
 const TU_DIA_CHI = /(?<![a-z])(phuong|quan|huyen|tinh|tp|thanh pho|xa|duong|so nha|ap|thon|khu pho|kp|chung cu|toa|ngo|ngach|hem|to dan pho|tdp)(?![a-z])/;
 // 19/12 Uỷ ban lượt 26b: bỏ dấu thì "em tính" thành "tinh" (tỉnh), "xa" (xã)… ⇒ tin gõ CÓ DẤU thì so bằng chữ có dấu.
 const TU_DIA_CHI_DAU = /(?<!\p{L})(phường|quận|huyện|tỉnh|tp|thành phố|xã|đường|số nhà|ấp|thôn|khu phố|kp|chung cư|tòa|toà|ngõ|ngách|hẻm|tổ dân phố|tdp)(?!\p{L})/u;
@@ -173,7 +184,8 @@ export function danGiaoDong(tin) {
  *  Chỉ tách khúc là lời dặn mà không có chữ địa chỉ. Tên đơn vị cũ/mới ("Quận 5 cũ", "nay là phường …") và mốc chỉ đường giữ ở Địa chỉ. */
 export function tachDanGiao(diaChi) {
   const goc = String(diaChi ?? ""), dan = [];
-  const lay = (khuc) => { const t = khuc.replace(/\s+/g, " ").trim(); if (!t || !laDan(t) || coTuDiaChi(t)) return false; if (!dan.includes(t)) dan.push(t); return true; };
+  // dặn giao hàng, hoặc chuyện tiền ("em cọc 500k còn lại chuyển nốt sau") ⇒ cắt khỏi địa chỉ, đưa sang ghi chú (máy tự xếp loại Thanh toán)
+  const lay = (khuc) => { const t = khuc.replace(/\s+/g, " ").trim(); if (!t || !(laDan(t) || laTien(bo(t))) || coTuDiaChi(t)) return false; if (!dan.includes(t)) dan.push(t); return true; };
   // khúc = phần giữa hai dấu ngăn (phẩy, chấm phẩy, chấm hay hai chấm có cách sau, gạch có cách hai bên). Bỏ khúc dặn cùng dấu ngăn của nó,
   // phần còn lại giữ nguyên từng chữ, từng dấu ("TP. HCM" vẫn là "TP. HCM").
   const p = goc.replace(/\(([^()]*)\)/g, (all, trong) => (lay(trong) ? " " : all)).split(/(\s*(?:[,;]|[.:](?=\s)|\s[-–](?=\s))\s*)/);
@@ -249,7 +261,7 @@ export async function deXuat(b, ai) {
   const diemDc = (t) => { const sach = oDiaChi(t.text), coChu = coTuDiaChi(t.text), coSo = khucDc(sach).length > 0;
     return (t.diaChi ? 4 : 0) + (coChu ? 3 : 0) + (khuVucTu(t.text) && (coChu || coSo || !laCau(sach)) ? 3 : 0) + (coSo ? 2 : 0) + (soHem(sach) ? 2 : 0)
       + (hoi && t.at >= hoi.at && phanDc(sach) ? 1 : 0) + (mBat.has(t.id) ? 2 : 0) + Math.min(2, t.text.length / 80); };
-  const ung = kh.filter((t) => (!hoi || t.at >= hoi.at) && t.text && !/^\s*[\w.+-]+@[\w.-]+\s*$/.test(t.text) && !/^[\d\s.+-]+$/.test(t.text) && !TIN_NGAN_HANG.test(bo(t.text))) // tin chỉ có Gmail hoặc chỉ có số thì không phải địa chỉ
+  const ung = kh.filter((t) => (!hoi || t.at >= hoi.at) && t.text && !/^\s*[\w.+-]+@[\w.-]+\s*$/.test(t.text) && !/^[\d\s.+-]+$/.test(t.text) && !chiNoiTien(t.text)) // tin chỉ có Gmail hoặc chỉ có số thì không phải địa chỉ
     .map((t) => ({ t, diem: diemDc(t) })).filter((x) => x.diem >= 3).sort((a, b) => b.diem - a.diem || b.t.at.localeCompare(a.t.at));
   // 13/12 21:21 thầy: máy "điền dư". (a) Ô địa chỉ không chép lại SĐT, Gmail (đã có ô riêng). (b) SĐT, Gmail phải là cái khách VỪA GỬI trong tin thông tin,
   // không phải số cũ trong lịch sử Pancake. Thứ tự: trong tin địa chỉ ⇒ trong các tin khách sau câu xin thông tin ⇒ Pancake ghi nhận. Số cũ chỉ là gợi ý (tối đa 3).
@@ -293,7 +305,8 @@ export async function deXuat(b, ai) {
     deXuat: { sdt, sdtTuTin, gmail, xungHo, diaChi, khuVuc: nuocNgoai ? "Nước ngoài" : khuVucTu(diaChi), nuocNgoai,
       goi, hocPhi, khacNlcb, sach: "", coSach: !!mSach, banPdf: !!pdf, // 13/12 21:34 thầy: sách là hộp chọn nhiều mục ⇒ máy không đoán tên sách, Sales chọn; máy chỉ báo "có tiền sách" và "bản PDF"
       tienSach: mSach ? Number(mSach[1]) * 1e3 : 0, thanhTien, nganHang, ghiChu, ghiChuDong },
-    daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: cu.phieu, daNoi: !!cu.daNoi, maHoSo: cu.daNoi?.ma || "" } : null, // 19/12: "✓ Đã tạo hồ sơ A0xxxx" ở Page nhỏ
+    hanTraNotGoc: hanTraNotGoc(), // 19/12: Sales chọn Cọc / Trả một phần ⇒ ô Hạn trả nốt điền sẵn ngày này (Quản lý cài số ngày)
+    daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: phieuHienThi(cu), daNoi: !!cu.daNoi, maHoSo: cu.daNoi?.ma || "" } : null, // 19/12: "✓ Đã tạo hồ sơ A0xxxx" ở Page nhỏ
   };
 }
 
@@ -321,6 +334,9 @@ export async function chot(b, ai) {
     if (phieu.thanhTien && phieu.thanhTien !== tong) return { loi: `Thành tiền trên khung (${tienVN(phieu.thanhTien)}) không bằng học phí + tiền sách (${tienVN(tong)}). Máy không lưu, tải lại khung rồi chốt lại.` };
     phieu.thanhTien = tong;
   }
+  // 19/12 thầy + BÍ THƯ: khách cọc / trả một phần ⇒ phiếu nhớ đã trả, còn lại, hạn trả nốt (danh sách + thẻ việc ở tra-not.mjs).
+  // Cọc = giữ chỗ, chưa học, chưa tạo hồ sơ tới khi trả đủ. Trả một phần = tạo hồ sơ, học ngay, còn nợ phần sau.
+  // Hạn trống = ngày chốt + số ngày Quản lý cài (tính lúc đọc danh sách, không ghi cứng ở đây).
   let goc, tin; try { ({ b: goc, tin } = await docPancake(trang, conv)); } catch (e) { return { loi: String(e.message || e) }; } // đọc cùng số trang với deXuat
   let cu = hienHanh().find((x) => x.conv === conv);
   if (luotMoi(cu, tin.filter((t) => t.page))) cu = null; // mã phiếu mới, phiếu cũ giữ nguyên trong sổ
@@ -333,6 +349,11 @@ export async function chot(b, ai) {
     if (!cu && nenId) { const h = dongHuy(nenId, conv); if (h) return { loi: `${h.ten || "Người khác"} đã huỷ phiếu này lúc ${gioVN(h.luc)}. Xem lại rồi chốt lại nếu cần.`, doiLai: true }; }
   }
   if (cu?.daNoi) return { loi: `Phiếu này đã dùng để tạo hồ sơ ${cu.daNoi.ma || ""} ở Page lớn, không sửa được nữa.` };
+  const tt = thanhToanVao(p, phieu.thanhTien, cu ? [cu.phieu?.hanTraNot, hanTraNotCua(cu)] : []); // sửa phiếu: hạn cũ đã qua mà không đổi thì vẫn nhận
+  if (tt.loi) return { loi: tt.loi };
+  Object.assign(phieu, tt.phieu);
+  phieu.ghiChuDong = dongThanhToan(phieu.ghiChuDong, phieu);
+  phieu.ghiChu = ghiChuChuoi(phieu.ghiChuDong);
   // giờ chốt dùng để nhận ra phiếu đã đổi (chặn chốt đè) ⇒ luôn mới hơn lần chốt trước, kể cả hai lần trong cùng một phần nghìn giây
   const bayGio = Math.max(Date.now(), cu ? Date.parse(cu.luc) + 1 || 0 : 0);
   const dong = { id: cu?.id || crypto.randomBytes(6).toString("hex"), luc: new Date(bayGio).toISOString(), nguoi: { id: ai.id, ten: ai.ten }, trang, nguon: TEN_TRANG[trang], conv,
@@ -340,6 +361,78 @@ export async function chot(b, ai) {
   them(dong);
   return { ok: true, id: dong.id, luc: dong.luc, sua: !!cu };
 }
+
+// Cài đặt trả nốt do Quản lý sửa (tra-not.mjs lưu). Để ở đây để phiếu chốt đưa được hạn mặc định mà không nhập vòng.
+const CAI_DAT_TN = new URL("../data-private/tao-ho-so/tra-not-cai-dat.json", import.meta.url);
+export const CAI_DAT_GOC = { hanNgay: 30, baoTruoc: 3 };
+export function caiDatTraNot() {
+  try { return { ...CAI_DAT_GOC, ...JSON.parse(fs.readFileSync(CAI_DAT_TN, "utf8")) }; } catch { return { ...CAI_DAT_GOC }; }
+}
+/** Hạn trả nốt mặc định (yyyy-mm-dd) cho phiếu chốt hôm nay. */
+export const hanTraNotGoc = () => new Date(Date.parse(homNayVN() + "T00:00:00Z") + caiDatTraNot().hanNgay * 864e5).toISOString().slice(0, 10);
+const DIEN_TT = ["du", "mot-phan", "coc"];
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const homNayVN = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+const dm = (iso) => (ISO.test(iso || "") ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
+/** Ô Thanh toán của phiếu. Khung bản cũ không gửi ⇒ "du" (như trước). */
+export function thanhToanVao(p, thanhTien, hanCu = []) {
+  const dien = DIEN_TT.includes(p?.thanhToan) ? p.thanhToan : "du";
+  if (dien === "du") return { phieu: { thanhToan: "du", daTra: 0, conLai: 0, hanTraNot: "" } };
+  const ten = dien === "coc" ? "Cọc" : "Trả một phần";
+  const daTra = Math.max(0, Math.round(Number(p.daTra) || 0)), tong = Number(thanhTien) || 0;
+  if (!tong) return { loi: `${ten}: cần Thành tiền để tính phần còn lại.` };
+  if (!daTra) return { loi: `${ten}: chưa ghi số tiền khách đã trả.` };
+  if (daTra >= tong) return { loi: `${ten}: số đã trả (${tienVN(daTra)}) phải nhỏ hơn Thành tiền (${tienVN(tong)}). Trả đủ thì chọn "Đủ".` };
+  const han = String(p.hanTraNot || "").trim();
+  if (han && !ISO.test(han)) return { loi: "Hạn trả nốt chưa đúng ngày." };
+  if (han && han < homNayVN() && ![].concat(hanCu).includes(han)) return { loi: "Hạn trả nốt đã qua. Chọn ngày từ hôm nay trở đi." };
+  return { phieu: { thanhToan: dien, daTra, conLai: tong - daTra, hanTraNot: han } };
+}
+// dòng ghi chú loại Thanh toán máy tự viết; chốt lại thì thay dòng cũ, dòng Sales tự gõ giữ nguyên
+const DONG_TT_MAY = /^(Cọc|Trả trước) [\d.]+đ, còn [\d.]+đ(, hạn \d\d\/\d\d)?$/;
+function dongThanhToan(dong, phieu) {
+  const giu = (dong || []).filter((d) => !DONG_TT_MAY.test(d.noiDung));
+  if (phieu.thanhToan === "du") return giu;
+  const noiDung = `${phieu.thanhToan === "coc" ? "Cọc" : "Trả trước"} ${tienVN(phieu.daTra)}, còn ${tienVN(phieu.conLai)}${phieu.hanTraNot ? `, hạn ${dm(phieu.hanTraNot)}` : ""}`;
+  return chuanGhiChu([{ loai: "thanh-toan", noiDung }, ...giu]);
+}
+/** Sổ thao tác trả nốt (tra-not.mjs ghi: trả đủ, bỏ cọc, đổi hạn, tạm dừng…). */
+export function soTraNot() {
+  try { return fs.readFileSync(fileURLToPath(new URL("tra-not.jsonl", D)), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
+}
+const dongTraNot = (so, id) => so.filter((x) => x.phieu === id && (x.viec === "tra-du" || x.viec === "bo-coc")).pop() || null;
+/** Phiếu còn chờ Page lớn nhận: 30 ngày từ lúc chốt. Cọc: còn chờ tới khi trả đủ (rồi 30 ngày từ lúc trả đủ); bỏ cọc thì thôi. */
+function mocCho(p, so) { // mốc tính "đã chờ bao lâu"; Infinity = thôi chờ
+  if (p.phieu?.thanhToan !== "coc") return Date.parse(p.luc);
+  const d = dongTraNot(so, p.id);
+  return !d ? Date.now() : d.viec === "tra-du" ? Date.parse(d.luc) : -Infinity;
+}
+const conCho = (p, so) => Date.now() - mocCho(p, so) < HAN_CHO;
+/** Hạn trả nốt đang có hiệu lực của phiếu (yyyy-mm-dd). Uỷ ban lượt 36 VƯỚNG 2: một nguồn duy nhất cho thẻ, Page lớn và web —
+ *  cái nào ghi SAU thì thắng: "Đổi hạn" trên thẻ, hay Sales chốt lại phiếu với ô Hạn trả nốt mới. Phiếu không ghi hạn ⇒ ngày chốt + số ngày cài đặt. */
+export function hanTraNotCua(ph, so = soTraNot()) {
+  const p = ph?.phieu || {};
+  const goc = p.hanTraNot || new Date(Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(Date.parse(ph?.luc) || Date.now())) + "T00:00:00Z") + caiDatTraNot().hanNgay * 864e5).toISOString().slice(0, 10);
+  const doi = so.filter((x) => x.phieu === ph?.id && x.viec === "doi-han" && x.han).pop();
+  return doi && Date.parse(doi.luc) > Date.parse(ph.luc) ? doi.han : goc;
+}
+/** Phiếu đưa ra khung: hạn trả nốt và dòng ghi chú Thanh toán theo hạn đang có hiệu lực (đã "Đổi hạn" thì ngày mới). Sổ phiếu giữ nguyên. */
+function phieuHienThi(ph) {
+  const p = ph.phieu;
+  if (!["coc", "mot-phan"].includes(p?.thanhToan)) return p;
+  const han = hanTraNotCua(ph);
+  if (han === p.hanTraNot) return p;
+  return { ...p, hanTraNot: han, ghiChuDong: dongThanhToan(p.ghiChuDong, { ...p, hanTraNot: han }), ghiChu: ghiChuChuoi(dongThanhToan(p.ghiChuDong, { ...p, hanTraNot: han })) };
+}
+/** Cọc chưa trả đủ ⇒ chưa tạo hồ sơ (câu báo); còn lại ⇒ "". */
+export function chanTaoHoSo(ph, so = soTraNot()) {
+  const p = ph?.phieu;
+  if (p?.thanhToan !== "coc" || !(Number(p.conLai) > 0) || dongTraNot(so, ph.id)) return "";
+  const han = hanTraNotCua(ph, so);
+  return `Khách mới cọc ${tienVN(p.daTra)}, còn ${tienVN(p.conLai)} (hạn ${dm(han)}). Cọc chưa học, trả đủ rồi mới tạo hồ sơ.`;
+}
+/** Mọi phiếu hiện hành (module trả nốt đọc). */
+export const phieuHienHanh = () => hienHanh();
 
 /** 19/12 thầy: "việc tạo phiếu chốt có thể nên có khả năng cancel dc. Vì lỡ tạo bậy cũng chẳng biết phải làm gì để ctrl+z",
  *  rồi "bỏ phần hoàn tác 10 giây của phiếu đi, chỉ cần có quyền cancel phiếu nếu muốn là dc".
@@ -360,14 +453,15 @@ export function huy(b, ai) {
   return { ok: true };
 }
 
-const gon = (p, cach) => ({ id: p.id, luc: p.luc, nguon: p.nguon, nguoi: p.nguoi?.ten || "", ten: p.ten, cach, phieu: p.phieu });
+const gon = (p, cach) => ({ id: p.id, luc: p.luc, nguon: p.nguon, nguoi: p.nguoi?.ten || "", ten: p.ten, cach, phieu: phieuHienThi(p), choTraDu: chanTaoHoSo(p) });
 
 /** Ở Page lớn: tìm phiếu của khách này. Trả { khop } (chắc) hoặc { cho: [...] } (Sales chọn). */
 export async function tim(b, ai) {
   if (!ai || !["sales", "ql"].includes(ai.vai)) return { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới dùng được" };
   const conv = String(b?.conv || "");
   if (trangCua(conv) !== "LON") return { loi: "Chỉ tìm phiếu khi đang ở Page lớn." };
-  const cho = hienHanh().filter((p) => !p.daNoi && Date.now() - Date.parse(p.luc) < HAN_CHO);
+  const so = soTraNot();
+  const cho = hienHanh().filter((p) => !p.daNoi && conCho(p, so));
   if (!cho.length) return { cho: [] };
   let goc = {}; try { goc = (await docPancake("LON", conv, 1)).b; } catch {}
   const ma = maFb(goc), gm = new Set([...(Array.isArray(b?.gmail) ? b.gmail : []), ...dsGmail(goc)].map((x) => String(x).toLowerCase().trim()).filter(Boolean));
@@ -378,7 +472,7 @@ export async function tim(b, ai) {
     if (ds.length > 1) return { cho: ds.sort((a, b) => b.luc.localeCompare(a.luc)).slice(0, 6).map((p) => gon(p, "trùng " + cach)), nhieu: true };
   }
   const ten = bo(b?.ten || tenKhach(goc));
-  const ds = cho.filter((p) => Date.now() - Date.parse(p.luc) < 14 * 864e5 && !(ma && p.maFb && p.maFb !== ma && p.trang === "NHO")) // khác mã Facebook ⇒ chắc chắn không phải người này
+  const ds = cho.filter((p) => Date.now() - mocCho(p, so) < 14 * 864e5 && !(ma && p.maFb && p.maFb !== ma && p.trang === "NHO")) // khác mã Facebook ⇒ chắc chắn không phải người này
     .sort((a, b) => (bo(b.ten) === ten) - (bo(a.ten) === ten) || b.luc.localeCompare(a.luc)).slice(0, 6);
   return { cho: ds.map((p) => gon(p, bo(p.ten) === ten ? "trùng tên" : "")) };
 }

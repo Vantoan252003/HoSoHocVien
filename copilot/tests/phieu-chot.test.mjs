@@ -516,3 +516,56 @@ test("19/12 câu 28: ghi chú đơn nhiều dòng có loại — tách lời d�
   await M.chot({ conv: C_NHO, phieu: { sdt: "0966666666", ghiChu: "người nhận là Dung" } }, AI);
   assert.deepEqual((await daLuu()).ghiChuDong, [{ loai: "van-don", noiDung: "người nhận là Dung" }]);
 });
+
+test("Uỷ ban lượt 32: tin khách nói chuyện tiền (cọc, chuyển nốt, 500k) không vào ô Địa chỉ", async () => {
+  const hoi = pg("p1", "Bạn gửi thầy xin sđt, địa chỉ nhận sách và gmail nhé", "2026-12-19T04:00:00");
+  const ra = async (...ds) => { kho[C_NHO] = { customers: [{ name: "Khách Thử" }], messages: [hoi, kh("k1", "0988888888", "2026-12-19T04:02:00"),
+    ...ds.map((t, i) => kh("k" + (i + 2), t, `2026-12-19T04:0${3 + i}:00`))] }; return (await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi; };
+  for (const t of ["em cọc 500k còn lại chuyển nốt sau", "2 tuần nữa em chuyển nốt 2tr ạ", "em trả góp được không thầy, 3 tháng"]) {
+    assert.equal(await ra(t), "", t);
+    assert.equal(await ra("12 Cô Giang, Cô Bắc", t), "12 Cô Giang, Cô Bắc", "địa chỉ rồi: " + t);
+  }
+  assert.equal(await ra("Km 5, đường 13, xã An Thử"), "Km 5, đường 13, xã An Thử", "Km không phải tiền");
+  // thử lại lượt 32: tin có CẢ địa chỉ CẢ chuyện tiền ⇒ giữ địa chỉ, phần tiền sang ghi chú Thanh toán
+  const ca = async (t) => { kho[C_NHO] = { customers: [{ name: "Khách Thử" }], messages: [hoi, kh("k1", "0988888888", "2026-12-19T04:02:00"), kh("k2", t, "2026-12-19T04:03:00")] };
+    return (await M.deXuat({ conv: C_NHO }, AI)).deXuat; };
+  for (const [t, dc, gc] of [["11 Lê Thử, Huế, em cọc 500k còn lại chuyển nốt sau", "11 Lê Thử, Huế", "em cọc 500k còn lại chuyển nốt sau"],
+    ["35 Phan Thử, Q1, HCM - em gửi trước 1tr", "35 Phan Thử, Q1, HCM", "em gửi trước 1tr"], ["11 Lê Thử, Huế. Em cọc 500k rồi nha", "11 Lê Thử, Huế", "Em cọc 500k rồi"]]) {
+    const d = await ca(t);
+    assert.equal(d.diaChi, dc, t);
+    assert.deepEqual(d.ghiChuDong.find((x) => x.noiDung === gc)?.loai, "thanh-toan", "ghi chú: " + t);
+  }
+  // thử lại lần 2: nhắc chuyển khoản / ngân hàng / STK kèm địa chỉ ⇒ giữ địa chỉ, phần đó sang ghi chú Thanh toán
+  for (const [t, dc, gc] of [["11 Lê Thử, Huế. Em chuyển khoản rồi nha", "11 Lê Thử, Huế", "Em chuyển khoản rồi"],
+    ["11 Lê Thử, Huế. STK em là VCB nha", "11 Lê Thử, Huế", "STK em là VCB"], ["Số 5 ngõ 12 Thử, Hà Nội - em chuyển khoản 500k rồi ạ", "Số 5 ngõ 12 Thử, Hà Nội", "em chuyển khoản 500k rồi"]]) {
+    const d = await ca(t);
+    assert.equal(d.diaChi, dc, t);
+    assert.deepEqual(d.ghiChuDong.find((x) => x.noiDung.startsWith(gc))?.loai, "thanh-toan", "ghi chú: " + t + " → " + JSON.stringify(d.ghiChuDong));
+  }
+  assert.equal((await ca("em chuyển khoản rồi nha thầy")).diaChi, "", "tin chỉ nói chuyển khoản thì vẫn bỏ");
+  for (const t of ["Toà 2k, 12 Lê Thử, Huế", "Lô 5tr, khu phố 3, Bến Giả", "Kiot 10k chợ Thử, phường Bến Giả"]) assert.equal((await ca(t)).diaChi, t, "tên chỗ không phải tiền: " + t);
+});
+
+test("19/12 trả nốt: chốt phiếu Cọc ⇒ phiếu nhớ đã trả / còn lại / hạn, thêm một dòng ghi chú Thanh toán; chốt lại thì thay dòng đó, dòng Sales gõ giữ; hạn mặc định theo cài đặt", async () => {
+  kho[C_NHO] = khachNho();
+  const dx = await M.deXuat({ conv: C_NHO }, AI);
+  assert.match(dx.hanTraNotGoc, /^\d{4}-\d{2}-\d{2}$/);
+  const han = dx.hanTraNotGoc, dmHan = `${han.slice(8, 10)}/${han.slice(5, 7)}`;
+  const vao = (them) => ({ conv: C_NHO, phieu: { gmail: "a.nguyen@gmail.com", goi: "20W", hocPhi: 2540000, thanhTien: 2540000, nganHang: "ACB KIM LAN MUSIC",
+    ghiChuDong: [{ loai: "van-don", noiDung: "giao giờ hành chính" }], ...them } });
+  const r = await M.chot(vao({ thanhToan: "coc", daTra: 500000, hanTraNot: han }), AI);
+  assert.equal(r.ok, true, r.loi);
+  let p = M.theoId(r.id).phieu;
+  assert.deepEqual([p.thanhToan, p.daTra, p.conLai, p.hanTraNot], ["coc", 500000, 2040000, han]);
+  assert.deepEqual(p.ghiChuDong, [{ loai: "thanh-toan", noiDung: `Cọc 500.000đ, còn 2.040.000đ, hạn ${dmHan}` }, { loai: "van-don", noiDung: "giao giờ hành chính" }]);
+  // khách chuyển thêm, Sales sửa thành Trả một phần: dòng máy viết được thay, không thành hai dòng
+  const seen = (await M.deXuat({ conv: C_NHO }, AI)).daChot;
+  const r2 = await M.chot({ ...vao({ thanhToan: "mot-phan", daTra: 1000000, hanTraNot: han, ghiChuDong: p.ghiChuDong }), nen: { id: seen.id, luc: seen.luc } }, AI);
+  assert.equal(r2.ok, true, r2.loi);
+  p = M.theoId(r.id).phieu;
+  assert.deepEqual(p.ghiChuDong.map((d) => d.noiDung), [`Trả trước 1.000.000đ, còn 1.540.000đ, hạn ${dmHan}`, "giao giờ hành chính"]);
+  // trả đủ ⇒ dòng máy viết bỏ đi
+  const seen3 = (await M.deXuat({ conv: C_NHO }, AI)).daChot;
+  await M.chot({ ...vao({ thanhToan: "du", ghiChuDong: p.ghiChuDong }), nen: { id: seen3.id, luc: seen3.luc } }, AI);
+  assert.deepEqual(M.theoId(r.id).phieu.ghiChuDong.map((d) => d.noiDung), ["giao giờ hành chính"]);
+});

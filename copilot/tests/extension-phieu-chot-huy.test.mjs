@@ -164,7 +164,7 @@ test("19/12 câu 28: Ghi chú là các dòng có loại — máy gán sẵn, Sal
   assert.match(panelEl.innerHTML, /id="slipNoteText0"[^>]*value="giao sau 17h"/);
   assert.match(panelEl.innerHTML, /id="slipNoteText1"[^>]*value=""/, "luôn có một dòng trống để gõ thêm");
   assert.doesNotMatch(panelEl.innerHTML, /slipNoteText2/);
-  for (const [value, label] of [["", "Tự xếp"], ["van-don", "Vận đơn"], ["thanh-toan", "Thanh toán"], ["don-hoc", "Đơn - học"], ["khac", "Khác"]])
+  for (const [value, label] of [["", "Tự xếp"], ["van-don", "Vận đơn"], ["thanh-toan", "Thanh toán"], ["don-hoc", "Đơn-học"], ["khac", "Khác"]])
     assert.match(panelEl.innerHTML, new RegExp(`<option value="${value}"( selected)?>${label}</option>`));
   appState.root.querySelector("#slipNoteText0").value = "giao sau 17h"; // trang giả không tự lấy value="…" trong HTML như trình duyệt
   appState.root.querySelector("#slipNoteType0").value = "khac"; // Sales đổi loại
@@ -189,7 +189,13 @@ test("19/12 câu 28: Ghi chú là các dòng có loại — máy gán sẵn, Sal
   applySlip(flow, { id: "phieu1", nguon: "Page nhỏ", luc: "2026-12-19T04:00:00.000Z", phieu: { ghiChu: "x", ghiChuDong: [{ loai: "thanh-toan", noiDung: "Cọc 500k" }] } }, undefined, true);
   assert.deepEqual(flow.ghiChuDong, [{ loai: "thanh-toan", noiDung: "Cọc 500k" }]); assert.equal(flow.ghiChu, "Cọc 500k");
   dropSlip(flow);
-  assert.deepEqual([flow.ghiChu, flow.ghiChuDong], ["", ""]);
+  assert.deepEqual([flow.ghiChu, flow.ghiChuDong], ["", []]);
+  // Uỷ ban lượt 32: dòng Sales gõ thêm sau khi phiếu điền thì "không phải khách này" không xoá
+  const f2 = {};
+  applySlip(f2, { id: "phieu1", nguon: "Page nhỏ", luc: "2026-12-19T04:00:00.000Z", phieu: { ghiChuDong: [{ loai: "thanh-toan", noiDung: "Cọc 500k" }] } }, undefined, true);
+  f2.ghiChuDong.push({ loai: "van-don", noiDung: "gọi trước khi giao" });
+  dropSlip(f2);
+  assert.deepEqual(f2.ghiChuDong, [{ loai: "van-don", noiDung: "gọi trước khi giao" }]); assert.equal(f2.ghiChu, "gọi trước khi giao");
   // phiếu chốt trước 19/12 chỉ có chuỗi ⇒ một dòng, loại để máy xếp
   const cu = {};
   applySlip(cu, { id: "p0", nguon: "Page nhỏ", luc: "2026-12-18T04:00:00.000Z", phieu: { ghiChu: "người nhận là Dung" } }, undefined, true);

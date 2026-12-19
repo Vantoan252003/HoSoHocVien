@@ -18,7 +18,7 @@ export const laDan = (t) => { const x = boDan(t); return !!x && x.length <= 220 
 // của sheet Sales; đi theo phiếu chốt → tạo hồ sơ → web Sales. Dòng Thanh toán là chỗ nối sang việc nhớ hạn trả nốt (chưa dựng).
 export const LOAI_GHI_CHU = ["van-don", "thanh-toan", "don-hoc", "khac"];
 export const SO_DONG_GHI_CHU = 8;
-const GC_THANH_TOAN = /(?<![a-z])(coc|tra not|chuyen not|dong not|con lai|con thieu|thanh toan|payfull|pay full|tra gop|tra sau|lan 2|dot 2|chuyen khoan|giao dich)(?![a-z])/;
+const GC_THANH_TOAN = /(?<![a-z])(coc|tra not|chuyen not|dong not|con lai|con thieu|thanh toan|payfull|pay full|tra gop|tra sau|lan 2|dot 2|chuyen khoan|giao dich|stk|so tai khoan|ngan hang)(?![a-z])|(?<![a-z])(gui|chuyen|dong|tra) truoc (?:\d+ ?(?:k|tr|trieu)|\d{3}(?:[.,]\d{3})+)(?![a-z\d])/; // "em gửi trước 1tr" (Uỷ ban lượt 32 thử lại)
 const GC_DON_HOC = /(?<![a-z])(gia han|cho be|be (lon|nho|thu)|(2|hai|3|ba) be|dong nhac|nang goi|len goi|upgrade|doi goi|dang ky cho|lo trinh|khoa hoc|bao luu)(?![a-z])/;
 const GC_VAN_DON = /(?<![a-z])(giao|ship|shipper|nhan hang|nhan sach|nguoi nhan|buu dien|le tan|bao ve|van don)(?![a-z])/;
 /** Máy gán loại cho một dòng ghi chú; Sales đổi được trên phiếu. */

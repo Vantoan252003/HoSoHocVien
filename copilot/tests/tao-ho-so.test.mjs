@@ -249,3 +249,25 @@ test("19/12 câu 28: địa chỉ, khu vực, ghi chú đơn nhiều dòng có l
   await M.tao(VAO({ conv: PAGE + "_3", don: { thanhTien: 3100000, nganHang: "ACB KIM LAN MUSIC", ghiChu: "người nhận là Dung" } }), AI);
   assert.deepEqual(goiApp.find((g) => g.path === "/api/enrollments").body.ghiChu, [{ loai: "van-don", noiDung: "người nhận là Dung" }]);
 });
+
+test("19/12 trả nốt: Trả một phần ⇒ khoá mang đã trả / còn lại / hạn trả nốt sang web (hạn trống = ngày chốt + số ngày cài đặt); Đủ / Cọc không gửi", async () => {
+  await M.tao(VAO({ don: { thanhTien: 2800000, nganHang: "ACB KIM LAN MUSIC", thanhToan: "mot-phan", daTra: 1400000, conLai: 1400000, hanTraNot: "2027-01-18" } }), AI);
+  for (const path of ["/api/enrollments/check", "/api/enrollments"]) {
+    const b = goiApp.find((g) => g.path === path).body;
+    assert.deepEqual([b.daTra, b.conLai, b.hanTraNot], [1400000, 1400000, "2027-01-18"], path);
+  }
+  goiApp = []; H.xoa("tao-ho-so/don-sales.jsonl"); H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO({ conv: PAGE + "_2", don: { thanhTien: 2800000, nganHang: "ACB KIM LAN MUSIC", thanhToan: "mot-phan", daTra: 800000, conLai: 2000000, hanTraNot: "", luc: "2026-12-10T05:00:00.000Z" } }), AI);
+  assert.equal(goiApp.find((g) => g.path === "/api/enrollments").body.hanTraNot, "2027-01-09", "10/12 + 30 ngày");
+  goiApp = [];
+  await M.tao(VAO({ conv: PAGE + "_3", don: { thanhTien: 2800000, nganHang: "ACB KIM LAN MUSIC", thanhToan: "du", daTra: 0, conLai: 0 } }), AI);
+  assert.deepEqual(["daTra", "conLai", "hanTraNot"].filter((k) => k in goiApp.find((g) => g.path === "/api/enrollments").body), []);
+});
+
+test("Uỷ ban lượt 36 VƯỚNG 2: dòng ghi chú Thanh toán máy viết đi theo hạn đang có hiệu lực gửi sang web", async () => {
+  await M.tao(VAO({ don: { thanhTien: 2800000, nganHang: "ACB KIM LAN MUSIC", thanhToan: "mot-phan", daTra: 1400000, conLai: 1400000, hanTraNot: "2027-01-25",
+    ghiChuDong: [{ loai: "thanh-toan", noiDung: "Trả trước 1.400.000đ, còn 1.400.000đ, hạn 18/01" }, { loai: "van-don", noiDung: "giao sau 17h" }] } }), AI);
+  const b = goiApp.find((g) => g.path === "/api/enrollments").body;
+  assert.deepEqual(b.ghiChu.map((g) => g.noiDung), ["Trả trước 1.400.000đ, còn 1.400.000đ, hạn 25/01", "giao sau 17h"]);
+  assert.equal(b.hanTraNot, "2027-01-25");
+});

@@ -25,6 +25,8 @@ import { markConversationHandled, unmarkConversationHandled } from "../shared/un
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
+import { bindDebtCards, debts, renderDebtCards } from "./debt-cards.js";
+import { bindDateField, readDateField, renderDateField } from "../shared/date-field.js";
 import { bindNoteLines, filledNoteLines, readNoteLines, noteLinesOf, noteSummaryRows, noteText, renderNoteLines } from "./note-lines.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
@@ -101,6 +103,21 @@ export const toggleBookIn = (value, book) => toggleBook(value, book, createCatal
 // Fee from the conversation: the fee Sales quoted, else total minus books.
 const feeOf = (x) => x.hocPhi || (x.thanhTien - (x.tienSach || 0) > 0 ? x.thanhTien - (x.tienSach || 0) : 0);
 const slipTotal = (form) => parseMoney(form.hocPhi) + parseMoney(form.tienSach);
+// 19/12 thầy + BÍ THƯ (máy nhớ hạn trả nốt): Cọc = giữ chỗ, chưa học, trả đủ mới tạo hồ sơ; Trả một phần = học ngay, nợ phần sau.
+const PAY_KINDS = [["du", "Đủ"], ["mot-phan", "Trả một phần"], ["coc", "Cọc"]];
+const PAY_TITLES = { "mot-phan": "Tạo hồ sơ, học ngay, trả nốt sau", coc: "Giữ chỗ, chưa học: trả đủ mới tạo hồ sơ" };
+const AUTO_PAY_LINE = /^(Cọc|Trả trước) [\d.]+đ, còn [\d.]+đ(, hạn \d\d\/\d\d)?$/; // same as DONG_TT_MAY on the server
+const slipRemain = (form) => Math.max(0, slipTotal(form) - parseMoney(form.daTra));
+function renderPayRows(form) {
+  const seg = `<div class="segmented" id="slipPaySeg">${PAY_KINDS.map(([kind, label]) =>
+    `<button data-pay="${kind}" aria-pressed="${(form.thanhToan || "du") === kind}"${PAY_TITLES[kind] ? ` title="${PAY_TITLES[kind]}"` : ""}>${label}</button>`).join("")}</div>`;
+  if ((form.thanhToan || "du") === "du") return row("Thanh toán", seg);
+  const remain = slipRemain(form);
+  return `${row("Thanh toán", seg)}
+    ${row("Đã trả", input("slipPaidInput", form.daTra, "", ' inputmode="numeric"'))}
+    ${row("Còn lại", `<b id="slipRemain">${parseMoney(form.daTra) && remain ? formatMoney(remain) : "—"}</b>`)}
+    ${row("Hạn trả nốt", renderDateField({ id: "slipDueInput", value: form.hanTraNot || "" }))}`; // dd/mm/yyyy như mọi ô ngày (thầy 15/12)
+}
 
 async function loadSlip(conversationId) {
   const state = getSalesState(conversationId);
@@ -129,6 +146,9 @@ export function initialForm(data) {
       hocPhi: feeOf(closed) ? formatMoney(feeOf(closed)) : "",
       tienSach: closed.tienSach ? formatMoney(closed.tienSach) : "",
       ghiChuDong: noteLinesOf(closed), // 19/12 câu 28: a slip closed before has only the joined text ⇒ one line
+      thanhToan: closed.thanhToan || "du",
+      daTra: closed.daTra ? formatMoney(closed.daTra) : "",
+      hanTraNot: closed.hanTraNot || "",
       buoc: "xong",
     };
   }
@@ -150,6 +170,9 @@ export function initialForm(data) {
     nganHang: proposal.nganHang || "",
     ghiChu: proposal.ghiChu || "", // 14/12 thầy: delivery requests the customer typed
     ghiChuDong: noteLinesOf(proposal), // 19/12 câu 28: one line each, type guessed by the server
+    thanhToan: "du", // 19/12 trả nốt: Đủ / Trả một phần / Cọc, Sales chọn
+    daTra: "",
+    hanTraNot: "",
     buoc: data.dauChot ? "sua" : "cho", // cho = no sign of closing yet in this conversation
   };
 }
@@ -263,6 +286,7 @@ function renderSlipForm(form, proposal, closed) {
     ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "" : "0", ' inputmode="numeric"'))}
     ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b>`)}
     ${row("Nhận tiền", `<select id="slipBankSelect"><option value="">— chọn —</option>${banks.map((bank) => `<option${form.nganHang === bank ? " selected" : ""}>${escapeHtml(bank)}</option>`).join("")}</select>`)}
+    ${renderPayRows(form)}
     ${row("Ghi chú", renderNoteLines("slipNote", form.ghiChuDong))}
     ${missing.length ? `<div class="muted" title="Vẫn chốt được, bổ sung sau bằng Sửa phiếu">Còn thiếu: ${missing.join(", ")}</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
@@ -301,6 +325,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     bindFollowHeaderBtn(studentName);
     bindSalesTabs(() => syncInputs?.());
     onPanelClick("#rereadSlipBtn", () => {
+      debts.at = 0; // ↻ cũng hỏi lại khối Trả nốt
       state.slipDropErr = "";
       state.slipKept = null;
       state.slip = null;
@@ -310,9 +335,9 @@ export function renderClosingSlip(panelEl, conversationId) {
   };
 
   if (nonChat) {
-    panelEl.innerHTML = header + (salesTab === "wait" ? renderSalesWaitingTab() : renderSalesFollowingTab());
+    panelEl.innerHTML = header + (salesTab === "wait" ? renderDebtCards() + renderSalesWaitingTab() : renderSalesFollowingTab()); // 19/12: thẻ Trả nốt trên đầu tab Chờ
     finish();
-    if (salesTab === "wait") bindSalesWaitingTab();
+    if (salesTab === "wait") bindSalesWaitingTab(), bindDebtCards();
     if (salesTab === "follow") bindSalesFollowingTab(studentName);
     return;
   }
@@ -382,6 +407,7 @@ function bindSlip(state, form, conversationId) {
       ["#slipBookPriceInput", "tienSach"],
       ["#slipFeeInput", "hocPhi"],
       ["#slipBankSelect", "nganHang"],
+      ["#slipPaidInput", "daTra"],
     ];
     for (const [selector, key] of fields) {
       const element = queryPanel(selector);
@@ -389,6 +415,7 @@ function bindSlip(state, form, conversationId) {
     }
     readNoteLines(form, "ghiChuDong", "slipNote");
     form.ghiChu = noteText(form.ghiChuDong);
+    if (queryPanel("#slipDueInput")) form.hanTraNot = readDateField("slipDueInput");
   };
   const on = (selector, handler) =>
     onPanelClick(selector, (element) => {
@@ -411,6 +438,9 @@ function bindSlip(state, form, conversationId) {
   });
   on("#editSlipBtn", () => {
     form.buoc = "sua";
+    // Uỷ ban lượt 36: the Thanh toán line the server wrote is left out while editing (it showed the old numbers); the server writes it again
+    form.ghiChuDong = noteLinesOf(form).filter((line) => !AUTO_PAY_LINE.test(line.noiDung));
+    form.ghiChu = noteText(form.ghiChuDong);
     form.msg = "";
     state.slipDropErr = "";
   });
@@ -483,7 +513,16 @@ function bindSlip(state, form, conversationId) {
     readInputs();
     form.gmail = button.dataset.slipGmail;
   });
-  for (const selector of ["#slipFeeInput", "#slipBookPriceInput"]) {
+  bindDateField("slipDueInput", (iso) => {
+    form.hanTraNot = iso;
+  });
+  on("#slipPaySeg [data-pay]", (button) => {
+    readInputs();
+    form.thanhToan = button.dataset.pay;
+    // the due date starts at the manager's number of days; Sales changes it to what the customer promised
+    if (form.thanhToan !== "du" && !form.hanTraNot) form.hanTraNot = state.slip?.data?.hanTraNotGoc || "";
+  });
+  for (const selector of ["#slipFeeInput", "#slipBookPriceInput", "#slipPaidInput"]) {
     const moneyInput = queryPanel(selector);
     if (!moneyInput) continue;
     let shown = moneyInput.value; // what the box showed before this keystroke (for Backspace over a dot)
@@ -495,11 +534,15 @@ function bindSlip(state, form, conversationId) {
         moneyInput.setSelectionRange(caret, caret);
       } catch {}
       if (selector === "#slipFeeInput") form.hpTuTin = false;
-      form.combo = "";
-      if (comboSelect) comboSelect.value = "";
+      if (selector !== "#slipPaidInput") {
+        form.combo = "";
+        if (comboSelect) comboSelect.value = "";
+      }
       readInputs();
       const totalEl = queryPanel("#slipTotal");
       if (totalEl) totalEl.textContent = slipTotal(form) ? formatMoney(slipTotal(form)) : "—";
+      const remainEl = queryPanel("#slipRemain");
+      if (remainEl) remainEl.textContent = parseMoney(form.daTra) && slipRemain(form) ? formatMoney(slipRemain(form)) : "—";
     };
   }
 
@@ -546,6 +589,9 @@ function bindSlip(state, form, conversationId) {
           nganHang: form.nganHang,
           ghiChu: noteText(form.ghiChuDong), // older servers read only this
           ghiChuDong: filledNoteLines(form.ghiChuDong),
+          thanhToan: form.thanhToan || "du",
+          daTra: form.thanhToan && form.thanhToan !== "du" ? parseMoney(form.daTra) : 0,
+          hanTraNot: form.thanhToan && form.thanhToan !== "du" ? form.hanTraNot || "" : "",
         },
         phien: await readSession(),
       });
