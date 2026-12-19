@@ -112,7 +112,7 @@ test("Uỷ ban lượt 26c bước 5: Chốt gửi kèm phiếu khung đang th�
     : m.path === "/api/tao-ho-so/phieu-de-xuat" ? slipData({ id: "phieu1", luc: "2026-12-19T04:40:00.000Z", nguoi: "Sales Hai" }) : { loi: "không có" });
   appState.root.querySelector("#slipPhoneInput").value = "0966666666"; // ô trên trang giả: khung đọc lại chữ trong ô khi bấm Chốt
   appState.root.querySelector("#slipGmailInput").value = "khach.gia@example.com";
-  appState.root.querySelector("#slipNoteInput").value = "gọi trước khi giao";
+  appState.root.querySelector("#slipNoteText0").value = "gọi trước khi giao"; // 19/12 câu 28: ghi chú là các dòng có loại
   await press("closeSlipBtn");
   await settle(); draw();
   const chot = calls.find((m) => m.path === "/api/tao-ho-so/phieu-chot");
@@ -127,6 +127,13 @@ test("Uỷ ban lượt 26c bước 5: Chốt gửi kèm phiếu khung đang th�
   assert.match(panelEl.innerHTML, /Bản vừa gõ, chưa lưu: Ghi chú: <b>gọi trước khi giao<\/b>/);
   assert.doesNotMatch(panelEl.innerHTML, /đã chốt phiếu này lúc/);
   await press("cancelSlipEditBtn");
+  // lượt 32 (sổ nợ Uỷ ban 27c): bấm Huỷ phiếu chỉ mở câu hỏi, dòng "Bản vừa gõ" còn; Quay lại thì chữ vẫn đó
+  await press("dropSlipBtn");
+  assert.match(panelEl.innerHTML, /Huỷ phiếu này\?/);
+  assert.match(panelEl.innerHTML, /Bản vừa gõ, chưa lưu: Ghi chú: <b>gọi trước khi giao<\/b>/, "đang hỏi: dòng còn");
+  await press("dropSlipNoBtn");
+  assert.match(panelEl.innerHTML, /Bản vừa gõ, chưa lưu: Ghi chú: <b>gọi trước khi giao<\/b>/, "Quay lại: chữ không mất");
+  assert.ok(!calls.some((m) => m.path === "/api/tao-ho-so/phieu-huy"), "chưa huỷ gì");
   await press("rereadSlipBtn");
   await settle(); draw();
   assert.doesNotMatch(panelEl.innerHTML, /đã chốt phiếu này lúc|Bản vừa gõ/, "Đọc lại ⇒ tắt câu báo");
@@ -137,9 +144,54 @@ test("Uỷ ban lượt 26c bước 5: Chốt gửi kèm phiếu khung đang th�
     : m.path === "/api/tao-ho-so/phieu-de-xuat" ? slipData(null) : { loi: "không có" });
   G.markConversationHandled(CONV, "phieu-chot");
   await press("dropSlipBtn");
+  getSalesState(CONV).slipKept = { ghiChu: "chữ chưa lưu" }; // có dòng "Bản vừa gõ" lúc bấm Huỷ
   await press("dropSlipYesBtn");
   await settle(); draw();
+  assert.equal(getSalesState(CONV).slipKept, null, "Huỷ đã xác nhận ⇒ tắt dòng Bản vừa gõ");
   assert.match(panelEl.innerHTML, /class="muted">Sales Hai đã huỷ phiếu này lúc 19\/12 11:42\./);
   assert.doesNotMatch(panelEl.innerHTML, /Đã chốt phiếu/);
   assert.equal(G.isConversationHandled(CONV), false);
+});
+
+test("19/12 câu 28: Ghi chú là các dòng có loại — máy gán sẵn, Sales đổi loại, gõ thêm dòng; Chốt gửi đủ các dòng; phiếu đã chốt hiện theo loại; Page lớn nhận đúng các dòng", async () => {
+  const state = getSalesState(CONV);
+  const data = slipData(null);
+  data.deXuat.ghiChuDong = [{ loai: "van-don", noiDung: "giao sau 17h" }];
+  data.deXuat.xungHo = { x: "chị", tu: "hồ sơ" }; // xưng hô bắt buộc trước khi Chốt (lấy từ hồ sơ thì không cần bấm "đúng")
+  state.slip = { data };
+  draw();
+  assert.match(panelEl.innerHTML, /<select id="slipNoteType0"[^>]*>[^]*?<option value="van-don" selected>Vận đơn<\/option>/);
+  assert.match(panelEl.innerHTML, /id="slipNoteText0"[^>]*value="giao sau 17h"/);
+  assert.match(panelEl.innerHTML, /id="slipNoteText1"[^>]*value=""/, "luôn có một dòng trống để gõ thêm");
+  assert.doesNotMatch(panelEl.innerHTML, /slipNoteText2/);
+  for (const [value, label] of [["", "Tự xếp"], ["van-don", "Vận đơn"], ["thanh-toan", "Thanh toán"], ["don-hoc", "Đơn - học"], ["khac", "Khác"]])
+    assert.match(panelEl.innerHTML, new RegExp(`<option value="${value}"( selected)?>${label}</option>`));
+  appState.root.querySelector("#slipNoteText0").value = "giao sau 17h"; // trang giả không tự lấy value="…" trong HTML như trình duyệt
+  appState.root.querySelector("#slipNoteType0").value = "khac"; // Sales đổi loại
+  appState.root.querySelector("#slipNoteText1").value = "Cọc 500k, trả nốt 15/01"; // dòng mới, để máy xếp loại
+  reply = (m) => (m.path === "/api/tao-ho-so/phieu-chot" ? { ok: true, id: "phieu1" }
+    : m.path === "/api/tao-ho-so/phieu-de-xuat" ? slipData({ phieu: { sdt: "0966666666", gmail: "khach.gia@example.com", xung: "chị", ghiChu: "giao sau 17h; Cọc 500k, trả nốt 15/01",
+      ghiChuDong: [{ loai: "khac", noiDung: "giao sau 17h" }, { loai: "thanh-toan", noiDung: "Cọc 500k, trả nốt 15/01" }] } }) : { loi: "không có" });
+  appState.root.querySelector("#slipPhoneInput").value = "0966666666";
+  await press("closeSlipBtn");
+  await settle(); draw();
+  const chot = calls.find((m) => m.path === "/api/tao-ho-so/phieu-chot");
+  assert.deepEqual(chot.body.phieu.ghiChuDong, [{ loai: "khac", noiDung: "giao sau 17h" }, { loai: "", noiDung: "Cọc 500k, trả nốt 15/01" }]);
+  assert.equal(chot.body.phieu.ghiChu, "giao sau 17h; Cọc 500k, trả nốt 15/01", "máy chủ bản cũ vẫn đọc được");
+  if (!/Đã chốt phiếu/.test(panelEl.innerHTML)) { state.slip = { data: reply({ path: "/api/tao-ho-so/phieu-de-xuat" }) }; state.slipForm = null; draw(); }
+  assert.match(panelEl.innerHTML, /Ghi chú<\/[^>]+>[^]*?<b>giao sau 17h<\/b>/);
+  assert.match(panelEl.innerHTML, /Thanh toán<\/[^>]+>[^]*?<b>Cọc 500k, trả nốt 15\/01<\/b>/);
+  assert.doesNotMatch(panelEl.innerHTML, /slipNoteText/, "phiếu đã chốt chỉ xem");
+
+  // Page lớn: phiếu mang các dòng sang form Tạo hồ sơ; "không phải khách này" thì bỏ đúng các dòng đó
+  const { applySlip, dropSlip } = await import("../extension/content/sales/handover-flow.js");
+  const flow = {};
+  applySlip(flow, { id: "phieu1", nguon: "Page nhỏ", luc: "2026-12-19T04:00:00.000Z", phieu: { ghiChu: "x", ghiChuDong: [{ loai: "thanh-toan", noiDung: "Cọc 500k" }] } }, undefined, true);
+  assert.deepEqual(flow.ghiChuDong, [{ loai: "thanh-toan", noiDung: "Cọc 500k" }]); assert.equal(flow.ghiChu, "Cọc 500k");
+  dropSlip(flow);
+  assert.deepEqual([flow.ghiChu, flow.ghiChuDong], ["", ""]);
+  // phiếu chốt trước 19/12 chỉ có chuỗi ⇒ một dòng, loại để máy xếp
+  const cu = {};
+  applySlip(cu, { id: "p0", nguon: "Page nhỏ", luc: "2026-12-18T04:00:00.000Z", phieu: { ghiChu: "người nhận là Dung" } }, undefined, true);
+  assert.deepEqual(cu.ghiChuDong, [{ loai: "", noiDung: "người nhận là Dung" }]);
 });

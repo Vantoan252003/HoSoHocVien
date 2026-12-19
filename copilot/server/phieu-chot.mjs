@@ -12,6 +12,8 @@ import { env } from "../lib/ai.mjs";
 import { danhMuc, GOI_BAN } from "./tao-ho-so.mjs";
 import { motGoi } from "./doan-goi.mjs";
 import { doanXungHo } from "./ho-so-tu-pancake.mjs";
+import { laDan, chuanGhiChu, ghiChuChuoi } from "./ghi-chu-don.mjs";
+export { loaiGhiChu, chuanGhiChu, LOAI_GHI_CHU } from "./ghi-chu-don.mjs";
 
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
 const P = fileURLToPath(new URL("phieu-chot.jsonl", D));
@@ -151,30 +153,34 @@ export function gonDiaChi(text) {
     .replace(/\s+,/g, ",").replace(/(,\s*){2,}/g, ", ").replace(/\(\s*\)/g, "").trim().slice(0, 400);
 }
 
-// 14/12 thầy: khách dặn về giao nhận ("yêu cầu ko gửi trong giờ hành chính") ⇒ tự đưa vào ô Ghi chú của phiếu, giữ nguyên chữ khách. Câu hỏi và chuyện tiền, clip, bài tập thì bỏ.
-const DAN_GIAO = new RegExp([
-  "gio hanh chinh",
-  "(giao|ship|gui|nhan)( hang| sach| do)?( cho| giup)?( em| minh| toi| chi| anh| co| chu)?( vao| trong| luc)? ?(buoi|ngoai gio|cuoi tuan|chu nhat|thu (bay|[2-7])(?!\\d)|(sau|truoc) \\d+ ?(h|g|gio))",
-  "(goi|nt|nhan tin|alo|bao)( tin| dien)?( cho)?( em| minh| toi| chi| anh| co| chu)? truoc",
-  "nguoi nhan|(nhan|lay) (giup|ho)(?![a-z])|(gui|de)( o| cho| lai)? ?(bao ve|le tan|hang xom)",
-  "(khong|ko|k|hong|hok) (co (ai )?(o )?|ai o |o )nha(?![a-z])",
-].map((x) => `(?<![a-z])(?:${x})`).join("|"));
-const KHONG_PHAI_DAN = /\?|khi nao|bao gio|bao lau|may ngay|(?<![a-z])(clip|video|bai tap|tra bai|chuyen khoan|ck|stk)(?![a-z])/;
-// Bỏ dấu thì "nhắn thầy" thành "nhận thay", chữ đệm "nha" thành "nhà" ⇒ tin gõ có dấu thì tách hai chữ này ra trước.
-const boDan = (s) => { const t = String(s ?? "").normalize("NFC"); return bo(/[à-ỹđ]/i.test(t) ? t.replace(/(?<!\p{L})nha(?!\p{L})/giu, " ").replace(/nhắn/giu, "nt") : t); };
 /** tin: tin của khách, cũ → mới. Trả câu dặn, nối bằng "; ". */
-export function danGiao(tin) {
+export const danGiao = (tin) => danGiaoDong(tin).join("; ").slice(0, 300);
+/** Như danGiao nhưng trả từng câu. */
+export function danGiaoDong(tin) {
   const ra = [];
   tin.forEach((t, i) => {
-    const x = boDan(t.text);
-    if (!x || x.length > 220 || !DAN_GIAO.test(x) || KHONG_PHAI_DAN.test(x)) return;
+    if (!laDan(t.text)) return;
     let cau = gonDiaChi(t.text);
     // khách gõ dở rồi gõ lại trọn câu ở tin sau ("…, tôi ko có" ⇒ "tôi ko có nhà") ⇒ bỏ khúc dở
     const cat = cau.lastIndexOf(","), khuc = cat > 0 ? bo(cau.slice(cat + 1)) : "";
     if (khuc && tin.slice(i + 1, i + 5).some((m) => bo(m.text).startsWith(khuc))) cau = cau.slice(0, cat).trim();
     if (cau && !ra.includes(cau)) ra.push(cau);
   });
-  return ra.join("; ").slice(0, 300);
+  return ra;
+}
+
+/** Câu 28: lời dặn giao nhận khách viết chung tin địa chỉ ("…, Quận 3, giao giờ hành chính", "(người nhận: Lan)") ⇒ tách khỏi ô Địa chỉ.
+ *  Chỉ tách khúc là lời dặn mà không có chữ địa chỉ. Tên đơn vị cũ/mới ("Quận 5 cũ", "nay là phường …") và mốc chỉ đường giữ ở Địa chỉ. */
+export function tachDanGiao(diaChi) {
+  const goc = String(diaChi ?? ""), dan = [];
+  const lay = (khuc) => { const t = khuc.replace(/\s+/g, " ").trim(); if (!t || !laDan(t) || coTuDiaChi(t)) return false; if (!dan.includes(t)) dan.push(t); return true; };
+  // khúc = phần giữa hai dấu ngăn (phẩy, chấm phẩy, chấm hay hai chấm có cách sau, gạch có cách hai bên). Bỏ khúc dặn cùng dấu ngăn của nó,
+  // phần còn lại giữ nguyên từng chữ, từng dấu ("TP. HCM" vẫn là "TP. HCM").
+  const p = goc.replace(/\(([^()]*)\)/g, (all, trong) => (lay(trong) ? " " : all)).split(/(\s*(?:[,;]|[.:](?=\s)|\s[-–](?=\s))\s*)/);
+  const giu = [];
+  for (let i = 0; i < p.length; i += 2) if (!lay(p[i])) giu.push(giu.length ? p[i - 1] : "", p[i]);
+  if (!dan.length) return { diaChi: goc, dan };
+  return { diaChi: giu.join("").replace(/\s+/g, " ").replace(/\s+([,.])/g, "$1").replace(/^[\s,.;:\-–]+|[\s,.;:\-–]+$/g, "").trim(), dan };
 }
 
 // 14/12 soát nghiệm thu: một hội thoại trước đây chỉ lập được MỘT phiếu suốt đời (khách cũ chốt lần hai bị chặn).
@@ -255,8 +261,10 @@ export async function deXuat(b, ai) {
   const khac9 = new Set(sdtTin.map(so9));
   const sdt = [...sdtTin, ...sdtPc.filter((x) => !khac9.has(so9(x))).slice(0, sdtTin.length ? 3 : 4)];
   const gmail = [...gmailTin, ...gmailPc.filter((g) => !gmailTin.includes(g)).slice(0, 3)];
-  const diaChi = tinDc ? oDiaChi(tinDc.text) : ""; // 26c: chữ thừa đầu/cuối chỉ bỏ ở ô Địa chỉ, ô Ghi chú giữ nguyên chữ khách
-  const ghiChu = danGiao(cuaSo.slice().reverse().filter((t) => t !== tinDc)); // lời dặn nằm chung tin địa chỉ thì đã có ở ô Địa chỉ
+  // 26c: chữ thừa đầu/cuối chỉ bỏ ở ô Địa chỉ, ô Ghi chú giữ nguyên chữ khách. Câu 28: lời dặn trong tin địa chỉ sang Ghi chú.
+  const dc = tachDanGiao(tinDc ? oDiaChi(tinDc.text) : ""), diaChi = dc.diaChi;
+  const ghiChuDong = chuanGhiChu([...dc.dan, ...danGiaoDong(cuaSo.slice().reverse().filter((t) => t !== tinDc))].map((noiDung) => ({ noiDung })));
+  const ghiChu = ghiChuChuoi(ghiChuDong);
   // Tiền + sách + tài khoản nhận: đọc từ câu Sales báo tổng học phí và câu gửi số tài khoản (đề xuất, Sales xem lại).
   const tong = pg.filter(laTong).pop();
   const thanhTien = tong ? tienTu((/tong hoc phi[^0-9]*([\d.,]+ ?k|\d+ ?tr ?\d*|[\d.,]{7,})/.exec(bo(tong.text)) || [])[1] || "") : 0;
@@ -284,7 +292,7 @@ export async function deXuat(b, ai) {
     dauChot: !!(hoi || stk || tong), // Sales đã xin thông tin / báo học phí / gửi số tài khoản
     deXuat: { sdt, sdtTuTin, gmail, xungHo, diaChi, khuVuc: nuocNgoai ? "Nước ngoài" : khuVucTu(diaChi), nuocNgoai,
       goi, hocPhi, khacNlcb, sach: "", coSach: !!mSach, banPdf: !!pdf, // 13/12 21:34 thầy: sách là hộp chọn nhiều mục ⇒ máy không đoán tên sách, Sales chọn; máy chỉ báo "có tiền sách" và "bản PDF"
-      tienSach: mSach ? Number(mSach[1]) * 1e3 : 0, thanhTien, nganHang, ghiChu },
+      tienSach: mSach ? Number(mSach[1]) * 1e3 : 0, thanhTien, nganHang, ghiChu, ghiChuDong },
     daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: cu.phieu, daNoi: !!cu.daNoi, maHoSo: cu.daNoi?.ma || "" } : null, // 19/12: "✓ Đã tạo hồ sơ A0xxxx" ở Page nhỏ
   };
 }
@@ -299,7 +307,9 @@ export async function chot(b, ai) {
     goi: GOI_BAN().includes(p.goi) ? p.goi : "", hocPhi: Math.max(0, Number(p.hocPhi) || 0),
     // 15/12: món trong bảng Sản phẩm & giá (Tự học, Sửa bài, Đồng hành…). Page lớn lấy lại để Tạo hồ sơ đúng món.
     mon: Number.isInteger(Number(p.mon)) && Number(p.mon) > 0 && GOI_BAN().includes(p.goi) ? Number(p.mon) : null, monTen: "",
-    combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80), ghiChu: s(p.ghiChu, 300) };
+    combo: s(p.combo, 60), sach: s(p.sach, 160), tienSach: Math.max(0, Number(p.tienSach) || 0), thanhTien: Number(p.thanhTien) || 0, nganHang: s(p.nganHang, 80),
+    ghiChuDong: chuanGhiChu(p.ghiChuDong, p.ghiChu), ghiChu: "" };
+  phieu.ghiChu = ghiChuChuoi(phieu.ghiChuDong);
   if (phieu.mon) phieu.monTen = s(p.monTen, 60);
   // Cùng luật chữ với web Hồ sơ (write.chuan_xung_ho). Khung bắt buộc chọn; máy chủ vẫn nhận phiếu trống xưng hô vì khung bản cũ chưa có ô này.
   if (phieu.xung && !/^\p{L}[\p{L}\p{M}\p{N} .'-]{0,19}$/u.test(phieu.xung)) return { loi: "Xưng hô chỉ gồm chữ, tối đa 20 ký tự (vd anh, sư cô, Sr, Bom)." };

@@ -25,6 +25,7 @@ import { markConversationHandled, unmarkConversationHandled } from "../shared/un
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
+import { bindNoteLines, filledNoteLines, readNoteLines, noteLinesOf, noteSummaryRows, noteText, renderNoteLines } from "./note-lines.js";
 import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from "./templates.js";
 
 // 15/12 Uỷ ban: "Nước ngoài" is a region, as on the main-page form (no separate "Ở đâu" row).
@@ -127,6 +128,7 @@ export function initialForm(data) {
       ...pronoun,
       hocPhi: feeOf(closed) ? formatMoney(feeOf(closed)) : "",
       tienSach: closed.tienSach ? formatMoney(closed.tienSach) : "",
+      ghiChuDong: noteLinesOf(closed), // 19/12 câu 28: a slip closed before has only the joined text ⇒ one line
       buoc: "xong",
     };
   }
@@ -147,6 +149,7 @@ export function initialForm(data) {
     hpTuTin: Boolean(feeOf(proposal)), // fee read from what Sales quoted in the chat
     nganHang: proposal.nganHang || "",
     ghiChu: proposal.ghiChu || "", // 14/12 thầy: delivery requests the customer typed
+    ghiChuDong: noteLinesOf(proposal), // 19/12 câu 28: one line each, type guessed by the server
     buoc: data.dauChot ? "sua" : "cho", // cho = no sign of closing yet in this conversation
   };
 }
@@ -199,7 +202,7 @@ function renderClosedSlip(form, closed, conversationId, state = {}) {
     ["Sách", book],
     ["Thành tiền", formatMoney(slipTotal(form))],
     ["Nhận tiền", form.nganHang],
-    ["Ghi chú", form.ghiChu],
+    ...noteSummaryRows(noteLinesOf(form)),
   ].filter(([, value]) => String(value || "").trim());
   const receiptBtn = canUseReceipt()
     ? `<button type="button" id="slipReceiptBtn" style="width:auto;min-height:28px;padding:0 12px;font-size:12px;font-weight:600;border:1px solid #d5b878;background:#faf6ee;color:#8c6520;border-radius:7px;cursor:pointer;flex:none">Xuất biên lai</button>`
@@ -260,7 +263,7 @@ function renderSlipForm(form, proposal, closed) {
     ${row("Tiền sách", input("slipBookPriceInput", form.tienSach, bookList(form.sach).length ? "" : "0", ' inputmode="numeric"'))}
     ${row("Thành tiền", `<b id="slipTotal">${total ? formatMoney(total) : "—"}</b>`)}
     ${row("Nhận tiền", `<select id="slipBankSelect"><option value="">— chọn —</option>${banks.map((bank) => `<option${form.nganHang === bank ? " selected" : ""}>${escapeHtml(bank)}</option>`).join("")}</select>`)}
-    ${row("Ghi chú", `<textarea id="slipNoteInput" rows="2" placeholder="vd người nhận là Dung, khách khó tính">${escapeHtml(form.ghiChu || "")}</textarea>`)}
+    ${row("Ghi chú", renderNoteLines("slipNote", form.ghiChuDong))}
     ${missing.length ? `<div class="muted" title="Vẫn chốt được, bổ sung sau bằng Sửa phiếu">Còn thiếu: ${missing.join(", ")}</div>` : ""}
     ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
     <button class="primary-btn" id="closeSlipBtn"${form.dang ? " disabled" : ""}>${form.dang ? "Đang lưu…" : closed ? "Lưu lại phiếu" : "Chốt"}</button>${closed ? `<button id="cancelSlipEditBtn">Quay lại</button>` : ""}
@@ -379,12 +382,13 @@ function bindSlip(state, form, conversationId) {
       ["#slipBookPriceInput", "tienSach"],
       ["#slipFeeInput", "hocPhi"],
       ["#slipBankSelect", "nganHang"],
-      ["#slipNoteInput", "ghiChu"],
     ];
     for (const [selector, key] of fields) {
       const element = queryPanel(selector);
       if (element) form[key] = element.value.trim();
     }
+    readNoteLines(form, "ghiChuDong", "slipNote");
+    form.ghiChu = noteText(form.ghiChuDong);
   };
   const on = (selector, handler) =>
     onPanelClick(selector, (element) => {
@@ -396,8 +400,11 @@ function bindSlip(state, form, conversationId) {
     ["#slipPhoneInput", "sdt"],
     ["#slipGmailInput", "gmail"],
     ["#slipAddressInput", "diaChi"],
-    ["#slipNoteInput", "ghiChu"],
   ]);
+  // 19/12 câu 28: note lines (type + text), kept on every key press like the boxes above
+  bindNoteLines(form, "ghiChuDong", "slipNote", () => {
+    form.ghiChu = noteText(form.ghiChuDong);
+  });
 
   on("#openSlipBtn", () => {
     form.buoc = "sua";
@@ -537,7 +544,8 @@ function bindSlip(state, form, conversationId) {
           tienSach: parseMoney(form.tienSach),
           thanhTien: slipTotal(form),
           nganHang: form.nganHang,
-          ghiChu: form.ghiChu,
+          ghiChu: noteText(form.ghiChuDong), // older servers read only this
+          ghiChuDong: filledNoteLines(form.ghiChuDong),
         },
         phien: await readSession(),
       });
@@ -572,7 +580,8 @@ function bindSlip(state, form, conversationId) {
 // 27b: dòng còn hiện khi bấm Sửa phiếu (đúng lúc cần gõ lại); có cả Gói, Tiền sách, Khu vực. Tắt khi Đọc lại, đổi hội thoại, Huỷ, chốt xong.
 const KEPT_FIELDS = [["SĐT", "sdt"], ["Gmail", "gmail"], ["Xưng hô", "xung"], ["Địa chỉ", "diaChi"], ["Khu vực", "khuVuc"], ["Gói", "goi"], ["Học phí", "hocPhi"],
   ["Sách", "sach"], ["Tiền sách", "tienSach"], ["Nhận tiền", "nganHang"], ["Ghi chú", "ghiChu"]];
-const keptValue = (form, key) => (key === "diaChi" && form.nuocNgoai ? "" : key === "goi" ? choiceText(form) : String(form[key] ?? ""));
+const keptValue = (form, key) =>
+  key === "diaChi" && form.nuocNgoai ? "" : key === "goi" ? choiceText(form) : key === "ghiChu" ? noteText(noteLinesOf(form)) : String(form[key] ?? "");
 function renderKeptTyping(state, other) {
   if (!state.slipKept) return "";
   const same = (key, value) =>
@@ -590,6 +599,7 @@ function bindSlipDrop(state, form, conversationId) {
     if (!closed || state.slipBusy) return;
     state.slipBusy = true;
     state.slipAskDrop = false;
+    state.slipKept = null; // 19/12 lượt 32: chỉ tắt dòng "Bản vừa gõ" khi Huỷ đã xác nhận
     form.msg = "";
     requestRender();
     const response = await callCopilotApi("/api/tao-ho-so/phieu-huy", "POST", { conv: conversationId, id: closed.id, phien: await readSession() });
@@ -619,8 +629,7 @@ function bindSlipDrop(state, form, conversationId) {
   onPanelClick("#dropSlipBtn", () => {
     state.slipAskDrop = true;
     state.slipDropErr = "";
-    state.slipKept = null;
-    form.msg = "";
+    form.msg = ""; // dòng "Bản vừa gõ" còn nguyên: bấm Quay lại thì chữ vẫn đó (Uỷ ban 27c, sổ nợ 1)
     requestRender();
   });
   onPanelClick("#dropSlipNoBtn", () => {

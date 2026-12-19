@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
 const PAGE = "999";
-const H = hopCat(["server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs"], {
+const H = hopCat(["server/tao-ho-so.mjs", "server/ghi-chu-don.mjs", "server/ghi-chu-pancake.mjs"], {
   "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "${PAGE}", PANCAKE_PAGE_LON_TOKEN: "tk-gia", HO_SO_APP_URL: "http://app-gia" };\n`,
 });
 fs.mkdirSync(H.goc + "/data-private/tro-ly", { recursive: true });
@@ -226,4 +226,26 @@ test("15/12: danh mục cho khung có món (goi lạ ⇒ chưa chọn được) 
   assert.deepEqual(d.mon, [{ id: 1, ten: "A", gia: 9, goi: "20W", tagDH: true }, { id: 2, ten: "B", gia: null, goi: null, tagDH: false }]);
   assert.deepEqual(d.goiMoi, ["20W", "12W"]); assert.deepEqual(Object.keys(d.gia.goi), ["12W"], "gói nghỉ hưu không còn trong giá");
   assert.deepEqual([M.danhMuc(null).mon, M.danhMuc(null).goiMoi], [[], null]);
+});
+
+test("19/12 câu 28: địa chỉ, khu vực, ghi chú đơn nhiều dòng có loại đi kèm hồ sơ (cả lúc kiểm), đơn mới lẫn gia hạn; trống thì không gửi; khung cũ gửi chuỗi", async () => {
+  const dong = [{ loai: "van-don", noiDung: "giao sau 17h" }, { loai: "thanh-toan", noiDung: "Cọc 500k, trả nốt 15/01" }, { loai: "?", noiDung: "gia hạn cho bé nhỏ" }, { noiDung: " " }];
+  await M.tao(VAO({ don: { thanhTien: 3100000, nganHang: "ACB KIM LAN MUSIC", diaChi: " 12  Lê Giả, Bến Thử ", khuVuc: "Miền Nam", ghiChuDong: dong } }), AI);
+  const MONG = [{ loai: "van-don", noiDung: "giao sau 17h" }, { loai: "thanh-toan", noiDung: "Cọc 500k, trả nốt 15/01" }, { loai: "don-hoc", noiDung: "gia hạn cho bé nhỏ" }];
+  for (const path of ["/api/enrollments/check", "/api/enrollments"]) {
+    const b = goiApp.find((g) => g.path === path).body;
+    assert.deepEqual([b.diaChi, b.khuVuc, b.ghiChu], ["12 Lê Giả, Bến Thử", "Miền Nam", MONG], path);
+  }
+  const d = JSON.parse(fs.readFileSync(H.goc + "/data-private/tao-ho-so/don-sales.jsonl", "utf8").trim());
+  assert.equal(d.ghiChu, "giao sau 17h; Cọc 500k, trả nốt 15/01; gia hạn cho bé nhỏ", "cột Ghi Chú như sheet Sales");
+  assert.deepEqual(d.ghiChuDong, MONG);
+  // trống ⇒ không có trường (web bản cũ và mới đều nhận)
+  goiApp = []; H.xoa("tao-ho-so/don-sales.jsonl"); H.xoa("tao-ho-so/nhat-ky.jsonl");
+  await M.tao(VAO({ conv: PAGE + "_2" }), AI);
+  const b = goiApp.find((g) => g.path === "/api/enrollments").body;
+  assert.deepEqual(["diaChi", "khuVuc", "ghiChu"].filter((k) => k in b), []);
+  // khung bản cũ gửi một chuỗi ⇒ một dòng, máy gán loại
+  goiApp = [];
+  await M.tao(VAO({ conv: PAGE + "_3", don: { thanhTien: 3100000, nganHang: "ACB KIM LAN MUSIC", ghiChu: "người nhận là Dung" } }), AI);
+  assert.deepEqual(goiApp.find((g) => g.path === "/api/enrollments").body.ghiChu, [{ loai: "van-don", noiDung: "người nhận là Dung" }]);
 });

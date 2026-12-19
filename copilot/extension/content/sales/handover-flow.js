@@ -22,6 +22,7 @@ import {
   isFrameShowingConversation,
   isReplyComposerEmpty,
 } from "../shared/pancake-dom.js";
+import { filledNoteLines, noteLinesOf, noteText } from "./note-lines.js";
 import { EMAIL_PATTERN, isPronounInvalid, listHandoverMessages, NEW_STUDENT_SHORTCUTS, PACKAGE_DAYS, PRONOUNS, RENEWAL_SHORTCUTS } from "./templates.js";
 
 const PROFILE_SITE_TIMEOUT_MS = 25e3;
@@ -389,7 +390,9 @@ function buildCreateRequest(flow, profile, conversationId) {
       tienSach: parseMoney(flow.tienSach),
       diaChi: flow.khuVuc === "Nước ngoài" ? "" : flow.diaChi || "", // abroad: no address box (as on the closing slip)
       khuVuc: flow.khuVuc || "",
-      ghiChu: flow.ghiChu || "",
+      // 19/12 câu 28: note lines with a type; the joined text too, for older servers and the sheet column
+      ghiChu: noteText(Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow)),
+      ghiChuDong: filledNoteLines(Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow)),
       gioiTinh: profile.gioiTinh || "",
       nguon: flow.phieu?.nguon || "Page lớn",
     },
@@ -690,7 +693,12 @@ export function applySlip(flow, slip, how, late = false) {
   fill("khuVuc", data.nuocNgoai ? "Nước ngoài" : data.khuVuc);
   fill("sach", data.sach);
   fill("tienSach", data.tienSach ? formatMoney(data.tienSach) : "", !parseMoney(flow.tienSach));
-  fill("ghiChu", data.ghiChu);
+  // 19/12 câu 28: the slip's note lines (type + text) come over only when no note was typed here
+  if (!noteText(Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow)) && noteLinesOf(data).length) {
+    flow.ghiChuDong = noteLinesOf(data);
+    flow.ghiChu = noteText(flow.ghiChuDong);
+    filled.push("ghiChu", "ghiChuDong");
+  }
   // a package Sales pressed on this form (goiNguoi) stays; otherwise the item closed on the small page / Zalo wins
   if (data.goi && PACKAGE_DAYS[data.goi] && !flow.goiNguoi) {
     flow.goiDoan ??= { goi: flow.goi, mon: flow.mon || null, monTen: flow.monTen || "" };

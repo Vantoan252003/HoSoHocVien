@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { env } from "../lib/ai.mjs";
 import { luatGoi } from "../lib/luat-goi.mjs";
 import { ghiChuPancake } from "./ghi-chu-pancake.mjs";
+import { chuanGhiChu, ghiChuChuoi } from "./ghi-chu-don.mjs";
 
 const D = new URL("../data-private/tao-ho-so/", import.meta.url);
 const P = (f) => fileURLToPath(new URL(f, D));
@@ -66,10 +67,15 @@ async function app(ai, path, body) {
 
 // ---------------------------------------------------------------- dữ liệu vào
 // b.hs: { loai: "moi"|"gh", gmail, goi, sd (iso hoặc ""), fb, ten, sdt, khoa, previousId, xung (chữ Sales đã chọn / gõ; trống = không đụng ô xưng hô) }
-// b.don: { thanhTien, nganHang, ptgd, ngayGd, sach, tienSach, diaChi, khuVuc, ghiChu, gioiTinh, nguon }
+// b.don: { thanhTien, nganHang, ptgd, ngayGd, sach, tienSach, diaChi, khuVuc, ghiChu, ghiChuDong, gioiTinh, nguon }
+// 19/12 câu 28: ghi chú đơn nhiều dòng có loại (khung bản cũ gửi một chuỗi ghiChu).
+const dongGhiChu = (d) => chuanGhiChu(d?.ghiChuDong, d?.ghiChu);
 function hoSoVao(b) {
-  const h = b?.hs || {};
+  const h = b?.hs || {}, d = b?.don || {};
+  // 19/12 câu 28 (dạng chốt với SXD WEB): địa chỉ, khu vực, ghi chú đơn đi kèm hồ sơ, cả đơn mới lẫn gia hạn; trống thì không gửi trường đó.
+  const diaChi = String(d.diaChi || "").replace(/\s+/g, " ").trim().slice(0, 400), khuVuc = String(d.khuVuc || "").trim().slice(0, 20), ghiChu = dongGhiChu(d);
   return {
+    ...(diaChi ? { diaChi } : {}), ...(khuVuc ? { khuVuc } : {}), ...(ghiChu.length ? { ghiChu } : {}),
     regType: h.loai === "gh" ? "renewal" : "first", previousId: h.loai === "gh" ? Number(h.previousId) || null : null,
     fb: String(h.fb || "").trim(), gmail: String(h.gmail || "").trim().toLowerCase(), fullName: String(h.ten || "").trim(), phone: String(h.sdt || "").trim(),
     goi: String(h.goi || ""), course: h.khoa || null, studyPath: "", rd: homNayIso(), sd: h.loai === "gh" ? null : (h.sd || null),
@@ -173,7 +179,7 @@ export async function tao(b, ai, log = () => {}) {
   const don = {
     moPhong: "MÔ PHỎNG — chưa nối web Sales thật", maDon: "MP-" + ngay.replace(/-/g, "") + "-" + ma, ngay: dmy(ngay), nguoiChot: String(d.nguoiChot || ai.ten), tinhTrang: sach ? "Chưa lên đơn" : "Không GH",
     ten: hs.fb, phanLoai: hs.regType === "renewal" ? "gia hạn" : "mới", sdt: hs.phone, diaChi: String(d.diaChi || ""), gmail: hs.gmail,
-    ghiChu: String(d.ghiChu || "").slice(0, 300), thoiLuong: hs.goi, khoaHoc: "NLCB", comboSach: sach ? String(d.sach) : "", tienSach: Number(d.tienSach) || 0,
+    ghiChu: ghiChuChuoi(dongGhiChu(d)), ghiChuDong: dongGhiChu(d), thoiLuong: hs.goi, khoaHoc: "NLCB", comboSach: sach ? String(d.sach) : "", tienSach: Number(d.tienSach) || 0,
     thanhTien: Number(d.thanhTien), ptgd: ptgdTu(nganHangThat(d)), nganHang: nganHangThat(d), ngayGd: dmy(d.ngayGd || ngay), tinhTrangGd: "Chờ đối soát",
     nguon: d.nguon || "Page lớn", gioiTinh: d.gioiTinh || "", khuVuc: d.khuVuc || "", maKhoa: ma, conv, luc: new Date().toISOString(),
   };

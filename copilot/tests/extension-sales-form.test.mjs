@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applySavedPronoun, applySlip, choiceText, createCatalog, createHandoverFlow, shortcutState, loadHandoverShortcuts, manualShortcuts, createProfile, listCreateNotices, createNotices, keepCreatedFlow, resetSalesState, applySendResult, acceptUnsureSending, confirmNoteOnPancake, flowMessages, getSalesState, cancelCreateCountdown, startCreateCountdown, CATALOG_MAX_AGE_MS, onMainPage, tagNewProfile, displayDate, formatMoney, formatMoneyInput, parseMoney, formatVnTime, dropSlip, dropStaleChoice, loadCreateCatalog, missingFields, pickChoice, pronounReminder, saleChoices } from "../extension/content/sales/handover-flow.js";
 import { applyCombo, initialForm, renderBookChoices, renderSaleChoices } from "../extension/content/sales/closing-slip.js";
-import { renderPronounField } from "../extension/content/sales/form-fields.js";
+import { pronounDiffersFromProfile, renderPronounField } from "../extension/content/sales/form-fields.js";
 // 15/12: the extension reads package rules from the server (GET /api/luat-goi); tests load the same shared file.
 import { setPackageRules } from "../extension/content/shared/constants.js";
 import { goiChoTienIch } from "../lib/luat-goi.mjs";
@@ -123,7 +123,11 @@ test("14/12 12:37 thầy: the pronoun on the slip is taken as picked by a person
   applySavedPronoun(flow, profile, { xungHo: "chị" }); // renewal: Hồ sơ has another word ⇒ the slip wins and Sales sees the old one
   assert.equal(flow.xung, "Bom");
   assert.match(renderPronounField(flow), /hồ sơ đang ghi: chị/);
+  // 19/12 thầy câu 27: "theo phiếu, nhưng có cảnh báo" ⇒ chữ đỏ
+  assert.match(renderPronounField(flow), /<span class="error-text">⚠ khác hồ sơ đang ghi: chị<\/span>/);
+  assert.equal(pronounDiffersFromProfile(flow), true);
   applySavedPronoun(flow, profile, { xungHo: "Bom" });
+  assert.equal(pronounDiffersFromProfile(flow), false);
   assert.doesNotMatch(renderPronounField(flow), /hồ sơ đang ghi/);
   dropSlip(flow);
   assert.deepEqual([flow.xung, flow.xungTu, flow.xungNguoi], ["anh", "tin nhắn", false]);
@@ -408,9 +412,14 @@ test("15/12 Uỷ ban đợt 2: typed text is kept on each key press and the care
   }
   // every text box of both forms is kept this way
   const read = (file) => fs.readFileSync(new URL(`../extension/content/sales/${file}`, import.meta.url), "utf8");
-  for (const id of ["handoverGmailInput", "handoverStartInput", "handoverPhoneInput", "handoverOtherBankInput", "handoverBookPriceInput", "handoverAddressInput", "handoverOrderNoteInput"])
+  for (const id of ["handoverGmailInput", "handoverStartInput", "handoverPhoneInput", "handoverOtherBankInput", "handoverBookPriceInput", "handoverAddressInput"])
     assert.match(read("panel.js"), new RegExp(`\\["#${id}", "\\w+"`), id);
-  for (const id of ["slipPhoneInput", "slipGmailInput", "slipAddressInput", "slipNoteInput"]) assert.match(read("closing-slip.js"), new RegExp(`\\["#${id}", "\\w+"\\]`), id);
+  for (const id of ["slipPhoneInput", "slipGmailInput", "slipAddressInput"]) assert.match(read("closing-slip.js"), new RegExp(`\\["#${id}", "\\w+"\\]`), id);
+  // 19/12 câu 28: note lines are kept on every key press too (bindNoteLines) and read again before sending (readNoteLines)
+  for (const [file, prefix] of [["panel.js", "handoverNote"], ["closing-slip.js", "slipNote"]]) {
+    assert.match(read(file), new RegExp(`bindNoteLines\\((flow|form), "ghiChuDong", "${prefix}"`), file);
+    assert.match(read(file), new RegExp(`readNoteLines\\((flow|form), "ghiChuDong", "${prefix}"\\)`), file);
+  }
   for (const file of ["panel.js", "closing-slip.js"]) assert.match(read(file), /const restoreTyping = rememberTyping\(\);[\s\S]{0,300}restoreTyping\(\);/, file);
 });
 

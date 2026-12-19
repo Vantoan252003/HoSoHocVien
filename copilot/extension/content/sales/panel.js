@@ -39,8 +39,9 @@ import {
 import { renderCountdownRing } from "../shared/countdown-ring.js";
 import { escapeHtml } from "../shared/dom.js";
 import { openConversation } from "../shared/pancake-dom.js";
+import { bindNoteLines, noteLinesOf, readNoteLines, noteText, renderNoteLines } from "./note-lines.js";
 import { renderBookChoices, renderClosingSlip, renderSaleChoices, toggleBookIn, toggleBookMenu } from "./closing-slip.js";
-import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
+import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, pronounDiffersFromProfile, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import {
   applySlip,
   cancelCreateCountdown,
@@ -186,7 +187,7 @@ function renderReviewForm(profile, flow) {
       ${row("Tiền sách", input("handoverBookPriceInput", flow.tienSach, "0", ' inputmode="numeric"'))}
       ${flow.khuVuc === "Nước ngoài" ? "" : row("Địa chỉ", input("handoverAddressInput", flow.diaChi, ""))}
       ${row("Khu vực", regionSelect)}
-      ${row("Ghi chú", `<textarea id="handoverOrderNoteInput" rows="2">${escapeHtml(flow.ghiChu || "")}</textarea>`)}
+      ${row("Ghi chú", renderNoteLines("handoverNote", (flow.ghiChuDong = Array.isArray(flow.ghiChuDong) ? flow.ghiChuDong : noteLinesOf(flow))))}
     </div></details>`;
 
   const checkLine = !flow.kqDang && check.ma && !appErrors.length ? `<div class="muted">Mã mới: <b>${escapeHtml(check.ma)}</b></div>` : "";
@@ -255,6 +256,7 @@ function renderConfirmStep(profile, flow) {
   return `<div class="draft-form">
     <div class="card-label">${flow.dem ? "ĐANG TẠO" : "XÁC NHẬN"}</div>
     ${rows.map(([label, value]) => `<div class="field-row"><div class="field-label">${label}</div><div><b>${escapeHtml(value || "")}</b></div></div>`).join("")}
+    ${pronounDiffersFromProfile(flow) ? `<div class="error-text">⚠ Xưng hô theo phiếu chốt, khác hồ sơ đang ghi: ${escapeHtml(flow.xungHS)}</div>` : ""}
     ${warnings.map((text) => `<div class="error-text">⚠ ${escapeHtml(text)}</div>`).join("")}
     ${actions}
   </div>`;
@@ -769,11 +771,14 @@ function bindHandover(state, profile, conversationId, managerReceipt = "") {
       ["#handoverBookPriceInput", "tienSach"],
       ["#handoverAddressInput", "diaChi"],
       ["#handoverRegionSelect", "khuVuc"],
-      ["#handoverOrderNoteInput", "ghiChu"],
     ];
     for (const [selector, key] of fields) {
       const fieldValue = value(selector);
       if (fieldValue !== undefined) flow[key] = fieldValue;
+    }
+    if (Array.isArray(flow.ghiChuDong)) {
+      readNoteLines(flow, "ghiChuDong", "handoverNote");
+      flow.ghiChu = noteText(flow.ghiChuDong);
     }
     const more = queryPanel("#handoverMoreFields");
     if (more) flow.moThem = more.open;
@@ -871,8 +876,11 @@ function bindHandover(state, profile, conversationId, managerReceipt = "") {
     ["#handoverOtherBankInput", "nhKhac"],
     ["#handoverBookPriceInput", "tienSach"],
     ["#handoverAddressInput", "diaChi"],
-    ["#handoverOrderNoteInput", "ghiChu"],
   ]);
+  // 19/12 câu 28: note lines (type + text), kept on every key press like the boxes above
+  bindNoteLines(flow, "ghiChuDong", "handoverNote", () => {
+    flow.ghiChu = noteText(flow.ghiChuDong);
+  });
   const regionSelect = queryPanel("#handoverRegionSelect");
   if (regionSelect) {
     regionSelect.onchange = () => {

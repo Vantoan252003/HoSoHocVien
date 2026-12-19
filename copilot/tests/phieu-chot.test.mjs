@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
 const LON = "999", NHO = "555", ZALO = "pzl_777";
-const H = hopCat(["server/phieu-chot.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "server/ho-so-tu-pancake.mjs", "server/doan-goi.mjs", "data/giao-trinh/nlcb-7.json"], {
+const H = hopCat(["server/phieu-chot.mjs", "server/tao-ho-so.mjs", "server/ghi-chu-don.mjs", "server/ghi-chu-pancake.mjs", "server/ho-so-tu-pancake.mjs", "server/doan-goi.mjs", "data/giao-trinh/nlcb-7.json"], {
   "server/pancake.mjs": "export const layTinNhan = async () => ({ list: [], meta: {} });\n",
   "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "${LON}", PANCAKE_PAGE_LON_TOKEN: "tk", PANCAKE_PAGE_NHO_ID: "${NHO}", PANCAKE_PAGE_NHO_TOKEN: "tk", PANCAKE_PAGE_ZALO_ID: "${ZALO}", PANCAKE_PAGE_ZALO_TOKEN: "tk", HO_SO_APP_URL: "http://app-gia" };\n`,
 });
@@ -45,7 +45,9 @@ test("Page nhỏ: phiếu đề xuất lấy SĐT + Gmail của Pancake, chép n
   const r = await M.deXuat({ conv: C_NHO }, AI);
   assert.equal(r.trang, "NHO"); assert.equal(r.nguon, "Page nhỏ"); assert.equal(r.ten, "Nguyễn Văn A"); assert.equal(r.dauChot, true); assert.equal(r.coMaFb, true);
   assert.deepEqual(r.deXuat.sdt, ["0987654321"]); assert.deepEqual(r.deXuat.gmail, ["a.nguyen@gmail.com"]);
-  assert.match(r.deXuat.diaChi, /12 Hoà Bình, phường 5, quận 11, TP Hồ Chí Minh\. Chỉ nhận giờ hành chính/);
+  // 19/12 câu 28: lời dặn trong tin địa chỉ sang Ghi chú (loại Vận đơn), ô Địa chỉ chỉ còn địa chỉ
+  assert.equal(r.deXuat.diaChi, "12 Hoà Bình, phường 5, quận 11, TP Hồ Chí Minh");
+  assert.deepEqual(r.deXuat.ghiChuDong, [{ loai: "van-don", noiDung: "Chỉ nhận giờ hành chính" }]); assert.equal(r.deXuat.ghiChu, "Chỉ nhận giờ hành chính");
   assert.equal(r.deXuat.khuVuc, "Miền Nam", "đường Hoà Bình không bị nhầm thành tỉnh Hoà Bình vì tỉnh thật đứng sau");
   assert.equal(r.deXuat.thanhTien, 3060000); assert.equal(r.deXuat.tienSach, 260000);
   assert.equal(r.deXuat.sach, "", "13/12 21:34 thầy: sách là hộp chọn, máy không đoán tên sách"); assert.equal(r.deXuat.coSach, true); assert.equal(r.deXuat.banPdf, false);
@@ -379,10 +381,11 @@ test("Uỷ ban lượt 26b: tên đường trùng chữ nói chuyện, địa ch
   const DUNG = ["12 Cô Giang, Cô Bắc", "Số 5 Cô Giang, Cô Bắc", "34 Nguyễn Thị Minh Khai, Đa Kao", "56 Chi Lăng, Hà Đông", "11 Kỳ Đồng, Võ Thị Sáu",
     "22 Mai Hắc Đế, Bùi Thị Xuân", "44 Thủ Khoa Huân, Bến Thành", "55 Học Lạc, Chợ Lớn Giả", "66 Bãi Sậy, Bình Tây", "88 Bến Em, Xóm Bé",
     "99/3 Đường Em Bé, khu Con Cò", "12 Lê Văn Việt, khu A, Hiệp Phú", "Xóm 3, thôn Đông Giả, xã An Thử", "Ấp Bình Giả, xã Tân Thử, huyện Châu Thành",
-    // địa chỉ kèm lời dặn giờ giao: giữ nguyên cả tin như luật 14/12 (lời dặn cùng dòng địa chỉ thì giữ)
-    "7h30 em ở nhà, 12/3 Lê Thử, Bến Giả", "12/3 Lê Thử, Bến Giả. Giao sau 17h giúp em", "Giao giờ hành chính: 45 Lê Thử, Bến Giả",
-    "45 Lê Thử, Bến Giả (sau 5h chiều em mới ở nhà)"];
+    "7h30 em ở nhà, 12/3 Lê Thử, Bến Giả", "45 Lê Thử, Bến Giả (sau 5h chiều em mới ở nhà)"];
   for (const text of DUNG) assert.equal(await ra(text), text, text);
+  // 19/12 câu 28 (thay luật 14/12 "lời dặn cùng dòng địa chỉ thì giữ"): lời dặn giao hàng sang Ghi chú, địa chỉ vẫn nhận
+  assert.equal(await ra("12/3 Lê Thử, Bến Giả. Giao sau 17h giúp em"), "12/3 Lê Thử, Bến Giả");
+  assert.equal(await ra("Giao giờ hành chính: 45 Lê Thử, Bến Giả"), "45 Lê Thử, Bến Giả");
   assert.equal(await ra("Vâng 45 Lê Thử, Bến Giả"), "45 Lê Thử, Bến Giả");
   assert.equal(await ra("OK 27B Ngô Giả Tự, An Thử"), "27B Ngô Giả Tự, An Thử");
   // "6 tháng … em tính": bỏ dấu thì "tính" thành "tinh" (tỉnh) ⇒ bản cũ chép nhầm câu này
@@ -438,8 +441,8 @@ test("Uỷ ban lượt 26c: chữ thừa ở đầu tin địa chỉ bỏ khi đ
   const BO_DAU = [["Em ở 12 Lê Thử, Bến Giả nha thầy", "12 Lê Thử, Bến Giả"], ["Em Ở 12 Lê Thử, Bến Giả Nha Thầy", "12 Lê Thử, Bến Giả"],
     ["Dạ, địa chỉ 45 Lê Thử, Bến Giả", "45 Lê Thử, Bến Giả"], ["À thầy, địa chỉ nhà em là 45 Lê Thử, Bến Giả ạ", "45 Lê Thử, Bến Giả"],
     ["nhà em: 12/3 Lê Thử, Bến Giả, Q1", "12/3 Lê Thử, Bến Giả, Q1"], ["Giao về: Xóm 2, thôn Đông Giả, xã An Thử", "Xóm 2, thôn Đông Giả, xã An Thử"],
-    // lời dặn cùng tin vẫn giữ (luật 14/12)
-    ["12A Lê Thử, Bến Giả, sau 6h tối mới có người nhận", "12A Lê Thử, Bến Giả, sau 6h tối mới có người nhận"]];
+    // 19/12 câu 28: lời dặn cùng tin sang Ghi chú (thay luật 14/12 "lời dặn cùng tin vẫn giữ")
+    ["12A Lê Thử, Bến Giả, sau 6h tối mới có người nhận", "12A Lê Thử, Bến Giả"]];
   for (const [text, ok] of BO_DAU) assert.equal(await ra(text), ok, text);
   const SAI = ["8 Giờ Tối, Zalo Em Nha", "5 Ngón Tay Phải, Tay Trái em yếu", "2 Đứa Nhỏ, Bé Bi Bé Bo học chung", "3 Chị Em, Bé Na Bé Mai học chung",
     "Em là Nguyễn Thị Giả, 32 Tuổi, Hà Nội", "6 Tháng, Thầy Minh ơi em đăng ký luôn", "3 Con Bướm Xinh, bé nhà em thích", "2 Hợp Âm Đô Trưởng, Son Trưởng em chưa chuyển được",
@@ -480,4 +483,36 @@ test("Uỷ ban lượt 27b: tin gộp có lời gọi \"… ơi\", SĐT, Gmail r
   assert.equal((await ra("12 Lê Thử, Bến Giả, Thanh Hoá.")).diaChi, "12 Lê Thử, Bến Giả, Thanh Hoá");
   for (const text of ["Cô ơi sđt 0912345678 em gửi rồi nha", "Anh ơi sđt 0912345678, 7h tối gọi em nha", "Dạ sdt 0912345678, gmail a.nguyen@gmail.com, em học 6 tháng"])
     assert.equal((await ra(text)).diaChi, "", text);
+});
+
+test("19/12 câu 28: ghi chú đơn nhiều dòng có loại — tách lời dặn khỏi Địa chỉ, giữ tên đơn vị cũ/mới; máy gán loại, Sales đổi được; khung cũ gửi chuỗi vẫn lưu", async () => {
+  const t = (a) => M.tachDanGiao(a);
+  assert.deepEqual(t("45 Trần Giả (người nhận: chị Lan), Hà Đông, Hà Nội"), { diaChi: "45 Trần Giả, Hà Đông, Hà Nội", dan: ["người nhận: chị Lan"] });
+  assert.deepEqual(t("12 Lê Giả, TP. HCM - người nhận là Dung"), { diaChi: "12 Lê Giả, TP. HCM", dan: ["người nhận là Dung"] }, "dấu chấm trong TP. HCM giữ nguyên");
+  assert.deepEqual(t("Xóm 2, xã Văn Giả - gọi trước khi giao"), { diaChi: "Xóm 2, xã Văn Giả", dan: ["gọi trước khi giao"] });
+  for (const a of ["88 Nguyễn Giả, Quận 5 (cũ), TP HCM", "12 Lê Giả, phường Bến Thử (nay là phường Sài Giả)", "12 Lê Giả, gần đình làng Thử", "12 Lê Giả, Thanh Hoá", "TP. HCM"])
+    assert.deepEqual(t(a), { diaChi: a, dan: [] }, a);
+  const loai = Object.fromEntries(["Cọc 500k 19/12 - trả nốt 15/01", "giao sau 17h", "người nhận là Dung", "ship tới công ty", "gia hạn cho bé nhỏ", "+1 dòng nhạc", "Upgrade gói 20W", "khách khó tính"].map((x) => [x, M.loaiGhiChu(x)]));
+  assert.deepEqual(Object.values(loai), ["thanh-toan", "van-don", "van-don", "van-don", "don-hoc", "don-hoc", "don-hoc", "khac"], JSON.stringify(loai));
+  kho[C_NHO] = { customers: [{ name: "A" }], messages: [
+    pg("m1", "Em cho thầy xin thông tin: sdt, địa chỉ, và gmail để thầy gửi sách và video cho mình nha", "2026-12-19T04:00:00"),
+    kh("m2", "0966666666", "2026-12-19T04:01:00"), kh("m3", "12/3 Lê Thử, Bến Giả. Người nhận là chị Giả", "2026-12-19T04:02:00"),
+    kh("m4", "giao sau 17h giúp em nhé", "2026-12-19T04:03:00")] };
+  const r = (await M.deXuat({ conv: C_NHO }, AI)).deXuat;
+  assert.equal(r.diaChi, "12/3 Lê Thử, Bến Giả");
+  assert.deepEqual(r.ghiChuDong, [{ loai: "van-don", noiDung: "Người nhận là chị Giả" }, { loai: "van-don", noiDung: "giao sau 17h giúp em nhé" }]);
+  assert.equal(r.ghiChu, "Người nhận là chị Giả; giao sau 17h giúp em nhé", "chuỗi gộp cho khung bản cũ và cột Ghi Chú của sheet");
+  // lưu: Sales đổi loại thì giữ; loại lạ / trống thì máy gán; dòng trống, trùng bỏ; tối đa 8 dòng
+  const dong = [{ loai: "khac", noiDung: " giao  sau 17h " }, { loai: "?", noiDung: "Cọc 500k, trả nốt 15/01" }, { noiDung: "" }, { loai: "khac", noiDung: "giao sau 17h" },
+    ...Array.from({ length: 9 }, (_, i) => ({ loai: "khac", noiDung: "dòng " + i }))];
+  const a = await M.chot({ conv: C_NHO, phieu: { sdt: "0966666666", ghiChuDong: dong } }, AI);
+  assert.equal(a.ok, true, a.loi);
+  const daLuu = async () => (await M.deXuat({ conv: C_NHO }, AI)).daChot.phieu;
+  const luu = await daLuu();
+  assert.equal(luu.ghiChuDong.length, 8);
+  assert.deepEqual(luu.ghiChuDong.slice(0, 2), [{ loai: "khac", noiDung: "giao sau 17h" }, { loai: "thanh-toan", noiDung: "Cọc 500k, trả nốt 15/01" }]);
+  assert.ok(luu.ghiChu.startsWith("giao sau 17h; Cọc 500k, trả nốt 15/01; dòng 0"));
+  // khung bản cũ (chưa có ô nhiều dòng) gửi một chuỗi ⇒ một dòng, máy gán loại
+  await M.chot({ conv: C_NHO, phieu: { sdt: "0966666666", ghiChu: "người nhận là Dung" } }, AI);
+  assert.deepEqual((await daLuu()).ghiChuDong, [{ loai: "van-don", noiDung: "người nhận là Dung" }]);
 });

@@ -38,6 +38,9 @@ export function renderPronounField(form, reminder = "") {
   return `${field}<div class="muted" id="pronounHint">${hint}</div>`;
 }
 
+// Gia hạn: xưng hô lấy theo phiếu chốt mà hồ sơ đang ghi khác.
+export const pronounDiffersFromProfile = (form) => Boolean(form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung);
+
 const PRONOUN_OK_BUTTON = `<button class="link-btn" id="pronounOkBtn">đúng</button>`;
 
 function renderPronounHint(form) {
@@ -45,7 +48,8 @@ function renderPronounHint(form) {
   if (isPronounInvalid(form.xung)) return "chỉ gồm chữ, tối đa 20 ký tự";
   if (isPronounUnsure(form)) return `đoán từ ${escapeHtml(form.xungTu)} · ${PRONOUN_OK_BUTTON}`;
   // The slip wins over what Hồ sơ has saved, so Sales must see that the two differ.
-  if (form.phieu?.goc?.phieu?.xung && form.xungHS && form.xungHS !== form.xung) return `hồ sơ đang ghi: ${escapeHtml(form.xungHS)}`;
+  // 19/12 thầy (câu 27): "theo phiếu, nhưng có cảnh báo" ⇒ chữ đỏ, không còn là chữ mờ.
+  if (pronounDiffersFromProfile(form)) return `<span class="error-text">⚠ khác hồ sơ đang ghi: ${escapeHtml(form.xungHS)}</span>`;
   return "";
 }
 

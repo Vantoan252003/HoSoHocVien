@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { hopCat } from "./ho-tro/hop-cat.mjs";
 
-const H = hopCat(["server/tao-ho-so.mjs", "server/ghi-chu-pancake.mjs", "server/doan-goi.mjs"], {
+const H = hopCat(["server/tao-ho-so.mjs", "server/ghi-chu-don.mjs", "server/ghi-chu-pancake.mjs", "server/doan-goi.mjs"], {
   "lib/ai.mjs": `export const env = { PANCAKE_PAGE_LON_ID: "999", PANCAKE_PAGE_LON_TOKEN: "tk-gia", HO_SO_APP_URL: "http://app-gia" };\n`,
 });
 after(() => { delete globalThis.__APP_FETCH; H.don(); });
