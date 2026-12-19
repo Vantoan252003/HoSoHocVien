@@ -47,6 +47,7 @@ export const checklist = {
   confirmClose: false, // "Đóng ca lập tức" pressed: one more step, "Xác nhận đóng ca" or "Quay lại"
   closeWait: null, // { endsAt, timer } 10 seconds after "Xác nhận đóng ca" to Hoàn tác: nothing sent yet
   showOld: false, // manager: rows waiting over 3 days are unfolded
+  showMismatch: false, // manager: waiting rows whose HỌC VIÊN tag and profile disagree are unfolded (19/12)
   busy: false,
   msg: "",
   redraw: () => requestRender(), // replaced by the view: Sales / CSKH redraw only their own block, typed forms stay

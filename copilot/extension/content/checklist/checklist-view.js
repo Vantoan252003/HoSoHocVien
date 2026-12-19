@@ -320,6 +320,17 @@ function renderOldRows() {
   return `<button class="link-btn" id="oldRowsBtn" aria-expanded="${checklist.showOld}">${rows.length} ca chờ quá 3 ngày ${checklist.showOld ? "▾" : "▸"}</button>${list}`;
 }
 
+// 19/12 BÍ THƯ: Page lớn lấy hồ sơ làm chuẩn. Ca đang chờ mà tag HỌC VIÊN lệch hồ sơ: chỉ liệt kê cho Quản lý, cách giao không đổi.
+const MISMATCH = { tag: "có tag HỌC VIÊN, không có khoá đang chạy", hoso: "có khoá đang chạy, chưa có tag HỌC VIÊN" };
+function renderMismatchRows() {
+  const rows = checklist.data.lech || [];
+  if (!rows.length) return "";
+  const list = checklist.showMismatch
+    ? rows.map((row) => `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${escapeHtml(MISMATCH[row.kieu] || "")} · chờ ${formatWait(Date.now() - row.tu)}</span>`)}</div>`).join("")
+    : "";
+  return `<button class="link-btn" id="mismatchRowsBtn" aria-expanded="${checklist.showMismatch}">${rows.length} ca lệch tag HỌC VIÊN và hồ sơ ${checklist.showMismatch ? "▾" : "▸"}</button>${list}`;
+}
+
 function renderEarlyStarts() {
   const rows = checklist.data.som || [];
   if (!rows.length) return "";
@@ -357,7 +368,7 @@ function renderManagerBar() {
     ? `<select id="checklistGv" aria-label="Xem checklist của">${goneOption}${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
     : `<span class="muted">Chưa có GV trong ca</span>`;
   const reading = data.doc ? ` title="${data.doc} ca đang đọc"` : "";
-  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderReports()}${renderEarlyStarts()}`;
+  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderMismatchRows()}${renderReports()}${renderEarlyStarts()}`;
 }
 
 function renderLostExit(giu) {
@@ -529,7 +540,12 @@ export function renderChecklist() {
     checklist.msg,
   ].filter(Boolean);
   const head = `${notices.map((text) => `<p class="cl-note">${escapeHtml(text)}</p>`).join("")}${renderManagerBar()}${renderHandedOver()}`;
-  if (!data.ca) return `<div class="cl">${head}${isManager() ? "" : renderOffShift(data.sap, data.caToi)}${renderSentToSales()}</div>`;
+  // 19/12 BÍ THƯ: hết ca đúng giờ mà còn việc nhận trong 30 phút cuối ca ⇒ giữ đủ 30 phút từ lúc nhận, vẫn hiện để làm cho xong.
+  const afterShift = !isManager() && data.giu?.length
+    ? `<p class="note-text">Hết ca. Việc nhận trong 30 phút cuối ca giữ đủ 30 phút từ lúc nhận; quá hạn tự trả về hàng chờ.</p><div class="cl-head">Đang giữ</div>${data.giu.map((task) => renderTask(task, "now")).join("")}`
+    : "";
+  if (afterShift) startCountdown();
+  if (!data.ca) return `<div class="cl">${head}${afterShift}${isManager() ? "" : renderOffShift(data.sap, data.caToi)}${renderSentToSales()}</div>`;
   const { ca, giu, ke, xong } = data;
   const share = ca.dich ? Math.min(100, (ca.wu / ca.dich) * 100) : 0;
   const late = ca.tre ? `<p class="note-text">Vào ca trễ ${ca.tre} phút · ca tới ${clock(ca.den)}</p>`
@@ -767,6 +783,10 @@ export function bindChecklist() {
   onPanelClick("#checklistPause", () => setPaused(!checklist.data.dung));
   onPanelClick("#oldRowsBtn", () => {
     checklist.showOld = !checklist.showOld;
+    requestRender();
+  });
+  onPanelClick("#mismatchRowsBtn", () => {
+    checklist.showMismatch = !checklist.showMismatch;
     requestRender();
   });
   onPanelClick("#reportsBtn", () => {

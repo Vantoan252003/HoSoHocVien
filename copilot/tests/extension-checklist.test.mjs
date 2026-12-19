@@ -1281,3 +1281,28 @@ test("18/12 thầy: ghi chú dưới 3 ký tự không gửi ở mọi ô qua l�
   assert.equal(checklist.answer.err, NOTE_SHORT);
   Object.assign(checklist, { ask: null, askSales: null, replySales: null, answer: null });
 });
+
+test("19/12 BÍ THƯ: hết ca mà còn việc nhận trong 30 phút cuối ca ⇒ GV vẫn thấy 'Đang giữ' kèm đếm ngược; Quản lý và GV không còn việc thì như cũ", () => {
+  checklist.data = { ...checklist.data, ca: null, sap: null, giu: [row({ han: now + 8 * 60e3 })] };
+  const html = view.renderChecklist();
+  assert.match(html, /Hết ca\. Việc nhận trong 30 phút cuối ca giữ đủ 30 phút từ lúc nhận; quá hạn tự trả về hàng chờ\./);
+  assert.match(html, /Đang giữ[\s\S]*HV giả/); assert.match(html, /data-han="/);
+  checklist.data = { ...checklist.data, giu: undefined };
+  assert.doesNotMatch(view.renderChecklist(), /Đang giữ|Hết ca\./);
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  checklist.data = { ...checklist.data, gvs: [], giu: [row()] };
+  assert.doesNotMatch(view.renderChecklist(), /Hết ca\./);
+});
+
+test("19/12 BÍ THƯ: Quản lý thấy 'N ca lệch tag HỌC VIÊN và hồ sơ', gập sẵn, mở ra mới có từng dòng; GV không thấy", () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  checklist.data = { ...checklist.data, gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, lech: [{ conv: "111_9", ten: "Khách <b>", trang: "LON", tu: now - 3600e3, kieu: "tag" }, { conv: "111_1", ten: "HV giả", trang: "LON", tu: now, kieu: "hoso" }] };
+  checklist.showMismatch = false;
+  let html = view.renderChecklist();
+  assert.match(html, /id="mismatchRowsBtn" aria-expanded="false">2 ca lệch tag HỌC VIÊN và hồ sơ ▸/); assert.doesNotMatch(html, /Khách/);
+  checklist.showMismatch = true; html = view.renderChecklist();
+  assert.match(html, /Khách &lt;b&gt;[\s\S]*có tag HỌC VIÊN, không có khoá đang chạy/); assert.match(html, /có khoá đang chạy, chưa có tag HỌC VIÊN/);
+  checklist.showMismatch = false;
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  assert.doesNotMatch(view.renderChecklist(), /mismatchRowsBtn/);
+});

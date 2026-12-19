@@ -32,7 +32,7 @@ import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuat
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
 import { soanThu, guiThu, hanGui, batXemHoiAm } from "./gui-thu.mjs"; // 01/12 thầy: thư thayminhpiano, CSKH duyệt 2 lần
-import { dangNhap, phienCua, toi, maThu, caTruc, nhanSu, xinThemGio, ketQuaGio } from "./dang-nhap.mjs";
+import { dangNhap, phienCua, toi, maThu, caTruc, nhanSu, xinThemGio, ketQuaGio, traVe } from "./dang-nhap.mjs";
 import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
@@ -444,7 +444,7 @@ const send = (res, code, obj) => { res.writeHead(code, { "content-type": "applic
 
 // 15/12: nguồn cho checklist (lịch trực của web Đăng ký ca, nhân sự, 30 tin gần nhất của một hội thoại). Không gọi AI.
 // 15/12 thầy: Request Check ở Page nhỏ và Zalo ⇒ checklist biết page của từng ca, đọc 30 tin Page nhỏ / Zalo bằng checklist-tin.mjs (chỉ đọc, không đọc nhóm).
-const CL_NGUON = { truc: caTruc, nhanSu, log, xinThemGio, ketQuaGio, pageLon: thuocPageLon, trang: CLT.trangCua, duongMo: CLT.duongMo, maCacTrang: CLT.maCacTrang,
+const CL_NGUON = { truc: caTruc, nhanSu, log, xinThemGio, ketQuaGio, traVe, pageLon: thuocPageLon, trang: CLT.trangCua, duongMo: CLT.duongMo, maCacTrang: CLT.maCacTrang,
   tinMoi: async (conv) => (CLT.trangCua(conv) === "NHO" || CLT.trangCua(conv) === "ZALO" ? CLT.tinTrang(conv) : (await layTinNhan(conv, 30, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), gv: m.vai === "gv", nguoi: m.nguoi }))),
   // 15/12 thầy: AI đọc 20 tin để xếp loại việc, nhận ca gấp (checklist-ai.mjs). Chỉ chạy khi che-do.json có "ai": true.
   doanChat: async (conv) => (await layTinNhan(conv, 20, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), vai: m.vai, nguoi: m.nguoi, text: m.text, clip: !!m.clip, anh: !!m.anh })),

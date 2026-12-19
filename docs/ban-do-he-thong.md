@@ -447,3 +447,26 @@ Các thư mục `gui-thu/`, `quyen-video/`, `tro-ly/` có file khoá. Không in 
 - Bài CSKH thêm 18/12: `extension-cskh-canh-bao-roi` (Quay lại ở cảnh báo rời hội thoại chưa đọc ⇒ lượt đứng, chỉ có "Mở lại", không tự đi tiếp; lần mở bị thay không dọn của lần mới).
 - Ô gõ mới phải có bài phát phím thật (`extension-phim-that`), không gán thẳng `.value` (luật chung 16/12).
 - Bài kiểm chạy bằng học viên giả trong thư mục tạm (`tests/ho-tro/hop-cat.mjs`): không đọc hay ghi dữ liệu thật, không gọi Pancake hay AI.
+
+### 8.12 Lịch ca và bài trả về cho Checklist ca GV (Q12, 19/12)
+
+- Thầy 19/12: "đâu cần nối bot nữa, bot sẽ khai tử, chúng ta tự xây dc framework phân công toàn diện rồi mà". Không nối bot giao lượt (`giao-luot.mjs`) với web.
+- Web Đăng ký ca giữ hai đường cho Checklist ca GV trong Trợ lý (`checklist.mjs`, SGD giữ). Cả hai dùng khoá chung Trợ lý. Mã: `backend/app/dang_ky_ca/ca_truc.py`.
+  - `GET /api/tro-ly/lich-tuan`: lịch ca từng ngày vận hành (tên tắt như sheet, giờ 0–2h sáng ghi 24–26). Lịch đã gồm đổi giờ, nghỉ sớm, tăng ca. Tuần chưa đủ 3 GV gửi lịch trên web thì đọc file sheet tải buổi sáng.
+  - `POST /api/tro-ly/tra-ve`: báo bài đã trả về (GV hết ca, đổi giờ, nghỉ sớm) và ai nhận lại (bảng `ca_tra_ve`). Web hiện ở Độ phủ, tab Đổi giờ (cả đội) và trang GV (bài của mình). Web không có nút giao.
+- Checklist (SGD, 19/12):
+  - Đọc lịch qua `GET /api/tro-ly/ca-truc` như cũ, không đổi sang `lich-tuan`. Hai đường cùng đọc một lịch (`gio_lam`, tuần đã chốt đọc lịch chính thức), nên đã gồm đổi giờ và nghỉ sớm Quản lý duyệt. `lich-tuan` là dạng của bot (tên tắt, giờ 24–26), Checklist không cần.
+  - Ca ngắn lại thì vòng sau (≤ 1 phút) việc đang giữ đi luật hết ca sẵn có: trả hàng chờ, chuyển hẳn sang GV hỗ trợ, câu hỏi chưa đáp thì Quản lý giữ.
+  - Giữ đủ 30 phút (BÍ THƯ 19/12): hạn mỗi việc luôn là 30 phút từ lúc giao, kể cả khi lấn qua giờ hết ca. Hết ca đúng giờ (cả đổi giờ) mà việc còn trong hạn thì GV giữ tới hạn rồi mới trả; khung GV vẫn hiện "Đang giữ" kèm dòng "Hết ca…" để làm cho xong. Nghỉ sớm thì trả ngay. Đang hỏi ý thì Quản lý giữ ngay. Luật "dưới 30 phút cuối ca chỉ nhận tối đa 2 WU" giữ nguyên.
+  - Vào ca trễ (BÍ THƯ chốt 19/12): ca bị cắt vì "Xin nghỉ sớm" thì KHÔNG kéo dài cuối ca theo phút trễ; đổi giờ thường vẫn kéo dài như cũ. Cách phân biệt: web không cho GV đổi giờ đã bắt đầu, nên ca bị cắt về một giờ đã qua lúc máy thấy = nghỉ sớm (Quản lý sửa giờ đang chạy cũng tính như vậy); cắt về giờ chưa tới = đổi giờ.
+  - Mỗi lần trả như vậy, Checklist gọi `POST /api/tro-ly/tra-ve`: mã `cl|hội thoại|GV|mốc`; lý do "hết ca", "ca ngắn lại: nghỉ sớm" hoặc "ca ngắn lại: đổi giờ"; giờ có múi +07:00.
+  - Có người nhận lại thì gửi lại cùng mã kèm `giaoLai`. Có người trả lời học viên trước khi giao lại thì `giaoLai` = tên nhân sự máy nhận ra từ tên Pancake (không nhận ra thì "không rõ", không đoán, không ghi "Quản lý"), `giaoLaiLuc` = lúc trả lời (BÍ THƯ 19/12). Mã giữ dưới 80 ký tự (hội thoại dài thì băm).
+  - Web chưa có cửa hoặc tắt thì giữ hàng chờ, 5 phút thử lại, quá 2 ngày bỏ.
+  - Một lần gửi không bao giờ có hai dòng cùng mã (Uỷ ban lượt 37: web trả 500 và cả hàng chờ kẹt). Trả về và giao lại trong cùng một vòng, hoặc nằm chờ chung khi web tắt, thì gộp một dòng mang `giaoLai` (`gopTraVe`).
+  - Một dòng hỏng không kẹt cả hàng (BÍ THƯ sau lượt 37): web trả lỗi theo dòng (422, 500…) thì Checklist chia đôi lô tìm dòng hỏng; các dòng khác vẫn đi. Chỉ bỏ dòng hỏng (kèm nhật ký) khi cùng lượt có dòng khác qua được. Lượt nào không dòng nào qua (web hỏng mọi dòng, cơ sở dữ liệu tắt…) thì coi là lỗi cả cửa: giữ cả hàng, 5 phút thử lại; mỗi lượt gọi tối đa khoảng (số tầng chia + 3) lần, 200 dòng chừng 11 lần (Uỷ ban lượt 37 lần 2). Lỗi cả cửa khác (web tắt, 404, sai khoá) giữ nguyên cả hàng như cũ.
+- Checklist, các luật BÍ THƯ giao 19/12 (khung phân công):
+  - Học viên đang bảo lưu gửi clip: giao GV một việc loại Bảo lưu, ghi "Đang bảo lưu mà gửi clip: hỏi huỷ hay cắt ngắn bảo lưu (tối thiểu 7 ngày), không sửa bài". AI không xếp lại loại này. Tin không có clip của học viên đang bảo lưu vẫn không vào danh sách. Học viên còn khoá khác đang chạy thì học như thường.
+  - Hoàn tiền, xin nghỉ hẳn, bỏ học: AI gắn nhãn "ql" (`checklist-ai.mjs`), việc không giao GV mà Quản lý giữ ngay (như câu hỏi chưa đáp), dòng ghi "Nhãn QL: …", người chuyển "Máy (AI)". Nghỉ một thời gian rồi học lại vẫn là Bảo lưu. Hoàn tiền không còn nằm trong nhãn Sales.
+  - Page lớn lấy hồ sơ làm chuẩn, cách giao không đổi. Khung Quản lý có "N ca lệch tag HỌC VIÊN và hồ sơ" (gập sẵn): ca đang chờ trả lời có tag mà không có khoá đang chạy (không giao), hoặc có khoá đang chạy mà chưa có tag (vẫn giao). Tag đọc ở `bo-dem.json` ô `tagHV` (bộ quét nhắc trả bài ghi); quá 2 ngày chưa quét lại thì không so. Học viên đang bảo lưu không tính lệch.
+  - Biết ai đang mở hội thoại: chưa có nguồn. Tiện ích biết hội thoại đang mở (tầng chung của TƯ) nhưng không báo máy chủ mỗi lần mở; chưa làm.
+- Checklist cần dạng khác thì SGD trao đổi với SXD WEB. Dạng dữ liệu: sổ chung BÍ THƯ `q12-noi-bot-lich-web.md` (đã ghi "Bỏ" phần gửi Dũng).

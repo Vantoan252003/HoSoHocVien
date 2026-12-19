@@ -36,8 +36,8 @@ async function dung({ che = "that", ca = [["G1", 60], ["G2", 60]], ai = false, v
     doanChat: async (c) => [{ ms: Date.now() - 9 * P, vai: "hv", nguoi: "HV", text: "tin của " + c }],
     goiAI: async (viec, lenh) => { W.goiAI++; const c = Object.keys(W.ai).find((k) => new RegExp("tin của " + k + "\\b").test(lenh)); return { text: c ? W.ai[c] : '{"cac":["khong-can"],"gap":false,"lydo":"không rõ"}', usd: 0.01 }; } };
   H.ghi("checklist/che-do.json", { che, gv: ["G1", "G2"], ai });
-  W.chay = async () => { H.ghi("nhac-tra-bai/bo-dem.json", { lanCuoi: Math.floor(Date.now() / 1000) - (W.cu || 0), hoi }); H.ghi("ho-so-hoc-vien/noi-pancake.json", noi); H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { the }); await M.capNhat(W.d, true); };
-  W.xem = (ai = G1, b = {}) => M.xem(b, ai); W.M = M; W.hoi = hoi; W.the = the;
+  W.chay = async () => { H.ghi("nhac-tra-bai/bo-dem.json", { lanCuoi: Math.floor(Date.now() / 1000) - (W.cu || 0), hoi, ...(W.tagHV ? { tagHV: W.tagHV } : {}) }); H.ghi("ho-so-hoc-vien/noi-pancake.json", noi); H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { the }); await M.capNhat(W.d, true); };
+  W.xem = (ai = G1, b = {}) => M.xem(b, ai); W.M = M; W.hoi = hoi; W.the = the; W.noi = noi;
   W.so = () => H.doc("checklist/so.json").viec;
   W.suaSo = async (f) => f; // giữ chỗ
   W.lam = async (viec, b, ai) => (await M.xuLy(viec, b, ai, W.d))[1];
@@ -158,9 +158,25 @@ test("chờ quá 3 ngày: không tự giao, Quản lý thấy danh sách", async
   assert.equal(W.xem(G1).giu.length + W.xem(G2).giu.length, 0); assert.deepEqual(W.xem(QL).lau.map((x) => x.conv), [c]); assert.equal(W.xem(G1).lau, undefined); W.H.don();
 });
 
-test("đang bảo lưu hoặc hết khoá thì không vào danh sách", async () => {
-  const W = await dung(); W.hv(1, [[50, "hv", "clip"]], { bl: [[T() - 2, T() + 10]] }); W.hv(2, [[50, "hv", "clip"]], { ed: T() - 1 }); await W.chay();
+test("hết khoá thì không vào danh sách; đang bảo lưu chỉ vào khi gửi clip (19/12, xem bài bảo lưu bên dưới)", async () => {
+  const W = await dung(); W.hv(1, [[50, "hv", "hoi"]], { bl: [[T() - 2, T() + 10]] }); W.hv(2, [[50, "hv", "clip"]], { ed: T() - 1 }); await W.chay();
   assert.deepEqual(Object.keys(W.so()), []); W.H.don();
+});
+
+test("19/12 BÍ THƯ (luật thầy 12/12): học viên đang bảo lưu gửi clip ⇒ việc Bảo lưu 'hỏi huỷ hay cắt ngắn', không Sửa bài, AI không xếp lại; khoá khác còn chạy thì học như thường", async () => {
+  const W = await dung({ ai: true }); const c = W.hv(1, [[50, "hv", "clip"]], { bl: [[T() - 2, T() + 10]] });
+  W.ai[c] = '{"cac":["sua-bai"],"gap":true,"lydo":"gửi clip"}';
+  await W.chay(); await W.cho(); await W.chay();
+  const v = W.so()[c];
+  assert.deepEqual([v.loai, v.cac, v.baoLuu, v.gap], ["bao-luu", ["bao-luu"], true, undefined]);
+  assert.equal(W.goiAI, 0, "AI không đọc việc này");
+  const r = [...W.xem(G1).giu, ...W.xem(G2).giu].find((x) => x.conv === c);
+  assert.equal(r.loai, "Bảo lưu"); assert.equal(r.ghi, W.M.BAO_LUU_GHI); assert.match(r.ghi, /hỏi huỷ hay cắt ngắn bảo lưu \(tối thiểu 7 ngày\), không sửa bài/);
+  W.H.don();
+  // hai mã khoá: một đang bảo lưu, một đang chạy ⇒ Sửa bài như thường
+  const V = await dung(); const c2 = V.hv(2, [[50, "hv", "clip"]], { bl: [[T() - 2, T() + 10]] });
+  V.the.A99902 = { sd: T() - 5, ed: T() + 60 }; V.noi.A99902 = { conv: c2, page: "LON" };
+  await V.chay(); assert.equal(V.so()[c2].loai, "sua-bai"); assert.ok(!V.so()[c2].baoLuu); V.H.don();
 });
 
 const tre = async (W, phut) => { const that = Date.now; Date.now = () => that() + phut * P; try { await W.chay(); return W; } finally { Date.now = that; } };
@@ -1110,4 +1126,234 @@ test("18/12 thầy: ghi chú qua lại GV ↔ Sales/CSKH dưới 3 ký tự khô
   // thầy 18/12: "Trả lại GV" "bắt buộc ghi chú nhé"
   for (const ghi of ["", "ok", " ok "]) assert.equal((await W.lam("xongSales", { conv: "111_94", kq: "tra", ghi }, SALES)).loi, "Ghi ngắn điều GV cần làm tiếp", `Trả lại GV "${ghi}"`);
   assert.ok((await W.lam("xongSales", { conv: "111_94", kq: "tra", ghi: "gọi lại khách" }, SALES)).ok);
+});
+
+// 19/12 Q12 (thầy: "bot sẽ khai tử"): Checklist thay bot báo web Đăng ký ca "Bài đã trả về" khi GV hết ca, kể cả ca ngắn lại vì
+// đổi giờ hay nghỉ sớm Quản lý đã duyệt (lịch ca-truc của web đã tính sẵn), và báo người nhận lại. Web chỉ hiện, không giao.
+test("19/12 Q12: ca ngắn lại (đổi giờ, nghỉ sớm) thì việc đang giữ đi luật hết ca; báo web bài trả về rồi người nhận lại, cùng mã", async () => {
+  const W = await dung({ ca: [["G1", 60], ["G2", 60]] }); const gui = []; W.d.traVe = async (ds) => { gui.push(structuredClone(ds)); return { ok: true, nhan: ds.length }; };
+  const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay();
+  const chu = W.xem(G1).giu.length ? G1 : G2, khac = chu === G1 ? G2 : G1;
+  assert.deepEqual(gui, [], "chưa trả gì thì không gửi");
+  // Quản lý duyệt nghỉ sớm: web bỏ các giờ còn lại ⇒ ca-truc báo người giữ hết ca từ đầu giờ đang chạy
+  W.ca.find((g) => g.id === chu.id).con = -1; await W.chay();
+  assert.equal(W.xem(chu).ca, null); assert.equal(W.xem(khac).giu[0].conv, c, "trả hàng chờ, người đang trực nhận");
+  // Uỷ ban lượt 37: trả về và giao lại trong cùng một vòng ⇒ GỘP một dòng (web trả 500 khi một lần gửi có hai dòng cùng mã).
+  assert.ok(gui.every((lan) => new Set(lan.map((x) => x.ma)).size === lan.length), "một lần gửi không có hai dòng cùng mã");
+  const tat = gui.flat();
+  assert.equal(tat.length, 1, "một dòng: trả về kèm người nhận lại");
+  const [tra] = tat;
+  assert.deepEqual([tra.gv, tra.hv, tra.cid, tra.page, tra.lyDo, tra.giaoLai], [chu.id, "Học viên 1", c, "LON", "ca ngắn lại: nghỉ sớm", khac.ten]);
+  assert.match(tra.traLuc, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+07:00$/); assert.match(tra.giaoLuc, /\+07:00$/); assert.match(tra.giaoLaiLuc, /\+07:00$/);
+  await W.chay(); assert.equal(gui.flat().length, 1, "không gửi lại dòng đã gửi");
+  W.H.don();
+});
+
+test("19/12 Q12: hết ca đúng giờ ghi 'hết ca'; câu hỏi chưa đáp thì Quản lý giữ; GV hỗ trợ nhận hẳn", async () => {
+  const W = await dung({ ca: [["G1", 60]] }); const gui = []; W.d.traVe = async (ds) => { gui.push(...structuredClone(ds)); return { ok: true }; };
+  const a = W.hv(1, [[50, "hv", "clip"]]); await W.chay(); assert.equal(W.xem(G1).giu[0].conv, a);
+  await W.lam("thoat", { conv: a, kieu: "hoi", ghi: "bài khó quá" }, G1);
+  W.qua(61 * P); await W.chay();
+  assert.equal(W.so()[a].tt, "ql");
+  assert.deepEqual(gui.map((x) => [x.cid, x.gv, x.lyDo, x.giaoLai]), [[a, "G1", "hết ca", "Quản lý"]]);
+  W.H.don();
+
+  const V = await dung({ ca: [["G1", 60], ["G2", 60]] }); const gui2 = []; V.d.traVe = async (ds) => { gui2.push(...structuredClone(ds)); return { ok: true }; };
+  const b = V.hv(1, [[50, "hv", "clip"]]); await V.chay();
+  const chu = V.xem(G1).giu.length ? G1 : G2, khac = chu === G1 ? G2 : G1;
+  assert.equal((await V.lam("thoat", { conv: b, kieu: "hotro", gvId: khac.id, ghi: "nhờ nghe giúp" }, chu)).ok, true);
+  V.ca.find((g) => g.id === khac.id).con = 200;
+  V.qua(61 * P); await V.chay();
+  assert.equal(V.so()[b].giu.id, khac.id);
+  assert.deepEqual(gui2.map((x) => [x.cid, x.gv, x.lyDo, x.giaoLai]), [[b, chu.id, "hết ca", khac.ten]]);
+  V.H.don();
+});
+
+test("19/12 Q12: web chưa có cửa (404) hay tắt thì giữ hàng chờ, 5 phút sau thử lại; quá 2 ngày thì bỏ", async () => {
+  const W = await dung({ ca: [["G1", 60], ["G2", 60]] }); let lan = 0, mo = false; const gui = [];
+  W.d.traVe = async (ds) => { lan++; if (!mo) return { loi: "web chưa có cửa nhận bài trả về" }; gui.push(...ds); return { ok: true }; };
+  const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay();
+  const chu = W.xem(G1).giu.length ? G1 : G2;
+  W.ca.find((g) => g.id === chu.id).con = -1; await W.chay();
+  assert.equal(lan, 1); assert.equal(W.H.doc("checklist/so.json").guiTraVe.length, 1, "trả về và giao lại cùng mã: gộp một dòng");
+  await W.chay(); assert.equal(lan, 1, "chưa tới 5 phút: không gõ cửa lại");
+  mo = true; W.qua(5 * P + 1000); await W.chay();
+  assert.equal(lan, 2); assert.equal(gui.length, 1); assert.ok(gui[0].giaoLai); assert.equal(W.H.doc("checklist/so.json").guiTraVe.length, 0);
+  assert.equal(gui[0].cid, c);
+  W.H.don();
+  const V = await dung({ ca: [["G1", 60], ["G2", 60]] }); let n = 0; V.d.traVe = async () => (n++, { loi: "tắt" });
+  V.hv(1, [[50, "hv", "clip"]]); await V.chay(); const ai = V.xem(G1).giu.length ? G1 : G2;
+  V.ca.find((g) => g.id === ai.id).con = -1; await V.chay(); assert.equal(V.H.doc("checklist/so.json").guiTraVe.length, 1);
+  const cu = V.H.doc("checklist/so.json").guiTraVe[0].ma;
+  V.qua(2 * 864e5 + 1000); await V.chay();
+  assert.ok(!V.H.doc("checklist/so.json").guiTraVe.some((x) => x.ma === cu), "quá 2 ngày thì bỏ");
+  V.H.don();
+});
+
+test("19/12 BÍ THƯ: ca bị cắt vì nghỉ sớm thì không kéo dài theo phút vào trễ; đổi giờ thường vẫn kéo dài như cũ", async () => {
+  const dungTre = async () => {
+    const W = await dung({ ca: [["G1", 60]], vao: 25 }); const c = W.hv(1, [[50, "hv", "clip"]]); W.hv(2, [[45, "hv", "clip"]]); await W.chay();
+    W.hoi[c].ev.push({ ms: Date.now() - 3 * P, ai: "gv", k: "tin" }); W.tin[c] = [{ ms: Date.now() - 3 * P, gv: true, nguoi: "Một Giả" }];
+    await tre(W, 1); assert.equal(xemSau(W, 1, G1).ca.tre, 22); return W;
+  };
+  const gui = [];
+  // Nghỉ sớm: Quản lý duyệt bỏ từ giờ đang chạy ⇒ cuối ca mới đã qua ⇒ rời ca ngay, không cộng 22 phút trễ
+  const W = await dungTre(); W.d.traVe = async (ds) => { gui.push(...ds); return { ok: true }; };
+  W.ca[0].con = -1; await W.chay();
+  assert.equal(W.xem(G1).ca, null, "GV đã xin về: việc rời đúng giờ mới");
+  assert.ok(gui.length && gui.every((x) => x.lyDo === "ca ngắn lại: nghỉ sớm"));
+  W.H.don();
+  // Đổi giờ thường: bỏ giờ chưa tới ⇒ cuối ca mới vẫn cộng phút trễ
+  const V = await dungTre(); const gui2 = []; V.d.traVe = async (ds) => { gui2.push(...ds); return { ok: true }; };
+  V.ca[0].con = 10; await V.chay();
+  const ca = V.xem(G1).ca; assert.equal(ca.tre, 22); assert.equal(ca.den, V.goc + (10 + 22) * P);
+  V.qua(33 * P); await V.chay();
+  assert.equal(V.xem(G1).ca, null);
+  assert.ok(gui2.length && gui2.every((x) => x.lyDo === "ca ngắn lại: đổi giờ"), "đổi giờ thường ghi đúng lý do, không lẫn nghỉ sớm");
+  V.H.don();
+});
+
+test("19/12 BÍ THƯ: việc đã trả mà có người trả lời học viên trước khi giao lại ⇒ gửi lại cùng mã, giao lại = người trả lời (không nhận ra thì \"không rõ\"), lúc trả lời; mã dưới 80 ký tự", async () => {
+  const W = await dung({ ca: [["G1", 60]] }); const gui = []; W.d.traVe = async (ds) => { gui.push(...ds); return { ok: true }; };
+  const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay(); assert.equal(W.xem(G1).giu[0].conv, c);
+  W.ca[0].con = -1; await W.chay(); // không còn ai trong ca: việc nằm hàng chờ
+  assert.equal(W.so()[c].tt, "cho"); assert.equal(gui.length, 1);
+  const luc = Date.now() - 3 * P; W.hoi[c].ev.push({ ms: luc, ai: "gv", k: "tin" }); W.tin[c] = [{ ms: luc, gv: true, nguoi: "Hai Giả" }]; // tên Pancake của G2 (như "Một Giả" của G1)
+  await W.chay();
+  assert.equal(W.so()[c].tt, "xong");
+  assert.equal(gui.length, 2); assert.equal(gui[1].ma, gui[0].ma);
+  assert.deepEqual([gui[1].giaoLai, Date.parse(gui[1].giaoLaiLuc)], ["Giả Hai", Math.floor(luc / 1000) * 1000], "nhận ra qua danh sách nhân sự: ghi tên nhân sự");
+  await W.chay(); assert.equal(gui.length, 2);
+  W.H.don();
+  // BÍ THƯ 19/12: không nhận ra người trả lời (tên Pancake ngoài danh sách nhân sự) ⇒ "không rõ", không ghi "Quản lý", không ghi tên Pancake
+  const X = await dung({ ca: [["G1", 60]] }); const gx = []; X.d.traVe = async (ds) => { gx.push(...ds); return { ok: true }; };
+  const cx = X.hv(1, [[50, "hv", "clip"]]); await X.chay(); X.ca[0].con = -1; await X.chay();
+  const lx = Date.now() - 3 * P; X.hoi[cx].ev.push({ ms: lx, ai: "gv", k: "tin" }); X.tin[cx] = [{ ms: lx, gv: true, nguoi: "Người Lạ Trên Trang" }];
+  await X.chay();
+  assert.equal(X.so()[cx].tt, "xong");
+  assert.equal(gx.length, 2); assert.equal(gx[1].ma, gx[0].ma);
+  assert.deepEqual([gx[1].giaoLai, Date.parse(gx[1].giaoLaiLuc)], ["không rõ", Math.floor(lx / 1000) * 1000]);
+  X.H.don();
+  const M = await dung(), dai = "pzl_u_" + "9".repeat(60) + "_" + "8".repeat(20), now = Date.now();
+  const m1 = M.M.maTraVe(dai, "NS01", now), m2 = M.M.maTraVe(dai.slice(0, -1) + "7", "NS01", now);
+  assert.ok(m1.length <= 80 && m2.length <= 80); assert.notEqual(m1, m2, "hai hội thoại dài khác nhau không trùng mã");
+  assert.equal(M.M.maTraVe("111_1", "NS01", now), `cl|111_1|NS01|${now}`);
+  M.H.don();
+});
+
+test("19/12 BÍ THƯ: AI nhận ra hoàn tiền, nghỉ học hẳn ⇒ nhãn QL, không giao GV, Quản lý giữ; GV đang giữ cũng bị lấy về Quản lý", async () => {
+  const W = await dung({ ai: true });
+  const a = W.hv(1, [[50, "hv", "tin"]]), b = W.hv(2, [[40, "hv", "clip"]]);
+  W.ai[a] = '{"cac":["ql"],"gap":true,"lydo":"đòi hoàn tiền"}';
+  W.ai[b] = '{"cac":["sua-bai","ql"],"gap":false,"lydo":"gửi clip, xin nghỉ hẳn"}';
+  await W.chay(); await W.cho(); await W.chay(); await W.cho(); await W.chay();
+  for (const c of [a, b]) {
+    const v = W.so()[c];
+    assert.equal(v.tt, "ql", c); assert.equal(v.nhanQL, true); assert.equal(v.giu, undefined);
+    assert.ok(![...W.xem(G1).giu, ...W.xem(G2).giu].some((x) => x.conv === c), "không nằm ở GV nào");
+  }
+  const ql = W.xem(QL).chuyen.filter((x) => [a, b].includes(x.conv));
+  assert.equal(ql.length, 2);
+  assert.ok(ql.every((x) => x.kieu === "ql" && x.ai === "Máy (AI)" && /^Nhãn QL: /.test(x.ghi)));
+  assert.equal(W.so()[b].loai, "sua-bai", "Quản lý trả lại GV thì vẫn là Sửa bài");
+  W.H.don();
+});
+
+test("19/12 BÍ THƯ: việc giao trong 30 phút cuối ca giữ đủ 30 phút từ lúc giao, GV vẫn thấy sau giờ hết ca, hết hạn mới trả; nghỉ sớm thì trả ngay", async () => {
+  const W = await dung({ ca: [["G1", 20]] }); const gui = []; W.d.traVe = async (ds) => { gui.push(...ds); return { ok: true }; };
+  const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay();
+  const giao = Date.now(); assert.equal(W.so()[c].giu.id, "G1");
+  assert.equal(W.so()[c].giu.han, giao + 30 * P, "hạn đủ 30 phút, lấn qua giờ hết ca");
+  W.ca.push({ id: "G2", ten: G2.ten, con: 120 });
+  W.qua(22 * P); await W.chay();
+  assert.equal(W.so()[c].giu.id, "G1", "hết ca đúng giờ: không giật ca vừa nhận");
+  const x = W.xem(G1); assert.equal(x.ca, null); assert.deepEqual(x.giu.map((r) => r.conv), [c], "GV vẫn thấy việc để làm cho xong");
+  assert.equal(gui.length, 0);
+  W.qua(9 * P); await W.chay(); // quá hạn 30 phút
+  assert.equal(W.so()[c].giu.id, "G2"); assert.equal(W.xem(G1).giu, undefined);
+  assert.deepEqual(gui.map((r) => [r.gv, r.lyDo, r.giaoLai]), [["G1", "hết ca", G2.ten]], "trả về và giao lại cùng vòng: một dòng");
+  W.H.don();
+  // nghỉ sớm: trả ngay dù còn trong hạn
+  const V = await dung({ ca: [["G1", 20], ["G2", 120]] }); const c2 = V.hv(1, [[50, "hv", "clip"]]); await V.chay();
+  const chu = V.so()[c2].giu.id; V.ca.find((g) => g.id === chu).con = -1; await V.chay();
+  assert.notEqual(V.so()[c2].giu?.id, chu, "nghỉ sớm: rời GV ngay");
+  V.H.don();
+});
+
+test("19/12 BÍ THƯ: Page lớn lấy hồ sơ làm chuẩn; ca đang chờ lệch tag HỌC VIÊN và hồ sơ chỉ liệt kê cho Quản lý, cách giao không đổi", async () => {
+  const W = await dung();
+  const a = W.hv(1, [[50, "hv", "clip"]]); // có hồ sơ, chưa có tag ⇒ lệch "hoso", vẫn giao
+  const b = W.hv(2, [[50, "hv", "clip"]]); // có hồ sơ, có tag ⇒ không lệch
+  W.hv(3, [[50, "hv", "clip"]], { bl: [[T() - 2, T() + 10]] }); // đang bảo lưu ⇒ không tính lệch
+  W.hoi["111_9"] = { ten: "Khách tag", ev: [{ ms: Date.now() - 5 * P, ai: "hv", k: "hoi" }] }; // có tag, không hồ sơ ⇒ lệch "tag", không giao
+  W.hoi["222_8"] = { ten: "Page nhỏ", ev: [{ ms: Date.now() - 5 * P, ai: "hv", k: "hoi" }] }; // không phải Page lớn
+  W.hoi["111_7"] = { ten: "Đã trả lời", ev: [{ ms: Date.now() - 9 * P, ai: "hv", k: "hoi" }, { ms: Date.now() - 5 * P, ai: "gv", k: "tin" }] }; // không còn chờ
+  W.tagHV = { luc: Date.now() - 60e3, ds: [b, "111_9", "222_8", "111_7", "111_3"] };
+  await W.chay();
+  assert.ok(W.so()[a] && W.so()[b], "cách giao không đổi"); assert.equal(W.so()["111_9"], undefined);
+  const l = W.xem(QL).lech;
+  assert.deepEqual(l.map((x) => [x.conv, x.kieu]).sort(), [["111_1", "hoso"], ["111_9", "tag"]]);
+  assert.ok(l.every((x) => x.tu && x.ten && x.trang === "LON"));
+  assert.equal(W.xem(G1).lech, undefined, "GV không thấy");
+  W.tagHV = { luc: Date.now() - 3 * 24 * 3600e3, ds: [] }; await W.chay();
+  assert.deepEqual(W.xem(QL).lech, [], "danh sách tag cũ quá 2 ngày thì không so"); assert.equal(W.xem(QL).lechCu, true);
+  W.H.don();
+});
+
+test("Uỷ ban lượt 37: hàng chờ trả về có hai dòng cùng mã (sổ cũ trên đĩa, hay web tắt rồi mở) ⇒ gộp còn một dòng mang giaoLai, giữ thứ tự, web không bị kẹt", async () => {
+  const W = await dung({ ca: [["G1", 60], ["G2", 60]] });
+  const a = { ma: "cl|111_1|NS01|1", gv: "NS01", traLuc: "x" }, b = { ma: "cl|111_2|NS01|2", gv: "NS01", traLuc: "y" };
+  assert.deepEqual(W.M.gopTraVe([a, b, { ...a, giaoLai: "Giả Hai", giaoLaiLuc: "z" }]), [{ ...a, giaoLai: "Giả Hai", giaoLaiLuc: "z" }, b]);
+  // web tắt lúc trả, mở lại sau khi đã giao lại ⇒ lần gửi đầu chỉ có MỘT dòng mang giaoLai
+  let mo = false; const gui = []; W.d.traVe = async (ds) => { if (!mo) return { loi: "tắt" }; gui.push(structuredClone(ds)); return new Set(ds.map((x) => x.ma)).size === ds.length ? { ok: true } : { loi: "500" }; };
+  const c = W.hv(1, [[50, "hv", "clip"]]); await W.chay();
+  const chu = W.xem(G1).giu.length ? G1 : G2; W.ca.find((g) => g.id === chu.id).con = -1; await W.chay();
+  assert.equal(gui.length, 0); mo = true; W.qua(6 * P); await W.chay();
+  assert.equal(gui.length, 1); assert.equal(gui[0].length, 1); assert.ok(gui[0][0].giaoLai); assert.equal(gui[0][0].cid, c);
+  W.H.don();
+});
+
+test("BÍ THƯ sau lượt 37: một dòng web không nhận (lỗi theo dòng) thì bỏ dòng đó, ghi nhật ký, các dòng khác đi tiếp; không dòng nào qua hay lỗi cả cửa thì giữ nguyên", async () => {
+  const W = await dung({ ca: [["G1", 60]] }); const nk = []; W.d.log = (x) => nk.push(x);
+  const da = [], tung = [];
+  W.d.traVe = async (ds) => { tung.push(ds.length); if (ds.some((x) => x.cid === "111_2")) return { loi: "web trả lỗi 500", dong: true }; da.push(...ds.map((x) => x.cid)); return { ok: true }; };
+  for (const n of [1, 2, 3]) W.hv(n, [[50 - n, "hv", "clip"]]);
+  await W.chay(); assert.equal(W.xem(G1).giu.length, 3);
+  W.ca.find((g) => g.id === "G1").con = -1; await W.chay();
+  assert.deepEqual(da.sort(), ["111_1", "111_3"], "hai dòng tốt vẫn tới web");
+  assert.equal(W.H.doc("checklist/so.json").guiTraVe.length, 0, "dòng hỏng không nằm lại kẹt hàng");
+  assert.ok(nk.some((x) => /web không nhận dòng cl\|111_2\|/.test(x) && /bỏ dòng này/.test(x)));
+  assert.ok(tung.every((n) => n >= 1) && !("hong" in (W.H.doc("checklist/so.json").guiTraVe[0] || {})));
+  W.H.don();
+  // Uỷ ban lượt 37 lần 2: chỉ còn dòng hỏng thì KHÔNG bỏ (không dòng nào qua = lỗi cả cửa); có dòng khác qua được mới bỏ nó
+  const V = await dung({ ca: [["G1", 60]] }); let n = 0; V.d.log = () => {};
+  const guiV = []; V.d.traVe = async (ds) => { n++; guiV.push(...structuredClone(ds)); if (ds.some((x) => x.cid === "111_2")) return { loi: "web trả lỗi 500", dong: true }; return { ok: true }; };
+  V.hv(2, [[50, "hv", "clip"]]); await V.chay(); V.ca.find((g) => g.id === "G1").con = -1; await V.chay();
+  assert.equal(n, 1); assert.equal(V.H.doc("checklist/so.json").guiTraVe.length, 1);
+  await V.chay(); assert.equal(n, 1, "chưa tới 5 phút");
+  for (let i = 0; i < 4; i++) { V.qua(5 * P + 1000); await V.chay(); }
+  assert.equal(n, 5); assert.equal(V.H.doc("checklist/so.json").guiTraVe.length, 1, "một mình hỏng mãi vẫn giữ");
+  assert.ok(guiV.every((x) => !("hong" in x)), "không gửi ô lạ lên web");
+  V.ca.find((g) => g.id === "G1").con = 60; V.hv(5, [[3, "hv", "clip"]]); await V.chay(); V.ca.find((g) => g.id === "G1").con = -1; V.qua(5 * P + 1000); await V.chay();
+  assert.deepEqual(V.H.doc("checklist/so.json").guiTraVe, [], "có dòng khác qua được thì bỏ dòng hỏng");
+  V.H.don();
+  // Uỷ ban lượt 37 lần 2: web trả 500 cho MỌI lần gửi suốt 20 phút ⇒ giữ cả hàng, mỗi lượt gọi ít lần; web lên lại thì gửi đủ
+  const Y = await dung({ ca: [["G1", 60]] }); let h = 0, len = false; const nkY = [], toi = []; Y.d.log = (x) => nkY.push(x);
+  Y.d.traVe = async (ds) => { h++; if (!len) return { loi: "web trả lỗi 500", dong: true }; toi.push(...ds.map((x) => x.cid)); return { ok: true }; };
+  for (const k of [1, 2, 3, 4]) Y.hv(k, [[50 - k, "hv", "clip"]]);
+  await Y.chay(); Y.ca.find((g) => g.id === "G1").con = -1; await Y.chay();
+  assert.ok(h <= 6, `một lượt gọi tối đa 6 lần với 4 dòng, thấy ${h}`);
+  for (let i = 0; i < 4; i++) { Y.qua(5 * P + 1000); await Y.chay(); }
+  assert.equal(Y.H.doc("checklist/so.json").guiTraVe.length, 4, "20 phút web hỏng: vẫn giữ cả 4 dòng");
+  assert.ok(!nkY.some((x) => /bỏ dòng này/.test(x)), "không ghi bỏ dòng khi không dòng nào đi");
+  len = true; Y.qua(5 * P + 1000); await Y.chay();
+  assert.deepEqual(toi.sort(), ["111_1", "111_2", "111_3", "111_4"]); assert.equal(Y.H.doc("checklist/so.json").guiTraVe.length, 0);
+  Y.H.don();
+  // lỗi cả cửa (không có cờ dong): không chia lô, giữ nguyên cả hàng
+  const X = await dung({ ca: [["G1", 60]] }); let m = 0; X.d.traVe = async () => (m++, { loi: "web Hồ sơ chưa chạy" });
+  for (const k of [1, 2, 3]) X.hv(k, [[50 - k, "hv", "clip"]]);
+  await X.chay(); X.ca.find((g) => g.id === "G1").con = -1; await X.chay();
+  assert.equal(m, 1); assert.equal(X.H.doc("checklist/so.json").guiTraVe.length, 3);
+  X.qua(3 * 864e5); await X.chay(); assert.equal(X.H.doc("checklist/so.json").guiTraVe.length, 0, "quá 2 ngày vẫn bỏ như cũ");
+  X.H.don();
 });

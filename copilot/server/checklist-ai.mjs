@@ -6,7 +6,7 @@
 import { cheTin } from "./che-ten.mjs";
 
 export const PHIEN = 1; // đổi câu lệnh thì tăng: kết quả cũ bị bỏ, AI đọc lại
-export const LOAI_AI = ["sua-bai", "xu-ly", "giai-dap", "tam-su", "rau-ria", "bao-luu", "sales", "khong-can"];
+export const LOAI_AI = ["sua-bai", "xu-ly", "giai-dap", "tam-su", "rau-ria", "bao-luu", "ql", "sales", "khong-can"];
 export const TRAN_NGAY_USD = 5; // [chờ thầy] trần mỗi ngày; quá trần thì xếp như cũ
 const SO_TIN = 20;
 // 15/12 14:40 bên trung gian AI trả 429 "Vượt rate limit (10 req/phút)" khi checklist đọc 5 ca cùng lúc; khoá dùng chung cho thẻ, viết nháp,
@@ -38,7 +38,8 @@ Vai: HỌC VIÊN; THẦY = giáo viên (tất cả xưng "thầy"); SALES = nhâ
 - "tam-su": học viên kể chuyện riêng, chia sẻ cảm xúc về việc học hay cuộc sống (nản, vui, áp lực, bận việc nhà...), cần thầy đáp lời động viên.
 - "bao-luu": xin bảo lưu, hỏi chuyện bảo lưu, báo nghỉ học một thời gian.
 - "rau-ria": tin lặt vặt vẫn nên đáp một câu cho phải phép nhưng không phải các việc trên: chào hỏi, chúc mừng, hỏi thăm thầy, khoe chuyện nhỏ.
-- "sales": đăng ký, gia hạn, học phí, chuyển khoản, đã nhận tiền chưa, ưu đãi, hoàn tiền, mua đàn, giao sách, địa chỉ nhận hàng, quyền lợi các khoá.
+- "ql": đòi hoặc hỏi hoàn tiền, trả lại học phí; xin nghỉ hẳn, bỏ học, dừng khoá, không học nữa. Việc này Quản lý giữ, không giao giáo viên. Nghỉ một thời gian rồi học lại là "bao-luu", không phải "ql".
+- "sales": đăng ký, gia hạn, học phí, chuyển khoản, đã nhận tiền chưa, ưu đãi, mua đàn, giao sách, địa chỉ nhận hàng, quyền lợi các khoá.
 - "khong-can": chỉ cảm ơn, "dạ", báo đã nhận, báo bận, hẹn ngày gửi bài, rút lại câu hỏi; không ai phải làm gì. Học viên báo lỗi rồi tự báo đã ổn cũng là "khong-can".
 Thầy chỉ nhắn "đợi thầy chút", "để thầy xem" thì chưa tính là đã trả lời.
 

@@ -66,6 +66,16 @@ export async function xinThemGio({ sid, tu, den, ly }) {
   if (r.st !== 200) return { loi: r.b?.detail || "Chưa gửi được yêu cầu lên web Đăng ký ca" };
   return { ok: true, tu: r.b.tu, den: r.b.den };
 }
+/** 19/12 Q12 (thầy: "bot sẽ khai tử"): Checklist báo web Đăng ký ca các bài đã trả về khi GV hết ca (kể cả đổi giờ, nghỉ sớm)
+ *  và ai nhận lại. Web chỉ hiện. ds: [{ ma, gv, hv, cid, page, lyDo, giaoLuc, traLuc, giaoLai?, giaoLaiLuc? }]. */
+export async function traVe(ds) {
+  const r = await hoi("/api/tro-ly/tra-ve", { method: "POST", body: JSON.stringify({ ds }) });
+  if (!r) return { loi: "web Hồ sơ chưa chạy" };
+  if (r.st === 404) return { loi: "web chưa có cửa nhận bài trả về" };
+  // 401/403 (khoá) là lỗi cả cửa; lỗi khác (422, 500…) có thể do một dòng: Checklist chia lô ra tìm dòng hỏng (Uỷ ban lượt 37).
+  if (r.st !== 200) return { loi: String(r.b?.detail || "web trả lỗi " + r.st).slice(0, 120), dong: r.st !== 401 && r.st !== 403 };
+  return { ok: true, nhan: r.b?.nhan || 0, khongRo: r.b?.khongRo || [] };
+}
 /** Kết quả yêu cầu thêm giờ: { yc } còn chờ; { kq: { tt: "ok" | "no", ai, ly } } đã duyệt / từ chối. */
 export async function ketQuaGio(sid) {
   const r = await hoi(`/api/tro-ly/them-gio?sid=${encodeURIComponent(sid)}`);
