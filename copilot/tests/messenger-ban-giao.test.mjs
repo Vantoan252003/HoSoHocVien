@@ -29,7 +29,7 @@ test("GV giao Sales (nhóm CSKH & GV): nhận đúng tên HV và loại, kể c�
 });
 
 test("Sales giao GV (nhóm GV & Sales): CTĐ có tiêu đề, thả ❤️ = xong; gửi tài liệu chỉ có tên", () => {
-  const a = phanTichKhoi({ moc: "2:20 PM", tim: true, dong: ["Đan Phương Nguyễn (Sales) replied to themself", "Original message:", "CHECK TRÌNH ĐỘ NGÀY 1/12/2026", "Đỗ Học Viên Bảy - @Thư Nguyễn"] }, luc, SALES);
+  const a = phanTichKhoi({ moc: "2:20 PM", tim: true, dong: ["Đan Sales Thử (Sales) replied to themself", "Original message:", "CHECK TRÌNH ĐỘ NGÀY 1/12/2026", "Đỗ Học Viên Bảy - @Thư Nguyễn"] }, luc, SALES);
   assert.equal(a.loai, "ctd"); assert.equal(a.ten, "Đỗ Học Viên Bảy"); assert.equal(a.tim, true);
   const b = phanTichKhoi({ moc: "12:08 PM", dong: ["Nguyễn T. Kim Hồng (Sales) replied to themself", "Original message:", "GỬI TÀI LIỆU NGÀY 1/12/2026", "Hoc Vien Nam"] }, luc, SALES);
   assert.equal(b.loai, "tl"); assert.equal(b.ten, "Hoc Vien Nam");
@@ -44,8 +44,8 @@ test("ca đã bàn giao Sales sau lúc HV chờ → coi là việc Sales; bàn g
     { moc: "Mon 9:23 PM", dong: ["Vinh", "Hoc Vien Mot - gia hạn @Củ Cải Trắng (Sales)"] },
   ], luc, SALES);
   gopSo(so, "Team GV & Sales Online", [
-    { moc: "Mon 3:00 PM", tim: true, dong: ["Đan Phương Nguyễn (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Học Viên Sáu - @Đỗ Nguyễn Gia Hoà"] },
-    { moc: "Mon 3:00 PM", tim: false, dong: ["Đan Phương Nguyễn (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Khách Chưa Check - @Phú Trung"] },
+    { moc: "Mon 3:00 PM", tim: true, dong: ["Đan Sales Thử (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Học Viên Sáu - @Đỗ Nguyễn Gia Hoà"] },
+    { moc: "Mon 3:00 PM", tim: false, dong: ["Đan Sales Thử (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Khách Chưa Check - @Phú Trung"] },
   ], luc, SALES);
   const mon = (h, m) => Date.UTC(2026, 10, 30, h, m) - VN;
   assert.ok(daGiaoSales(so, "Gió Đông Thử Nghiệm", mon(20, 50)));        // Ð và Đ khớp nhau
@@ -56,7 +56,7 @@ test("ca đã bàn giao Sales sau lúc HV chờ → coi là việc Sales; bàn g
   assert.equal(daGiaoSales(so, "Người Khác", mon(15, 0)), null);
   assert.equal(chuanTen("  Mục  Nhược Thủy "), "muc nhuoc thuy");
   // đọc lại cùng khối không nhân đôi; lượt sau thấy ❤️ thì cập nhật
-  gopSo(so, "Team GV & Sales Online", [{ moc: "Mon 3:00 PM", tim: true, dong: ["Đan Phương Nguyễn (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Khách Chưa Check - @Phú Trung"] }], luc, SALES);
+  gopSo(so, "Team GV & Sales Online", [{ moc: "Mon 3:00 PM", tim: true, dong: ["Đan Sales Thử (Sales)", "CHECK TRÌNH ĐỘ NGÀY 30/11/2026", "Khách Chưa Check - @Phú Trung"] }], luc, SALES);
   assert.equal(so["Team GV & Sales Online"].tin.length, 2);
   assert.ok(daGiaoSales(so, "Khách Chưa Check", mon(15, 0)));
 });
