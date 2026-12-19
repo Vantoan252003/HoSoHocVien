@@ -21,7 +21,7 @@ import { bindReceiptLauncher, canUseReceipt, openReceiptDrawer, renderReceiptLau
 import { bindPanelHeader, renderPanelHeader } from "../panel-header.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, onPanelClick, queryPanel, requestRender } from "../shared/app-state.js";
-import { markConversationHandled } from "../shared/unread-guard.js";
+import { markConversationHandled, unmarkConversationHandled } from "../shared/unread-guard.js";
 import { escapeHtml } from "../shared/dom.js";
 import { bindPronounField, fieldRow, focusPronounInput, isTypingPronoun, keepTyped, rememberTyping, renderPronounField, scrollToField } from "./form-fields.js";
 import { choiceOf, choiceText, createCatalog, dropStaleChoice, formatMoney, formatMoneyInput, formatVnTime, getSalesState, loadCreateCatalog, parseMoney, pickChoice, pronounReminder, readSession, saleChoices } from "./handover-flow.js";
@@ -30,6 +30,8 @@ import { BOOK_JOINER, bookList, bookPriceTotal, EMAIL_PATTERN, toggleBook } from
 // 15/12 Uỷ ban: "Nước ngoài" is a region, as on the main-page form (no separate "Ở đâu" row).
 const ABROAD = "Nước ngoài";
 const REGIONS = ["", "Miền Bắc", "Miền Trung", "Miền Nam", ABROAD];
+// 19/12 thầy: "lỡ tạo bậy cũng chẳng biết phải làm gì để ctrl+z", rồi "bỏ phần hoàn tác 10 giây của phiếu đi, chỉ cần có quyền
+// cancel phiếu nếu muốn là dc" ⇒ nút Huỷ phiếu cạnh Sửa phiếu, hỏi lại một dòng. Phiếu đã dùng để tạo hồ sơ thì không có nút.
 
 // 15/12 thầy: "Chắc chắn là có" ⇒ "Request Check trình độ" also on the small page and personal Zalo. The slip shows
 // SỞ GIÁO DỤC's shared block (checklist-view.js): it picks the open conversation (Facebook or appState.zaloConvId) itself.
@@ -174,7 +176,16 @@ function bindSlipReceipt(data, form, conversationId) {
   bindReceiptLauncher(conversationId, getSeed);
 }
 
-function renderClosedSlip(form, closed, conversationId) {
+function renderSlipActions(state, form, closed, receiptBtn) {
+  if (state.slipBusy) return `<div class="muted">Đang huỷ…</div>`;
+  if (state.slipAskDrop && !closed?.daNoi) {
+    return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>Huỷ phiếu này?</span><button id="dropSlipYesBtn" class="danger-btn">Huỷ phiếu</button><button id="dropSlipNoBtn" class="link-btn">Quay lại</button></div>`;
+  }
+  return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${receiptBtn}${
+    closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button><button id="dropSlipBtn" class="link-btn">Huỷ phiếu</button>`}</div>`;
+}
+
+function renderClosedSlip(form, closed, conversationId, state = {}) {
   const book = form.sach + (parseMoney(form.tienSach) ? ` · ${formatMoney(form.tienSach)}` : "");
   const rows = [
     ["SĐT", form.sdt],
@@ -195,9 +206,9 @@ function renderClosedSlip(form, closed, conversationId) {
     : "";
   return `<div class="draft-form">${rows.map(([label, value]) => row(label, `<b>${escapeHtml(value)}</b>`)).join("")}
     <div class="handover-done">✓ Đã chốt phiếu${closed?.luc ? ` lúc ${formatVnTime(closed.luc)}` : ""}${closed?.nguoi ? ` · ${escapeHtml(closed.nguoi)}` : ""}</div>
-    ${closed?.daNoi ? `<div class="muted">Đã tạo hồ sơ ở Page lớn</div>` : ""}
-    ${form.msg ? `<div class="error-text">${escapeHtml(form.msg)}</div>` : ""}
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${receiptBtn}${closed?.daNoi ? "" : `<button id="editSlipBtn">Sửa phiếu</button>`}</div>
+    ${closed?.daNoi ? `<div class="handover-done">✓ Đã tạo hồ sơ${closed.maHoSo ? ` ${escapeHtml(closed.maHoSo)}` : ""}</div>` : ""}
+    ${form.msg || state.slipDropErr ? `<div class="error-text">${escapeHtml(form.msg || state.slipDropErr)}</div>` : ""}
+    ${renderSlipActions(state, form, closed, receiptBtn)}
     ${renderReceiptLauncher(conversationId, { mode: "embedded" })}</div>`;
 }
 
@@ -260,7 +271,14 @@ function renderSlipForm(form, proposal, closed) {
 const phonePlaceholder = (form, proposal) =>
   form.nuocNgoai ? "không bắt buộc" : proposal.sdtTuTin === false && (proposal.sdt || []).length ? "bấm số cũ bên dưới hoặc gõ số mới" : "";
 
+// Uỷ ban lượt 26b: câu báo đỏ khi Huỷ phiếu bị chặn tắt khi đổi hội thoại hoặc bấm Đọc lại.
+let lastSlipConversation = null;
+
 export function renderClosingSlip(panelEl, conversationId) {
+  if (lastSlipConversation !== conversationId) {
+    if (lastSlipConversation) getSalesState(lastSlipConversation).slipDropErr = "";
+    lastSlipConversation = conversationId;
+  }
   const state = getSalesState(conversationId);
   const salesTab = getSalesTab();
   const nonChat = salesTab !== "chat";
@@ -279,6 +297,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     bindFollowHeaderBtn(studentName);
     bindSalesTabs(() => syncInputs?.());
     onPanelClick("#rereadSlipBtn", () => {
+      state.slipDropErr = "";
       state.slip = null;
       state.slipForm = null;
       requestRender();
@@ -322,13 +341,14 @@ export function renderClosingSlip(panelEl, conversationId) {
   const summary = `<div class="card-block ${form.buoc === "xong" ? "tone-green" : "tone-gray"}">
     <div class="card-label">PHIẾU CHỐT · ${escapeHtml(data.nguon)}</div>
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
+    ${state.slipNote && form.buoc !== "xong" ? `<div class="muted">${escapeHtml(state.slipNote)}</div>` : ""}
   </div>`;
   let body;
   if (form.buoc === "cho") {
     // 15/12 thầy: minimal ⇒ no "chưa thấy chốt" block, only the button (the reason is on hover)
     body = `<p class="pt-0 note-text"><button class="link-btn" id="openSlipBtn" title="Chưa thấy xin thông tin, báo học phí hay gửi số tài khoản">Lập phiếu</button></p>`;
   } else if (form.buoc === "xong") {
-    body = renderClosedSlip(form, closed, conversationId);
+    body = renderClosedSlip(form, closed, conversationId, state);
   } else {
     body = renderSlipForm(form, proposal, closed);
   }
@@ -381,7 +401,9 @@ function bindSlip(state, form, conversationId) {
   on("#editSlipBtn", () => {
     form.buoc = "sua";
     form.msg = "";
+    state.slipDropErr = "";
   });
+  bindSlipDrop(state, form, conversationId);
   on("#cancelSlipEditBtn", () => {
     state.slipForm = null;
   });
@@ -519,10 +541,50 @@ function bindSlip(state, form, conversationId) {
         return requestRender();
       }
       markConversationHandled(conversationId, "phieu-chot"); // 18/12 thầy: handled ⇒ not marked unread again on leaving
+      state.slipNote = "";
+      state.slipDropErr = "";
+      state.slipAskDrop = false;
       state.slip = null; // read again ⇒ shows the closed slip
       state.slipForm = null;
       requestRender();
     };
   }
   return readInputs;
+}
+
+// Huỷ phiếu: hỏi lại một dòng, rồi máy chủ xoá mềm.
+function bindSlipDrop(state, form, conversationId) {
+  const closed = state.slip?.data?.daChot;
+  const drop = async () => {
+    if (!closed || state.slipBusy) return;
+    state.slipBusy = true;
+    state.slipAskDrop = false;
+    form.msg = "";
+    requestRender();
+    const response = await callCopilotApi("/api/tao-ho-so/phieu-huy", "POST", { conv: conversationId, id: closed.id, phien: await readSession() });
+    state.slipBusy = false;
+    if (response.loi) {
+      // Uỷ ban lượt 26: máy chủ chặn (vd Page lớn vừa tạo hồ sơ từ phiếu này) ⇒ đọc lại ngay để khung đúng trạng thái, giữ câu báo
+      state.slipDropErr = response.loi;
+      state.slip = null;
+      state.slipForm = null;
+      return requestRender();
+    }
+    unmarkConversationHandled(conversationId, "phieu-chot"); // không còn phiếu ⇒ chưa xử lý
+    state.slipNote = "Đã huỷ phiếu.";
+    state.slip = null; // read again
+    state.slipForm = null;
+    requestRender();
+  };
+  onPanelClick("#dropSlipBtn", () => {
+    state.slipAskDrop = true;
+    state.slipDropErr = "";
+    form.msg = "";
+    requestRender();
+  });
+  onPanelClick("#dropSlipNoBtn", () => {
+    state.slipAskDrop = false;
+    requestRender();
+  });
+  onPanelClick("#dropSlipYesBtn", drop);
 }

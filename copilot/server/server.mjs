@@ -27,7 +27,7 @@ import { xuLyBaoLuu } from "./bao-luu-tro-ly.mjs"; // 14/12: bảo lưu trong kh
 import { xuLyKichHoat } from "./kich-hoat-tro-ly.mjs"; // 17/12: kích hoạt khoá học trong khung
 import { xuLyBienLai } from "./bien-lai.mjs"; // 17/12: xuất biên lai thu tiền (Sales và Quản lý xuất; chỉ Quản lý sửa chính sách)
 import { xuLyChuaDoc } from "./chua-doc.mjs"; // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc (công tắc tắt mặc định)
-import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
+import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC, huy as phieuHuy } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
 import { soanThu, guiThu, hanGui, batXemHoiAm } from "./gui-thu.mjs"; // 01/12 thầy: thư thayminhpiano, CSKH duyệt 2 lần
@@ -505,6 +505,7 @@ http.createServer(async (req, res) => {
       if (viec === "phieu-de-xuat") return send(res, 200, await phieuDeXuat(b, ai));
       if (viec === "phieu-chot") { const r = await phieuChot(b, ai); log(`phiếu chốt ${maskId(String(b.conv || ""))}: ${r.ok ? (r.sua ? "sửa" : "mới") + " " + r.id : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
       if (viec === "phieu-tim") return send(res, 200, await phieuTim(b, ai));
+      if (viec === "phieu-huy") { const r = phieuHuy(b, ai); log(`phiếu chốt ${maskId(String(b.conv || ""))}: ${r.ok ? "huỷ " + String(b.id || "") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 19/12 thầy: Huỷ phiếu (xoá mềm)
       if (viec === "gan-tag") { const r = await ganTagHS(b, ai); log(`gắn tag tạo hồ sơ ${b.ma || ""}: ${r.ok ? r.da.join(", ") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 13/12 20:20 thầy: "Có, gắn giùm" (chỉ thêm, không gỡ)
       if (viec === "gui-tin") { const r = await guiTinHS(b, ai); log(`gửi tin tạo hồ sơ ${b.ma || ""}: ${r.ok ? "xong " + r.da.length + " tin" : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
       if (viec === "kiem") { const r = await kiemTaoHS(b, ai); return send(res, 200, r); }

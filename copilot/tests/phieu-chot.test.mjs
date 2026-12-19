@@ -274,3 +274,123 @@ test("14/12 12:37 thầy: xưng hô chọn trên phiếu — máy đoán kèm ng
   assert.equal((await M.tim({ conv: C_LON }, AI)).khop.phieu.xung, "sư cô");
   assert.equal((await M.chot({ conv: C_NHO, phieu }, AI)).ok, true, "khung bản cũ chưa có ô này vẫn chốt được");
 });
+
+test("19/12 thầy thử Page nhỏ: khách gửi 3 tin liền (SĐT, địa chỉ KHÔNG có chữ \"địa chỉ\", Gmail) ⇒ phiếu tự điền đủ cả ba", async () => {
+  const hoi = pg("p1", "Em cho thầy xin sdt, địa chỉ, và gmail để thầy gửi sách cho mình nha", "2026-12-19T03:50:00");
+  // Pancake không bắt được số nào: SĐT, Gmail phải lấy từ chính tin khách gửi.
+  kho[C_NHO] = { customers: [{ name: "Khách Giả" }], messages: [
+    hoi,
+    kh("k1", "Dạ sdt 0900000157", "2026-12-19T03:53:00"),
+    kh("k2", "357/21B Nguyễn Văn Giả, Phú Hữu Giả", "2026-12-19T03:53:20"),
+    kh("k3", "khach.gia157@example.com", "2026-12-19T03:53:40"),
+  ] };
+  const r = (await M.deXuat({ conv: C_NHO }, AI)).deXuat;
+  assert.deepEqual(r.sdt, ["0900000157"]); assert.equal(r.sdtTuTin, true);
+  assert.deepEqual(r.gmail, ["khach.gia157@example.com"]);
+  assert.equal(r.diaChi, "357/21B Nguyễn Văn Giả, Phú Hữu Giả");
+  assert.equal(r.khuVuc, "", "không có tên tỉnh, quận ⇒ khu vực để trống, không đoán");
+
+  // số nhà thường (không hẻm) + tên đường, phẩy, tên phường: vẫn nhận nhờ đứng ngay sau câu xin thông tin
+  kho[C_NHO].messages = [hoi, kh("k1", "Dạ sdt 0900000157", "2026-12-19T03:53:00"), kh("k2", "45 Lê Giả Lập, Bến Giả", "2026-12-19T03:53:20")];
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi, "45 Lê Giả Lập, Bến Giả");
+  // số kiểu hẻm có tên tỉnh ⇒ suy miền như cũ
+  kho[C_NHO].messages = [hoi, kh("k2", "12/3A Trần Giả, Ninh Kiều, Cần Thơ", "2026-12-19T03:53:20")];
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.khuVuc, "Miền Nam");
+
+  // không bắt nhầm: ngày tháng, giờ, câu trả lời thường, tin chỉ có SĐT
+  for (const text of ["20/12 em bắt đầu học được không ạ", "5/1/2027 em mới rảnh, thầy giữ chỗ giúp em", "Dạ vâng ạ, em gửi liền", "12 tuổi, bé học lớp 6", "Dạ sdt 0900000157"]) {
+    kho[C_NHO].messages = [hoi, kh("k9", text, "2026-12-19T03:55:00")];
+    assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi, "", text);
+  }
+  // trước câu xin thông tin thì không cộng điểm "trả lời câu xin": tin cũ kiểu "45 Lê Giả Lập, Bến Giả" không bị chép
+  kho[C_NHO].messages = [kh("k0", "45 Lê Giả Lập, Bến Giả", "2026-12-19T03:40:00"), hoi];
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi, "");
+});
+
+test("19/12 thầy: phiếu đã dùng để tạo hồ sơ biến khỏi ô tìm phiếu và danh sách chờ, nhưng dữ liệu + mã hồ sơ vẫn giữ để tra (xoá mềm)", async () => {
+  kho[C_NHO] = khachNho(); kho[C_LON] = { global_id: "fb-chung-1", customers: [{ name: "Nguyễn Văn A" }], messages: [] };
+  const a = await M.chot({ conv: C_NHO, phieu: { sdt: "0901234567", gmail: "a.nguyen@gmail.com" } }, AI);
+  assert.equal((await M.tim({ conv: C_LON, gmail: ["a.nguyen@gmail.com"] }, AI)).khop.id, a.id, "trước khi tạo: tìm thấy");
+  M.danhDauNoi(a.id, C_LON, "A09998", AI);
+  const sau = await M.tim({ conv: C_LON, gmail: ["a.nguyen@gmail.com"], sdt: ["0901234567"], ten: "Nguyễn Văn A" }, AI);
+  assert.equal(sau.khop, undefined); assert.deepEqual(sau.cho, [], "không còn trong danh sách nào");
+  assert.equal(M.theoId(a.id).daNoi.ma, "A09998", "liên kết phiếu ↔ hồ sơ còn tra được");
+  assert.equal(fs.readFileSync(H.goc + "/data-private/tao-ho-so/phieu-chot.jsonl", "utf8").includes("0901234567"), true, "không xoá cứng");
+});
+
+test("19/12 thầy: Huỷ phiếu (không có Hoàn tác 10 giây) — xoá mềm, ra khỏi mọi danh sách; phiếu đã dùng thì không huỷ được", async () => {
+  kho[C_NHO] = khachNho(); kho[C_LON] = { global_id: "fb-chung-1", customers: [{ name: "A" }], messages: [] };
+  const so = () => fs.readFileSync(H.goc + "/data-private/tao-ho-so/phieu-chot.jsonl", "utf8").split("\n").filter(Boolean).length;
+  assert.match(M.huy({ id: "x", conv: C_NHO }, { ...AI, vai: "gv" }).loi, /Chỉ Sales/);
+
+  const a = await M.chot({ conv: C_NHO, phieu: { sdt: "0901234567", gmail: "a.nguyen@gmail.com" } }, AI);
+  await M.chot({ conv: C_NHO, phieu: { sdt: "0901234567", gmail: "a.nguyen@gmail.com", ghiChu: "sửa lần 2" } }, AI);
+  const truoc = so();
+  assert.deepEqual(M.huy({ id: a.id, conv: C_NHO }, AI), { ok: true });
+  assert.equal(so(), truoc + 1, "chỉ thêm một dòng, không xoá dòng nào");
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).daChot, null, "Page nhỏ: về phiếu chưa lưu");
+  assert.equal(M.theoId(a.id), null);
+  const t = await M.tim({ conv: C_LON, gmail: ["a.nguyen@gmail.com"], sdt: ["0901234567"] }, AI);
+  assert.equal(t.khop, undefined); assert.deepEqual(t.cho, [], "Page lớn: không tìm thấy");
+  assert.match(M.huy({ id: a.id, conv: C_NHO }, AI).loi, /Không còn phiếu này/);
+  assert.match(M.huy({ id: a.id, conv: "555_khac" }, AI).loi, /Không còn phiếu này/, "đúng phiếu của đúng hội thoại");
+  const b = await M.chot({ conv: C_NHO, phieu: { sdt: "0901234567" } }, AI);
+  assert.notEqual(b.id, a.id, "chốt lại ⇒ mã phiếu mới"); assert.equal(b.sua, false);
+
+  // phiếu đã dùng để tạo hồ sơ ⇒ không huỷ được; Page nhỏ thấy mã hồ sơ
+  M.danhDauNoi(b.id, C_LON, "A09997", AI);
+  assert.match(M.huy({ id: b.id, conv: C_NHO }, AI).loi, /đã dùng để tạo hồ sơ A09997, không huỷ được/);
+  const dc = (await M.deXuat({ conv: C_NHO }, AI)).daChot;
+  assert.equal(dc.daNoi, true); assert.equal(dc.maHoSo, "A09997");
+});
+
+test("Uỷ ban lượt 26: địa chỉ gõ gọn nhận đúng; câu giờ, tuổi, tiền, buổi, lớp, ngày không vào ô Địa chỉ, cũng không thắng địa chỉ thật", async () => {
+  const hoi = pg("p1", "Bạn gửi thầy xin sđt, địa chỉ nhận sách và gmail nhé", "2026-12-19T04:00:00");
+  const ra = async (...ds) => { kho[C_NHO] = { customers: [{ name: "Khách Thử" }], messages: [hoi, kh("k1", "0900000261", "2026-12-19T04:02:00"),
+    ...ds.map((t, i) => kh("k" + (i + 2), t, `2026-12-19T04:0${3 + i}:00`))] }; return (await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi; };
+  const DUNG = [
+    ["88/14C Lý Thử Nghiệm, Tân Giả"], ["120/5/2 Phan Văn Giả, Hiệp Thử"], ["27B Ngô Giả Tự, An Thử"], ["9 Nguyễn Thị Giả, Thạnh Thử"],
+    ["88/14c ly thu nghiem, tan gia"], ["45 Lê Thử, Bến Giả"],
+    ["Dạ 88/14C Lý Thử Nghiệm, Tân Giả", "88/14C Lý Thử Nghiệm, Tân Giả"],
+    ["0900000261\n88/14C Lý Thử Nghiệm, Tân Giả", "88/14C Lý Thử Nghiệm, Tân Giả"],
+  ];
+  for (const [text, mong = text] of DUNG) assert.equal(await ra(text), mong, text);
+  const SAI = ["20/12 em bắt đầu học được không ạ", "20/12 em rảnh, thầy xếp giúp em", "31/12/2026 em mới chuyển khoản được, thầy giữ chỗ",
+    "1/1 em về quê, mùng 5 em học lại", "7h30 tối em rảnh, thầy gọi em nha", "5A Bé học lớp này, cô chủ nhiệm khó lắm",
+    "2tr8 là trọn khoá luôn hả thầy, em chuyển nha", "12 tuổi rồi thầy, bé học nhạc lý được không", "Dạ em cảm ơn thầy, em gửi liền ạ",
+    "8h sáng mai, em rảnh", "2 bé nhà em, một bé 7 tuổi", "3 buổi một tuần, thầy xếp giúp em"];
+  for (const text of SAI) {
+    assert.equal(await ra(text), "", text);
+    assert.equal(await ra("45 Lê Thử, Bến Giả", text), "45 Lê Thử, Bến Giả", "địa chỉ rồi: " + text);
+    assert.equal(await ra(text, "88/14C Lý Thử Nghiệm, Tân Giả"), "88/14C Lý Thử Nghiệm, Tân Giả", "rồi địa chỉ: " + text);
+  }
+  assert.equal(await ra("45 Lê Thử, phường Bến Giả, quận 1", "7h30 tối em rảnh, thầy gọi em nha"), "45 Lê Thử, phường Bến Giả, quận 1");
+  // địa chỉ gửi TRƯỚC câu xin thông tin thì không lấy (như cũ)
+  kho[C_NHO] = { customers: [{ name: "Khách Thử" }], messages: [kh("k0", "88/14C Lý Thử Nghiệm, Tân Giả", "2026-12-19T03:00:00"), hoi] };
+  assert.equal((await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi, "");
+});
+
+test("Uỷ ban lượt 26b: tên đường trùng chữ nói chuyện, địa chỉ kèm lời dặn giờ giao, \"Vâng/OK\" ở đầu ⇒ vẫn nhận; câu nói chuyện còn lại không vào ô Địa chỉ", async () => {
+  const hoi = pg("p1", "Bạn gửi thầy xin sđt, địa chỉ nhận sách và gmail nhé", "2026-12-19T04:00:00");
+  const ra = async (...ds) => { kho[C_NHO] = { customers: [{ name: "Khách Thử" }], messages: [hoi, kh("k1", "0900000261", "2026-12-19T04:02:00"),
+    ...ds.map((t, i) => kh("k" + (i + 2), t, `2026-12-19T04:0${3 + i}:00`))] }; return (await M.deXuat({ conv: C_NHO }, AI)).deXuat.diaChi; };
+  // tên đường công khai (khuôn tên đường thật) + tên khu giả
+  const DUNG = ["12 Cô Giang, Cô Bắc", "Số 5 Cô Giang, Cô Bắc", "34 Nguyễn Thị Minh Khai, Đa Kao", "56 Chi Lăng, Hà Đông", "11 Kỳ Đồng, Võ Thị Sáu",
+    "22 Mai Hắc Đế, Bùi Thị Xuân", "44 Thủ Khoa Huân, Bến Thành", "55 Học Lạc, Chợ Lớn Giả", "66 Bãi Sậy, Bình Tây", "88 Bến Em, Xóm Bé",
+    "99/3 Đường Em Bé, khu Con Cò", "12 Lê Văn Việt, khu A, Hiệp Phú", "Xóm 3, thôn Đông Giả, xã An Thử", "Ấp Bình Giả, xã Tân Thử, huyện Châu Thành",
+    // địa chỉ kèm lời dặn giờ giao: giữ nguyên cả tin như luật 14/12 (lời dặn cùng dòng địa chỉ thì giữ)
+    "7h30 em ở nhà, 12/3 Lê Thử, Bến Giả", "12/3 Lê Thử, Bến Giả. Giao sau 17h giúp em", "Giao giờ hành chính: 45 Lê Thử, Bến Giả",
+    "45 Lê Thử, Bến Giả (sau 5h chiều em mới ở nhà)"];
+  for (const text of DUNG) assert.equal(await ra(text), text, text);
+  assert.equal(await ra("Vâng 45 Lê Thử, Bến Giả"), "45 Lê Thử, Bến Giả");
+  assert.equal(await ra("OK 27B Ngô Giả Tự, An Thử"), "27B Ngô Giả Tự, An Thử");
+  // "6 tháng … em tính": bỏ dấu thì "tính" thành "tinh" (tỉnh) ⇒ bản cũ chép nhầm câu này
+  const SAI = ["15 phút nữa em gửi, thầy chờ em xíu", "2 cuốn sách luôn hả thầy, gửi giúp em", "6 tháng thì sao thầy, em tính",
+    "100k ship hả thầy, đắt quá", "3/4 bài em tập rồi, còn bài cuối", "10 Điểm, cảm ơn thầy"];
+  for (const text of SAI) {
+    assert.equal(await ra(text), "", text);
+    assert.equal(await ra("12 Cô Giang, Cô Bắc", text), "12 Cô Giang, Cô Bắc", "địa chỉ rồi: " + text);
+  }
+  // không dấu thì vẫn so như cũ: "tinh" là tỉnh
+  assert.equal(await ra("so 4 ngo 12, tinh Thu Gia"), "so 4 ngo 12, tinh Thu Gia");
+});

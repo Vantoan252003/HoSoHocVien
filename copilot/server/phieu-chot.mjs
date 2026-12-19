@@ -26,10 +26,14 @@ const GM = /[\w.+-]+@[\w-]+\.[\w.]*\w/g;
 
 function docDong() { try { return fs.readFileSync(P, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } }
 function them(o) { fs.mkdirSync(fileURLToPath(D), { recursive: true }); fs.appendFileSync(P, JSON.stringify(o) + "\n"); }
-/** Bản hiện hành của từng phiếu (theo hội thoại nguồn) + dấu đã nối với hồ sơ nào. */
+/** Bản hiện hành của từng phiếu (theo hội thoại nguồn) + dấu đã nối với hồ sơ nào. Phiếu đã huỷ không còn (dòng cũ vẫn giữ trong sổ). */
 function hienHanh() {
   const m = new Map(), noi = new Map();
-  for (const x of docDong()) { if (x.noi) noi.set(x.id, x); else if (x.id && x.conv) m.set(x.conv, x); }
+  for (const x of docDong()) {
+    if (x.noi) noi.set(x.id, x);
+    else if (x.huy) { for (const [c, p] of m) if (p.id === x.id) m.delete(c); }
+    else if (x.id && x.conv) m.set(x.conv, x);
+  }
   return [...m.values()].map((p) => ({ ...p, daNoi: noi.get(p.id) || null }));
 }
 
@@ -90,6 +94,10 @@ export function khuVucTu(diaChi) {
 const NUOC_NGOAI = /nuoc ngoai|dinh cu|du hoc|(?:\bo|ben|tai|song o|dang o) (?:my|uc|nhat|duc|canada|sing|singapore|han|han quoc|phap|dai loan|chau au|anh|ha lan|thuy si|new zealand|malaysia|thai lan|sec|ba lan|na uy|usa|us)(?![a-z])/;
 const TIN_NGAN_HANG = /(?<![a-z])(stk|so tai khoan|ngan hang|chuyen khoan|vcb|acb|tcb|vib|bidv|vietcombank|techcombank|vietinbank|agribank|sacombank|tpbank|mbbank|mb bank)(?![a-z])/; // tin khách báo tài khoản / chuyển khoản không phải địa chỉ
 const TU_DIA_CHI = /(?<![a-z])(phuong|quan|huyen|tinh|tp|thanh pho|xa|duong|so nha|ap|thon|khu pho|kp|chung cu|toa|ngo|ngach|hem|to dan pho|tdp)(?![a-z])/;
+// 19/12 Uỷ ban lượt 26b: bỏ dấu thì "em tính" thành "tinh" (tỉnh), "xa" (xã)… ⇒ tin gõ CÓ DẤU thì so bằng chữ có dấu.
+const TU_DIA_CHI_DAU = /(?<!\p{L})(phường|quận|huyện|tỉnh|tp|thành phố|xã|đường|số nhà|ấp|thôn|khu phố|kp|chung cư|tòa|toà|ngõ|ngách|hẻm|tổ dân phố|tdp)(?!\p{L})/u;
+const coDau = (s) => /[à-ỹđ]/i.test(String(s ?? "").normalize("NFC"));
+const coTuDiaChi = (text) => (coDau(text) ? TU_DIA_CHI_DAU.test(String(text).normalize("NFC").toLowerCase()) : TU_DIA_CHI.test(bo(text)));
 
 // "3,060k", "3tr100", "2tr850", "2.800.000" ⇒ số đồng
 export function tienTu(s) {
@@ -106,13 +114,14 @@ const SDT_TIN = /(?<![\d+])(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g;
 export const sdtTrong = (text) => (String(text ?? "").match(SDT_TIN) || []).map((x) => x.replace(/\D/g, "").replace(/^84/, "0")).filter((x) => x.length >= 10 && x.length <= 11);
 // 14/12: dòng chỉ có câu chào / báo gửi ("E gửi thầy", "dạ thông tin của em ạ") không phải địa chỉ. Chỉ bỏ khi CẢ DÒNG là câu đó.
 const LOI_CHAO = /^(da |vang |ok )*(((e|em|c|chi|a|anh|minh|toi|con|chau|co|chu) )?(xin )?(gui|goi) (lai )?(thay|co|ad|shop|page|thong tin|tt)( thong tin| tt)?|(chao|alo) (thay|co|ad|shop|page)|thong tin( cua)? (e|em|c|chi|a|anh|minh|toi|con|chau)( day)?)( (a|nha|nhe|nhen|ne|day|thay))*$/;
-/** Tin địa chỉ của khách ⇒ bỏ SĐT, Gmail và nhãn đi kèm ("sđt:", "email:"), giữ nguyên phần còn lại (tên người nhận, ghi chú nhận hàng). */
+/** Tin địa chỉ của khách ⇒ bỏ SĐT, Gmail và nhãn đi kèm ("sđt:", "email:"), giữ nguyên phần còn lại (tên người nhận, ghi chú nhận hàng).
+ *  19/12 Uỷ ban lượt 26: "Dạ 88/14C …" ⇒ "88/14C …" (bỏ "Dạ / Vâng / Ok" đứng ngay trước số nhà). */
 export function gonDiaChi(text) {
   return String(text ?? "").replace(/\r/g, "")
     .replace(/(?:(?:e-?mail|gmail|mail)\s*(?:của\s+\S+\s*)?[:\-]?\s*)?[\w.+-]+@[\w-]+\.[\w.]*\w/gi, " ")
     .replace(/(?:(?:s[đd]t|đt|dt|số\s*điện\s*thoại|điện\s*thoại|phone|tel)\s*[:\-]?\s*)?(?<![\d+])(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/gi, " ")
     .replace(/(^|[\n,;])\s*(?:địa\s*chỉ|đ\/c|đc|dc)\s*[:\-]\s*/gi, "$1")
-    .split("\n").map((d) => d.replace(/\s+/g, " ").replace(/^[\s,.;:\-–|/]+|[\s,;:\-–|/]+$/g, "")).filter((d) => d && !LOI_CHAO.test(bo(d))).join(", ")
+    .split("\n").map((d) => d.replace(/\s+/g, " ").replace(/^[\s,.;:\-–|/]+|[\s,;:\-–|/]+$/g, "").replace(/^(?:dạ|vâng|okay|ok)\s+(?=\d)/iu, "")).filter((d) => d && !LOI_CHAO.test(bo(d))).join(", ")
     .replace(/\s+,/g, ",").replace(/(,\s*){2,}/g, ", ").replace(/\(\s*\)/g, "").trim().slice(0, 400);
 }
 
@@ -164,8 +173,42 @@ export async function deXuat(b, ai) {
   // 13/12 20:57 thầy thử Zalo: khách gõ địa chỉ gọn kiểu "số nhà tên đường, tên khu, tphcm" (không có chữ phường/quận/đường) mà máy bỏ sót
   // ⇒ nhận thêm: có tên tỉnh thành, hoặc mở đầu bằng "số nhà + tên đường".
   const SO_NHA = /(^|\n)\s*(?:so\s*)?\d+[\w/-]*[ ,]+[a-z]{2,}/;
-  const diemDc = (t) => { const x = bo(t.text), nhieuDong = t.text.replace(/\r/g, "");
-    return (t.diaChi ? 4 : 0) + (TU_DIA_CHI.test(x) ? 3 : 0) + (khuVucTu(t.text) ? 3 : 0) + (SO_NHA.test(bo2(nhieuDong)) ? 2 : 0) + (mBat.has(t.id) ? 2 : 0) + Math.min(2, t.text.length / 80); };
+  // 19/12 thầy thử Page nhỏ: khách gửi địa chỉ một tin riêng, không chữ "địa chỉ", không chữ phường/đường, không tên tỉnh, kiểu
+  // "số/hẻm + tên đường, tên phường" ⇒ chỉ được 2 điểm (số nhà) nên bị bỏ, ô Địa chỉ trống. Nhận thêm, chỉ khi tin mở đầu bằng
+  // một SỐ NHÀ THẬT (12, 12B, 12/3, 12/3A, 120/5/2; không phải ngày 20/12, giờ 7h30, tiền 2tr8) và không phải câu nói chuyện:
+  //  - số nhà kiểu hẻm (có "/" hoặc chữ cái a–e): +2;
+  //  - tin trả lời sau câu xin thông tin, "số nhà + tên đường (≥ 2 chữ), phần sau": +1.
+  // Uỷ ban lượt 26: bản đầu bắt nhầm "7h30 tối em rảnh, …", "12 tuổi rồi thầy, …", "5A Bé học lớp này, …" vào ô Địa chỉ.
+  const laNgay = (so) => { const p = so.split("/"); // 20/12, 5/1/2027: ngày tháng, không phải số nhà
+    return p.length >= 2 && p.length <= 3 && p.every((x) => /^\d+$/.test(x)) && +p[0] >= 1 && +p[0] <= 31 && +p[1] >= 1 && +p[1] <= 12; };
+  // chữ ngay sau con số cho thấy đó là giờ, tuổi, số buổi, tiền… chứ không phải tên đường
+  const DON_VI = /^(tuoi|buoi|gio|h|phut|tieng|lan|thang|tuan|ngay|bai|clip|video|cuon|quyen|trieu|tr|k|nghin|ngan|dong|lop|nguoi|be|hoc|sang|trua|chieu|toi|dem|mai|ky|khoa|goi|thu|diem)$/;
+  // chữ nói chuyện: tin có từ 2 chữ này trở lên là câu nói, không phải địa chỉ
+  const CHU_NOI = /(?<![a-z])(em|be|thay|co|minh|toi|anh|chi|con|chau|hoc|ranh|duoc|khong|ko|k|nha|nhe|nhen|a|ha|roi|luon|oi|gui|goi|chuyen|cam on|lam|giup|giu|xep|muon|biet|thoi|lop|tuoi|buoi|gio|khoa|tien|hen|nhung|nhu|la|vay|nay|sao|tinh|ship|dat|xiu|cho|nua)(?![a-z])/g;
+  // Uỷ ban lượt 26b: tên đường viết hoa từ 2 chữ (Cô Giang, Kỳ Đồng, Mai Hắc Đế, Học Lạc, Bến Em) là TÊN, không tính là chữ nói chuyện
+  const TEN_RIENG = /\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*)+/gu;
+  const laCau = (goc) => (bo(String(goc).normalize("NFC").replace(TEN_RIENG, " ")).match(CHU_NOI) || []).length >= 2;
+  const DAU_TIN = /^\s*(?:(?:dạ|da|vâng|vang|ok|okay|số|so)\s+)?/iu;
+  // c: một khúc của tin, giữ dấu và chữ hoa. Trả số nhà nếu khúc mở đầu bằng số nhà thật.
+  const soNhaDau = (c) => {
+    const m = new RegExp(DAU_TIN.source + "(\\d{1,5}[a-eA-E]?(?:\\/\\d{1,5}[a-eA-E]?)*)[ ,]+(\\p{L}+)(\\s+\\p{L}+)?", "iu").exec(c);
+    if (!m) return null;
+    // "Kỳ Đồng", "Mai Hắc Đế": hai chữ viết hoa liền ⇒ tên đường, không phải đơn vị; "12/3 Lê Thử" là số hẻm, "20/12 em …" là ngày
+    const ten = /^\p{Lu}/u.test(m[2]) && !!m[3] && /^\s+\p{Lu}/u.test(m[3]);
+    if (laNgay(m[1]) && !ten) return null;
+    return ten || !DON_VI.test(bo(m[2])) ? m : null;
+  };
+  // Uỷ ban lượt 26b: địa chỉ kèm lời dặn ("…, Bến Giả. Giao sau 17h giúp em", "… (sau 5h chiều …)", "Giao giờ hành chính: 45 …",
+  // "7h30 em ở nhà, 12/3 Lê Thử, …") ⇒ xét từng khúc (cắt ở dấu chấm, hai chấm, chấm phẩy, ngoặc, xuống dòng; và từ mỗi dấu phẩy về sau).
+  const khucCua = (text) => String(text ?? "").replace(/\r/g, "").split(/\n|[.;:](?=\s|$)|[()]/).flatMap((k) => {
+    const phan = k.split(","); return phan.map((_, i) => phan.slice(i).join(",").trim()); }).filter(Boolean);
+  const khucDc = (text) => khucCua(text).filter((c) => soNhaDau(c) && !laCau(c));
+  // số kiểu ngày (12/5 Lê Lợi) vẫn là số nhà nhưng không được điểm hẻm: một mình "12/5 Lê Lợi" chưa đủ chắc (luật 13/12)
+  const soHem = (text) => khucDc(text).some((c) => { const so = soNhaDau(c)[1]; return /[/a-e]/i.test(so) && !laNgay(so); });
+  const phanDc = (text) => khucDc(text).some((c) => new RegExp(DAU_TIN.source + "\\d[\\w/]*\\s+\\p{L}+\\s+\\p{L}+[^,\\n]*,\\s*\\S", "iu").test(c));
+  const diemDc = (t) => { const x = bo(t.text), nhieuDong = bo2(t.text.replace(/\r/g, ""));
+    return (t.diaChi ? 4 : 0) + (coTuDiaChi(t.text) ? 3 : 0) + (khuVucTu(t.text) ? 3 : 0) + (khucDc(t.text).length ? 2 : 0) + (soHem(t.text) ? 2 : 0)
+      + (hoi && t.at >= hoi.at && phanDc(t.text) ? 1 : 0) + (mBat.has(t.id) ? 2 : 0) + Math.min(2, t.text.length / 80); };
   const ung = kh.filter((t) => (!hoi || t.at >= hoi.at) && t.text && !/^\s*[\w.+-]+@[\w.-]+\s*$/.test(t.text) && !/^[\d\s.+-]+$/.test(t.text) && !TIN_NGAN_HANG.test(bo(t.text))) // tin chỉ có Gmail hoặc chỉ có số thì không phải địa chỉ
     .map((t) => ({ t, diem: diemDc(t) })).filter((x) => x.diem >= 3).sort((a, b) => b.diem - a.diem || b.t.at.localeCompare(a.t.at));
   // 13/12 21:21 thầy: máy "điền dư". (a) Ô địa chỉ không chép lại SĐT, Gmail (đã có ô riêng). (b) SĐT, Gmail phải là cái khách VỪA GỬI trong tin thông tin,
@@ -208,7 +251,7 @@ export async function deXuat(b, ai) {
     deXuat: { sdt, sdtTuTin, gmail, xungHo, diaChi, khuVuc: nuocNgoai ? "Nước ngoài" : khuVucTu(diaChi), nuocNgoai,
       goi, hocPhi, khacNlcb, sach: "", coSach: !!mSach, banPdf: !!pdf, // 13/12 21:34 thầy: sách là hộp chọn nhiều mục ⇒ máy không đoán tên sách, Sales chọn; máy chỉ báo "có tiền sách" và "bản PDF"
       tienSach: mSach ? Number(mSach[1]) * 1e3 : 0, thanhTien, nganHang, ghiChu },
-    daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: cu.phieu, daNoi: !!cu.daNoi } : null,
+    daChot: cu ? { id: cu.id, luc: cu.luc, nguoi: cu.nguoi?.ten || "", phieu: cu.phieu, daNoi: !!cu.daNoi, maHoSo: cu.daNoi?.ma || "" } : null, // 19/12: "✓ Đã tạo hồ sơ A0xxxx" ở Page nhỏ
   };
 }
 
@@ -242,6 +285,20 @@ export async function chot(b, ai) {
     ten: tenKhach(goc), maFb: maFb(goc), phieu };
   them(dong);
   return { ok: true, id: dong.id, luc: dong.luc, sua: !!cu };
+}
+
+/** 19/12 thầy: "việc tạo phiếu chốt có thể nên có khả năng cancel dc. Vì lỡ tạo bậy cũng chẳng biết phải làm gì để ctrl+z",
+ *  rồi "bỏ phần hoàn tác 10 giây của phiếu đi, chỉ cần có quyền cancel phiếu nếu muốn là dc".
+ *  Huỷ phiếu = xoá mềm: thêm một dòng "huỷ", dòng cũ giữ nguyên trong sổ; phiếu ra khỏi khung Page nhỏ và ô tìm phiếu Page lớn.
+ *  Phiếu đã dùng để tạo hồ sơ thì không huỷ được. */
+export function huy(b, ai) {
+  if (!ai || !["sales", "ql"].includes(ai.vai)) return { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới huỷ được phiếu" };
+  const id = String(b?.id || ""), conv = String(b?.conv || "");
+  const cu = hienHanh().find((p) => p.id === id && p.conv === conv);
+  if (!cu) return { loi: "Không còn phiếu này (có thể đã huỷ). Bấm Đọc lại." };
+  if (cu.daNoi) return { loi: `Phiếu này đã dùng để tạo hồ sơ ${cu.daNoi.ma || ""}, không huỷ được.` };
+  them({ huy: true, id, conv, ai: ai.id, luc: new Date().toISOString() });
+  return { ok: true };
 }
 
 const gon = (p, cach) => ({ id: p.id, luc: p.luc, nguon: p.nguon, nguoi: p.nguoi?.ten || "", ten: p.ten, cach, phieu: p.phieu });
