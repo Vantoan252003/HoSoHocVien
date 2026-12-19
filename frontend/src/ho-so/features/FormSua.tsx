@@ -21,6 +21,7 @@ interface EditOut { error: string | null; changes: string[]; warnings: Warning[]
 
 export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () => void; doiGmail: () => void }) {
   const meta = useMeta()
+  const gv = useSession().role === 'gv'
   const nav = useNavigate()
   const homNay = meta?.today || ''
   const [f, datF] = useState({ fb: h.fb, phone: h.phone, fullName: h.fullName, studyPath: h.studyPath, course: h.course || '', rd: h.rd || '', sd: h.sd || '', note: '' })
@@ -74,9 +75,15 @@ export function FormHoSo({ h, dong, doiGmail }: { h: EnrollmentDetail; dong: () 
         <div><label htmlFor="hs-rd">Ngày đăng ký</label><OngNgay id="hs-rd" value={f.rd} onChange={(v) => doi({ rd: v })} /></div>
         <div>
           <label htmlFor="hs-sd">Ngày bắt đầu học</label>
-          <OngNgay id="hs-sd" value={f.sd} onChange={(v) => doi({ sd: v })}
-            nhanh={homNay ? [['Ngày mai', congNgay(homNay, 1)], ['Hôm nay', homNay], ['Thứ Hai tới', thuHaiToi(homNay)]] : []} />
-          <small>Để trống nếu chưa hẹn.</small>
+          {/* 19/12 thầy "GV ko có quyền"; BÍ THƯ chốt sau Uỷ ban lượt 34: GV không điền, không xoá, không đổi ngày bắt đầu, chỉ xem */}
+          {gv ? <>
+            <input id="hs-sd" readOnly value={h.sd ? fmt(h.sd) : 'Chưa kích hoạt'} />
+            <small>GV không đổi được ngày bắt đầu. Báo CSKH, Sales hoặc Quản lý.</small>
+          </> : <>
+            <OngNgay id="hs-sd" value={f.sd} onChange={(v) => doi({ sd: v })}
+              nhanh={homNay ? [['Ngày mai', congNgay(homNay, 1)], ['Hôm nay', homNay], ['Thứ Hai tới', thuHaiToi(homNay)]] : []} />
+            <small>Để trống nếu chưa hẹn.</small>
+          </>}
         </div>
       </div>
       <div className="fld">

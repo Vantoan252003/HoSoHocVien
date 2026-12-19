@@ -146,7 +146,7 @@ def may(monkeypatch):
     eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(eng)
     db = sessionmaker(bind=eng, autoflush=False, expire_on_commit=False)()
-    for i, r in (("NS01", "gv"), ("NS02", "cskh"), ("NS06", None)):
+    for i, r in (("NS01", "gv"), ("NS02", "cskh"), ("NS03", "sales"), ("NS06", None)):
         db.add(CM.Staff(id=i, name="Giả " + i, role=r, shift_role="gv", login_code_hash=i, active=True))
     nap_sheet.nap_moi(db, {"ngay": TD, "maMax": 99, "gop": [], "pk": {}, "hv": [_hv("A00001", "mot@example.com", TD - 10, None)]},
                       None, "gia.html", NOW)
@@ -162,7 +162,7 @@ def may(monkeypatch):
     db.close()
 
 
-def _h(nguoi="NS01", khoa=KHOA):
+def _h(nguoi="NS02", khoa=KHOA):  # 19/12 thầy: GV (NS01) không kích hoạt được
     return {"x-tro-ly-khoa": khoa, "x-tro-ly-nguoi": nguoi}
 
 
@@ -170,7 +170,7 @@ def _eid(db):
     return db.scalar(select(M.Enrollment.id).where(M.Enrollment.code == "A00001"))
 
 
-@pytest.mark.parametrize("dau", [{}, _h("NS01", "sai"), _h("NS06"), _h("")])
+@pytest.mark.parametrize("dau", [{}, _h("NS02", "sai"), _h("NS06"), _h(""), _h("NS01")])
 def test_cua_kich_hoat_can_khoa_va_nguoi_co_vai(may, dau):
     c, db = may
     assert c.post(f"/api/tro-ly/kich-hoat/ho-so/{_eid(db)}/kiem", headers=dau, json={}).status_code == 403
@@ -182,9 +182,9 @@ def test_chot_roi_hoan_tac_dung_nguoi_trong_10_phut(may):
     r = c.post(f"/api/tro-ly/kich-hoat/ho-so/{eid}/chot", headers=_h(), json={"sd": "2026-12-17"})
     assert r.status_code == 200 and db.get(M.Enrollment, eid).start_on == dt.date(2026, 12, 17)
     nk = db.scalar(select(CM.AuditLog).where(CM.AuditLog.action == "activate"))
-    assert nk.actor == "Giả NS01 · NS01" and "A00001" in nk.detail
+    assert nk.actor == "Giả NS02 · NS02" and "A00001" in nk.detail
     # người khác không hoàn tác được
-    assert c.post(f"/api/tro-ly/kich-hoat/ho-so/{eid}/huy", headers=_h("NS02"), json={"sd": "2026-12-17"}).status_code == 409
+    assert c.post(f"/api/tro-ly/kich-hoat/ho-so/{eid}/huy", headers=_h("NS03"), json={"sd": "2026-12-17"}).status_code == 409
     assert c.post(f"/api/tro-ly/kich-hoat/ho-so/{eid}/huy", headers=_h(), json={"sd": "2026-12-17"}).status_code == 200
     assert db.get(M.Enrollment, eid).start_on is None
     assert db.scalar(select(CM.AuditLog).where(CM.AuditLog.action == "activate_undo")) is not None
@@ -320,3 +320,36 @@ def test_the_hoc_vien_co_o_het_han_kich_hoat_va_co_mo_lai(tmp_path):
     m.xuat(data, str(ra), None)
     the = json.loads((ra / "the-hoc-vien.json").read_text(encoding="utf-8"))["the"]
     assert not any("hkHet" in x or "hkMoLai" in x for x in the.values())
+
+
+def test_gv_khong_kich_hoat_khoa(may):
+    """19/12 thầy: "GV ko có quyền" kích hoạt khoá: Trợ lý, sửa hồ sơ điền ngày bắt đầu, tạo hồ sơ kèm ngày bắt đầu đều 403 tiếng Việt."""
+    from app.ho_so import write
+
+    c, db = may
+    c.app.include_router(write.router)
+    vai = {"r": "gv"}
+    c.app.dependency_overrides[deps.current_user] = lambda: deps.Me("NS01", "Giả", vai["r"], "gv")
+    eid = _eid(db)
+    for duong in ("hoi-thoai", f"ho-so/{eid}/kiem", f"ho-so/{eid}/chot"):
+        r = c.post("/api/tro-ly/kich-hoat/" + duong, headers=_h("NS01"), json={"sd": "2026-12-17", "conv": "1_2"})
+        assert r.status_code == 403 and r.json()["detail"] == write.KHONG_KICH_HOAT_GV
+    sua = {"fb": "HV giả A00001", "phone": "", "fullName": "", "studyPath": "", "course": "NLCB GRADE 1", "rd": iso(TD - 10), "sd": None, "note": ""}
+    assert c.post(f"/api/enrollments/{eid}/check-edit", json={**sua, "sd": "2026-12-17"}).json()["error"] == write.KHONG_KICH_HOAT_GV
+    assert c.patch(f"/api/enrollments/{eid}", json={**sua, "sd": "2026-12-17"}).status_code == 403
+    assert c.patch(f"/api/enrollments/{eid}", json={**sua, "fb": "HV đổi tên"}).status_code == 200  # sửa chỗ khác vẫn được
+    moi = {"regType": "first", "fb": "Khách giả", "gmail": "moi@example.com", "goi": "20W", "rd": iso(TD), "sd": iso(TD)}
+    assert c.post("/api/enrollments/check", json=moi).json()["errors"]["sd"] == write.KHONG_KICH_HOAT_GV
+    assert c.post("/api/enrollments", json=moi).status_code == 403
+    assert c.post("/api/enrollments", json={**moi, "sd": None}).status_code == 200  # GV vẫn tạo hồ sơ phòng hờ, chưa kích hoạt
+    vai["r"] = "cskh"
+    assert c.patch(f"/api/enrollments/{eid}", json={**sua, "sd": "2026-12-17"}).status_code == 200
+    assert db.get(M.Enrollment, eid).start_on == dt.date(2026, 12, 17)
+    # BÍ THƯ chốt sau Uỷ ban lượt 34: khoá đã kích hoạt thì GV cũng không xoá, không đổi ngày bắt đầu
+    vai["r"] = "gv"
+    for sd in (None, "2026-12-18"):
+        assert c.post(f"/api/enrollments/{eid}/check-edit", json={**sua, "sd": sd}).json()["error"] == write.KHONG_KICH_HOAT_GV
+        r = c.patch(f"/api/enrollments/{eid}", json={**sua, "sd": sd})
+        assert r.status_code == 403 and r.json()["detail"] == "GV không có quyền kích hoạt khoá học. Báo CSKH, Sales hoặc Quản lý kích hoạt."
+    assert db.get(M.Enrollment, eid).start_on == dt.date(2026, 12, 17)
+    assert c.patch(f"/api/enrollments/{eid}", json={**sua, "sd": "2026-12-17", "fb": "HV đổi tên lần 2"}).status_code == 200  # ô khác vẫn sửa

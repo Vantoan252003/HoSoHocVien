@@ -357,6 +357,17 @@ test("19/12 thầy (câu 17): Nhắc học bỏ các tin Sales đã gửi lúc t
   H2.don();
 });
 
+test("BÍ THƯ 19/12 (Uỷ ban lượt 30, câu 17): mảnh tin phải đủ mới tính là đã gửi tin gốc", async () => {
+  const M2 = await hopCat(["server/viec-cskh.mjs"]).nap("server/viec-cskh.mjs");
+  const that = ["gtl1", "gtl2a", "gtl2", "gtl2c", "gtl2d", "gtl3", "gtl4", "gtl4b"];          // đúng một lượt gửi thật 14/12
+  assert.deepEqual(M2.duManh(that), ["gtl1", "gtl2", "gtl3", "gtl4"]);
+  assert.deepEqual(M2.duManh(["gtl1", "gtl4b"]), ["gtl1"]);                                     // chỉ gtl4b: thiếu ảnh ở chỗ a
+  assert.deepEqual(M2.duManh(["gtl2a", "gtl2c", "gtl2d"]), []);                                 // tiện ích bỏ ảnh vì máy chủ thiếu ảnh
+  assert.deepEqual(M2.duManh(["gtl2a", "gtl2", "gtl2d"]), []);                                  // trống 2 chỗ (b, c): ảnh chỉ lấp một
+  assert.deepEqual(M2.duManh(["gtl4"]), ["gtl4"]);                                              // phím tắt chỉ có ảnh
+  assert.deepEqual(M2.duManh(["gtl3", "txn", "x"]), ["gtl3"]);
+});
+
 test("19/12 thầy (câu 20): hồ sơ có xưng hô ⇒ không dùng mẫu trẻ em (…AK, …BK, có chữ mẹ), dùng mẫu thường rồi đổi nhân xưng; hồ sơ trống mới dùng …K", async () => {
   const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
   H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: { A99061: hs({ ed: T + 7 }), A99062: hs({ ed: T + 7 }), A99063: hs({ ed: T + 7 }) } });

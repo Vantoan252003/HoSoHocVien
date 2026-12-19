@@ -129,11 +129,29 @@ def tat_ca(db: Session) -> list[Product]:
     return [p for p in ds if p.kind != "goi" or p.package_code in PACKAGES]
 
 
+def ten_goi_ban(ds) -> dict[str, str]:
+    """19/12 (BÍ THƯ, lỗi combo Sửa bài): mã gói → tên gói đang bán qua món (20W → "Sửa bài", DH → "Đồng hành", TH → "Tự học").
+    Combo lưu mã gói tính ngày; combo theo 20W chính là combo Sửa bài."""
+    ra: dict[str, str] = {}
+    for p in ds:
+        if p.kind == "mon" and p.active and p.package_code in PACKAGES:
+            ra.setdefault(p.package_code, p.name)
+    return ra
+
+
+def goi_ban(ds) -> set[str]:
+    """Mã gói combo được dùng: gói đang bán riêng + gói mà một món đang bán tính ngày theo."""
+    ds = list(ds)
+    return {g.package_code for g in ds if g.kind == "goi" and g.active} | set(ten_goi_ban(ds))
+
+
 def vi_sao_khong_ban(p: Product, theo_id: dict[int, Product]) -> str:
-    """Combo đang bật nhưng có món đã ngừng bán thì Sales không thấy combo đó."""
+    """Combo đang bật nhưng có món đã ngừng bán thì Sales không thấy combo đó.
+    Gói: 20W nghỉ hưu nhưng món "Sửa bài" (tính theo 20W) còn bán thì combo vẫn bán (19/12)."""
     if p.kind != "combo" or not p.active:
         return ""
-    tat = [g.name for g in theo_id.values() if g.kind == "goi" and g.package_code == p.package_code and not g.active]
+    co_goi = any(g.kind == "goi" for g in theo_id.values())
+    tat = [p.package_code] if co_goi and p.package_code not in goi_ban(theo_id.values()) else []
     tat += [theo_id[i].name for i in p.books or [] if i in theo_id and not theo_id[i].active]
     return f"Sales chưa thấy combo này: {', '.join(tat)} đã ngừng bán" if tat else ""
 
@@ -170,6 +188,9 @@ def xem(db: Session = Depends(get_db), me: Me = Depends(require_ql)):
     theo_id = {p.id: p for p in ds}
     nk = db.scalars(select(AuditLog).where(AuditLog.action == VIEC).order_by(AuditLog.id.desc()).limit(30))
     return {
+        # 19/12: ô Gói của combo. Gói đang bán qua món trước (Tự học, Sửa bài, Đồng hành theo thứ tự món), rồi gói đang bán riêng
+        "goiBan": [{"ma": g, "ten": n} for g, n in ten_goi_ban(ds).items()]
+        + [{"ma": g, "ten": None} for g in PACKAGES if g not in ten_goi_ban(ds) and (g in goi_ban(ds) or not any(x.kind == "goi" for x in ds))],
         "items": [{"id": p.id, "kind": p.kind, "name": p.name, "package": p.package_code, "price": p.price, "bookPrice": p.book_price,
                    "books": [i for i in p.books or [] if i in theo_id], "active": p.active, "tagDH": p.tag == TAG_DH, "warning": vi_sao_khong_ban(p, theo_id)} for p in ds],
         "history": [{"at": x.at.isoformat(timespec="minutes"), "by": x.actor, "text": x.detail} for x in nk],
@@ -187,7 +208,7 @@ def dang_ban(db: Session = Depends(get_db), me: Me = Depends(current_user)):
         # gói đã có món bán thay (Sửa bài tính theo 20W, Đồng hành theo DH…) thì không hiện riêng: Sales chọn món
         "goi": [{"ma": p.package_code, "gia": p.price} for p in ds if p.kind == "goi" and p.active and p.package_code not in qua_mon(ds)],
         "sach": [{"ten": p.name, "gia": p.price} for p in ds if p.kind == "sach" and p.active],
-        "combo": [{"ten": p.name, "goi": p.package_code, "hocPhi": p.price, "tienSach": p.book_price or 0, "sach": [theo_id[i].name for i in p.books or [] if i in theo_id]}
+        "combo": [{"ten": p.name, "goi": p.package_code, "tenGoi": ten_goi_ban(ds).get(p.package_code), "hocPhi": p.price, "tienSach": p.book_price or 0, "sach": [theo_id[i].name for i in p.books or [] if i in theo_id]}
                   for p in ds if p.kind == "combo" and p.active and not vi_sao_khong_ban(p, theo_id)],
         "mon": [{"id": p.id, "ten": p.name, "gia": p.price, "goi": p.package_code if p.package_code in PACKAGES else None, "tagDH": p.tag == TAG_DH}
                 for p in ds if p.kind == "mon" and p.active],
@@ -248,6 +269,8 @@ def luu(b: SanPhamIn, db: Session = Depends(get_db), me: Me = Depends(require_ql
         goi, sach, tien_sach = b.package, list(dict.fromkeys(b.books)), b.bookPrice or 0
         if goi not in PACKAGES:
             _loi("Chưa chọn gói cho combo")
+        if (not p or p.package_code != goi) and any(x.kind == "goi" for x in ds) and goi not in goi_ban(ds):
+            _loi("Gói này không còn bán. Chọn Tự học, Sửa bài, Đồng hành hoặc một gói đang bán.")
         if not b.price:
             _loi("Combo phải có học phí")
         if any(i not in ten_sach for i in sach):
@@ -256,11 +279,13 @@ def luu(b: SanPhamIn, db: Session = Depends(get_db), me: Me = Depends(require_ql
             _loi("Có tiền sách thì phải chọn sách")
 
     nhan = {"goi": "Gói", "sach": "Sách", "combo": "Combo", "mon": "Gói"}[b.kind] + f" {ten}"
+    ten_ban = ten_goi_ban(ds)
+    goi_txt = lambda g: f"{ten_ban[g]} ({g})" if g in ten_ban else str(g)  # noqa: E731
     ngay = lambda g: f"tính ngày theo {g}" if g else "chưa chọn cách tính ngày"  # noqa: E731
     mon = lambda ids: " + ".join(ten_sach.get(i, "?") for i in ids or []) or "không sách"  # noqa: E731
     if not p:
         chi = ([_tien(b.price)] if b.kind == "sach" else [ngay(goi), _tien(b.price)] + (["gắn tag Đồng hành"] if tag else []) if b.kind == "mon"
-               else [goi, f"học phí {_tien(b.price)}", mon(sach), f"tiền sách {_tien(tien_sach)}"])
+               else [goi_txt(goi), f"học phí {_tien(b.price)}", mon(sach), f"tiền sách {_tien(tien_sach)}"])
         viec = f"{nhan}: thêm mới, " + ", ".join(chi)
         p = Product(kind=b.kind, sort=max((x.sort for x in ds if x.kind == b.kind), default=-1) + 1)
         db.add(p)
@@ -269,7 +294,7 @@ def luu(b: SanPhamIn, db: Session = Depends(get_db), me: Me = Depends(require_ql
         if p.name != ten:
             doi.append(f"đổi tên từ “{p.name}”")
         if p.package_code != goi:
-            doi.append(f"{ngay(p.package_code)} → {ngay(goi)}" if b.kind == "mon" else f"gói {p.package_code} → {goi}")
+            doi.append(f"{ngay(p.package_code)} → {ngay(goi)}" if b.kind == "mon" else f"gói {goi_txt(p.package_code)} → {goi_txt(goi)}")
         if b.kind == "mon" and p.tag != tag:
             doi.append("gắn tag Đồng hành" if tag else "bỏ gắn tag Đồng hành")
         if p.price != b.price:

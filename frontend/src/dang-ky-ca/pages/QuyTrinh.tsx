@@ -139,9 +139,12 @@ export function QuyTrinh() {
           ['Gửi rồi vẫn sửa được, cho tới khi quản lý chốt.', <>Bấm <K>Điều chỉnh lịch đăng ký</K>, sửa xong bấm <K>Gửi lại</K>. Chưa gửi lại thì quản lý vẫn thấy lịch cũ.</>],
         ]))}
         {khoi('Sau khi quản lý chốt lịch', '', buoc([
-          [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>.</>, 'dk'],
-          ['Lịch chỉ đổi khi quản lý bấm Đồng ý.', 'Trong lúc chờ, giờ đã chốt vẫn là ca của mình. Giờ xin thêm tính hệ số nào là do quản lý đặt.'],
-          ['Giờ đã qua không xin đổi được.', 'Trên lưới, ô giờ đã qua bị khoá. Cần sửa giờ đã qua thì báo quản lý.'],
+          [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>. Mỗi lần gửi tối đa 8 thay đổi; một thay đổi là một ô giờ thêm hoặc bỏ.</>, 'dk'],
+          ['Mỗi tuần (Thứ Hai đến Chủ Nhật) có 6 lần gửi.', 'Lần 1–3: web tự duyệt, lịch đổi ngay, có 10 giây để Hoàn tác (hoàn tác thì được trả lần đó). Lần 4–6: chờ quản lý duyệt; quản lý từ chối vẫn tính lần. Rút yêu cầu trước khi quản lý xử lý thì không tính. Lần chưa dùng không cộng sang tuần sau.'],
+          ['Hết 6 lần thì nút Xin đổi giờ không còn.', 'Cần đổi thêm thì nhắn quản lý duyệt thủ công.'],
+          ['Giờ đã qua hoặc đang chạy không xin đổi được.', 'Trên lưới, các ô đó bị khoá. Cần sửa thì báo quản lý.'],
+          [<>Đang trong giờ làm mà phải nghỉ: bấm <K>Xin nghỉ sớm</K>, chọn nghỉ tới giờ nào, ghi lý do.</>, 'Quản lý duyệt. Không tính vào 6 lần đổi giờ.'],
+          ['Nhóm Zalo DAILY AUDIT chỉ để báo sự cố gấp, như mất điện, mất mạng giữa ca.', 'Quản lý sửa lịch trên web cho những sự cố đó, không tính lần đổi giờ của mình. Đổi giờ thường thì làm trên web, không xin trong nhóm.'],
           ['Ô có chấm tím là giờ tăng ca quản lý thêm vào.', 'Quản lý thêm khi khung đó thiếu người. Không nhận được thì báo quản lý ngay.'],
         ]))}
         {khoi('Xem lịch mỗi ngày', '', buoc([
@@ -159,8 +162,8 @@ export function QuyTrinh() {
         ]))}
         {khoi('Gặp trường hợp này thì làm vậy', '', neu([
           ['Chọn nhầm nhiều ô', <>Nhấn Ctrl+Z hoặc bấm <K>Hoàn tác</K> để lùi từng bước. <K>Xoá hết</K> để chọn lại từ đầu.</>],
-          ['Đột xuất không trực được giờ đã chốt', <>Bấm <K>Xin đổi giờ</K> ngay, và ghi chú ở giờ đó trong Lịch làm → Cả đội để người trực cùng biết.</>],
-          ['Muốn làm thêm giờ sau khi đã chốt', <>Cũng dùng <K>Xin đổi giờ</K>: chọn thêm giờ trên lưới rồi gửi quản lý duyệt.</>],
+          ['Đột xuất không trực được giờ đã chốt', <>Giờ chưa tới: bấm <K>Xin đổi giờ</K> ngay. Đang trong giờ: bấm <K>Xin nghỉ sớm</K>. Ghi chú ở giờ đó trong Lịch làm → Cả đội để người trực cùng biết.</>],
+          ['Muốn làm thêm giờ sau khi đã chốt', <>Cũng dùng <K>Xin đổi giờ</K>: chọn thêm giờ trên lưới rồi gửi. Lần 1–3 trong tuần lịch đổi ngay.</>],
           ['Quên mã, hoặc nghi người khác biết mã', 'Báo quản lý cấp mã mới. Mã cũ mất hiệu lực ngay. Mã này dùng chung cho cả web Hồ sơ học viên và Trợ lý.'],
           ['Gõ sai mã 5 lần liền', 'Trang khoá 15 phút. Chờ hết giờ rồi gõ lại, không cần báo ai.'],
         ]))}
@@ -172,7 +175,9 @@ export function QuyTrinh() {
       {khoi('Mỗi tuần', '', buoc([
         [<>Trước 20:00 Chủ Nhật: mở <K>Độ phủ</K>, xem ai chưa gửi lịch và giờ nào còn thiếu người.</>, 'Ô đỏ là giờ chưa ai trực, ô vàng là thiếu người. Nhắc GV bổ sung trước khi chốt.'],
         [<>Qua hạn gửi: bấm <K>Chốt lịch tuần</K>.</>, 'Từ lúc chốt, GV không tự sửa lịch được nữa, chỉ đổi qua yêu cầu.'],
-        [<>Mở <K>Đổi giờ</K> mỗi ngày: bấm <K>Đồng ý</K> hoặc <K>Từ chối</K>.</>, 'Máy báo trước nếu cho bỏ giờ làm khung đó thiếu người. Giờ thêm thì chọn hệ số: Tự tính, x1.0, x1.5 hoặc x2.0.'],
+        [<>Mở <K>Đổi giờ</K> mỗi ngày: bấm <K>Đồng ý</K> hoặc <K>Từ chối</K>.</>, 'Chỉ yêu cầu lần 4–6 trong tuần của GV và Xin nghỉ sớm mới cần duyệt; lần 1–3 web tự duyệt, hiện ở mục Đã xử lý với chữ "Tự duyệt". Máy báo trước nếu cho bỏ giờ làm khung đó thiếu người. Giờ thêm thì chọn hệ số: Tự tính, x1.0, x1.5 hoặc x2.0.'],
+        ['Lần tự duyệt làm một giờ thiếu người thì Độ phủ hiện dòng cảnh báo.', 'Bấm vào giờ trong dòng đó để mở ô, rồi thêm GV tăng ca bù.'],
+        ['GV báo sự cố gấp ở nhóm Zalo DAILY AUDIT (mất điện, mất mạng giữa ca)', <>Sửa lịch GV ở <K>Độ phủ</K>, không trừ lần đổi giờ của GV. Nhóm chỉ còn dùng cho sự cố gấp.</>],
         [<>Giờ thiếu người sau khi chốt: ở <K>Độ phủ</K> bấm vào ô đó rồi <K>Thêm GV tăng ca</K>.</>, 'GV thấy giờ tăng ca bằng chấm tím trên lịch của mình. Thêm tăng ca vào giờ đã qua thì bắt buộc ghi lý do.'],
         [<>Sửa lịch GV, kể cả giờ đã qua: ở <K>Độ phủ</K> bấm vào ô giờ. Bỏ giờ thì bấm <K>Bỏ</K> cạnh tên GV. Thêm giờ thì chọn <K>Sửa lịch</K>.</>, 'Bắt buộc ghi lý do. Bỏ nhầm thì bấm Hoàn tác trong 10 giây. Lần sửa hiện ở mục Đã xử lý của tab Đổi giờ.'],
       ]))}

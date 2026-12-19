@@ -86,8 +86,21 @@ def gio_bat_dau(tuan: dt.date, k: int) -> dt.datetime:
 
 def da_qua(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
     """Thầy 19/12: GV KHÔNG được xin đổi giờ đã là quá khứ (Quản lý được sửa).
-    Ở đây "đã qua" = ô đã hết giờ. Ô đang chạy dở (VD 9:20 xin bỏ 9–10h) chờ thầy chốt (câu Q8 đặc tả luat-doi-gio-19-12)."""
-    return gio_bat_dau(tuan, k) + dt.timedelta(hours=1) <= luc
+    "Đã qua" = ô đã bắt đầu, kể cả ô đang chạy dở (thầy chốt Q8: "đúng"; VD 9:20 không xin bỏ 9–10h được, dùng Xin nghỉ sớm)."""
+    return gio_bat_dau(tuan, k) <= luc
+
+
+def dang_chay(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
+    """Ô đang chạy dở: đã bắt đầu, chưa hết giờ. Chỉ ô này mới Xin nghỉ sớm được (đề xuất BÍ THƯ cho Q8)."""
+    return gio_bat_dau(tuan, k) <= luc < gio_bat_dau(tuan, k) + dt.timedelta(hours=1)
+
+
+# Thầy 19/12: "Mỗi tuần đc request AUTO phê duyệt trong web - dời/đổi ca max 3 lần ... chỉ dc max 3 lần nữa, là nút request ko còn hiện."
+# Q1 tuần T2→CN · Q2 "một lần bấm gửi chỉ đc thay đổi tối đa 8 chi tiết" (một chi tiết = một ô giờ thêm hoặc bỏ).
+LUOT_TU_DUYET = 3
+LUOT_TOI_DA = 6
+DOI_MOI_LAN = 8
+HET_LUOT = "Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công."  # Q9, BÍ THƯ chốt chữ
 
 
 def han_gui(tuan: dt.date) -> dt.datetime:

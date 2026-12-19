@@ -12,6 +12,7 @@ import { StudentsPage } from './pages/StudentsPage'
 import { TasksPage } from './pages/TasksPage'
 import { QuyTrinhPage } from './pages/QuyTrinhPage'
 import { HuongDanPage } from './pages/HuongDanPage'
+import { DonPage } from './pages/DonPage'
 import { StaffPage } from '../core/nhan-su/StaffPage'
 
 export const hoSoRoutes = (home: string) => (
@@ -28,6 +29,7 @@ export const hoSoRoutes = (home: string) => (
     <Route path="/san-pham" element={<ProductsPage />} />
     <Route path="/quy-trinh" element={<QuyTrinhPage />} />
     <Route path="/huong-dan" element={<HuongDanPage />} />
+    <Route path="/don" element={<DonPage />} />
     <Route path="*" element={<Navigate to={home} replace />} />
   </Route>
 )

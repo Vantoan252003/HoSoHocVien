@@ -108,7 +108,28 @@ export function kieuNhac2KhoaMoi(h, moi, x) {
 }
 
 // 19/12 thầy (câu 17): "Nhắc học" bỏ các tin Sales đã gửi lúc tạo hồ sơ (nút Tạo hồ sơ, nhật ký data-private/tao-ho-so/gui-tin.jsonl).
-// Mảnh tin (gtl2a, gtl4b…) tính cho tin gốc. Lượt gửi dừng giữa chừng: tin cuối trong danh sách đã đi có thể chưa đủ mảnh ⇒ vẫn điền lại tin đó.
+// Mảnh tin (gtl2a, gtl4b…) tính cho tin gốc, nhưng phải ĐỦ mảnh (BÍ THƯ 19/12, Uỷ ban lượt 30 câu 17). Lượt gửi dừng giữa chừng:
+// tin cuối trong danh sách đã đi có thể chưa đủ mảnh ⇒ vẫn điền lại tin đó.
+// Tên mảnh theo tiện ích (templates.js): phần chữ thứ i là gốc + chữ cái thứ i; cả bộ ảnh là một tin mang đúng tên gốc, đứng ở chỗ
+// phần có ảnh (gtl2 = gtl2a, ảnh, gtl2c, gtl2d; gtl4 = ảnh, gtl4b). Tiện ích bỏ tin ảnh khi máy chủ thiếu ảnh, nên "xong" chưa chắc đủ.
+// Luật: các chữ cái phải liền nhau từ "a"; có tin ảnh thì được đúng một chỗ trống (chỗ của ảnh).
+// Giới hạn: thiếu mảnh ở CUỐI (vd. ảnh là phần cuối mà bị bỏ) thì nhật ký không đủ để biết.
+export function duManh(tenMa) {
+  const goc = new Map();
+  for (const x of tenMa) {
+    const m = /^(gtl\d+)([a-z]?)$/.exec(String(x)); if (!m) continue;
+    const g = goc.get(m[1]) || { anh: false, chu: new Set() };
+    if (m[2]) g.chu.add(m[2]); else g.anh = true;
+    goc.set(m[1], g);
+  }
+  const du = [];
+  for (const [ten, g] of goc) {
+    const maxI = Math.max(-1, ...[...g.chu].map((c) => c.charCodeAt(0) - 97));
+    const thieu = maxI + 1 - g.chu.size;
+    if (g.chu.size ? thieu === 0 || (g.anh && thieu === 1) : g.anh) du.push(ten);
+  }
+  return du;
+}
 const P_GUI_TIN = fileURLToPath(new URL("../data-private/tao-ho-so/gui-tin.jsonl", import.meta.url));
 let _gt = { mt: -1, theoMa: new Map() };
 export function tinSalesDaGui(ma) {
@@ -118,8 +139,8 @@ export function tinSalesDaGui(ma) {
     if (mt) for (const l of fs.readFileSync(P_GUI_TIN, "utf8").split("\n")) {
       let o; try { o = JSON.parse(l); } catch { continue; }
       if (!o?.ma || !Array.isArray(o.da) || !(o.xong || o.loi)) continue;
-      const goc = [...new Set(o.da.map((x) => String(x?.ma ?? x).replace(/^(gtl\d+)[a-z]$/, "$1")))];
-      if (o.loi) goc.pop();
+      const ten = o.da.map((x) => String(x?.ma ?? x)), cuoi = /^(gtl\d+)/.exec(ten.at(-1) || "")?.[1];
+      const goc = duManh(ten).filter((g) => !(o.loi && g === cuoi)); // dừng vì lỗi: tin cuối có thể thiếu mảnh
       const s = theoMa.get(o.ma) || new Set(); goc.forEach((m) => s.add(m)); theoMa.set(o.ma, s);
     }
     _gt = { mt, theoMa };

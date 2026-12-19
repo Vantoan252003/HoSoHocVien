@@ -46,12 +46,17 @@ export function heSo(sel: Set<number>, rieng?: Record<string, number>) {
 }
 
 export const HS_CHON: [string, string][] = [['tu', 'Tự tính'], ['1', 'x1.0'], ['1.5', 'x1.5'], ['2', 'x2.0']]
-/** 19/12 thầy: GV không xin đổi giờ đã qua. Ô đã hết giờ (Ca Khuya 0–3h thuộc ngày vận hành hôm trước). Khớp da_qua ở máy chủ.
- * Ô đang chạy dở chưa tính là đã qua (chờ thầy chốt câu Q8). */
-export function daQua(tuan: string, k: number, luc = Date.now()) {
+/** Lúc bắt đầu thật của ô k (Ca Khuya 0–3h thuộc ngày vận hành hôm trước, nên rơi vào ngày lịch sau). Khớp gio_bat_dau ở máy chủ. */
+export function gioBatDau(tuan: string, k: number) {
   const [y, m, d] = tuan.split('-').map(Number), h = SLOTS[slotCua(k)].h
-  return new Date(y, m - 1, d + ngayCua(k) + (h < 3 ? 1 : 0), h + 1).getTime() <= luc
+  return new Date(y, m - 1, d + ngayCua(k) + (h < 3 ? 1 : 0), h).getTime()
 }
+/** 19/12 thầy: GV không xin đổi giờ đã qua. Ô đã bắt đầu, kể cả ô đang chạy dở (thầy chốt Q8). Khớp da_qua ở máy chủ. */
+export const daQua = (tuan: string, k: number, luc = Date.now()) => gioBatDau(tuan, k) <= luc
+/** Ô đang chạy dở: chỉ ô này mới Xin nghỉ sớm được (đề xuất BÍ THƯ cho Q8). */
+export const dangChay = (tuan: string, k: number, luc = Date.now()) => gioBatDau(tuan, k) <= luc && luc < gioBatDau(tuan, k) + 3_600_000
+/** Q9, BÍ THƯ chốt chữ. Khớp HET_LUOT ở máy chủ. */
+export const HET_LUOT = 'Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công.'
 export const hsTxt = (v: string) => (v === 'tu' ? 'hệ số tự tính' : 'x' + (+v).toFixed(1))
 
 export function khac(a: Set<number>, b: Set<number>) {

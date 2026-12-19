@@ -6,6 +6,7 @@ import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
 import { Pill } from './bits'
 import { DsDoi } from './DsDoi'
+import { TraVe } from './TraVe'
 
 export function DoiGio() {
   const { tuan } = useTuanDangXem()
@@ -13,7 +14,7 @@ export function DoiGio() {
   // 16/12: vào ca sớm xin thêm giờ ở TUẦN ĐANG CHẠY; quản lý đang xem tuần khác thì yêu cầu tuần này vẫn hiện ở trên
   const nay = useTuan(q.data && q.data.tuanNay !== q.data.tuan ? q.data.tuanNay : tuan)
   if (!q.data?.ds) return <p className="muted">Đang tải…</p>
-  const khac = nay.data?.ds && nay.data.tuan !== q.data.tuan && nay.data.ds.some((g) => g.yc) ? nay.data : null
+  const khac = nay.data?.ds && nay.data.tuan !== q.data.tuan && (nay.data.ds.some((g) => g.yc) || nay.data.nghiSomCho?.length) ? nay.data : null
   return <>{khac && <Bang t={khac} chiCho />}<Bang t={q.data} /></>
 }
 
@@ -24,20 +25,45 @@ function Bang({ t, chiCho }: { t: Tuan; chiCho?: boolean }) {
   // 16/12: Từ chối mở ô lý do; người xin thấy lý do (web và Trợ lý)
   const [tuChoi, datTuChoi] = useState<{ sid: string; ly: string } | null>(null)
   const cho = ds.filter((g) => g.yc)
+  const ns = t.nghiSomCho || []
+  const duyetNs = useGhi<{ tuan: string; id: number; ok: boolean; ly?: string }, { ok: boolean; ten: string }>('/ca/duyet-nghi-som')
+  const [tuChoiNs, datTuChoiNs] = useState<{ id: number; ly: string } | null>(null)
   const dem = (k: number) => ds.reduce((n, g) => n + (g.tt !== 'chua' && g.sel.includes(k) ? 1 : 0), 0)
   const xong = (sid: string) => { datYcHs((x) => { const n = { ...x }; delete n[sid]; return n }); datTuChoi(null) }
 
   return (
     <>
       <section className="card board" aria-label={'Yêu cầu đổi giờ' + (chiCho ? ' tuần ' + t.ten : '')} style={t.daXuLy?.length && !chiCho ? undefined : { gridColumn: '1 / -1' }}>
-        <div className="board-head"><h2>Yêu cầu đổi giờ{chiCho && <> · tuần {t.ten}</>}</h2>{t.khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}<span className="muted">{cho.length} chờ duyệt</span></div>
+        <div className="board-head"><h2>Yêu cầu đổi giờ{chiCho && <> · tuần {t.ten}</>}</h2>{t.khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}<span className="muted">{cho.length + ns.length} chờ duyệt</span></div>
+        {ns.length > 0 && (
+          <div className="yc-ds" aria-label="Xin nghỉ sớm">{ns.map((x) => (
+            <div key={x.id} className="yc">
+              <div className="yc-dau"><b>{x.n}</b><span className="pill nhap" title="Không tính lượt đổi giờ.">Xin nghỉ sớm</span><span className="muted">{x.luc}</span></div>
+              <p style={{ margin: '4px 0' }}>Nghỉ {x.txt}. Đồng ý thì các giờ này bỏ khỏi lịch.</p>{x.ly && <p className="yc-ly">“{x.ly}”</p>}
+              {!!x.thieu?.length && <div className="warn" style={{ margin: '6px 0' }}><div>Đồng ý thì thiếu người: {x.thieu.map((g) => `${g.txt} còn ${g.con}/${g.can}`).join(', ')}.</div></div>}
+              <div className="actions">
+                <button className="btn pri" disabled={duyetNs.isPending} onClick={() => duyetNs.mutate({ tuan: t.tuan, id: x.id, ok: true }, { onSuccess: () => toast(`Đã đồng ý cho ${x.n} nghỉ sớm.`) })}>Đồng ý</button>
+                {tuChoiNs?.id !== x.id && <button className="btn" disabled={duyetNs.isPending} onClick={() => datTuChoiNs({ id: x.id, ly: '' })}>Từ chối</button>}
+              </div>
+              {tuChoiNs?.id === x.id && (
+                <div className="yc-tc">
+                  <textarea rows={2} aria-label="Lý do từ chối nghỉ sớm" placeholder="Lý do (GV thấy)" autoFocus value={tuChoiNs.ly} onChange={(e) => datTuChoiNs({ id: x.id, ly: e.currentTarget.value })} />
+                  <div className="actions">
+                    <button className="btn" disabled={duyetNs.isPending} onClick={() => duyetNs.mutate({ tuan: t.tuan, id: x.id, ok: false, ly: tuChoiNs.ly }, { onSuccess: () => { datTuChoiNs(null); toast(`Đã từ chối nghỉ sớm của ${x.n}.`) } })}>Từ chối</button>
+                    <button className="btn" onClick={() => datTuChoiNs(null)}>Quay lại</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}</div>
+        )}
         {cho.length ? (
           <div className="yc-ds">{cho.map((g) => {
             const y = g.yc!, c = ycHs[g.id] || 'tu'
             const thieu = y.bo.filter((k) => dem(k) - 1 < CA[SLOTS[k % 100].ci].can).length
             return (
               <div key={g.id} className="yc">
-                <div className="yc-dau"><b>{g.ten}</b>{y.nguon === 'tro-ly' && <span className="pill nhap" title="GV gửi từ Trợ lý lúc bấm vào ca sớm">Trợ lý</span>}<span className="muted">{y.luc} · đang có {g.sel.length}h</span></div>
+                <div className="yc-dau"><b>{g.ten}</b>{y.nguon === 'tro-ly' && <span className="pill nhap" title="GV gửi từ Trợ lý lúc bấm vào ca sớm">Trợ lý</span>}<span className="muted">{y.luc} · đang có {g.sel.length}h{!y.nguon && t.luotGv?.[g.ten] ? ` · lượt ${t.luotGv[g.ten]}/6 tuần này` : ''}</span></div>
                 <DsDoi them={y.them} bo={y.bo} ngay={t.ngay} />{y.ly && <p className="yc-ly">“{y.ly}”</p>}
                 {thieu > 0 && <div className="warn"><div>Bỏ giờ thì {thieu} giờ thiếu người.</div></div>}
                 {y.them.length > 0 && (
@@ -63,7 +89,8 @@ function Bang({ t, chiCho }: { t: Tuan; chiCho?: boolean }) {
           })}</div>
         ) : null}
       </section>
-      {t.daXuLy?.length && !chiCho ? <aside><section className="card panel"><h3>Đã xử lý</h3><ul className="log">{t.daXuLy.map((x, i) => <li key={i}><span className="tm">{x.tm}</span><span><b>{x.n}</b> · {x.txt}</span></li>)}</ul></section></aside> : null}
+      {t.daXuLy?.length && !chiCho ? <aside><section className="card panel"><h3>Đã xử lý</h3><ul className="log">{t.daXuLy.map((x, i) => <li key={i}><span className="tm">{x.tm}</span><span><b>{x.n}</b> · {x.txt}</span></li>)}</ul><TraVe ds={t.traVe} /></section></aside> : null}
+      {!chiCho && !t.daXuLy?.length && t.traVe?.length ? <section className="card panel" style={{ gridColumn: '1 / -1' }}><TraVe ds={t.traVe} /></section> : null}
     </>
   )
 }

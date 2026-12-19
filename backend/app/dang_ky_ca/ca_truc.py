@@ -9,7 +9,9 @@ import datetime as dt
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -226,3 +228,131 @@ def them_gio(req: Request, sid: str = Query(...), db: Session = Depends(get_db))
     kq = r.yc_kq if r and r.yc_kq else None
     return {"yc": r.yc if r and r.yc else None, "kq": {"ly": "", **kq} if kq else None}
 
+
+
+# ---------------------------------------------------------------- Q12 (19/12): lịch ca và bài trả về cho Checklist ca GV trong Trợ lý
+# Thầy 19/12: "đâu cần nối bot nữa, bot sẽ khai tử". Người gọi hai đường dưới là Checklist ca GV (checklist.mjs, SGD giữ).
+# Dạng dữ liệu: sổ chung BÍ THƯ, q12-noi-bot-lich-web.md.
+LICH_NGAY_MAX = 15
+
+
+def gio_vh(h: int) -> int:
+    """Giờ của web (0–23) → giờ ngày vận hành như sheet Đăng ký ca (8…23, 0–2h sáng = 24–26)."""
+    return h + 24 if h < 3 else h
+
+
+@router.get("/lich-tuan")
+def lich_tuan(req: Request, tu: str | None = Query(None), ngay: int = Query(9), db: Session = Depends(get_db)):
+    """Lịch ca cho Checklist ca GV, cùng dạng lịch Trợ lý đọc từ sheet (lich-ca/<ngày>.json): {"YYYY-MM-DD": {gio: {tên tắt: [giờ…]}, check: {giờ: tên tắt}}}.
+    Tên tắt = tên trên sheet Đăng ký ca (khoá cfg.tenLich của Trợ lý). Đã gồm đổi giờ được duyệt (tự duyệt, Quản lý duyệt) và nghỉ sớm,
+    vì tuần đã chốt đọc lịch chính thức (sel). Mặc định từ hôm qua, 9 ngày vận hành."""
+    auth.kiem_khoa_tro_ly(req)
+    luc = dt.datetime.now()
+    try:
+        dau = dt.date.fromisoformat(tu) if tu else (luc - dt.timedelta(hours=3)).date() - dt.timedelta(days=1)
+    except ValueError:
+        raise HTTPException(422, "tu phải là YYYY-MM-DD")
+    ngay = max(1, min(ngay, LICH_NGAY_MAX))
+    gvs = list(db.scalars(select(CM.Staff).where(CM.Staff.shift_role == "gv", CM.Staff.active.is_(True)).order_by(CM.Staff.sort)))
+    tat = {p.name: (p.short_name or p.name) for p in gvs}
+    lich: dict[str, dict] = {}
+    for i in range(ngay):
+        d = dau + dt.timedelta(days=i)
+        try:
+            lam, ck, nguon = gio_lam(db, d, gvs)
+        except Exception:  # noqa: BLE001 — một ngày hỏng thì bỏ ngày đó, bên gọi giữ bản cũ
+            continue
+        if nguon == "trong":
+            continue
+        lich[d.isoformat()] = {
+            "gio": {tat.get(t, t): sorted(gio_vh(h) for h in hs) for t, hs in lam.items() if hs},
+            "check": {str(gio_vh(h)): tat.get(t, t) for h, t in ck.items() if t},
+            "tenLa": [], "nguon": "web" if nguon == "web" else nguon,
+        }
+    return {"luc": luc.isoformat(timespec="seconds"), "tu": dau.isoformat(), "lich": lich,
+            "gv": [{"id": p.id, "ten": p.name, "tat": tat[p.name]} for p in gvs]}
+
+
+TRA_VE_MAX = 200
+
+
+class TraVeIn(BaseModel):
+    ma: str
+    gv: str
+    hv: str = ""
+    cid: str = ""
+    page: str = ""
+    lyDo: str = ""
+    giaoLuc: str | int | None = None
+    traLuc: str | int | None = None
+    giaoLai: str | None = None
+    giaoLaiLuc: str | int | None = None
+
+
+class TraVeDs(BaseModel):
+    ds: list[Any]  # SGD 19/12: từng dòng kiểm riêng; dòng sai dạng vào khongRo, các dòng khác vẫn ghi (không 422 cả lô)
+
+
+def _luc(v: str | int | None) -> dt.datetime | None:
+    """Mốc giờ Trợ lý gửi: ISO (có hoặc không múi giờ) hoặc số mili giây. Lưu giờ máy (giờ Việt Nam), không múi."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, int) or (isinstance(v, str) and v.isdigit()):
+        return dt.datetime.fromtimestamp(int(v) / 1000)
+    x = dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    return x.astimezone().replace(tzinfo=None) if x.tzinfo else x
+
+
+@router.post("/tra-ve")
+def nhan_tra_ve(body: TraVeDs, req: Request, db: Session = Depends(get_db)):
+    """Bot báo bài đã trả về (GV hết ca, đổi giờ, nghỉ sớm) và, khi giao lại, ai nhận. Gửi lại cùng `ma` thì cập nhật dòng cũ.
+    gv: mã NS, tên tắt trên sheet, hoặc tên trên web. Web không giao việc ở đây, chỉ ghi và hiện."""
+    auth.kiem_khoa_tro_ly(req)
+    if len(body.ds) > TRA_VE_MAX:
+        raise HTTPException(422, f"Mỗi lần tối đa {TRA_VE_MAX} dòng.")
+    gvs = list(db.scalars(select(CM.Staff).where(CM.Staff.shift_role == "gv")))
+    tim = {k: p.id for p in gvs for k in (p.id, p.name, p.short_name) if k}
+    nhan, la = 0, []
+    # Uỷ ban lượt 37 (HỎNG): một lần gửi có 2 dòng cùng mã (trả về + giao lại khi người khác nhận ngay) ⇒ trước đây tạo 2 dòng trùng mã,
+    # lưu thì 500. Nay gộp theo mã trong cùng lần gửi: dòng sau đè dòng trước (giaoLai trống thì giữ của dòng trước).
+    da_gap: dict[str, M.CaTraVe] = {}
+    for raw in body.ds:
+        try:
+            x = TraVeIn.model_validate(raw)
+        except ValidationError:
+            la.append({"ma": str(raw.get("ma") or "")[:80] if isinstance(raw, dict) else "", "loi": "dòng sai dạng"})
+            continue
+        ma = x.ma.strip()[:80]
+        if not ma:
+            la.append({"ma": "", "loi": "thiếu mã"})
+            continue
+        try:
+            tra, giao, lai = _luc(x.traLuc) or dt.datetime.now(), _luc(x.giaoLuc), _luc(x.giaoLaiLuc)
+        except (ValueError, OSError, OverflowError):
+            la.append({"ma": ma, "loi": "mốc giờ sai dạng"})
+            continue
+        sid = tim.get(x.gv.strip())
+        if not sid:
+            la.append({"ma": ma, "loi": f"không biết GV {x.gv!r}"})
+        r = da_gap.get(ma) or db.scalar(select(M.CaTraVe).where(M.CaTraVe.ma == ma)) or M.CaTraVe(ma=ma)
+        da_gap[ma] = r
+        r.week, r.staff_id, r.ten_gv = thu_hai(tra.date() if tra.hour >= 3 else tra.date() - dt.timedelta(days=1)), sid, x.gv.strip()[:60]
+        r.hv, r.cid, r.page, r.ly_do = x.hv.strip()[:120], x.cid.strip()[:80], x.page.strip()[:10], x.lyDo.strip()[:200]
+        r.giao_luc, r.tra_luc = giao, tra
+        if x.giaoLai is not None:
+            r.giao_lai, r.giao_lai_luc = (x.giaoLai.strip()[:60] or None), lai or (dt.datetime.now() if x.giaoLai.strip() else None)
+        db.add(r)
+        nhan += 1
+    db.commit()
+    return {"ok": True, "nhan": nhan, "khongRo": la}
+
+
+def tra_ve_json(db: Session, w: dt.date, ten: dict[str, str], sid: str | None = None) -> list[dict]:
+    """Bài trả về trong tuần w, mới nhất trước (Độ phủ, Đổi giờ của Quản lý; trang GV chỉ của mình)."""
+    q = select(M.CaTraVe).where(M.CaTraVe.week == w)
+    if sid:
+        q = q.where(M.CaTraVe.staff_id == sid)
+    return [{"id": r.id, "n": ten.get(r.staff_id or "", r.ten_gv), "hv": r.hv, "cid": r.cid, "page": r.page, "lyDo": r.ly_do,
+             "tra": r.tra_luc.isoformat(timespec="minutes"), "giaoLai": r.giao_lai,
+             "giaoLaiLuc": r.giao_lai_luc.isoformat(timespec="minutes") if r.giao_lai_luc else None}
+            for r in db.scalars(q.order_by(M.CaTraVe.tra_luc.desc(), M.CaTraVe.id.desc()).limit(100))]

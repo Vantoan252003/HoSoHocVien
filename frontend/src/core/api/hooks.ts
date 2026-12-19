@@ -26,7 +26,7 @@ export function useWrite<TVars = void, TOut = { ok: boolean }>(
       if (nhac) notifications.show({ color: 'orange', message: nhac, autoClose: false })
     },
     onError: (e: unknown) => {
-      if (!opts.silent) notifications.show({ color: 'red', title: 'Chưa làm được', message: e instanceof ApiError ? e.message : String(e) })
+      if (!opts.silent) notifications.show({ color: 'red', title: 'Chưa làm được', message: e instanceof ApiError ? e.message : 'Không kết nối được máy chủ. Thử lại sau.' }) // 19/12 Uỷ ban 31b: không hiện "TypeError: Failed to fetch"
     },
   })
 }

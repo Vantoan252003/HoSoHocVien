@@ -123,9 +123,14 @@ def login_tro_ly(body: TroLyIn, req: Request, db: Session = Depends(get_db)):
     return {"token": tok, "user": {"id": p.id, "name": p.name, "role": p.role}}
 
 
+def _vai_tro_ly(p: M.Staff) -> str | None:
+    """Vai ở khung Trợ lý. 19/12: Vận đơn, Kế toán chưa có khung Trợ lý (giao diện riêng đang làm), trừ khi được gán vai Trợ lý riêng."""
+    return p.assistant_role or (p.role if p.role not in M.VAI_RIENG else None)
+
+
 def _nguoi_tro_ly(p: M.Staff) -> dict:
     """Người + vai ở khung Trợ lý. `dau` đổi khi người đó được cấp mã mới, nên phiên Trợ lý cũ tự hết; không suy ra được mã."""
-    return {"id": p.id, "ten": p.name, "vai": p.assistant_role or p.role,
+    return {"id": p.id, "ten": p.name, "vai": _vai_tro_ly(p),
             "dau": hmac.new(get_settings().secret_key.encode(), f"tro-ly:{p.id}:{p.login_code_hash}".encode(), hashlib.sha256).hexdigest()[:32]}
 
 
@@ -135,7 +140,7 @@ def kiem_ma_tro_ly(body: LoginIn, req: Request, db: Session = Depends(get_db)):
     Không cấp phiên app. Đếm lần sai riêng, để gõ sai ở Trợ lý không khoá luôn web."""
     kiem_khoa_tro_ly(req)
     p, att = _kiem_ma(body, "tro-ly", db, " ở khung Trợ lý")
-    if not (p.assistant_role or p.role):
+    if not _vai_tro_ly(p):
         raise HTTPException(403, f"Chào {p.name}. Bạn chưa được mở khung Trợ lý.")
     att.fails, att.locked_until = 0, None
     db.merge(att)
@@ -149,7 +154,7 @@ def nhan_su_tro_ly(req: Request, db: Session = Depends(get_db)):
     """Người đang làm và được mở khung Trợ lý, để máy chủ Trợ lý kiểm phiên đã lưu. Không có mã."""
     kiem_khoa_tro_ly(req)
     ds = db.scalars(select(M.Staff).where(M.Staff.active.is_(True)).order_by(M.Staff.sort, M.Staff.id))
-    return {"ds": [_nguoi_tro_ly(p) for p in ds if p.assistant_role or p.role]}
+    return {"ds": [_nguoi_tro_ly(p) for p in ds if _vai_tro_ly(p)]}
 
 
 @router.post("/logout")

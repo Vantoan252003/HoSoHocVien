@@ -6,7 +6,7 @@ import { bao } from '../components/GocUi'
 import { copyText } from '../lib/format'
 import { Ava } from '../shell/Ava'
 
-const AI: Record<string, string> = { cskh: 'CSKH', gv: 'GV', ql: 'Quản lý', sales: 'Sales' }
+const AI: Record<string, string> = { cskh: 'CSKH', gv: 'GV', ql: 'Quản lý', sales: 'Sales', vd: 'Vận đơn', kt: 'Kế toán' }
 
 export function StaffPage() {
   const q = useStaff()
@@ -15,12 +15,36 @@ export function StaffPage() {
   /** Người vừa cấp mã và mã mới (vuaCapNS) — chỉ giữ trên trang này, đổi tab là mất */
   const [vua, datVua] = useState<{ id: string; code: string } | null>(null)
   const cap = useWrite<string, { code: string }>((id) => ({ path: `/staff/${id}/reset-code` }))
+  // 19/12 thầy: mở sẵn vai Vận đơn, Kế toán (giao diện riêng đang làm). Thêm người ở đây, mã hiện một lần như Cấp mã mới.
+  const [them, datThem] = useState<{ name: string; role: 'vd' | 'kt' } | null>(null)
+  const luuThem = useWrite<void, { id: string; code: string }>(() => ({ path: '/staff', body: them }))
   if (!q.data) return <p className="meta">Đang tải…</p>
 
   return (
     <div className="card">
       <div className="mhead" style={{ margin: 0 }}><h2>Nhân sự &amp; mã đăng nhập</h2></div>
       <p className="meta">Mã đăng nhập 6 số là bí mật, mỗi người tự giữ. Mã mới chỉ hiện một lần lúc cấp; cấp mới thì mã cũ hết dùng ở cả Hồ sơ lẫn Đăng ký ca.</p>
+      <div style={{ margin: '8px 0' }}>
+        {them ? (
+          <form className="soan" style={{ maxWidth: 520 }} onSubmit={(e) => {
+            e.preventDefault()
+            luuThem.mutate(undefined, { onSuccess: (r) => { datThem(null); datVua({ id: r.id, code: r.code }); bao(`Đã thêm ${r.id}. Mã đăng nhập: ${r.code}. Mã chỉ hiện một lần.`) } })
+          }}>
+            <div className="two fld">
+              <div><label htmlFor="ns-ten">Tên</label><input id="ns-ten" autoFocus maxLength={60} value={them.name} onChange={(e) => datThem({ ...them, name: e.currentTarget.value })} /></div>
+              <div><label htmlFor="ns-vai">Vai</label>
+                <select id="ns-vai" value={them.role} onChange={(e) => datThem({ ...them, role: e.currentTarget.value as 'vd' | 'kt' })}>
+                  <option value="vd">Vận đơn</option><option value="kt">Kế toán</option>
+                </select></div>
+            </div>
+            <p className="meta">Hai vai này đăng nhập được, chỉ thấy trang "Giao diện riêng đang làm".</p>
+            <div className="soan-n">
+              <button className="btn" disabled={luuThem.isPending || them.name.trim().length < 2}>Thêm và cấp mã</button>
+              <button type="button" className="btn phu" onClick={() => datThem(null)}>Quay lại</button>
+            </div>
+          </form>
+        ) : <button className="lk" onClick={() => datThem({ name: '', role: 'vd' })}>+ Thêm người Vận đơn / Kế toán</button>}
+      </div>
       <div style={{ overflowX: 'auto' }}>
         <table className="dot">
           <thead><tr><th>Mã NS</th><th>Tên</th><th>Hồ sơ học viên</th><th>Đăng ký ca</th><th>Mã đăng nhập</th><th /></tr></thead>

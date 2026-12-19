@@ -17,17 +17,20 @@ from ..core import models as CM
 from ..core.db import get_db
 from . import checks, kich_hoat, models as M, read, write
 from .deps import Me, today, world
+from .write import KHONG_KICH_HOAT_GV
 from .engine import Enr, World
 from .rules import fmt, iso, n2d
 
 router = APIRouter(prefix="/api", tags=["Kích hoạt"])
-VAI = ("gv", "cskh", "sales", "ql")
+VAI = ("cskh", "sales", "ql")  # 19/12 thầy: "GV ko có quyền" kích hoạt khoá
 HOAN_TAC_TOI_DA = dt.timedelta(minutes=10)  # Trợ lý cho hoàn tác 2 phút; máy chủ web chốt thêm 10 phút, đúng người vừa kích hoạt
 
 
 def nguoi_tro_ly(req: Request, db: Session = Depends(get_db)) -> Me:
     auth.kiem_khoa_tro_ly(req)
     p = db.get(CM.Staff, (req.headers.get("x-tro-ly-nguoi") or "").strip())
+    if p and p.active and p.role == "gv":
+        raise HTTPException(403, KHONG_KICH_HOAT_GV)
     if not p or not p.active or p.role not in VAI:
         raise HTTPException(403, "Người này không có quyền kích hoạt khoá học")
     return Me(p.id, p.name, p.role, p.shift_role)

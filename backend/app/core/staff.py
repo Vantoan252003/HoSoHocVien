@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from . import models as M
@@ -40,8 +40,54 @@ def reset_code(sid: str, db: Session = Depends(get_db), me: Me = Depends(require
     return {"code": code}
 
 
+# ---------------------------------------------------------------- 19/12 thầy: vai Vận đơn, Kế toán (mở sẵn)
+def them_vai(db: Session) -> None:
+    """Cột staff.role trên MySQL là ENUM cũ (4 vai): thêm 2 giá trị vd, kt. Chỉ nới danh sách, không đụng dòng nào. SQLite không cần."""
+    if db.bind.dialect.name != "mysql":
+        return
+    kieu = db.execute(text("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                           "AND TABLE_NAME = 'staff' AND COLUMN_NAME = 'role'")).scalar() or ""
+    if "'vd'" not in kieu:
+        db.execute(text("ALTER TABLE staff MODIFY role ENUM('gv','cskh','sales','ql','vd','kt') NULL"))
+        db.commit()
+
+
+class ThemIn(BaseModel):
+    name: str = ""
+    role: str = ""
+
+
+@router.post("/staff")
+def them_nguoi(body: ThemIn, db: Session = Depends(get_db), me: Me = Depends(require_ql_any), T: int = Depends(today)):
+    """Quản lý thêm người vai Vận đơn hoặc Kế toán (chỉ hai vai này; vai khác vẫn thêm như cũ). Trả mã đăng nhập, hiện một lần."""
+    ten = " ".join(str(body.name or "").split())
+    if body.role not in M.VAI_RIENG:
+        raise HTTPException(422, "Chỉ thêm được người vai Vận đơn hoặc Kế toán ở đây.")
+    if not 2 <= len(ten) <= 60:
+        raise HTTPException(422, "Nhập tên (2–60 ký tự).")
+    if db.scalar(select(M.Staff).where(M.Staff.name == ten)):
+        raise HTTPException(409, "Tên này đã có trong danh sách nhân sự.")
+    so = [int(i[2:]) for i in db.scalars(select(M.Staff.id)) if re.fullmatch(r"NS\d+", i)]
+    sid = f"NS{max(so, default=0) + 1:02d}"
+    taken = {h for (h,) in db.execute(select(M.Staff.login_code_hash))}
+    code = new_code(taken)
+    sort = (db.scalar(select(func.max(M.Staff.sort))) or 0) + 1
+    db.add(M.Staff(id=sid, name=ten, role=body.role, login_code_hash=hash_code(code), failed_logins=0, active=True, sort=sort))
+    db.add(M.AuditLog(at=dt.datetime.now(), day=n2d(T), actor=me.label, enrollment_code="", action="staff-code",
+                      detail=f"thêm {ten} · {sid} (vai {M.VAI_RIENG[body.role]}), cấp mã đăng nhập"))
+    db.commit()
+    return {"id": sid, "code": code}
+
+
+def khong_vai_rieng(me: Me = Depends(current_staff)) -> Me:
+    """19/12: Vận đơn, Kế toán chưa dùng chung thông báo, ảnh đại diện của đội (giao diện riêng đang làm)."""
+    if me.role in M.VAI_RIENG and not me.ca_role:
+        raise HTTPException(403, f"Vai {M.VAI_RIENG[me.role]} chưa mở phần này. Giao diện riêng đang làm.")
+    return me
+
+
 @router.get("/thong-bao")
-def thong_bao(me: Me = Depends(current_staff)):
+def thong_bao(me: Me = Depends(khong_vai_rieng)):
     """Dải thông báo đầu trang của cả hai công cụ: thong-bao.json cạnh hai web (máy chủ Trợ lý ghi). Chưa có thì rỗng."""
     d = get_settings().tro_ly_dir.strip()
     f = Path(d) / "thong-bao.json" if d else None
@@ -85,7 +131,7 @@ def _ava_sach(c: object) -> dict | None:
 
 
 @router.get("/ava")
-def ds_ava(db: Session = Depends(get_db), me: Me = Depends(current_staff)):
+def ds_ava(db: Session = Depends(get_db), me: Me = Depends(khong_vai_rieng)):
     ten = {p.id: p.name for p in db.scalars(select(M.Staff).where(M.Staff.active.is_(True)))}
     return {ten[x.staff_id]: x.cfg for x in db.scalars(select(M.StaffAva)) if x.staff_id in ten}
 
@@ -95,7 +141,7 @@ class AvaIn(BaseModel):
 
 
 @router.post("/ava")
-def luu_ava(body: AvaIn, db: Session = Depends(get_db), me: Me = Depends(current_staff), T: int = Depends(today)):
+def luu_ava(body: AvaIn, db: Session = Depends(get_db), me: Me = Depends(khong_vai_rieng), T: int = Depends(today)):
     c = _ava_sach(body.cfg)
     x = db.get(M.StaffAva, me.id)
     if c is None:

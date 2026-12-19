@@ -365,6 +365,7 @@ export type ProductKind = 'goi' | 'sach' | 'combo' | 'mon'
 /** price: học phí của gói / combo / món, giá của sách (null = chưa có giá) · books: id các sách trong combo · warning: vì sao Sales chưa thấy combo này
  * mon (15/12): package = món tính ngày theo gói này (null = chưa chọn) · tagDH = Sales chọn món này thì máy gắn tag Đồng hành */
 export interface Product { id: number; kind: ProductKind; name: string; package: string | null; price: number | null; bookPrice: number | null; books: number[]; active: boolean; warning: string; tagDH: boolean }
-export interface Products { items: Product[]; history: { at: string; by: string; text: string }[] }
+/** goiBan (19/12): gói combo chọn được = gói đang bán riêng + gói mà Tự học, Sửa bài, Đồng hành tính ngày theo (ten = tên món) */
+export interface Products { items: Product[]; history: { at: string; by: string; text: string }[]; goiBan?: { ma: string; ten: string | null }[] }
 /** GET /san-pham/dang-ban: những gì đang bán. goi chỉ còn gói chưa nghỉ hưu; mon.goi null = chưa chọn cách tính ngày */
 export interface DangBan { goi: { ma: string; gia: number | null }[]; mon: { id: number; ten: string; gia: number | null; goi: string | null; tagDH: boolean }[]; goiMoi: string[] }

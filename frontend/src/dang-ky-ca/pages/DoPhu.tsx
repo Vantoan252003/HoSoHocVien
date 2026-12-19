@@ -7,6 +7,7 @@ import { CA, daQua, HS_CHON, hsTxt, key, khoangGio, lbl, ngayCua, SLOTS, THU } f
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
 import { DemNguoc, Pill, useHep } from './bits'
+import { TraVe } from './TraVe'
 
 export function DoPhu() {
   const { tuan } = useTuanDangXem()
@@ -144,6 +145,10 @@ function Bang({ t }: { t: Tuan }) {
       <section className="card board" aria-label="Độ phủ cả đội">
         <div className="board-head"><h2>Độ phủ cả đội</h2>{khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}
           {!khoa && <span className="muted">Hạn gửi {t.hanTxt} · <DemNguoc han={Date.parse(t.han)} /></span>}</div>
+        {/* Q11 (a) thầy 19/12: tự duyệt bỏ giờ làm thiếu người vẫn duyệt, Quản lý thấy ở đây để bù (tăng ca) */}
+        {!!t.thieuTuDuyet?.length && <div className="warn" id="thieu-tu-duyet" style={{ margin: '8px 0' }}><div>Đổi giờ tự duyệt làm thiếu người:{' '}
+          {t.thieuTuDuyet.map((x, i) => <span key={x.k}>{i > 0 && ', '}<button className="lk-phieu" onClick={() => { datDay(ngayCua(x.k)); datPick(x.k); datBoAi(null) }}>{x.txt}</button> ({x.n} bỏ, còn {x.co}/{x.can})</span>)}</div></div>}
+        <TraVe ds={t.traVe} />
         <div className="stats">
           <div className="stat"><b className="num">{daGui}/{ds.length}</b><span>GV đã gửi lịch</span></div>
           <div className={'stat ' + (thieuTong ? 'bad' : '')}><b className="num">{thieuTong}</b><span>giờ thiếu người</span></div>

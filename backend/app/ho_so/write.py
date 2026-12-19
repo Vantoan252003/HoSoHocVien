@@ -5,7 +5,7 @@ import datetime as dt
 import logging
 import re
 import unicodedata
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -67,6 +67,12 @@ class NewIn(BaseModel):
     sd: str | None = None
     salutation: str | None = None  # 13/12: Sales chọn xưng hô lúc Tạo hồ sơ ⇒ ghi vào students.salutation (không gửi = giữ nguyên)
     mon: int | None = None  # 15/12: món đã chọn trong bảng Sản phẩm & giá (goi = gói món đó tính ngày theo)
+    # 19/12 thầy (câu 28): phiếu chốt gửi kèm địa chỉ giao hàng và ghi chú đơn có loại ⇒ web Sales (don.py). Trống thì không gửi.
+    # ghiChu: [{"loai": "van-don"|"thanh-toan"|"don-hoc"|"khac", "noiDung": "…"}]; Trợ lý bản cũ gửi một chuỗi ⇒ loại Khác.
+    # Uỷ ban lượt 31: nhận mọi dạng, don.py kiểm và báo lỗi tiếng Việt (pydantic báo tiếng Anh)
+    diaChi: Any = ""
+    khuVuc: Any = ""
+    ghiChu: Any = None
 
 
 def _kiem_moi(db: Session, w: World, body: NewIn, T: int) -> dict:
@@ -76,6 +82,16 @@ def _kiem_moi(db: Session, w: World, body: NewIn, T: int) -> dict:
         x = san_pham.loi_goi_moi(db, body.goi, body.mon)
         if x:
             k["errors"]["goi"] = x
+    from . import don  # don.py dùng log/done của tệp này
+
+    try:
+        k["diaChi"] = don.kiem_dia_chi(body.diaChi, body.khuVuc)
+    except HTTPException as exc:
+        k["errors"]["diaChi"] = exc.detail
+    try:
+        k["ghiChu"] = don.chuan_ghi_chu(body.ghiChu)
+    except HTTPException as exc:
+        k["errors"]["ghiChu"] = exc.detail
     return k
 
 
@@ -89,9 +105,21 @@ def _sid_cua_ho_so_moi(w: World, body: NewIn, k: dict) -> int | None:
     return prev.sid if body.regType == "renewal" and prev else checks.sid_of_gmail(w, body.gmail)
 
 
+# 19/12 thầy: "GV ko có quyền" kích hoạt khoá. Kích hoạt = điền ngày bắt đầu cho khoá chưa có (Trợ lý, sửa hồ sơ, tạo hồ sơ kèm ngày bắt đầu).
+KHONG_KICH_HOAT_GV = "GV không có quyền kích hoạt khoá học. Báo CSKH, Sales hoặc Quản lý kích hoạt."  # Uỷ ban lượt 34 (ĐẸP)
+
+
+def gv_kich_hoat(me: Me, sd_cu: int | None, sd_moi: int | None) -> bool:
+    """19/12 thầy "GV ko có quyền"; BÍ THƯ chốt sau Uỷ ban lượt 34: xoá hay đổi ngày bắt đầu đã có cũng là huỷ / kích hoạt lại ⇒ GV
+    không điền, không xoá, không đổi ngày bắt đầu. Các ô khác GV vẫn sửa."""
+    return me.role == "gv" and sd_moi != sd_cu
+
+
 @router.post("/enrollments/check")
 def check_new(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
     k = _kiem_moi(db, w, body, T)
+    if gv_kich_hoat(me, None, k.get("sd")):
+        k["errors"]["sd"] = KHONG_KICH_HOAT_GV
     sid = _sid_cua_ho_so_moi(w, body, k)
     # xưng hô đã có của người này (gia hạn / Gmail cũ) ⇒ khung Tạo hồ sơ điền sẵn, ưu tiên hơn máy đoán
     return {**_check_new_out(k), "salutation": (w.salutation.get(sid) if sid is not None else None) or None}
@@ -100,6 +128,8 @@ def check_new(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(curre
 @router.post("/enrollments")
 def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require("gv", "cskh", "sales")), w: World = Depends(world), T: int = Depends(today)):
     k = _kiem_moi(db, w, body, T)
+    if gv_kich_hoat(me, None, k.get("sd")):
+        raise HTTPException(403, KHONG_KICH_HOAT_GV)
     if k["errors"]:
         raise HTTPException(422, {"message": "Còn ô chưa đúng.", "errors": k["errors"]})
     xung = chuan_xung_ho(body.salutation) if (body.salutation or "").strip() else None  # sai dạng ⇒ 422 TRƯỚC khi tạo gì
@@ -121,6 +151,10 @@ def create(body: NewIn, db: Session = Depends(get_db), me: Me = Depends(require(
         previous_enrollment_id=prev.id if prev and body.regType == "renewal" else None, created_via="web", created_by=me.label,
     )
     db.add(e)
+    db.flush()
+    from . import don
+
+    don.luu_tu_tao_ho_so(db, e.id, me.label, *k["diaChi"], k["ghiChu"])
     db.execute(delete(M.ReleasedCode).where(M.ReleasedCode.code == code))
     log(db, T, me, code, "create", f"tạo hồ sơ {code} ({REG_LABEL[body.regType].lower()}, gói {body.goi}{_ten_mon(db, body.mon)})")
     if xung:
@@ -153,7 +187,11 @@ def _edit_out(k):
 
 @router.post("/enrollments/{eid}/check-edit")
 def check_edit(eid: int, body: EditIn, me: Me = Depends(current_user), w: World = Depends(world), T: int = Depends(today)):
-    return _edit_out(checks.check_edit(w, enr_or_404(w, eid), body.model_dump(), T))
+    h = enr_or_404(w, eid)
+    k = checks.check_edit(w, h, body.model_dump(), T)
+    if not k.get("error") and gv_kich_hoat(me, h.sd, k.get("sd")):
+        k["error"] = KHONG_KICH_HOAT_GV
+    return _edit_out(k)
 
 
 @router.patch("/enrollments/{eid}")
@@ -162,6 +200,8 @@ def edit(eid: int, body: EditIn, db: Session = Depends(get_db), me: Me = Depends
     k = checks.check_edit(w, h, body.model_dump(), T)
     if k["error"]:
         raise HTTPException(422, k["error"])
+    if gv_kich_hoat(me, h.sd, k.get("sd")):
+        raise HTTPException(403, KHONG_KICH_HOAT_GV)
     e = db.get(M.Enrollment, eid)
     if k["sd"] != h.sd:
         db.execute(delete(M.Reminder).where(M.Reminder.enrollment_id == eid, M.Reminder.task_key == "hoc"))

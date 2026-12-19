@@ -10,7 +10,7 @@ import { Ava, useAvaDs } from '../core/shell/Ava'
 import { ThongBao } from '../core/shell/ThongBao'
 import { TIN_HE_THONG } from '../core/shell/tinHeThong'
 import { useCuonToiTab } from '../core/shell/useCuonToiTab'
-import { useTuan } from './api'
+import { useTuan, type Tuan } from './api'
 import { CaLogin } from './CaLogin'
 import { batMay, laKhoangKq, moTab, napDuLieu, napTuan, nhacCB, nhanKhoang, soViecCB, tinMock } from './goc/may.js'
 import { baoDoi, useDuLieu, useMayDoi } from './goc/noi'
@@ -43,7 +43,9 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
   useMayDoi()
   const hangTab = useCuonToiTab<HTMLDivElement>(cur)
   const qNay = useTuan(laQl && q && q.tuanNay !== q.tuan ? q.tuanNay : tuan).data // 16/12: yêu cầu vào ca sớm nằm ở tuần đang chạy
-  const soYc = laQl ? (q?.ds || []).filter((x) => x.yc).length + (qNay && q && qNay.tuan !== q.tuan ? (qNay.ds || []).filter((x) => x.yc).length : 0) : 0
+  // 19/12: số chờ duyệt gồm cả Xin nghỉ sớm (đề xuất BÍ THƯ cho Q8)
+  const cho = (x?: Tuan) => (x?.ds || []).filter((g) => g.yc).length + (x?.nghiSomCho?.length || 0)
+  const soYc = laQl ? cho(q) + (qNay && q && qNay.tuan !== q.tuan ? cho(qNay) : 0) : 0
   const soCb = laQl ? soViecCB() : 0
   const doiTuan = (n: number) => {
     if (!q) return

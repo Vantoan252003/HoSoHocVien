@@ -27,20 +27,26 @@ export function ProductsPage() {
   const luu = useWrite<Nhap, { ok: boolean; changed: boolean }>((x) => ({ path: '/san-pham', body: guiDi(x) }))
   if (!q.data) return <p className="meta">{q.isError ? 'Chưa đọc được bảng giá.' : 'Đang tải…'}</p>
   const { items, history } = q.data
+  // 19/12 (BÍ THƯ): ô Gói của combo chọn theo gói đang bán. Combo lưu mã gói tính ngày: 20W chính là Sửa bài.
+  const goiBan = q.data.goiBan || goiLuat.map((g) => ({ ma: g.code, ten: null }))
+  const tenGoi = (g: string | null) => { const x = goiBan.find((y) => y.ma === g); return x?.ten || g || '?' }
   const loai = (k: ProductKind) => items.filter((p) => p.kind === k)
   const sach = loai('sach')
   const tenSach = (ids: number[]) => ids.map((i) => sach.find((s) => s.id === i)?.name).filter(Boolean).join(' + ') || 'không sách'
   const tuan = (g: string | null) => goiLuat.find((x) => x.code === g)?.weeks
   const sua = (p: Partial<Nhap>) => datF((o) => o && { ...o, ...p })
   const ghi = (x: Nhap, cau: string) => luu.mutate(x, { onSuccess: (r) => { if (r.changed) bao(cau); datF(null) } })
-  const them = (kind: ProductKind) => datF({ kind, name: '', package: kind === 'mon' ? '' : goiLuat[0]?.code || '', price: '', bookPrice: '', books: [], active: true, tagDH: false })
+  const them = (kind: ProductKind) => datF({ kind, name: '', package: kind === 'mon' ? '' : kind === 'combo' ? goiBan[0]?.ma || '' : goiLuat[0]?.code || '', price: '', bookPrice: '', books: [], active: true, tagDH: false })
 
   const bieuMau = f && (
     <form onSubmit={(e) => { e.preventDefault(); ghi(f, 'Đã lưu. Phiếu chốt mở sau đây dùng giá mới.') }} style={{ maxWidth: 560, padding: '6px 0' }}>
       {f.kind !== 'goi' && <div className="fld"><label htmlFor="sp-ten">Tên</label><input id="sp-ten" autoFocus maxLength={60} value={f.name} onChange={(e) => sua({ name: e.currentTarget.value })} /></div>}
       {f.kind === 'combo' && (
         <>
-          <div className="fld"><span className="lbl">Gói</span><div className="xh">{goiLuat.map((g) => <button key={g.code} type="button" className={f.package === g.code ? 'on' : ''} aria-pressed={f.package === g.code} onClick={() => sua({ package: g.code })}>{g.code}</button>)}</div></div>
+          <div className="fld"><span className="lbl">Gói</span><div className="xh">
+            {goiBan.map((g) => <button key={g.ma} type="button" className={f.package === g.ma ? 'on' : ''} aria-pressed={f.package === g.ma} title={g.ten ? `Tính ngày theo ${g.ma}` : undefined} onClick={() => sua({ package: g.ma })}>{g.ten || g.ma}</button>)}
+            {f.package && !goiBan.some((g) => g.ma === f.package) && <button type="button" className="on" aria-pressed="true" title="Gói đã lưu trước đây, nay không còn bán">{f.package} · không còn bán</button>}
+          </div></div>
           <div className="fld"><span className="lbl">Sách kèm</span><div className="xh">{sach.filter((s) => s.active || f.books.includes(s.id)).map((s) => {
             const co = f.books.includes(s.id)
             return <button key={s.id} type="button" className={co ? 'on' : ''} aria-pressed={co} onClick={() => sua({ books: co ? f.books.filter((i) => i !== s.id) : [...f.books, s.id] })}>{co ? '✓ ' : ''}{s.name}</button>
@@ -99,7 +105,7 @@ export function ProductsPage() {
       {bang('goi', 'Cách tính ngày (cả gói cũ)', ['Mã', 'Thời lượng', 'Giá'], (p) => [<b>{p.name}</b>, `${tuan(p.package) ?? '?'} tuần`, tien(p.price)],
         undefined, 'Cho nghỉ hưu', 'Gói nghỉ hưu không bán mới, khoá cũ vẫn chạy như cũ.')}
       {bang('sach', 'Sách & học liệu', ['Tên', 'Giá'], (p) => [<b>{p.name}</b>, tien(p.price)], '+ Thêm sách')}
-      {bang('combo', 'Combo', ['Tên', 'Gồm', 'Học phí', 'Tiền sách', 'Tổng'], (p) => [<b>{p.name}</b>, `${p.package} + ${tenSach(p.books)}`, tien(p.price), tien(p.bookPrice ?? 0), tien((p.price || 0) + (p.bookPrice || 0))], '+ Thêm combo')}
+      {bang('combo', 'Combo', ['Tên', 'Gồm', 'Học phí', 'Tiền sách', 'Tổng'], (p) => [<b>{p.name}</b>, `${tenGoi(p.package)} + ${tenSach(p.books)}`, tien(p.price), tien(p.bookPrice ?? 0), tien((p.price || 0) + (p.bookPrice || 0))], '+ Thêm combo')}
       {!!history.length && (
         <details className="nhom"><summary className="lbl" style={{ cursor: 'pointer' }}>Lịch sử sửa</summary>
           <div className="list">{history.map((x, i) => <div key={i} className="row" style={{ gridTemplateColumns: '1fr auto' }}><div>{x.text}</div><div className="meta">{x.by} · {fmtTime(Date.parse(x.at))}</div></div>)}</div>

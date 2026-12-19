@@ -473,3 +473,21 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
 .ntb-tach{font-size:12px;font-weight:600;color:var(--fg-3);margin:10px 0 4px}
 .ntb-tach.ton{color:var(--danger-fg)}
 .ntb-tn{margin-top:8px}
+
+/* 19/12 tab Đơn (Sales, Quản lý): địa chỉ + ghi chú đơn 4 loại */
+.don{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.don-dau{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.don-dc{font-size:13.5px;margin:4px 0}
+.don-ds{list-style:none;margin:6px 0 4px;padding:0}
+.don-gc{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px}
+.don-gc.da-xoa .don-nd{text-decoration:line-through;color:var(--fg-3)}
+.don-nd{white-space:pre-wrap}
+.don-loai{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--sunk);color:var(--fg-2);white-space:nowrap}
+.don-loai.l-van-don{background:var(--accent-bg);color:var(--accent)}
+.don-loai.l-thanh-toan{background:var(--warn-bg);color:var(--warn-fg)}
+.don-loai.l-don-hoc{background:var(--sunk);color:var(--ok-fg)}
+.don-nut{display:inline-flex;gap:12px}.don-nut .lk.do{color:var(--danger-fg)}
+.don-hoi{font-size:12.5px;color:var(--danger-fg);font-weight:600}
+.don-cuoi{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+.don-cuoi>form,.don-cuoi>details[open]{flex-basis:100%}
+.don-xoa ul{list-style:none;margin:4px 0 0;padding:0}.don-xoa summary{cursor:pointer}

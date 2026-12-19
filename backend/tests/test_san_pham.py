@@ -99,7 +99,35 @@ def test_them_sach_combo_va_doi_ten_sach_thi_combo_theo(db):
     i = ma(db, "Sách giả")
     luu(db, kind="combo", name="Combo giả", package="20W", price=2500, books=[i, i], bookPrice=500)
     luu(db, id=i, kind="sach", name="Sách giả 2", price=900)
-    assert ban(db)["combo"] == [{"ten": "Combo giả", "goi": "20W", "hocPhi": 2500, "tienSach": 500, "sach": ["Sách giả 2"]}]
+    assert ban(db)["combo"] == [{"ten": "Combo giả", "goi": "20W", "tenGoi": None, "hocPhi": 2500, "tienSach": 500, "sach": ["Sách giả 2"]}]
+
+
+def test_combo_chon_theo_goi_dang_ban(db):
+    """19/12 BÍ THƯ: combo Sửa bài phải chọn 20W, web báo "20W đã ngừng bán" dù Sửa bài vẫn bán. Gói của combo nay theo gói đang bán."""
+    from app.ho_so.luat_goi import LUAT
+    sua_bai = LUAT["sap_mo"]["SUA_BAI"]["ten"]
+    luu(db, id=ma(db, sua_bai), kind="mon", name=sua_bai, package="20W", price=2800)
+    luu(db, id=ma(db, "20W"), kind="goi", price=3000, active=False)  # 20W nghỉ hưu, chỉ còn bán qua Sửa bài
+    luu(db, id=ma(db, "12W"), kind="goi", price=2000, active=False)
+    i = ma(db, "Sách Một")
+    goi_ban = S.xem(db, QL)["goiBan"]
+    assert {"ma": "20W", "ten": sua_bai} in goi_ban and "12W" not in [g["ma"] for g in goi_ban]
+    luu(db, kind="combo", name="Sửa bài + sách giả", package="20W", price=2800, books=[i], bookPrice=300)
+    c = next(x for x in S.xem(db, QL)["items"] if x["kind"] == "combo")
+    assert c["warning"] == ""
+    assert ban(db)["combo"] == [{"ten": "Sửa bài + sách giả", "goi": "20W", "tenGoi": sua_bai, "hocPhi": 2800, "tienSach": 300, "sach": ["Sách Một"]}]
+    nk = db.scalars(select(AuditLog).where(AuditLog.detail.like("Combo Sửa bài + sách giả%"))).one()
+    assert f"{sua_bai} (20W)" in nk.detail
+    with pytest.raises(HTTPException) as e:  # combo mới không chọn được gói đã nghỉ hưu
+        luu(db, kind="combo", name="Combo cũ", package="12W", price=1)
+    assert "không còn bán" in e.value.detail
+    # Món Sửa bài cũng ngừng bán thì combo theo 20W báo cho Quản lý và Sales không thấy
+    luu(db, id=ma(db, sua_bai), kind="mon", name=sua_bai, package="20W", price=2800, active=False)
+    c = next(x for x in S.xem(db, QL)["items"] if x["kind"] == "combo")
+    assert "20W đã ngừng bán" in c["warning"] and ban(db)["combo"] == []
+    # Combo đã lưu giữ nguyên gói cũ thì vẫn sửa giá được
+    cid = c["id"]
+    assert luu(db, id=cid, kind="combo", name="Sửa bài + sách giả", package="20W", price=2900, books=[i], bookPrice=300)["changed"]
 
 
 def test_ngung_ban_mon_trong_combo_thi_an_combo_va_bao_quan_ly(db):

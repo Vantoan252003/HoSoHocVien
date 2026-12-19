@@ -98,12 +98,16 @@ def test_nhac_hoc_bo_tin_sales_da_gui(tmp_path, monkeypatch):
         {"xong": True, "ma": "A99061", "da": [{"ma": "gtl1"}, {"ma": "gtl2a"}, {"ma": "gtl2b"}, {"ma": "gtl3"}, {"ma": "gtl4"}]},
         {"loi": "Pancake báo lỗi", "ma": "A99062", "da": [{"ma": "gtl1"}, {"ma": "gtl2a"}]},  # dừng giữa gtl2 ⇒ gtl2 chưa tính
         {"ma": "A99063", "da": [{"ma": "gtl1"}]},  # chưa xong ⇒ chưa tính
+        # BÍ THƯ 19/12 (Uỷ ban lượt 30): "xong" mà gtl4 chỉ có mảnh gtl4b (tiện ích bỏ tin ảnh) ⇒ gtl4 chưa đủ mảnh, chưa tính
+        {"xong": True, "ma": "A99064", "da": [{"ma": x} for x in ("gtl1", "gtl2a", "gtl2", "gtl2c", "gtl2d", "gtl3", "gtl4b")]},
     ]
     (tmp_path / "tao-ho-so" / "gui-tin.jsonl").write_text("\n".join(json.dumps(x) for x in dong) + "\nkhông phải json\n", encoding="utf-8")
     monkeypatch.setattr(tro_ly, "folder", lambda: d)
     assert tro_ly.tin_sales_da_gui("A99061") == {"gtl1", "gtl2", "gtl3", "gtl4"}
     assert tro_ly.tin_sales_da_gui("A99062") == {"gtl1"}
     assert tro_ly.tin_sales_da_gui("A99063") == set()
+    assert tro_ly.tin_sales_da_gui("A99064") == {"gtl1", "gtl2", "gtl3"}
+    assert tro_ly.du_manh(["gtl2a", "gtl2c", "gtl2d", "gtl4"]) == ["gtl4"]
 
     eng = create_engine("sqlite://")
     Base.metadata.create_all(eng)

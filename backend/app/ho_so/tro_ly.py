@@ -84,7 +84,29 @@ def old_key(h, key: str) -> str:
 
 # ------------------------------------------------------------------ tin Sales đã gửi lúc tạo hồ sơ (19/12 thầy, câu 17)
 BO_TAI_LIEU = ("gtl1", "gtl2", "gtl3", "gtl4")
-_MANH = re.compile(r"^(gtl\d+)[a-z]$")
+_MANH = re.compile(r"^(gtl\d+)([a-z]?)$")
+
+
+def du_manh(ten_ma: list[str]) -> list[str]:
+    """Các tin gốc (gtl1…) đã ĐỦ mảnh, theo thứ tự gặp. Cùng luật với duManh (copilot/server/viec-cskh.mjs), BÍ THƯ 19/12:
+    chữ cái phải liền nhau từ "a"; có tin ảnh (đúng tên gốc) thì được đúng một chỗ trống (chỗ của ảnh). Thiếu mảnh ở cuối thì không biết."""
+    goc: dict[str, dict] = {}
+    for x in ten_ma:
+        m = _MANH.match(str(x))
+        if not m:
+            continue
+        g = goc.setdefault(m.group(1), {"anh": False, "chu": set()})
+        if m.group(2):
+            g["chu"].add(m.group(2))
+        else:
+            g["anh"] = True
+    du = []
+    for ten, g in goc.items():
+        chu = g["chu"]
+        thieu = (max((ord(c) - 97 for c in chu), default=-1) + 1) - len(chu)
+        if (thieu == 0 or (g["anh"] and thieu == 1)) if chu else g["anh"]:
+            du.append(ten)
+    return du
 _gt: dict[str, Any] = {"mt": -1.0, "theo_ma": {}}
 
 
@@ -94,7 +116,7 @@ def _p_gui_tin(d: Path) -> Path:
 
 def tin_sales_da_gui(ma: str) -> set[str]:
     """Các phím tắt trong bộ tài liệu (/gtl1–/gtl4) mà nút Tạo hồ sơ của Sales đã gửi cho mã khoá này.
-    Cùng luật với tinSalesDaGui (copilot/server/viec-cskh.mjs): chỉ lượt đã xong hoặc lỗi; mảnh tin (gtl2a…) tính cho tin gốc;
+    Cùng luật với tinSalesDaGui (copilot/server/viec-cskh.mjs): chỉ lượt đã xong hoặc lỗi; mảnh tin (gtl2a…) tính cho tin gốc khi đủ mảnh (du_manh);
     lượt dừng vì lỗi thì tin cuối có thể thiếu mảnh nên không tính. Sales gửi tay bằng phím tắt thì không biết."""
     d = folder()
     if d is None:
@@ -115,13 +137,9 @@ def tin_sales_da_gui(ma: str) -> set[str]:
                     continue
                 if not isinstance(o, dict) or not o.get("ma") or not isinstance(o.get("da"), list) or not (o.get("xong") or o.get("loi")):
                     continue
-                goc: list[str] = []
-                for x in o["da"]:
-                    m = _MANH.sub(r"\1", str(x.get("ma") if isinstance(x, dict) else x))
-                    if m not in goc:
-                        goc.append(m)
-                if o.get("loi") and goc:
-                    goc.pop()
+                ten = [str(x.get("ma") if isinstance(x, dict) else x) for x in o["da"]]
+                cuoi = _MANH.match(ten[-1]) if ten else None
+                goc = [g for g in du_manh(ten) if not (o.get("loi") and cuoi and g == cuoi.group(1))]  # dừng vì lỗi: tin cuối có thể thiếu mảnh
                 theo.setdefault(str(o["ma"]), set()).update(goc)
         _gt.update(mt=mt, theo_ma=theo)
     return set(_gt["theo_ma"].get(ma, set()))

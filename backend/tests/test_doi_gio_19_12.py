@@ -56,7 +56,8 @@ def test_gio_bat_dau_ca_khuya_sang_ngay_sau():
     assert gio_bat_dau(W, o(6, 23)) == dt.datetime(2026, 12, 20, 23)
     assert gio_bat_dau(W, o(6, 2)) == dt.datetime(2026, 12, 21, 2)  # 2–3h đêm CN rơi vào T2 tuần sau
     assert da_qua(W, o(2, 8), dt.datetime(2026, 12, 16, 9, 0))
-    assert not da_qua(W, o(2, 9), dt.datetime(2026, 12, 16, 9, 20))  # ô đang chạy dở: chờ thầy (Q8)
+    assert da_qua(W, o(2, 9), dt.datetime(2026, 12, 16, 9, 20))  # ô đang chạy dở cũng là đã qua (thầy chốt Q8)
+    assert not da_qua(W, o(2, 10), dt.datetime(2026, 12, 16, 9, 59))
     assert not da_qua(W, o(6, 2), dt.datetime(2026, 12, 21, 1, 59))
 
 
@@ -67,8 +68,12 @@ def test_gv_khong_xin_doi_gio_da_qua(may):
     r = c.post("/api/ca/xin-doi", json={"tuan": W.isoformat(), "them": [o(1, 20)]})  # T3 đã qua
     assert r.status_code == 409
     assert db.get(M.CaReg, (W, "NS01")).yc is None
+    r = c.post("/api/ca/xin-doi", json={"tuan": W.isoformat(), "bo": [o(2, 9)]})  # đang chạy dở (09:20): khoá (Q8)
+    assert r.status_code == 409
     r = c.post("/api/ca/xin-doi", json={"tuan": W.isoformat(), "bo": [o(3, 0)], "them": [o(4, 20)]})
-    assert r.status_code == 200 and db.get(M.CaReg, (W, "NS01")).yc["bo"] == [o(3, 0)]
+    assert r.status_code == 200 and r.json()["tuDuyet"]  # lượt 1: tự duyệt, lịch đổi ngay
+    sel = db.get(M.CaReg, (W, "NS01")).sel
+    assert o(3, 0) not in sel and o(4, 20) in sel
 
 
 def test_xin_doi_khong_de_yeu_cau_vao_ca_som(may):
@@ -157,3 +162,187 @@ def test_nhat_ky_sua_lich_khong_lap_ten_quan_ly(may):
     a = db.query(CM.AuditLog).one()
     assert a.detail.startswith("Sửa lịch GV giả NS01: bỏ T4 16/12") and "QL giả" not in a.detail
     assert db.query(M.CaChange).one().txt.startswith("QL giả bỏ")  # mục Đã xử lý vẫn ghi tên người sửa
+
+
+# ------------------------------------------------------------------ đếm lượt (thầy trả lời Q0–Q13, 19/12)
+def gui(c, them=(), bo=(), ly=""):
+    return c.post("/api/ca/xin-doi", json={"tuan": W.isoformat(), "them": list(them), "bo": list(bo), "ly": ly})
+
+
+def luot(db):
+    return [x.loai for x in db.query(M.CaLuot).order_by(M.CaLuot.id)]
+
+
+def test_3_tu_duyet_3_cho_roi_het_luot(may):
+    c, db, ai, _ = may
+    for i, h in enumerate((20, 21, 22)):  # lượt 1–3: tự duyệt, lịch đổi ngay
+        x = gui(c, them=[o(4, h)])
+        assert x.status_code == 200 and x.json()["tuDuyet"], i
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert {o(4, 20), o(4, 21), o(4, 22)} <= set(r.sel) and r.yc is None and r.yc_kq["ai"] == "Tự duyệt"
+    assert c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()["luot"]["da"] == 3
+    x = gui(c, them=[o(5, 20)])  # lượt 4: chờ
+    assert x.status_code == 200 and not x.json()["tuDuyet"]
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert o(5, 20) not in r.sel and r.yc["them"] == [o(5, 20)]
+    # Sửa yêu cầu đang chờ: không tính thêm lượt
+    assert gui(c, them=[o(5, 21)]).status_code == 200 and luot(db).count("cho") == 1
+    ai["me"] = QL
+    assert c.post("/api/ca/duyet-doi", json={"tuan": W.isoformat(), "sid": "NS01", "ok": False, "ly": "Thiếu người"}).status_code == 200
+    ai["me"] = GV
+    assert gui(c, them=[o(5, 22)]).status_code == 200  # lượt 5 (từ chối vẫn trừ, Q4)
+    ai["me"] = QL
+    assert c.post("/api/ca/duyet-doi", json={"tuan": W.isoformat(), "sid": "NS01", "ok": True}).status_code == 200
+    ai["me"] = GV
+    assert o(5, 22) in db.get(M.CaReg, (W, "NS01")).sel
+    assert gui(c, them=[o(6, 20)]).status_code == 200  # lượt 6
+    assert luot(db) == ["tu-duyet"] * 3 + ["tu-choi", "ql-duyet", "cho"]
+    c.post("/api/ca/rut-doi", json={"tuan": W.isoformat()})  # Q5: rút không trừ ⇒ còn 1 lượt
+    assert luot(db)[-1] == "rut" and gui(c, them=[o(6, 21)]).status_code == 200
+    x = gui(c, them=[o(6, 22)])  # sửa yêu cầu đang chờ vẫn được
+    assert x.status_code == 200
+    ai["me"] = QL
+    c.post("/api/ca/duyet-doi", json={"tuan": W.isoformat(), "sid": "NS01", "ok": True})
+    ai["me"] = GV
+    x = gui(c, them=[o(6, 23)])  # lượt 7: hết
+    assert x.status_code == 409 and x.json()["detail"] == "Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công."
+    ch = [x.txt for x in db.query(M.CaChange).order_by(M.CaChange.id)]
+    assert ch[0].startswith("Tự duyệt (lượt 1/6): thêm T6 18/12 · 20–21h")
+
+
+def test_luot_tinh_theo_tuan_khong_cong_don(may):
+    c, db, _, _ = may
+    for h in (20, 21, 22):
+        gui(c, them=[o(4, h)])
+    w2 = W + dt.timedelta(days=7)
+    db.add(M.CaWeek(start=w2, locked_at=dt.datetime(2026, 12, 20, 21), locked_by="QL"))
+    db.add(M.CaReg(week=w2, staff_id="NS01", sel=[], status="gui", rieng={}, tang=[]))
+    db.commit()
+    x = c.post("/api/ca/xin-doi", json={"tuan": w2.isoformat(), "them": [o(0, 20)]})
+    assert x.status_code == 200 and x.json()["tuDuyet"]  # tuần sau đếm lại từ đầu (Q6)
+
+
+def test_toi_da_8_thay_doi_moi_lan(may):
+    c, db, _, _ = may
+    ks = [o(4, h) for h in (8, 9, 10, 11, 12, 13, 14, 15, 16)]
+    x = gui(c, them=ks)
+    assert x.status_code == 422 and "tối đa 8" in x.json()["detail"] and luot(db) == []
+    assert gui(c, them=ks[:5], bo=[o(3, 0)] + [o(2, 10)]).status_code == 200  # 7 thay đổi, 2 ngày: được
+
+
+def test_hoan_tac_tu_duyet_tra_luot(may):
+    c, db, _, luc = may
+    x = gui(c, them=[o(4, 20)], bo=[o(2, 10)])
+    lid = x.json()["luot"]
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert o(2, 10) not in r.sel and o(2, 10) not in r.tang  # giờ tăng ca bỏ thì mất dấu tăng ca
+    assert c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": lid}).status_code == 200
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert o(2, 10) in r.sel and o(2, 10) in r.tang and o(4, 20) not in r.sel and r.rieng[str(o(2, 9))] == 1.5
+    assert luot(db) == ["hoan-tac"] and c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()["luot"]["da"] == 0
+    # quá giờ, hoặc đã đổi thêm sau đó: không hoàn tác được
+    lid = gui(c, them=[o(4, 21)]).json()["luot"]
+    x2 = gui(c, them=[o(4, 22)]).json()["luot"]
+    assert c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": lid}).status_code == 409
+    db.get(M.CaLuot, x2).at -= dt.timedelta(minutes=1)
+    db.commit()
+    assert c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": x2}).status_code == 409
+
+
+def test_tu_duyet_lam_thieu_nguoi_van_duyet_ql_thay_canh_bao(may):
+    c, db, ai, _ = may
+    x = gui(c, bo=[o(3, 0)])  # Khuya cần 2, chỉ có 1 người ⇒ bỏ xong còn 0
+    assert x.status_code == 200 and x.json()["tuDuyet"]
+    assert db.query(M.CaLuot).one().thieu == [o(3, 0)]
+    ai["me"] = QL
+    t = c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()
+    assert t["thieuTuDuyet"] == [{"k": o(3, 0), "n": GV.name, "txt": "T5 17/12 · 0–1h", "co": 0, "can": 2}]
+    assert t["luotGv"] == {GV.name: 1}
+
+
+def test_ql_sua_va_vao_ca_som_khong_tinh_luot(may):
+    c, db, ai, _ = may
+    ai["me"] = QL
+    c.post("/api/ca/ql-sua", json={"tuan": W.isoformat(), "sid": "NS01", "them": [o(4, 20)], "ly": "Làm bù có báo"})
+    c.post("/api/ca/tang-ca", json={"tuan": W.isoformat(), "sid": "NS01", "k": o(5, 20), "len": 1})
+    assert luot(db) == []
+
+
+def test_xin_nghi_som(may):
+    c, db, ai, luc = may  # T4 09:20, GV đang trong 9–10h, có tiếp 10–11h
+    base = {"tuan": W.isoformat(), "ks": [o(2, 9), o(2, 10)]}
+    assert c.post("/api/ca/xin-nghi-som", json=base).status_code == 422  # thiếu lý do
+    assert c.post("/api/ca/xin-nghi-som", json={**base, "ks": [o(2, 10)], "ly": "Ốm"}).status_code == 409  # chưa tới giờ
+    assert c.post("/api/ca/xin-nghi-som", json={**base, "ks": [o(2, 9), o(2, 11)], "ly": "Ốm"}).status_code == 400  # không có 11h
+    assert c.post("/api/ca/xin-nghi-som", json={**base, "ly": "Sốt cao"}).status_code == 200
+    assert c.post("/api/ca/xin-nghi-som", json={**base, "ly": "Sốt cao"}).status_code == 409  # đang có một lần chờ
+    t = c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()
+    assert t["nghiSom"]["tt"] == "cho" and t["nghiSom"]["txt"] == "T4 16/12 · 9–11h" and t["luot"]["da"] == 0
+    ai["me"] = QL
+    ns = c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()["nghiSomCho"]
+    assert ns[0]["n"] == GV.name
+    assert c.post("/api/ca/duyet-nghi-som", json={"tuan": W.isoformat(), "id": ns[0]["id"], "ok": True}).status_code == 200
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert o(2, 9) not in r.sel and o(2, 10) not in r.sel and o(2, 10) not in r.tang and str(o(2, 9)) not in r.rieng
+    assert luot(db) == [] and db.query(M.CaChange).one().txt == "Nghỉ sớm, QL giả đồng ý: bỏ T4 16/12 · 9–11h"
+
+
+def test_yeu_cau_cu_chua_co_luot_thi_gui_la_sua_khong_tu_duyet(may):
+    c, db, _, _ = may
+    r = db.get(M.CaReg, (W, "NS01"))
+    r.yc = {"them": [o(5, 20)], "bo": [], "ly": "cũ", "at": "2026-12-16T07:00"}
+    db.commit()
+    x = gui(c, them=[o(5, 21)])
+    assert x.status_code == 200 and not x.json()["tuDuyet"]
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert r.yc["them"] == [o(5, 21)] and o(5, 21) not in r.sel and luot(db) == ["cho"]
+
+
+def test_hoan_tac_giu_gio_quan_ly_vua_them(may):
+    """Uỷ ban lượt 33 (VƯỚNG): GV tự duyệt thêm CN 20h, Quản lý thêm CN 21h ngay sau, GV Hoàn tác ⇒ chỉ gỡ 20h, giữ 21h của Quản lý."""
+    c, db, ai, _ = may
+    lid = gui(c, them=[o(6, 20)]).json()["luot"]
+    ai["me"] = QL
+    assert c.post("/api/ca/ql-sua", json={"tuan": W.isoformat(), "sid": "NS01", "them": [o(6, 21)], "ly": "Bù người"}).status_code == 200
+    ai["me"] = GV
+    assert c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": lid}).status_code == 200
+    r = db.get(M.CaReg, (W, "NS01"))
+    assert o(6, 20) not in r.sel and o(6, 21) in r.sel
+    assert o(2, 10) in r.tang and r.rieng[str(o(2, 9))] == 1.5  # ô khác giữ nguyên hệ số, tăng ca
+    assert luot(db) == ["hoan-tac"]
+
+
+def test_hoan_tac_chan_khi_quan_ly_sua_dung_o_do(may):
+    c, db, ai, _ = may
+    lid = gui(c, them=[o(6, 20)]).json()["luot"]
+    ai["me"] = QL
+    assert c.post("/api/ca/ql-sua", json={"tuan": W.isoformat(), "sid": "NS01", "bo": [o(6, 20)], "ly": "Đổi người"}).status_code == 200
+    ai["me"] = GV
+    x = c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": lid})
+    assert x.status_code == 409 and x.json()["detail"] == "Quản lý vừa sửa lịch này, không hoàn tác được. Nhắn Quản lý nếu cần đổi lại."
+    assert o(6, 20) not in db.get(M.CaReg, (W, "NS01")).sel and luot(db) == ["tu-duyet"]
+
+
+def test_hoan_tac_chan_khi_quan_ly_them_lai_o_gv_vua_bo(may):
+    c, db, ai, _ = may
+    lid = gui(c, bo=[o(2, 10)]).json()["luot"]  # ô tăng ca, bỏ thì mất dấu tăng ca
+    ai["me"] = QL
+    assert c.post("/api/ca/ql-sua", json={"tuan": W.isoformat(), "sid": "NS01", "them": [o(2, 10)], "ly": "Giữ lại"}).status_code == 200
+    ai["me"] = GV
+    x = c.post("/api/ca/hoan-tac-doi", json={"tuan": W.isoformat(), "luot": lid})
+    assert x.status_code == 409 and "Quản lý vừa sửa" in x.json()["detail"]
+
+
+def test_duyet_nghi_som_bao_gio_thieu_nguoi(may):
+    """ĐẸP lượt 33 (BÍ THƯ 19/12): Quản lý thấy giờ nào dưới mức người trực nếu đồng ý nghỉ sớm. Chỉ báo, vẫn đồng ý được."""
+    c, db, ai, _ = may
+    for sid, ks in (("NS02", [o(2, 9), o(2, 10)]), ("NS03", [o(2, 9)])):
+        db.add(CM.Staff(id=sid, name="GV giả " + sid, role="gv", shift_role="gv", login_code_hash="h" + sid, active=True))
+        db.add(M.CaReg(week=W, staff_id=sid, sel=ks, sel_gui=ks, status="gui"))
+    db.commit()
+    assert c.post("/api/ca/xin-nghi-som", json={"tuan": W.isoformat(), "ks": [o(2, 9), o(2, 10)], "ly": "Sốt cao"}).status_code == 200
+    ai["me"] = QL
+    ns = c.get("/api/ca/tuan", params={"tuan": W.isoformat()}).json()["nghiSomCho"][0]
+    assert ns["thieu"] == [{"k": o(2, 10), "txt": "T4 16/12 · 10–11h", "con": 1, "can": 2}]  # 9h còn 2/2: đủ, không báo
+    assert c.post("/api/ca/duyet-nghi-som", json={"tuan": W.isoformat(), "id": ns["id"], "ok": True}).status_code == 200
+    assert o(2, 10) not in db.get(M.CaReg, (W, "NS01")).sel

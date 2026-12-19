@@ -229,7 +229,7 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
       )}
       {!nay && <div className="soan-n" style={{ marginTop: 6 }}>
         {!h.sd
-          ? !h.activationExpired && <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
+          ? !h.activationExpired && role !== 'gv' && <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
           : <button className="lk" onClick={() => mo({ kind: 'them', id: h.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
         <button className="lk" onClick={() => mo({ kind: 'hs', id: h.id })}>Sửa hồ sơ</button>
       </div>}
@@ -380,7 +380,7 @@ export function StudentPage() {
           {coBL && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
           {c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày</button>}
-          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd || c.activationExpired ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
+          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd || c.activationExpired || gv ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
         </div>
       </div>
       {hop?.kind === 'gm' && (() => {
