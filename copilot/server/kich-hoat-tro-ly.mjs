@@ -199,9 +199,13 @@ export function hoanTac(b, ai, maCua = async () => [], log = () => {}) {
 }
 
 const VIEC = { xem, thu, chot, hoanTac };
+// 19/12 thầy: "GV ko có quyền" kích hoạt khoá. Khung GV đã ẩn khối; ở đây chặn cả khi gọi thẳng (mọi đường, kể cả xem).
+const VAI_KICH_HOAT = ["cskh", "sales", "ql"];
+export const GV_KHONG_QUYEN = "GV không có quyền kích hoạt khoá. Kích hoạt khoá do CSKH, Sales hoặc Quản lý làm.";
 export async function xuLyKichHoat(viec, b, ai, { maCua, log } = {}) {
-  if (!ai || !["gv", "cskh", "sales", "ql"].includes(ai.vai)) {
-    return [401, { loi: "Đăng nhập khung Trợ lý rồi mới kích hoạt khoá được" }];
+  if (!ai || !ai.vai) return [401, { loi: "Đăng nhập khung Trợ lý rồi mới kích hoạt khoá được" }];
+  if (!VAI_KICH_HOAT.includes(ai.vai)) {
+    return [403, { loi: ai.vai === "gv" ? GV_KHONG_QUYEN : "Tài khoản này không có quyền kích hoạt khoá." }];
   }
   if (!Object.hasOwn(VIEC, viec)) return [404, { loi: "Không có đường này" }];
   try {

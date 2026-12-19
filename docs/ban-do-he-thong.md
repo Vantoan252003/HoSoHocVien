@@ -208,7 +208,7 @@ Mọi việc trong bảng này **chờ thầy duyệt**. Không đổi gì trong
 
 | Vai | Khung có gì |
 |---|---|
-| GV | Thẻ bối cảnh của học viên (bài đang tập, lỗi cũ, chuyện cần lưu ý), viết nháp sửa bài theo giọng thầy, hỏi nhanh về hội thoại, thẻ học viên. Nút tạo hồ sơ / gửi tài liệu vẫn giữ làm đường dự phòng |
+| GV | Thẻ bối cảnh của học viên (bài đang tập, lỗi cũ, chuyện cần lưu ý), viết nháp sửa bài theo giọng thầy, hỏi nhanh về hội thoại, thẻ học viên. Nút tạo hồ sơ / gửi tài liệu vẫn giữ làm đường dự phòng. KHÔNG có nút Kích hoạt khoá (19/12, thầy: "GV ko có quyền"; khung ẩn theo vai đăng nhập; máy chủ Trợ lý `kich-hoat-tro-ly.mjs` trả 403 và web Hồ sơ cũng chặn GV) |
 | Sales | Thẻ học viên, khối Cần lưu ý, luồng chốt: điền sẵn bộ câu gửi tài liệu và dòng mã khoá vào ghi chú |
 | CSKH | Ba tab chia đều: **Việc hôm nay**, **Nhắc trả bài**, **Học viên** (thẻ học viên + Cần lưu ý + khối Bảo lưu). Cần lưu ý và Bảo lưu CHỈ ở tab Học viên (19/12, thầy: hiện cả 3 tab là dư); hồ sơ vẫn tải ở mọi tab để yêu cầu gửi GV có tên học viên. Khối **Gửi yêu cầu cho GV** chỉ có nút **Phản hồi gấp** (15/12: CSKH không gửi Check trình độ, máy chủ chặn). Khối này hiện đủ ở tab Học viên, kèm danh sách "Yêu cầu đã gửi GV" (chỉ yêu cầu của CSKH). Ở hai tab kia không còn khối này, kể cả dòng "Đã gửi GV · N đang chờ" (19/12, thầy: "Cắt cả 3"); chỉ hiện lại khi đang trong 10 giây Hoàn tác, đang mở ô "Dặn GV" hay có câu báo, để không mất nút. Yêu cầu đã xong biến khỏi danh sách lúc 03:00; chưa xong thì giữ qua ngày. Thẻ học viên "Chưa kích hoạt" có nút **Kích hoạt khoá** (17/12, chung mọi vai; xem 8.7) |
 | Quản lý | Như GV, cộng "Xem như Sales / CSKH" |

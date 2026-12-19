@@ -195,3 +195,42 @@ test("Uỷ ban lượt 5: thẻ học viên thật: khoá hkHet ghi 'Hết hạn
   assert.doesNotMatch(html, /id="actOpenBtn"[^>]* disabled/, "nút bật lại");
   act.resetActivationState("777_1"); act.resetActivationState("777_2");
 });
+
+test("19/12 thầy \"GV ko có quyền\": GV không thấy khối Kích hoạt khoá ở mọi trạng thái; CSKH, Sales, Quản lý (kể cả xem dưới dạng GV) vẫn thấy", () => {
+  appState.render = () => {};
+  const unact = { ma: "A99101", sd: null, ed: null, rd: 20360, bl: [] };
+  const expired = { ma: "A99102", sd: null, ed: null, rd: 20000, bl: [], hkHet: true, hk: 20180 };
+  const s = act.getActivationState("111_91");
+  const sOpen = act.getActivationState("111_92");
+  Object.assign(sOpen, { open: true, courseCode: "A99101", live: { id: 1, ma: "A99101", goi: "20W", hanKhChu: "01/04/2027", deXuatNgay: "2026-12-19" }, sd: "2026-12-20", preview: null });
+  const sDone = act.getActivationState("111_93");
+  sDone.done = { ma: "A99101", bdChu: "19/12/2026", hetChu: "05/06/2027" };
+  const ve = () => [act.renderCourseActivation(unact, "111_91"), act.renderCourseActivation(expired, "111_94"),
+    act.renderCourseActivation(unact, "111_92"), act.renderCourseActivation(unact, "111_93")];
+
+  appState.user = { id: "NS01", ten: "GV 1", vai: "gv" }; appState.viewAs = null;
+  const goi = [], cu = globalThis.chrome.runtime.sendMessage;
+  globalThis.chrome.runtime.sendMessage = (m, cb) => { goi.push(m); cb({ ok: true, khoa: [] }); };
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    assert.equal(act.canActivate(), false);
+    assert.deepEqual(ve(), ["", "", "", ""], "GV: chưa kích hoạt, hết hạn, form đang mở, vừa kích hoạt xong — đều 0px");
+    assert.doesNotThrow(() => act.bindCourseActivation(unact, "111_91", () => {}), "GV: không gắn nút");
+    mock.timers.tick(10);
+    assert.deepEqual(goi, [], "GV: khoá hết hạn cũng không hỏi /xem");
+    assert.ok(!s.probe);
+  } finally { mock.timers.reset(); globalThis.chrome.runtime.sendMessage = cu; }
+
+  for (const [user, viewAs] of [[{ id: "NS14", ten: "CSKH 1", vai: "cskh" }, null], [{ id: "NS16", ten: "Sales 1", vai: "sales" }, null],
+    [{ id: "NS12", ten: "QL", vai: "ql" }, null], [{ id: "NS12", ten: "QL", vai: "ql" }, "gv"]]) {
+    appState.user = user; appState.viewAs = viewAs;
+    assert.equal(act.canActivate(), true, `${user.vai}${viewAs ? " xem dưới dạng " + viewAs : ""}`);
+    const [chua, , form, xong] = ve();
+    assert.match(chua, /id="actOpenBtn"[^>]*>Kích hoạt khoá<\/button>/, user.vai);
+    assert.match(form, /id="actStart"/, user.vai);
+    assert.match(xong, /Đã kích hoạt A99101/, user.vai);
+  }
+  appState.user = null;
+  assert.equal(act.canActivate(), false, "chưa đăng nhập: như cũ, không hiện");
+  appState.viewAs = null;
+});

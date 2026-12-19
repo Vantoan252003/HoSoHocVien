@@ -1,4 +1,4 @@
-// 17/12 thầy: kích hoạt khoá học CHƯA KÍCH HOẠT ngay trong thẻ Hồ sơ học viên (GV, CSKH, Sales, Quản lý).
+// 17/12 thầy: kích hoạt khoá học CHƯA KÍCH HOẠT ngay trong thẻ Hồ sơ học viên (CSKH, Sales, Quản lý; 19/12 bỏ GV).
 // Dùng chung date-field (dd/mm/yyyy), đếm ngược 10 giây Hoàn tác, mọi con số hạn khoá lấy từ web Hồ sơ (/api/kich-hoat/*).
 /* global chrome */
 
@@ -258,8 +258,12 @@ export async function undoCommittedActivation(convId, onActivated) {
   requestRender();
 }
 
+// 19/12 thầy: "GV ko có quyền" kích hoạt khoá. Theo vai đăng nhập: GV không thấy khối này (máy chủ web cũng chặn GV).
+// CSKH, Sales, Quản lý giữ nguyên, kể cả Quản lý đang xem dưới dạng GV.
+export const canActivate = () => Boolean(appState.user) && appState.user.vai !== "gv";
+
 export function renderCourseActivation(mainCourse, convId) {
-  if (!appState.user || !mainCourse || !convId) return "";
+  if (!canActivate() || !mainCourse || !convId) return "";
   const s = getActivationState(convId);
 
   // Sau khi vừa kích hoạt xong: hiện dải xác nhận + nút điền câu báo HV + Hoàn tác trong 2 phút
@@ -364,7 +368,7 @@ export function renderCourseActivation(mainCourse, convId) {
 }
 
 export function bindCourseActivation(mainCourse, convId, onActivated) {
-  if (!mainCourse || !convId) return;
+  if (!canActivate() || !mainCourse || !convId) return;
   const s = getActivationState(convId);
 
   onPanelClick("#actOpenBtn", (button) => !button.disabled && openActivation(convId, mainCourse.ma));

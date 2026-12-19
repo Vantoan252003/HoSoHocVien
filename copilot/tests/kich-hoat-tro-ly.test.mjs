@@ -75,11 +75,11 @@ async function dung(initialCourses) {
     }
     return ok({ detail: "Not Found" }, 404);
   };
-  const { xuLyKichHoat } = await H.nap("server/kich-hoat-tro-ly.mjs");
-  return { H, xuLyKichHoat, courses, setFailOnce: () => { failOnceOnChot = true; } };
+  const { xuLyKichHoat, GV_KHONG_QUYEN } = await H.nap("server/kich-hoat-tro-ly.mjs");
+  return { H, xuLyKichHoat, GV_KHONG_QUYEN, courses, setFailOnce: () => { failOnceOnChot = true; } };
 }
 
-test("cầu nối /api/kich-hoat/*: đủ quyền GV/CSKH/Sales/QL, chặn sai hội thoại, tính thử, chốt, khôi phục khi rớt mạng và hoàn tác đúng người", async () => {
+test("cầu nối /api/kich-hoat/*: đủ quyền CSKH/Sales/QL (19/12 bỏ GV), chặn sai hội thoại, tính thử, chốt, khôi phục khi rớt mạng và hoàn tác đúng người", async () => {
   const W = await dung([
     {
       id: 101, conv: "111_1", studentId: 10, ma: "A99001", ten: "HV Giả", goi: "20W", khoa: "NLCB",
@@ -89,7 +89,7 @@ test("cầu nối /api/kich-hoat/*: đủ quyền GV/CSKH/Sales/QL, chặn sai h
     },
   ]);
   const SA = { id: "NS16", ten: "Sales 1", vai: "sales" };
-  const GV = { id: "NS01", ten: "GV 1", vai: "gv" };
+  const CS = { id: "NS14", ten: "CSKH 1", vai: "cskh" };
 
   try {
     assert.equal((await W.xuLyKichHoat("xem", { conv: "111_1" }, null))[0], 401);
@@ -119,7 +119,7 @@ test("cầu nối /api/kich-hoat/*: đủ quyền GV/CSKH/Sales/QL, chặn sai h
     const dau = () => W.H.doc("ho-so-hoc-vien/kich-hoat-trong-khung.json")?.ds || {};
     assert.deepEqual([dau().A99001?.sd, dau().A99001?.het, dau().A99001?.ai], ["2026-12-17", "2027-06-03", "NS16"]);
 
-    const [cKhac, rKhac] = await W.xuLyKichHoat("hoanTac", { conv: "111_1", khoa: 101 }, GV);
+    const [cKhac, rKhac] = await W.xuLyKichHoat("hoanTac", { conv: "111_1", khoa: 101 }, CS);
     assert.equal(cKhac, 400);
     assert.match(rKhac.loi, /Không hoàn tác được/);
 
@@ -129,13 +129,13 @@ test("cầu nối /api/kich-hoat/*: đủ quyền GV/CSKH/Sales/QL, chặn sai h
     assert.equal(W.courses[0].chuaKichHoat, true);
     assert.equal(dau().A99001, undefined, "Hoàn tác thì bỏ dấu, dòng Nhắc kích hoạt hiện lại");
 
-    const [cOk, rOk] = await W.xuLyKichHoat("chot", { conv: "111_1", khoa: 101, sd: "2026-12-17" }, GV);
+    const [cOk, rOk] = await W.xuLyKichHoat("chot", { conv: "111_1", khoa: 101, sd: "2026-12-17" }, CS);
     assert.equal(cOk, 200);
     assert.equal(rOk.bdChu, "17/12/2026");
     assert.equal(rOk.hetChu, "03/06/2027");
-    assert.deepEqual([dau().A99001?.sd, dau().A99001?.het, dau().A99001?.ai], ["2026-12-17", "2027-06-03", "NS01"], "kích hoạt thường cũng ghi dấu");
+    assert.deepEqual([dau().A99001?.sd, dau().A99001?.het, dau().A99001?.ai], ["2026-12-17", "2027-06-03", "NS14"], "kích hoạt thường cũng ghi dấu");
     // bấm lại khi khoá đã kích hoạt đúng ngày đó (nhánh daCo đầu hàm): vẫn có dấu
-    await W.xuLyKichHoat("hoanTac", { conv: "111_1", khoa: 101 }, GV);
+    await W.xuLyKichHoat("hoanTac", { conv: "111_1", khoa: 101 }, CS);
     W.courses[0].chuaKichHoat = false; W.courses[0].batDau = "2026-12-17"; W.courses[0].ketThuc = "2027-06-03";
     const [, rLai] = await W.xuLyKichHoat("chot", { conv: "111_1", khoa: 101, sd: "2026-12-17" }, SA);
     assert.equal(rLai.daCo, true);
@@ -174,6 +174,37 @@ test("18/12 thầy: khoá Hết hạn kích hoạt: cầu nối đưa cờ + câ
     const [c2, r2] = await W.xuLyKichHoat("chot", { conv: "222_2", khoa: 202, sd: "2026-12-18" }, SA);
     assert.deepEqual([c2, r2.ok], [200, true]);
     assert.deepEqual(lyDoDaGui, [""], "lý do không còn bắt buộc");
+  } finally {
+    delete globalThis.__HO_SO_APP;
+    delete globalThis.__APP_FETCH;
+    W.H.don();
+  }
+});
+
+test("19/12 thầy \"GV ko có quyền\": GV gọi thẳng mọi đường /api/kich-hoat/* đều bị 403, câu tiếng Việt, web Hồ sơ không bị gọi", async () => {
+  const W = await dung([
+    { id: 301, conv: "333_1", studentId: 30, ma: "A99301", ten: "HV Giả", goi: "20W", khoa: "NLCB", trangThai: "Chưa kích hoạt",
+      chuaKichHoat: true, choPhepBaoLuu: true, xungHo: "chị", ngayDangKy: "2026-10-01", batDau: null, ketThuc: null,
+      hanKichHoat: "2027-04-01", hanKichHoatChu: "01/04/2027", tuChu: "ngày đăng ký 01/10", deXuatNgay: "2026-12-19" },
+  ]);
+  const goiWeb = [], fetchCu = globalThis.__APP_FETCH;
+  globalThis.__APP_FETCH = async (url, opts) => { goiWeb.push(url); return fetchCu(url, opts); };
+  try {
+    const GV = { id: "NS01", ten: "GV 1", vai: "gv" };
+    for (const [viec, b] of [["xem", { conv: "333_1" }], ["thu", { khoa: 301, sd: "2026-12-19" }],
+      ["chot", { conv: "333_1", khoa: 301, sd: "2026-12-19" }], ["hoanTac", { conv: "333_1", khoa: 301 }], ["khong-co", {}]]) {
+      assert.deepEqual(await W.xuLyKichHoat(viec, b, GV), [403, { loi: W.GV_KHONG_QUYEN }], viec);
+    }
+    assert.match(W.GV_KHONG_QUYEN, /^GV không có quyền kích hoạt khoá/);
+    assert.deepEqual(goiWeb, [], "GV bị chặn trước khi gọi web Hồ sơ");
+    assert.equal(W.courses[0].chuaKichHoat, true);
+    assert.equal((await W.xuLyKichHoat("chot", { conv: "333_1", khoa: 301, sd: "2026-12-19" }, { id: "X", ten: "X", vai: "khach" }))[0], 403);
+    assert.equal((await W.xuLyKichHoat("chot", { conv: "333_1", khoa: 301, sd: "2026-12-19" }, { id: "X", ten: "X" }))[0], 401);
+    for (const ai of [{ id: "NS14", ten: "CSKH 1", vai: "cskh" }, { id: "NS16", ten: "Sales 1", vai: "sales" }, { id: "NS12", ten: "QL", vai: "ql" }]) {
+      assert.equal((await W.xuLyKichHoat("xem", { conv: "333_1" }, ai))[0], 200, ai.vai + " vẫn xem được");
+    }
+    const [c, r] = await W.xuLyKichHoat("chot", { conv: "333_1", khoa: 301, sd: "2026-12-19" }, { id: "NS12", ten: "QL", vai: "ql" });
+    assert.equal(c, 200); assert.equal(r.ok, true, "Quản lý vẫn kích hoạt được");
   } finally {
     delete globalThis.__HO_SO_APP;
     delete globalThis.__APP_FETCH;
