@@ -33,6 +33,7 @@ const state = {
   failures: [], // [{ conv, name, loi, at }]
   history: [], // Quản lý: lịch sử bấm "Đánh dấu đã đọc" [{ luc, ten, conv, khach }]
   phien: "", // phiên đọc gần nhất: đóng tab phải gửi NGAY, không kịp chờ đọc kho của Chrome (Uỷ ban lượt 15)
+  pre: null, // { conv, at }: máy chủ báo chưa đọc ngay TRƯỚC khi Trợ lý tải lại trang để mở (c3); dùng cho lần mở đầu tiên
 };
 
 let deps = {
@@ -45,6 +46,7 @@ let deps = {
   open: async () => {},
   isManager: () => false,
   rowUnreadNow: () => null, // tiện ích: dòng của hội thoại ĐANG có dấu chưa đọc không (người vừa tự đánh dấu bằng Pancake)
+  savePre: () => {}, // tiện ích: cất { conv, at } qua lần tải lại trang (c3)
   log: () => {}, // tiện ích: console.debug "[Trợ lý chưa đọc]" (chỉ mã hội thoại, không tên, không nội dung) để soi khi thử thật
 };
 
@@ -56,7 +58,7 @@ export function configureUnreadGuard(next) {
 /** Chỉ cho bài kiểm. */
 export function resetUnreadGuard() {
   for (const p of state.pending.values()) deps.cancel(p.timer);
-  Object.assign(state, { enabled: false, checkedAt: 0, checking: null, current: null, failures: [], history: [], phien: "", carried: null });
+  Object.assign(state, { enabled: false, checkedAt: 0, checking: null, current: null, failures: [], history: [], phien: "", carried: null, pre: null });
   state.pending.clear();
   state.rows.clear();
   state.loose.clear();
@@ -173,16 +175,54 @@ export function trackActiveConversation(conv, name = "") {
     // Hội thoại đang mở sẵn lúc đổi người (Uỷ ban lượt 23): người mới không tự mở nó, lần ghé này không tính là "lúc mở chưa đọc".
     const carried = state.carried === id;
     state.carried = null;
-    state.current = { conv: id, wasUnread: !carried && state.rows.get(id)?.unread === true, at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false, phien: state.phien || "" };
+    const pre = state.pre?.conv === id; // c3: chỉ lần mở đầu tiên sau khi tải lại, đúng hội thoại đã hỏi
+    state.pre = null;
+    state.current = { conv: id, wasUnread: !carried && (state.rows.get(id)?.unread === true || pre), at: deps.now(), name: String(name || "").slice(0, 60), handled: new Set(), sendFailed: false, phien: state.phien || "" };
     if (!state.current.phien) {
       const visit = state.current;
       Promise.resolve(deps.getPhien()).then((p) => { if (!visit.phien) visit.phien = p || ""; }).catch(() => {});
     }
     state.loose.delete(id); // đã xử lý chỉ tính cho lần mở đó
-    deps.log("mo", id, carried ? "mo san luc doi nguoi" : state.current.wasUnread ? "luc mo CHUA DOC" : (state.rows.has(id) ? "luc mo da doc" : "chua thay dong nay o cot trai"));
+    deps.log("mo", id, carried ? "mo san luc doi nguoi" : state.current.wasUnread ? (pre ? "luc mo CHUA DOC (hoi truoc khi tai)" : "luc mo CHUA DOC") : (state.rows.has(id) ? "luc mo da doc" : "chua thay dong nay o cot trai"));
   }
   state.rows.set(id, { unread: false, at: deps.now() }); // đang mở thì Pancake coi là đã đọc
   if (left) leave(left, "doi");
+}
+
+// ---- Mở bằng cách tải lại trang (?c_id=) -------------------------------------------------------------------------------
+// 19/12 thầy (c3): "vá luôn đi. Sao ko tìm cách nào gọn để xác định một hội thoại chưa đọc nhỉ" · duyệt cách tra: "cho thử đi".
+// Trợ lý không thấy dòng ở cột trái thì tải lại trang với ?c_id=: không đọc được dấu chưa đọc trước khi Pancake xoá.
+// Trước khi tải, hỏi máy chủ (máy chủ chỉ ĐỌC Pancake). Chưa đọc ⇒ cất qua lần tải; trang mới coi lần mở đầu tiên đúng hội thoại
+// đó là "lúc mở chưa đọc". Không biết, quá giờ, công tắc tắt ⇒ làm như cũ. Cất tối đa 60 giây, dùng một lần.
+const PRE_ASK_MS = 3500;
+const PRE_KEEP_MS = 60e3;
+
+/** Gọi ngay trước khi tải lại trang để mở conv. true / false / null (không biết). */
+export async function askStateBeforeReload(conv) {
+  const id = String(conv || "");
+  if (!id || !(await refreshUnreadGuardSwitch())) return null;
+  const phien = await deps.getPhien();
+  if (!phien) return null;
+  let timer = null;
+  const r = await Promise.race([
+    deps.api("/api/chua-doc/trang-thai", "POST", { phien, conv: id }).catch(() => null),
+    new Promise((resolve) => { timer = deps.schedule(() => resolve(null), PRE_ASK_MS); }),
+  ]);
+  deps.cancel(timer);
+  const unread = typeof r?.chuaDoc === "boolean" ? r.chuaDoc : null;
+  deps.log("hoi-truoc", id, unread === null ? "khong ro" : unread ? "CHUA DOC" : "da doc");
+  if (unread === true) {
+    try { await deps.savePre({ conv: id, at: deps.now() }); } catch { /* không cất được: làm như cũ */ }
+  }
+  return unread;
+}
+
+/** Trang vừa tải, TRƯỚC lần mở đầu tiên: nhận điều đã cất trước khi tải (askStateBeforeReload). */
+export function applyStateBeforeReload(pre) {
+  const at = Number(pre?.at);
+  if (!pre?.conv || state.current || !(at <= deps.now() + 5e3) || deps.now() - at > PRE_KEEP_MS) return false;
+  state.pre = { conv: String(pre.conv), at };
+  return true;
 }
 
 /** Đóng tab, tải lại trang: rời hội thoại đang mở, gửi NGAY mọi lần rời đang chờ (trang sắp mất). */

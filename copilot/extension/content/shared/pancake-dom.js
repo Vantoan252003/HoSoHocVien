@@ -2,7 +2,7 @@
 // Never mutates Pancake's React-managed DOM tree (keeps host overlay mounted directly on document.body).
 
 import { PANCAKE_SELECTORS } from "./constants.js";
-import { confirmLeaveBefore } from "./unread-guard.js";
+import { askStateBeforeReload, confirmLeaveBefore } from "./unread-guard.js";
 
 function detectCurrentPageId() {
   const segment = globalThis.location?.pathname?.split("/")[1] || "";
@@ -398,6 +398,8 @@ export async function openConversation(conversationId, searchCode, onSearchState
     }
   }
   onSearchStateChange(null);
+  // c3 (19/12): tải lại trang thì cột trái không có dòng để đọc dấu chưa đọc ⇒ hỏi máy chủ trước (chờ tối đa 3,5 giây).
+  if (isUnreadGuardConversation(conversationId)) await askStateBeforeReload(conversationId);
   const pageSlug = globalThis.location?.pathname?.split("/")[1] || "hocvienlegato";
   globalThis.location.href = `/${pageSlug}?c_id=${encodeURIComponent(conversationId)}`;
 }

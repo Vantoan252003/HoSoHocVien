@@ -69,6 +69,7 @@ import {
   refreshLetDriftOffer,
   rememberRowState,
   trackActiveConversation,
+  applyStateBeforeReload,
 } from "./shared/unread-guard.js";
 
 const POLL_INTERVAL_MS = 700;
@@ -420,6 +421,7 @@ function bootstrap() {
     }
   }
 
+  const PRE_KEY = "tro-ly-chua-doc-truoc-khi-tai";
   configureUnreadGuard({
     api: callCopilotApi,
     getPhien: async () => (await chrome.storage.local.get("phien")).phien || "",
@@ -430,8 +432,16 @@ function bootstrap() {
       const box = document.getElementById(conv);
       return box ? readRowUnread(box) : null;
     },
+    // c3: cất qua lần tải lại trang của CHÍNH tab này (sessionStorage theo tab), chỉ mã hội thoại và giờ.
+    savePre: (pre) => sessionStorage.setItem(PRE_KEY, JSON.stringify(pre)),
     log: (...parts) => console.debug("[Trợ lý chưa đọc]", ...parts),
   });
+  // c3: Trợ lý vừa tải lại trang để mở một hội thoại chưa đọc ⇒ lần mở đầu tiên đúng hội thoại đó tính là "lúc mở chưa đọc".
+  try {
+    const pre = JSON.parse(sessionStorage.getItem(PRE_KEY) || "null");
+    sessionStorage.removeItem(PRE_KEY); // dùng một lần
+    applyStateBeforeReload(pre);
+  } catch { /* hỏng thì làm như cũ */ }
   // Dấu chưa đọc phải đọc TRƯỚC khi Pancake mở hội thoại (và xoá dấu): bắt lúc bấm dòng ở cột trái, kể cả bấm do công cụ.
   const noteRowBeforeOpen = (event) => {
     if (event.button) return; // chuột phải / giữa không mở hội thoại (Uỷ ban lượt 22, ĐẸP)

@@ -97,6 +97,65 @@ async function tinNhomZalo(conv, hanMs = 15e3) {
     .map((m) => Date.parse(String(m.inserted_at).replace(/(\.\d+)?$/, "Z"))).filter(Number.isFinite);
 }
 
+// ---- Hỏi trạng thái TRƯỚC khi Trợ lý mở (19/12) ----------------------------------------------------------------------
+// Thầy 19/12: "vá luôn đi. Sao ko tìm cách nào gọn để xác định một hội thoại chưa đọc nhỉ". Chỗ hở: Trợ lý mở hội thoại
+// bằng cách tải lại trang (?c_id=), dòng không có ở cột trái nên tiện ích không đọc được dấu chưa đọc trước khi Pancake xoá.
+// Cách gọn, CHỈ ĐỌC, thường 2 lượt: 30 tin mới nhất ⇒ giờ tin cuối T; danh sách hội thoại tính lùi từ T + 2 phút ⇒ trường
+// seen của hội thoại (seen=false = chưa đọc). Đo thật 19/12 trên 2 hội thoại thử đang chưa đọc (Page nhỏ, Page lớn): đọc tin
+// rồi đọc danh sách, cả hai VẪN chưa đọc ⇒ hai phép đọc này không làm Pancake tính đã xem. Giờ tin cuối trùng updated_at.
+// Trần: tối đa 3 lượt Pancake một lần tra, chờ tối đa 3 giây; nhớ kết quả 15 giây mỗi hội thoại; mỗi người 20 lần tra/phút.
+// Không biết (lỗi, quá giờ, không thấy, quá trần) ⇒ null: tiện ích làm như cũ.
+const NHO_MS = 15e3, TRAN_PHUT = 20, TRA_HAN_MS = 3e3;
+const daTra = new Map(); // conv -> { luc, chuaDoc }
+const luotNguoi = new Map(); // mã người -> [mốc ms trong 1 phút qua]
+const giay = (s) => Math.floor(Date.parse(String(s || "").replace(/(\.\d+)?$/, "Z")) / 1000);
+
+async function docJson(url, het) {
+  const con = het - Date.now();
+  if (con <= 0) throw new Error("quá giờ");
+  const cho = last + GAP_MS - Date.now(); if (cho > 0) await ngu(cho); last = Date.now();
+  const f = globalThis.__PANCAKE_FETCH || fetch;
+  const r = await f(url, { method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(Math.max(200, het - Date.now())) });
+  const b = await r.json().catch(() => null);
+  if (!r.ok || !b || b.success === false) throw new Error("đọc không được");
+  return b;
+}
+
+/** true = chưa đọc, false = đã đọc, null = không biết. Chỉ GET. */
+export async function chuaDocLucNay(conv, aiId = "", hanMs = TRA_HAN_MS) {
+  const id = String(conv || "");
+  const t = trangChuaDoc(id);
+  if (!t) return null;
+  const nho = daTra.get(id);
+  if (nho && Date.now() - nho.luc < NHO_MS) return nho.chuaDoc;
+  const ds = (luotNguoi.get(aiId) || []).filter((x) => Date.now() - x < 60e3);
+  if (ds.length >= TRAN_PHUT) return null;
+  luotNguoi.set(aiId, [...ds, Date.now()]);
+  const pid = String(env[`PANCAKE_PAGE_${t}_ID`] || "").trim(), tk = encodeURIComponent(String(env[`PANCAKE_PAGE_${t}_TOKEN`] || "").trim());
+  if (!pid || !tk) return null;
+  const het = Date.now() + hanMs;
+  const goc = `https://pages.fm/api/public_api`;
+  try {
+    const tin = await docJson(`${goc}/v1/pages/${encodeURIComponent(pid)}/conversations/${encodeURIComponent(id)}/messages?page_access_token=${tk}`, het);
+    const cuoi = Math.max(...(Array.isArray(tin.messages) ? tin.messages : []).map((m) => giay(m?.inserted_at)).filter(Number.isFinite));
+    const bay = Math.floor(Date.now() / 1000) + 60;
+    // Lượt 2 quanh giờ tin cuối; không thấy thì lượt 3 tính từ bây giờ (updated_at có thể sau tin cuối). Không lật thêm.
+    for (const until of [Number.isFinite(cuoi) ? cuoi + 120 : null, bay].filter(Boolean)) {
+      const b = await docJson(`${goc}/v2/pages/${encodeURIComponent(pid)}/conversations?fields=id,seen,updated_at&since=${until - 30 * 86400}&until=${until}&page_access_token=${tk}`, het);
+      const x = (Array.isArray(b.conversations) ? b.conversations : []).find((c) => c?.id === id);
+      if (x && typeof x.seen === "boolean") {
+        daTra.set(id, { luc: Date.now(), chuaDoc: !x.seen });
+        return !x.seen;
+      }
+      if (until === bay) break;
+    }
+    return null;
+  } catch { return null; }
+}
+
+/** Chỉ cho bài kiểm. */
+export function _xoaNhoTra() { daTra.clear(); luotNguoi.clear(); }
+
 /** Lịch sử cho Quản lý: các dòng mới nhất trước. */
 export function lichSu(gioiHan = 300) {
   try {
@@ -115,6 +174,12 @@ export async function xuLyChuaDoc(viec, b, ai) {
     const conv = String(b?.conv || "").trim().slice(0, 80);
     if (!batCho(ai) || !trangChuaDoc(conv)) return [200, { daTraLoi: null }];
     return [200, { daTraLoi: await daTraLoiTu(conv, Number(b?.tu)) }];
+  }
+  if (viec === "trang-thai") {
+    // 19/12 (c3): hỏi TRƯỚC khi Trợ lý mở bằng đường tải lại trang. null = không biết (tiện ích làm như cũ).
+    const conv = String(b?.conv || "").trim().slice(0, 80);
+    if (!batCho(ai) || !trangChuaDoc(conv)) return [200, { chuaDoc: null }];
+    return [200, { chuaDoc: await chuaDocLucNay(conv, ai.id) }];
   }
   if (viec === "de-troi") {
     // 18/12 thầy: "thực ra ta chỉ KHÔNG làm gì, chứ ko phải thực sự đánh dấu đã đọc hội thoại đó". Chỉ ghi ai, lúc nào, hội thoại nào.
