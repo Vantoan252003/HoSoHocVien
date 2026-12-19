@@ -45,7 +45,7 @@ import json, os, re, sys, unicodedata
 goc = sys.argv[1]
 # Gmail giả đang dùng trong bài kiểm (không phải người thật) + địa chỉ công khai của trung tâm.
 GIA = set("""mot hai ba bon moi khac x z c dh th hv hv.gia a.nguyen b.tran chung mon zalo.c nz cu abc.x
-thayminhpiano""".split())
+thayminhpiano ten""".split())  # ten@gmail.com: chữ gợi ý trong ô nhập Gmail (FormSua, ChuyenHoSo)
 
 def chuan(s):
     return unicodedata.normalize("NFC", s).casefold()
