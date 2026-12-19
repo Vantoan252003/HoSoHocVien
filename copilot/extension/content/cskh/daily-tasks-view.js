@@ -181,22 +181,27 @@ export function renderDailyTasksTab() {
     const expanded = dailyTasks.mo[key];
     const action =
       doable.length && !taskRun.chay ? `<button data-task-group-run="${key}">Làm</button>` : "";
-    const rows = expanded
-      ? tasks
-          .map((task) => {
-            const status = isTaskDone(task)
-              ? " · ✓"
-              : getTaskWork(task).ghi === "loi"
-                ? ` · <span class="error-text">chưa ghi được</span>`
-                : !task.conv
-                ? " · chưa nối hội thoại"
-                : dailyTasks.de[task.id] || task.bo
-                  ? ` · để lại: ${escapeHtml(dailyTasks.de[task.id] || task.bo)}`
-                  : "";
-            return `<div class="task-row ${isTaskDone(task) ? "is-done" : ""}"><button class="task-name" data-task-open="${escapeHtml(task.id)}"${task.conv ? "" : " disabled"}>${escapeHtml(task.ten || task.ma)}</button><span class="muted">${escapeHtml(task.ma)}${key === "ton" ? ` · ${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)} ${formatDayText(task.D)}` : ""}${status}</span></div>`;
-          })
-          .join("")
+    // 19/12 thầy chốt (câu 15) "Gập trong Còn tồn": tasks older than 7 days (server flag `qua`) stay in Còn tồn,
+    // gathered in a "Quá 7 ngày" sub-group with its count, folded by default.
+    const old = key === "ton" ? tasks.filter((task) => task.qua) : [];
+    const oldOpen = old.filter((task) => !isTaskDone(task)).length;
+    const oldExpanded = dailyTasks.mo.qua7;
+    const renderRow = (task) => {
+      const status = isTaskDone(task)
+        ? " · ✓"
+        : getTaskWork(task).ghi === "loi"
+          ? ` · <span class="error-text">chưa ghi được</span>`
+          : !task.conv
+          ? " · chưa nối hội thoại"
+          : dailyTasks.de[task.id] || task.bo
+            ? ` · để lại: ${escapeHtml(dailyTasks.de[task.id] || task.bo)}`
+            : "";
+      return `<div class="task-row ${isTaskDone(task) ? "is-done" : ""}"><button class="task-name" data-task-open="${escapeHtml(task.id)}"${task.conv ? "" : " disabled"}>${escapeHtml(task.ten || task.ma)}</button><span class="muted">${escapeHtml(task.ma)}${key === "ton" ? ` · ${TASK_KIND_LABELS[task.loai] || escapeHtml(task.loai)} ${formatDayText(task.D)}` : ""}${status}</span></div>`;
+    };
+    const oldGroup = old.length
+      ? `<div class="task-row"><button class="task-name" data-task-group="qua7"><b>Quá 7 ngày</b> · còn ${oldOpen}/${old.length} <small>${oldExpanded ? "▾" : "▸"}</small></button></div>${oldExpanded ? old.map(renderRow).join("") : ""}`
       : "";
+    const rows = expanded ? tasks.filter((task) => !old.includes(task)).map(renderRow).join("") + oldGroup : "";
     return `<div class="task-group"><button class="task-name" data-task-group="${key}"><b>${label}</b> · còn ${open.length}/${tasks.length} <small>${expanded ? "▾" : "▸"}</small></button>${action}</div>${rows}`;
   }).join("");
 

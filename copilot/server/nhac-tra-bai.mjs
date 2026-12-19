@@ -22,7 +22,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dauHieu, cauGoi, timDauHieu, laCSKH, laTinMay } from "../lib/dau-hieu-nhac.mjs";
 import { layTinNhan } from "./pancake.mjs";
-import { bacThang, cauKe, SO_CAU } from "../lib/thang-nhac.mjs"; // 14/12: /new → nt1 → /group → nt2 → …
+import { bacThang, batDauLaiSauNghi, cauKe, SO_CAU } from "../lib/thang-nhac.mjs"; // 14/12: /new → nt1 → /group → nt2 → …
 import { xungHoSo, phienXungHo, dayTheoXung } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
 
 const D = new URL("../data-private/nhac-tra-bai/", import.meta.url);
@@ -185,7 +185,10 @@ export function danhSach() {
     const cuoiK = Math.max(ngoai.new, ngoai.group) > (mau?.ms || 0) ? (ngoai.group >= ngoai.new ? "group" : "new") : "";
     const truoc = cuoiK ? { ms: ngoai[cuoiK], k: cuoiK, i: 1 } : mau ? { ms: mau.ms, k: "", i: mau.i } : null, tenCau = (c) => c.k || goiY + c.i;
     const bai = Math.max(baiCuoi(o), th.clip || 0); // clip gửi trước ngày bắt đầu học là clip lúc tư vấn, không phải trả bài (CSKH vẫn gửi /new)
+    // 19/12 thầy (câu 11): khoá mới bắt đầu sau hơn 1 năm không nhắc ⇒ thang bắt đầu lại; bài chỉ tính từ ngày bắt đầu khoá mới.
+    const nhacCuoiMs = Math.max(mau?.ms || 0, ngoai.new, ngoai.group), lai = nhacCuoiMs > 0 && batDauLaiSauNghi(ngayVN(nhacCuoiMs), h.sd);
     const ke = homNay && truoc && cuoiLa !== "rieng" && !(cuoiLa === "tay" && tay.rieng) && ngayVN(truoc.ms) === T ? { k: truoc.k, i: truoc.i, vi: "" }
+      : lai ? (({ vi, ...k }) => ({ ...k, vi: "Khoá mới sau hơn 1 năm nghỉ · " + vi }))(cauKe(bacThang({ clip: bai && ngayVN(bai) >= h.sd ? bai : 0 })))
       : cauKe({ ...bacThang({ mau, nw: ngoai.new, gr: ngoai.group, clip: bai && ngayVN(bai) >= h.dau ? bai : 0 }), truoc: mau ? "/" + goiY + mau.i : "" });
     ds.push({
       ...cc, canh: cc.dh.map((d) => `${d.nhan}${d.n ? ` · ${d.n} ngày trước` : ""}`), xh: o.xh || null, xungHS, xung: xungHS || XH_CHU[o.xh] || "",

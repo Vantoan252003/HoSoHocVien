@@ -78,13 +78,18 @@ test("Bắt đầu học: bộ 4 tin gửi tài liệu, ngày bắt đầu và k
   assert.equal(x.kieu[0].buoc[0].bd, "01/01/2027");
 });
 
-test("Nhắc lần 2, đã gia hạn (cùng Gmail): vẫn có ảnh phiếu, KHÔNG điền câu mời giảm 20% (14/12 thầy)", () => {
+test("Nhắc lần 2, đã gia hạn, khoá mới chưa kích hoạt: vẫn có ảnh phiếu, KHÔNG mời giảm 20%, điền ba đoạn CSKH thật (19/12 thầy, câu 13)", () => {
   const [x] = theo("A99003");
   assert.equal(x.ten, "Tên Pancake"); assert.equal(x.conv, "111_3");
   assert.equal(x.txt, "Nhắc lần 2: hết hạn hôm nay · đã gia hạn: có hồ sơ mới A99004");
   assert.deepEqual(x.phieu, ["http://127.0.0.1:8765/phieu/A99003-moi-1.png?v2"]);
-  assert.deepEqual([x.kieu, x.kmd], [[], ""]);
-  assert.match(x.trong, /^Đã có khoá mới A99004, chưa kích hoạt\./);
+  assert.equal("trong" in x, false); assert.equal(x.kmd, "");
+  assert.equal(x.kieu.length, 1);
+  const [p1, p2, p3] = x.kieu[0].buoc.map((b) => b.t);
+  assert.equal(p1, "Hi bạn! Hôm nay là ngày hết hạn khoá học của mình, mình vẫn còn 1 khóa 24 tuần chưa kích hoạt nhen"); // gói 20W = 24 tuần theo data/luat-goi.json
+  assert.match(p2, /^À mà mình lưu ý giúp thầy: trong vòng 6 tháng kể từ ngày hết hạn khóa cũ \(01\/01\/2027\) tức là đến 01\/07\/2027 .*\(trước ngày 01\/07\) .*giữ nguyên bạn nè\. Mình đừng lo lắng nhé!!$/);
+  assert.equal(p3, "Nào mình học lại mình ới thầy nhe");
+  assert.equal(x.kieu[0].buoc.some((b) => b.sc), false); // không dùng /nhac2A, /nhac2B
 });
 
 test("Việc mấy ngày trước chưa xong ⇒ Còn tồn; máy đã thấy tin, hoặc sheet ghi đã nhắc ⇒ không hiện", () => {
@@ -148,7 +153,7 @@ test("Chưa gia hạn ⇒ câu như cũ: nhắc lần 2 vẫn /nhac2A, không c�
   H2.don();
 });
 
-test("14/12 thầy: Sales đã chốt gia hạn mà chưa có hồ sơ mới ⇒ Nhắc 1 theo câu khoá mới, hạn kích hoạt tính theo ngày chốt; Nhắc 2 để trống", async () => {
+test("14/12 thầy: Sales đã chốt gia hạn mà chưa có hồ sơ mới ⇒ Nhắc 1 theo câu khoá mới, hạn kích hoạt tính theo ngày chốt; Nhắc 2 ba đoạn thật (19/12)", async () => {
   const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
   H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
     A99041: hs({ ed: T + 7, gm: "g1@example.com" }),                  // chốt trước khi hết hạn, không trả bài ⇒ B, hạn từ ngày hết hạn cũ
@@ -166,7 +171,9 @@ test("14/12 thầy: Sales đã chốt gia hạn mà chưa có hồ sơ mới ⇒
   assert.match(a.txt, /hết hạn 08\/01 · .*Sales đã chốt 20\/12\/2026, chưa có hồ sơ mới/);
   assert.equal(a.kmd, "B"); assert.match(a.kieu[1].buoc[0].doan, /còn 1 khoá chưa kích hoạt \(hạn kích hoạt tới 08\/07\/2027\)/);
   assert.equal(b.kmd, "A"); assert.equal(b.kieu[0].buoc[0].doan, "Thầy kích hoạt khoá mới cho bạn từ ngày 09/01/2027 luôn nhen?");
-  assert.deepEqual(c.kieu, []); assert.match(c.trong, /^Sales đã chốt gia hạn ngày 20\/12\/2026, chưa có hồ sơ mới\./);
+  // 19/12 thầy (câu 13): Nhắc 2 khi Sales đã chốt mà chưa có hồ sơ ⇒ ba đoạn thật; chưa biết gói ⇒ không ghi số tuần; hạn tính từ ngày hết hạn khoá cũ
+  assert.equal("trong" in c, false); assert.equal(c.kieu[0].buoc[0].t, "Hi bạn! Hôm nay là ngày hết hạn khoá học của mình, mình vẫn còn 1 khóa chưa kích hoạt nhen");
+  assert.match(c.kieu[0].buoc[1].t, /kể từ ngày hết hạn khóa cũ \(01\/01\/2027\) tức là đến 01\/07\/2027/);
   assert.deepEqual([d.kieu.length, "trong" in d], [3, false]);
   assert.deepEqual(e.kieu, []); assert.match(e.trong, /^Pancake có dấu hiệu/);
   H2.don();
@@ -327,4 +334,59 @@ test("18/12 BÍ THƯ duyệt: qua hạn kích hoạt thì bỏ dòng Nhắc kíc
   assert.deepEqual(ngay(3), [["kh", 1]], "đúng ngày hạn: vẫn còn tồn, còn kích hoạt được");
   assert.deepEqual(ngay(4), [], "qua hạn: thôi nhắc dù chưa đủ 7 ngày tồn");
   assert.deepEqual(ngay(8), []);
+});
+
+test("19/12 thầy (câu 17): Nhắc học bỏ các tin Sales đã gửi lúc tạo hồ sơ; gửi đủ thì để trống, nói rõ; dừng giữa chừng thì điền lại tin cuối", async () => {
+  const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
+  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
+    A99051: hs({ rd: T - 10, sd: T, ed: T + 168 }), A99052: hs({ rd: T - 10, sd: T, ed: T + 168 }), A99053: hs({ rd: T - 10, sd: T, ed: T + 168 }), A99054: hs({ rd: T - 10, sd: T, ed: T + 168 }) } });
+  const dong = (o) => JSON.stringify({ luc: "2026-12-22T01:00:00Z", ai: "s1", conv: "111_9", ...o });
+  const du = ["gtl1", "gtl2", "gtl2a", "gtl2c", "gtl3", "gtl4", "gtl4b"].map((ma) => ({ ma }));
+  fs.mkdirSync(H2.goc + "/data-private/tao-ho-so", { recursive: true });
+  fs.writeFileSync(H2.goc + "/data-private/tao-ho-so/gui-tin.jsonl", [
+    dong({ batDau: true, ma: "A99051", soTin: 8 }), dong({ xong: true, ma: "A99051", da: du }),                        // gửi đủ
+    dong({ loi: "Tin 4/8 chưa gửi được", ma: "A99052", da: [{ ma: "gtl1" }, { ma: "gtl2" }, { ma: "gtl2a" }] }),        // dừng ở mảnh gtl2
+    dong({ batDau: true, ma: "A99053", soTin: 8 }),                                                                    // mới bắt đầu, chưa biết kết quả
+    "không phải JSON",
+  ].join("\n") + "\n");
+  const t = Object.fromEntries(M2.viecCSKH(LUC).ds.map((x) => [x.ma, x]));
+  assert.deepEqual([t.A99051.kieu, t.A99051.trong], [[], "Sales đã gửi đủ bộ tài liệu lúc tạo hồ sơ, không cần gửi lại."]);
+  assert.deepEqual(t.A99052.kieu[0].buoc.map((b) => b.mau || b.sc), ["gtl2", "gtl3", "gtl4"]);
+  assert.deepEqual(t.A99053.kieu[0].buoc.map((b) => b.mau || b.sc), ["gtl1", "gtl2", "gtl3", "gtl4"]);
+  assert.deepEqual(t.A99054.kieu[0].buoc.map((b) => b.mau || b.sc), ["gtl1", "gtl2", "gtl3", "gtl4"]);
+  H2.don();
+});
+
+test("19/12 thầy (câu 20): hồ sơ có xưng hô ⇒ không dùng mẫu trẻ em (…AK, …BK, có chữ mẹ), dùng mẫu thường rồi đổi nhân xưng; hồ sơ trống mới dùng …K", async () => {
+  const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
+  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: { A99061: hs({ ed: T + 7 }), A99062: hs({ ed: T + 7 }), A99063: hs({ ed: T + 7 }) } });
+  H2.ghi("ho-so-hoc-vien/noi-pancake.json", { A99061: { conv: "111_61", page: "LON" }, A99062: { conv: "111_62", page: "LON" }, A99063: { conv: "111_63", page: "LON" } });
+  H2.ghi("nhac-tra-bai/bo-dem.json", { hoi: { "111_61": { xh: "con", ev: [] }, "111_62": { xh: "con", ev: [] }, "111_63": { xh: "con", ev: [] } } });
+  H2.ghi("ho-so-hoc-vien/xung-ho.json", { ds: { A99061: "con", A99062: "cô" } });
+  const t = Object.fromEntries(M2.viecCSKH(LUC).ds.map((x) => [x.ma, x])), sc = (x) => x.kieu.slice(0, 2).map((k) => [k.buoc[0].sc, k.buoc[0].xung ?? null]);
+  assert.deepEqual(sc(t.A99061), [["nhac1AT", "con"], ["nhac1BT", "con"]]);  // hồ sơ "con": cả A lẫn B dùng mẫu thường, đổi em → con
+  assert.deepEqual(sc(t.A99062), [["nhac1AT", "cô"], ["nhac1BT", "cô"]]);
+  assert.deepEqual(sc(t.A99063), [["nhac1AK", null], ["nhac1BK", null]]);   // hồ sơ trống, hội thoại xưng con ⇒ như CSKH vẫn chọn
+  // khoá mới chưa kích hoạt: hồ sơ "con" ⇒ …T + đổi chữ; không hồ sơ ⇒ …K
+  const h = { e: T + 7 }, moi = { rd: T - 5 };
+  assert.deepEqual([M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, true)[1].buoc[0].sc, M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, true)[1].buoc[0].xung], ["nhac1BT", "con"]);
+  assert.deepEqual([M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, false)[1].buoc[0].sc, M2.kieuCoKhoaMoi(h, moi, "con", T, null, null, false)[1].buoc[0].xung], ["nhac1BK", undefined]);
+  H2.don();
+});
+
+test("19/12 thầy chốt (câu 15) \"Gập trong Còn tồn\": việc quá 7 ngày chưa xong vẫn ở Còn tồn, gắn qua: 1; việc trước mốc 12/12/2026 không kéo về", async () => {
+  const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
+  H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
+    A99071: hs({ ed: T - 10, n1: 1 }),          // Nhắc 2 ngày 22/12/2026, chưa ai nhắc ⇒ còn tồn, quá 7 ngày
+    A99072: hs({ ed: T - 5, n1: 1 }),          // Nhắc 2 ngày 27/12 ⇒ còn tồn, chưa quá 7 ngày
+    A99073: hs({ ed: dn(2026, 12, 5) }),   // trước mốc ⇒ không hiện
+    A99074: hs({ ed: T - 12, n1: 1, n2: T - 12 }), // sheet ghi đã nhắc ⇒ không hiện
+    A99075: hs({ ed: T - 9, n1: 1 }),          // đã đánh dấu tay ⇒ không hiện
+  } });
+  H2.ghi("ho-so-hoc-vien/nhac-tay.json", { ds: { [`A99075|l2@${T - 9}`]: { ngay: T - 8 } } });
+  const ds = M2.viecCSKH(LUC).ds, t = Object.fromEntries(ds.map((x) => [x.ma, x])); // n1: sheet ghi đã nhắc lần 1 ⇒ chỉ xét Nhắc 2
+  assert.deepEqual(ds.map((x) => x.ma).sort(), ["A99071", "A99072"]);
+  assert.deepEqual([t.A99071.ton, t.A99071.qua, t.A99071.D], [1, 1, T - 10]);
+  assert.deepEqual([t.A99072.ton, "qua" in t.A99072], [1, false]);
+  H2.don();
 });

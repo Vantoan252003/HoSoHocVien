@@ -88,7 +88,8 @@ function renderReviewCase(row, work) {
     ${work.txt || drafting ? `<textarea id="reminderTextInput" class="mt-7"${drafting ? " readonly" : ""}>${escapeHtml(work.txt)}</textarea>` : ""}
     <div class="reminder-actions">${actions}</div></div>`;
   if (!work.dat) {
-    html += `<div class="reminder-actions reminder-footer"><button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button>${getPanelMode() === "cskh" ? `<button class="link-btn" data-reminder="gmail-manual">Gửi không tới?</button>` : ""}</div>`;
+    // 19/12 Uỷ ban (C3 at the review card too): CSKH gets the same single "Không nhắc người này" as the normal card; GV keeps the old row.
+    html += `<div class="reminder-actions reminder-footer">${getPanelMode() === "cskh" ? renderLockControls(row) : `<button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button>`}</div>`;
   }
   return html + renderChangeHistory(row) + messageLine(work);
 }
@@ -110,10 +111,18 @@ function renderTemplateChooser(row, work) {
     ? `<div class="filled-note">${work.mau ? `/${shortcut} · đã điền` : `Đã gõ /${shortcut}: chọn phím tắt trong Pancake.`}</div>
       <div class="reminder-actions"><button class="link-btn" data-reminder="fill-template">Điền lại</button><button class="link-btn" data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`
     : `<div class="reminder-actions"><button class="primary-btn" data-reminder="fill-template">Điền /${shortcut}</button><button data-reminder="mark-done">Đã nhắc</button><button class="link-btn" data-reminder="custom">Soạn câu riêng</button></div>`;
-  return `<div class="series-chips">${Object.keys(series)
-    .map((code) => `<button data-series="${escapeHtml(code)}" aria-pressed="${work.s === code}">${escapeHtml(series[code].split(" · ")[0])}</button>`)
-    .join("")}</div>
-    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b title="${escapeHtml(reason || "")}">/${shortcut}</b> <button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button><br>${preview}</div>
+  // 19/12 (bảng vướng 14/12 C4): the series chips and ‹ › stay behind "Đổi câu" while the machine's sentence is in use.
+  const changing = work.doiCau || getShortcut(work) !== row.cau.ma;
+  const chips = changing
+    ? `<div class="series-chips">${Object.keys(series)
+        .map((code) => `<button data-series="${escapeHtml(code)}" aria-pressed="${work.s === code}">${escapeHtml(series[code].split(" · ")[0])}</button>`)
+        .join("")}</div>`
+    : "";
+  const steps = changing
+    ? `<button class="link-btn" data-reminder="prev">‹</button> <button class="link-btn" data-reminder="next">›</button>`
+    : `<button class="link-btn" data-reminder="change-sentence">Đổi câu</button>`;
+  return `${chips}
+    <div class="template-preview" title="${escapeHtml(templateText || "")}"><b title="${escapeHtml(reason || "")}">/${shortcut}</b> ${steps}<br>${preview}</div>
     ${buttons}`;
 }
 
@@ -374,6 +383,12 @@ export function bindReminderCard() {
           break;
         case "gmail-manual-confirm":
           return setReminderRule(row, "gmail", { lydo: "CSKH báo: tin không gửi tới" });
+        case "change-sentence":
+          work.doiCau = true;
+          break;
+        case "lock-menu":
+          work.dat = "menu";
+          break;
         case "lock-cancel":
           delete work.dat;
           break;

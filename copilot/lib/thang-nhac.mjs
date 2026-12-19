@@ -2,7 +2,9 @@
 //   /new → /nt1 → /group → /nt2 → /nt3 → … (nt là dãy nữ trẻ; nat, ng, nag, te đi y như vậy). /new và /group chỉ có một bản, viết "mình", dùng chung mọi dãy.
 //   - Chưa gửi bài: bắt đầu từ /new, mỗi lần nhắc lên một bậc.
 //   - Đã gửi bài mà chưa nhận /group: câu kế là /group (bỏ qua /new, /nt1).
-//   - Đã nhận /group: mỗi lần nhắc lên một bậc, có gửi bài hay không cũng vậy. Không lùi, không lặp.
+//   - Đã nhận /group: mỗi lần nhắc lên một bậc, có gửi bài hay không cũng vậy. Không lùi.
+//   - 19/12 thầy duyệt (câu 10): hết câu 34 thì về câu 2 (CSKH về câu 2 ở 105/120 lần). Câu 35 không còn trong thang.
+//   - 19/12 thầy (câu 11): nghỉ hơn 1 năm rồi học lại: "đi tiếp, nếu là mở miệng khoá cũ. Còn nếu là khoá mới, thì đi lại" (batDauLaiSauNghi).
 // Dùng chung: máy quét (scripts/ho-so/nhac-tra-bai.mjs) nhận câu đã gửi, máy chủ (server/nhac-tra-bai.mjs) chọn câu kế.
 import fs from "node:fs";
 
@@ -62,6 +64,13 @@ export const canDocThang = (o, t) => !!o && !o.tron && !(t && t.luc >= (o.t ?? o
 export const canDocLai = (hoi, capNhat) => Object.keys(capNhat || {}).filter((c) => hoi[c]?.luc && capNhat[c] > hoi[c].luc);
 
 const NGHI_LAU = 180 * 864e5;
+export const CAU_CUOI = 34; // 19/12 thầy duyệt: sau câu 34 là câu 2
+export const NGHI_HOC_LAI = 365; // ngày
+/**
+ * 19/12 thầy (câu 11): khoá đang học BẮT ĐẦU sau lần nhắc cuối hơn 1 năm ⇒ khoá mới ⇒ thang bắt đầu lại (/new hoặc /group).
+ * Khoá bắt đầu trước lần nhắc cuối (mở lại khoá cũ, vd sau bảo lưu) ⇒ đi tiếp. nhacCuoi, batDau: số ngày.
+ */
+export const batDauLaiSauNghi = (nhacCuoi, batDau) => nhacCuoi != null && batDau != null && batDau - nhacCuoi > NGHI_HOC_LAI;
 /**
  * Đang ở bậc nào. mau = câu số gần nhất {ms, i}; nw / gr / clip = lần cuối nhận /new, nhận /group, gửi bài (ms, 0 = chưa thấy).
  * Người nghỉ từ nửa năm rồi được CSKH bắt đầu lại bằng /new hoặc /group ⇒ đếm thang từ lần đó (CSKH tháng 6–11/2026: 12/12 ca).
@@ -78,7 +87,7 @@ export function bacThang({ mau = null, nw = 0, gr = 0, clip = 0 }) {
  */
 export function cauKe({ so = null, nw = false, gr = false, clip = false, truoc = "" }) {
   const G = (lan) => ({ k: "group", i: 1, vi: clip ? "Đã gửi bài · chưa nhận /group" : `Chưa gửi bài · lần ${lan}` });
-  if (so >= 2) return { k: "", i: (so % SO_CAU) + 1, vi: `Lần trước ${truoc || "câu " + so}` };
+  if (so >= 2) return { k: "", i: so >= CAU_CUOI ? 2 : so + 1, vi: `Lần trước ${truoc || "câu " + so}` };
   if (gr) return { k: "", i: 2, vi: "Đã nhận /group" };
   if (so === 1) return G(3);
   if (clip) return G(1);

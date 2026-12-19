@@ -43,6 +43,9 @@ const KIEU = {
 // Mẫu Pancake có chữ "em" (đọc từ PHIM của web 04/12) ⇒ Trợ lý đổi "em" theo cách xưng hô. Mẫu chị/con (…G, …K) không có.
 const MAU_CO_EM = new Set(["nhac1AT", "nhac1BT", "nhac1C", "nhac2A", "nhac2B", "hhbl"]);
 const GH_KHONG_SAU = 14, GH_QUAY_LAI = 30, DON_TRUOC = 14;
+// 19/12 thầy chốt (câu 15) "Gập trong Còn tồn": việc quá 7 ngày chưa xong KHÔNG rơi khỏi Còn tồn nữa; khung gom vào nhóm "Quá 7 ngày" (qua: 1).
+// Mốc: việc từ 12/12/2026 (ngày cũ nhất còn trong Còn tồn lúc thầy chốt) trở đi. Việc cũ hơn đã rơi từ trước, không kéo về.
+export const MOC_TON = dn(2026, 12, 12), TON_GAN = 7;
 
 // 11/12 thầy (hỏi CSKH): nhắc lần 1 mà học viên ĐÃ CÓ KHOÁ MỚI CHƯA KÍCH HOẠT ⇒ CSKH vẫn dùng /nhac1A… hoặc /nhac1B…,
 // giữ đoạn đầu, xoá đoạn dưới, thay bằng câu riêng:
@@ -78,8 +81,11 @@ function baiCuoi(h) {
 // Hạn kích hoạt khoá mới: 6 tháng kể từ ngày hết hạn khoá cũ nếu đăng ký trước đó, còn không thì từ ngày đăng ký
 // (đúng câu "quy định" CSKH vẫn gửi; quét tin CSKH 11/12: 10 tin tính từ hết hạn khoá cũ, 6 tin từ ngày đăng ký).
 export const hanKichHoatMoi = (h, moi) => hanKH(Math.max(moi.rd, h.e));
-export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan) {
-  const X = hoa(x), hau = HAU_XUNG[x] || "T", xung = !HAU_XUNG[x] ? x : undefined; // mẫu …T viết "em": xưng khác thì đổi
+// 19/12 thầy (câu 20): máy chủ động đổi nhân xưng theo hồ sơ. Hồ sơ có xưng hô ⇒ không dùng mẫu viết cho trẻ em (…K, có chữ "mẹ"),
+// dùng mẫu …T rồi đổi chữ "em". Mẫu …K chỉ còn dùng khi hồ sơ trống mà hội thoại xưng "con" (như CSKH vẫn chọn).
+const mauTreEm = (x, hoSo) => x === "con" && !hoSo;
+export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan, hoSo = false) {
+  const X = hoa(x), tre = x !== "con" || mauTreEm(x, hoSo), hau = (tre && HAU_XUNG[x]) || "T", xung = hau === "T" && x !== "em" ? x : undefined; // mẫu …T viết "em": xưng khác thì đổi
   const doanA = `Thầy kích hoạt khoá mới cho ${x} từ ngày ${fmt(h.e + 1)} luôn nhen?`;
   const doanB = (hoiHan || `Dạo này ${x} đang bận việc gì, hay tập tới chỗ nào bị vướng mà chưa gửi bài cho thầy được nè? ${X} kể thầy nghe với nha.`) + "\n\n" +
     `${X} vẫn còn 1 khoá chưa kích hoạt (hạn kích hoạt tới ${fmt(hanKichHoatMoi(h, moi))}). Nếu thời gian tới mình chưa sắp xếp tập và trả bài đều được thì ${x} khoan kích hoạt vội nha, để dành tới lúc sẵn sàng rồi nhắn thầy kích hoạt cũng chưa muộn.`;
@@ -87,6 +93,38 @@ export function kieuCoKhoaMoi(h, moi, x, T, cuoi, hoiHan) {
   const ds = [{ k: "A", ten: "Có trả bài · mời kích hoạt khoá mới", buoc: [b("A", doanA)] }, { k: "B", ten: "Không trả bài · còn khoá chưa kích hoạt" + (hoiHan ? " · máy viết riêng" : ""), buoc: [b("B", doanB)] }];
   ds.kmd = cuoi != null && cuoi >= T - TRA_BAI_GAN ? "A" : "B";
   return ds;
+}
+
+// 19/12 thầy duyệt (câu 13): Nhắc lần 2 cho người còn khoá mới CHƯA kích hoạt, hoặc Sales đã chốt mà chưa có hồ sơ ⇒ ba đoạn
+// CSKH thật đã gửi (data-private/nhac-het-han/cau-that-khi-da-co-khoa-moi-14-12.md, 6/6 ca cùng ý). Máy chỉ thay xưng hô, số tuần, ngày.
+// Hạn kích hoạt 6 tháng mọi khoá, kể cả 48 tuần (câu 14).
+export function kieuNhac2KhoaMoi(h, moi, x) {
+  const tuan = TUAN_GOI[moi.goi], tu = Math.max(moi.rd, h.e), han = hanKichHoatMoi(h, moi);
+  const p1 = `Hi ${x}! Hôm nay là ngày hết hạn khoá học của mình, mình vẫn còn 1 khóa ${tuan ? tuan + " tuần " : ""}chưa kích hoạt nhen`;
+  const p2 = `À mà mình lưu ý giúp thầy: trong vòng 6 tháng kể từ ${tu === h.e ? "ngày hết hạn khóa cũ" : "ngày đăng ký khóa mới"} (${fmt(tu)}) tức là đến ${fmt(han)} nếu mình chưa sắp xếp kích hoạt khóa thì khóa học này sẽ bị hệ thống hủy bỏ theo quy định nha. Và khi kích hoạt lại (trước ngày ${fmtS(han)}) thì quyền lợi của khóa và thời hạn đăng ký vẫn giữ nguyên ${x} nè. Mình đừng lo lắng nhé!!`;
+  const ds = [{ k: "", ten: "Còn khoá chưa kích hoạt", buoc: [{ t: p1 }, { t: p2 }, { t: "Nào mình học lại mình ới thầy nhe" }] }];
+  ds.kmd = "";
+  return ds;
+}
+
+// 19/12 thầy (câu 17): "Nhắc học" bỏ các tin Sales đã gửi lúc tạo hồ sơ (nút Tạo hồ sơ, nhật ký data-private/tao-ho-so/gui-tin.jsonl).
+// Mảnh tin (gtl2a, gtl4b…) tính cho tin gốc. Lượt gửi dừng giữa chừng: tin cuối trong danh sách đã đi có thể chưa đủ mảnh ⇒ vẫn điền lại tin đó.
+const P_GUI_TIN = fileURLToPath(new URL("../data-private/tao-ho-so/gui-tin.jsonl", import.meta.url));
+let _gt = { mt: -1, theoMa: new Map() };
+export function tinSalesDaGui(ma) {
+  let mt = 0; try { mt = fs.statSync(P_GUI_TIN).mtimeMs; } catch {}
+  if (mt !== _gt.mt) {
+    const theoMa = new Map();
+    if (mt) for (const l of fs.readFileSync(P_GUI_TIN, "utf8").split("\n")) {
+      let o; try { o = JSON.parse(l); } catch { continue; }
+      if (!o?.ma || !Array.isArray(o.da) || !(o.xong || o.loi)) continue;
+      const goc = [...new Set(o.da.map((x) => String(x?.ma ?? x).replace(/^(gtl\d+)[a-z]$/, "$1")))];
+      if (o.loi) goc.pop();
+      const s = theoMa.get(o.ma) || new Set(); goc.forEach((m) => s.add(m)); theoMa.set(o.ma, s);
+    }
+    _gt = { mt, theoMa };
+  }
+  return _gt.theoMa.get(ma) || new Set();
 }
 
 const loaiTin = (v) => (v.key === "hoc" ? "hoc" : v.key.slice(0, 2));
@@ -110,8 +148,10 @@ function dungHV(T) {
     if (h.sd != null && h.sd < TS) h.nhac.hoc = -1;
     bl.forEach((b, i) => { if (b.e < TS) h.nhac["bl" + i] = -1; });
     if (h.e != null) {
-      if (x.n1 != null) h.nhac["l1@" + h.e] = x.n1; else if (h.e - 7 < TS - 7) h.nhac["l1@" + h.e] = -1;
-      if (x.n2 != null) h.nhac["l2@" + h.e] = x.n2; else if (h.e < TS - 7) h.nhac["l2@" + h.e] = -1;
+      // sheet cũ không ghi ngày nhắc ⇒ việc trước mốc coi như đã xong (trước 19/12: trước TS - 7; nay trước MOC_TON, câu 15)
+      const cu = Math.min(TS - 7, MOC_TON);
+      if (x.n1 != null) h.nhac["l1@" + h.e] = x.n1; else if (h.e - 7 < cu) h.nhac["l1@" + h.e] = -1;
+      if (x.n2 != null) h.nhac["l2@" + h.e] = x.n2; else if (h.e < cu) h.nhac["l2@" + h.e] = -1;
     }
     HV.push(h);
   }
@@ -193,12 +233,17 @@ function lamGiaHan(HV, th, T) {
 
 // 14/12 thầy: "Khâu NHẮC HẾT HẠN phải xem khoá mới hay ko -> phím tắt đẩy khác". Học viên ĐÃ GIA HẠN thì máy không điền câu mời gia hạn:
 //   Nhắc 1 · khoá mới chưa kích hoạt, hoặc Sales đã chốt mà chưa có hồ sơ ⇒ bộ câu khoá mới (kieuCoKhoaMoi, duyệt 11/12). Không qua hàm này.
-//   Nhắc 1 · khoá mới đã có ngày bắt đầu, hoặc mới chỉ có dấu hiệu trên Pancake; Nhắc 2 · mọi trường hợp ⇒ CHƯA có câu được duyệt, máy để trống và nói rõ vì sao.
+//   Nhắc 2 · khoá mới chưa kích hoạt, hoặc Sales đã chốt mà chưa có hồ sơ ⇒ ba đoạn CSKH thật (kieuNhac2KhoaMoi, thầy duyệt 19/12).
+//   Khoá mới đã có ngày bắt đầu, hoặc mới chỉ có dấu hiệu trên Pancake (Nhắc 1 lẫn 2) ⇒ CHƯA có câu được duyệt, máy để trống và nói rõ vì sao.
+//   19/12 thầy (câu 12) muốn người đã hẹn ngày VẪN được nhắc, bằng cách nhắn CSKH đã đề xuất; tin thật chưa có câu nào cho trường hợp này
+//   (69/71 ca CSKH không nhắn, 2 ca nhắn là nhầm) ⇒ chờ thầy duyệt câu, chưa điền.
 // Trả dòng chữ hiện trên khung thay cho câu mẫu, hoặc "" khi vẫn điền như thường. Web: cùng luật (backend/app/ho_so/kich_hoat.py).
 function khongDien(v, gh) {
-  const h = v.h, L = loaiTin(v); if ((L !== "l1" && L !== "l2") || !gh(h)) return "";
+  const h = v.h, L = loaiTin(v);
+  if (L === "hoc" && ["gtl1", "gtl2", "gtl3", "gtl4"].every((m) => tinSalesDaGui(h.ma).has(m) || tinSalesDaGui(maGoc(h)).has(m))) return "Sales đã gửi đủ bộ tài liệu lúc tạo hồ sơ, không cần gửi lại.";
+  if ((L !== "l1" && L !== "l2") || !gh(h)) return "";
   const moi = gh.moi(h), don = gh.don(h), duoi = " Chưa có câu được duyệt cho trường hợp này, máy không điền câu mời gia hạn.";
-  if (L === "l1" && ((moi && moi.sd == null) || (!moi && don))) return "";
+  if ((moi && moi.sd == null) || (!moi && don)) return "";
   if (moi && moi.sd != null) return `Khoá mới ${maGoc(moi)} đã có ngày bắt đầu ${fmt(moi.sd)}.` + duoi;
   if (moi) return `Đã có khoá mới ${maGoc(moi)}, chưa kích hoạt.` + duoi;
   if (don) return `Sales đã chốt gia hạn ngày ${fmtS(don.d)}, chưa có hồ sơ mới.` + duoi;
@@ -209,23 +254,29 @@ function kieuTL(v, T, gh) {
   // 13/12: xưng hô lấy từ hồ sơ; ô trống thì theo cách nhân viên vẫn xưng trong hội thoại (máy quét nhắc trả bài nhận ra: chị/anh/con/em);
   // chưa nhận ra thì "bạn" như cũ. Trước đây máy chủ luôn dùng "bạn" ⇒ mọi tin Nhắc 1/2, Hết bảo lưu điền sẵn đều xưng "bạn".
   const h = v.h, L = loaiTin(v), x = xungCua(h), X = hoa(x);
-  if (L === "l1") {
+  if ((L === "l1" || L === "l2") && gh(h)) {
     // 14/12 thầy: Sales đã chốt mà chưa có hồ sơ mới cũng là "đã có khoá mới chưa kích hoạt"; ngày đăng ký tính theo ngày Sales chốt.
     const don = gh.don(h), moi = gh.moi(h) || (don ? { rd: don.d, sd: null } : null);
+    if (moi && moi.sd == null && L === "l2") return kieuNhac2KhoaMoi(h, moi, x);
     if (moi && moi.sd == null) {
-      const conv = h.n?.page === "LON" ? h.n.conv : null, hh = hoiHanCua(h.ma + "|" + v.key, conv, T, xungHoSo(h.ma));
-      return kieuCoKhoaMoi(h, moi, hh?.xh || x, T, baiCuoi(h), hh?.doan);
+      const hs = xungHoSo(h.ma), conv = h.n?.page === "LON" ? h.n.conv : null, hh = hoiHanCua(h.ma + "|" + v.key, conv, T, hs);
+      return kieuCoKhoaMoi(h, moi, hh?.xh || x, T, baiCuoi(h), hh?.doan, !!hs);
     }
   }
   if (L === "kh") {
     const hk = +v.key.slice(3);
     return [{ k: "", ten: "", buoc: [{ t: `Hi ${X}, như thầy đã gửi thông báo từ trước về việc mình có thời gian 6 tháng để kích hoạt khóa ${h.loai === "Gia hạn" ? "gia hạn" : "học"} ${TUAN_GOI[h.goi] || ""} tuần. Hôm nay là đầu tháng ${D_(T).getUTCMonth() + 1} rồi nè, ${x} nhớ tranh thủ sắp xếp thời gian nhắn thầy để kích hoạt trước ngày ${fmt(hk)} kẻo hệ thống hủy khóa học của mình nha` }] }];
   }
-  if (L === "hoc") return [{ k: "", ten: "", buoc: [{ mau: "gtl1", bd: fmt(h.sd), kt: fmt(h.e) }, { sc: "gtl2" }, { mau: "gtl3", bai: 1 }, { sc: "gtl4" }] }];
+  if (L === "hoc") {
+    const da = tinSalesDaGui(h.ma).size ? tinSalesDaGui(h.ma) : tinSalesDaGui(maGoc(h));
+    const buoc = [{ mau: "gtl1", bd: fmt(h.sd), kt: fmt(h.e) }, { sc: "gtl2" }, { mau: "gtl3", bai: 1 }, { sc: "gtl4" }].filter((b) => !da.has(b.mau || b.sc));
+    return buoc.length ? [{ k: "", ten: "", buoc }] : [];
+  }
   const ds = KIEU[L]; if (!ds) return [];
   return ds.map((k) => {
     // 13/12: /nhac1AK viết cho trẻ em (có "mẹ"). "con" người ta chọn trong hồ sơ không có nghĩa là trẻ em ⇒ dùng mẫu thường, đổi "em" thành "con".
-    const rieng = k.sc[x] === "nhac1AK" && xungHoSo(h.ma) ? null : k.sc[x], sc = rieng || k.sc["*"] || k.sc.em, b = { sc };
+    // 19/12 thầy (câu 20): áp cho mọi mẫu trẻ em (…AK, …BK), không riêng /nhac1AK.
+    const rieng = k.sc[x] && !(x === "con" && !mauTreEm(x, !!xungHoSo(h.ma))) ? k.sc[x] : null, sc = rieng || k.sc["*"] || k.sc.em, b = { sc };
     // 13/12 tối: xưng "em" cũng phải gửi xung, vì /nhac1C, /nhac2A, /nhac2B viết "anh/chị/em" (không đổi thì học viên nhận nguyên chữ đó).
     if (!rieng && MAU_CO_EM.has(sc)) b.xung = x;
     if (sc === "hhbl") { const bb = h.bl[+v.key.slice(2)]; b.sua = ["từ ngày \n", "từ ngày " + fmt(bb ? bb.s : v.D) + ".\n"]; }
@@ -256,7 +307,10 @@ export function viecCSKH(luc = Date.now()) {
   };
   const xongV = (v) => { if (tay(v)) return true; const L = den(v); return L ? L === "xanh" : v.h.nhac[v.key] != null; };
   const gh = lamGiaHan(HV, th, T), hom = [], sot = [];
-  for (const h of HV) for (let D = T - 7; D <= T; D++) for (const v of viecNgay(h, D, gh)) {
+  const tu = Math.min(T - TON_GAN, MOC_TON);
+  // chỉ xét những ngày có thể ra việc (viecNgay): đầu tháng nhắc kích hoạt, ngày bắt đầu, hết hạn - 7, hết hạn, hết bảo lưu
+  const ngayCo = (h) => [h.sd == null && h.rd != null ? dauThang(hanKH(h.tuKH ?? h.rd)) : null, h.sd, h.e != null ? h.e - 7 : null, h.e, ...h.bl.map((b) => b.e)];
+  for (const h of HV) for (const D of new Set(ngayCo(h))) if (D != null && D >= tu && D <= T) for (const v of viecNgay(h, D, gh)) {
     if (v.nhom === "kh" && v.hk < T) continue; // 18/12 BÍ THƯ duyệt: qua hạn kích hoạt (web: "Hết hạn kích hoạt") thì thôi nhắc, kể cả dòng Còn tồn. Web cùng luật.
     v.h = h; v.D = D; const da = h.nhac[v.key];
     if (D === T) hom.push(v); else if (!xongV(v) || (tay(v) && da === T)) sot.push(v);
@@ -265,7 +319,7 @@ export function viecCSKH(luc = Date.now()) {
   for (const [v, ton] of [...sot.map((v) => [v, 1]), ...hom.map((v) => [v, 0])]) {
     const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, trong = khongDien(v, gh), kieu = trong ? [] : kieuTL(v, T, gh);
     ds.push({ id, ma: h.ma, ten: h.tpk || h.fb, conv: h.n && h.n.page === "LON" ? h.n.conv : null, loai: L, D: v.D, ton, xong: xongV(v) ? 1 : 0, txt: v.txt, xung: xungCua(h) === "bạn" ? "" : xungCua(h), goi: h.goi,
-      kieu, kmd: kieu.kmd || (KIEU[L] && !trong ? kieuMacDinh(v, PDG[h.ma]) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
+      ...(ton && v.D < T - TON_GAN ? { qua: 1 } : {}), kieu, kmd: kieu.kmd ?? (KIEU[L] && !trong ? kieuMacDinh(v, PDG[h.ma]) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
       phieu: L === "l2" && pm && !pm.thu && !PDG[h.ma]?.kem ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
   }
   return { ngay: T, luc, ai: "Máy chủ", nguon: th.ngay, ds };

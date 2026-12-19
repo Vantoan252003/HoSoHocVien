@@ -171,7 +171,7 @@ test("14/12 Việc hôm nay: text that could not be rewritten is reported, with 
   assert.equal(describeManualEdits({ xung: "em" }), "Trước khi gửi nhớ đổi “anh/chị/em” thành “em”.");
 });
 
-test("14/12: reminder ladder /new → nt1 → /group → nt2 … nt35, both directions", () => {
+test("14/12: reminder ladder /new → nt1 → /group → nt2 … nt34 → nt2 (19/12), both directions", () => {
   const walk = (sentence, direction, steps) => {
     const seen = [];
     for (let step = 0; step < steps; step++) {
@@ -181,7 +181,9 @@ test("14/12: reminder ladder /new → nt1 → /group → nt2 … nt35, both dire
     return seen;
   };
   assert.deepEqual(walk({ s: "ng", i: 1, k: "new" }, 1, 4), ["ng1", "group", "ng2", "ng3"]);
-  assert.deepEqual(walk({ s: "nt", i: 2, k: "" }, -1, 4), ["group", "nt1", "new", "nt35"]);
+  assert.deepEqual(walk({ s: "nt", i: 2, k: "" }, -1, 4), ["group", "nt1", "new", "nt34"]);
+  assert.deepEqual(walk({ s: "nt", i: 33, k: "" }, 1, 3), ["nt34", "nt2", "nt3"]); // 19/12 thầy duyệt: after 34 comes 2
+  assert.deepEqual(walk({ s: "nt", i: 35, k: "" }, 1, 1), ["nt2"]); // an old run at 35 also goes back to 2
   assert.equal(getShortcut({ s: "nt", i: 5 }), "nt5"); // a run chosen on an older web page has no k
 });
 

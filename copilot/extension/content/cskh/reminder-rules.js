@@ -117,7 +117,8 @@ export const pronounToApply = (row, series, shared = "") =>
 
 // 14/12 thầy: reminder ladder /new → nt1 → /group → nt2 → … nt35 (server: lib/thang-nhac.mjs).
 // A sentence is { s: series, i: number, k: "new" | "group" | "" }.
-export const SERIES_LENGTH = 35;
+// 19/12 thầy duyệt: after sentence 34 comes sentence 2 (sentence 35 is no longer on the ladder).
+export const SERIES_LENGTH = 34;
 const LADDER = ["new", 1, "group", ...Array.from({ length: SERIES_LENGTH - 1 }, (_, index) => index + 2)];
 export const SHARED_SHORTCUTS = ["new", "group"];
 
@@ -125,6 +126,7 @@ export const getShortcut = (sentence) => sentence.k || sentence.s + sentence.i;
 
 // Next (+1) or previous (-1) rung, wrapping at both ends.
 export function stepOnLadder(sentence, direction) {
+  if (direction === 1 && !sentence.k && sentence.i >= SERIES_LENGTH) return { k: "", i: 2 };
   const rung = LADDER[(LADDER.indexOf(sentence.k || sentence.i) + direction + LADDER.length) % LADDER.length];
   return typeof rung === "string" ? { k: rung, i: 1 } : { k: "", i: rung };
 }

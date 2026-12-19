@@ -109,12 +109,16 @@ export function renderLockControls(row) {
   if (work.dat === "gmtay") {
     return `<div class="reminder-inline-form"><span class="muted" title="Xoá tài khoản, chặn trang">Tin không gửi tới người này?</span><button class="primary-btn" data-reminder="gmail-manual-confirm">Đúng, liên hệ qua Gmail</button><button class="link-btn" data-reminder="lock-cancel">Huỷ</button></div>`;
   }
+  // 19/12 (bảng vướng 14/12 C3, "quá nhiều nút gần giống nhau"): CSKH sees one "Không nhắc người này"; the four ways
+  // (Ngưng, Tạm ngưng, Giãn, Gửi không tới) open behind it. The teacher block keeps them in a row.
+  const isCskh = getPanelMode() === "cskh";
+  if (isCskh && work.dat !== "menu") return `<button class="link-btn" data-reminder="lock-menu">Không nhắc người này</button>`;
   // "Gửi không tới?": manual fallback when Pancake's failure text was not recognised automatically.
   return `<button class="link-btn danger-link" data-reminder="stop">Ngưng nhắc</button><button class="link-btn" data-reminder="pause">Tạm ngưng tới ngày…</button>${
     row.gian
       ? ""
       : `<button class="link-btn" data-reminder="space" title="Học viên áp lực khi bị nhắc: chỉ nhắc thứ 7, chủ nhật, khi chưa gửi bài từ 5 ngày">Giãn</button>`
-  }${getPanelMode() === "cskh" ? `<button class="link-btn" data-reminder="gmail-manual">Gửi không tới?</button>` : ""}`;
+  }${isCskh ? `<button class="link-btn" data-reminder="gmail-manual">Gửi không tới?</button><button class="link-btn" data-reminder="lock-cancel">Quay lại</button>` : ""}`;
 }
 
 export function renderSpacedNotice(row) {

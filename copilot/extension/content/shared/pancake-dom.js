@@ -359,6 +359,9 @@ export function countPageMessages() {
   return list.querySelectorAll(PANCAKE_SELECTORS.pageMessage).length;
 }
 
+// Last course code the Trợ lý typed into Pancake's search box: left there (no clear icon), it is not the person's text.
+let codeTypedByAssistant = "";
+
 function findConversationRow(conversationId) {
   return document.getElementById(conversationId)?.querySelector(PANCAKE_SELECTORS.conversationListItem);
 }
@@ -374,6 +377,12 @@ export async function openConversation(conversationId, searchCode, onSearchState
   }
   const searchInput = document.querySelector(PANCAKE_SELECTORS.conversationSearchInput);
   if (searchCode && searchInput?.form) {
+    // 19/12 (bảng vướng CSKH 14/12 C6, "ô tìm Pancake bị máy ghi đè"): what the PERSON had typed comes back afterwards;
+    // a code the Trợ lý itself left there is not put back (the list would stay filtered on the old person).
+    // Limit: the last-resort ?c_id= path reloads the page, so the typed text is lost there.
+    const before = searchInput.value || "";
+    const typedBefore = before === codeTypedByAssistant ? "" : before;
+    codeTypedByAssistant = searchCode;
     onSearchStateChange(searchCode);
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(searchInput, searchCode);
     searchInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -385,9 +394,15 @@ export async function openConversation(conversationId, searchCode, onSearchState
     onSearchStateChange(null);
     if (findConversationRow(conversationId)) {
       findConversationRow(conversationId).click();
-      // Reset Pancake's search box after selecting the row so the left sidebar is not stuck filtering 1 customer.
+      // Reset Pancake's search box after selecting the row so the left sidebar is not stuck filtering 1 customer;
+      // the person's own search, if any, is put back instead of an empty box.
       const clearBtn = searchInput.parentElement?.querySelector(".ant-input-clear-icon") || searchInput.form.querySelector(".ant-input-clear-icon");
-      if (clearBtn) {
+      if (typedBefore && typedBefore !== searchCode) {
+        codeTypedByAssistant = "";
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(searchInput, typedBefore);
+        searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+        searchInput.form.requestSubmit();
+      } else if (clearBtn) {
         clearBtn.click();
       } else {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(searchInput, "");

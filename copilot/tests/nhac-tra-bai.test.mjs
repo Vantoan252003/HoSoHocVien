@@ -145,11 +145,23 @@ test("Dấu hiệu cần xem: còn mới thì cảnh báo; học viên gửi cli
   assert.deepEqual(cua(r, 4).gianGC, ["nhắc thưa thôi"]);
 });
 
-test("Câu kế tiếp: lần trước câu 15 ⇒ lần này 16, giữ dãy cũ · hết câu 35 ⇒ quay về 1", () => {
-  const r = dung([hv(1, { hoi: { nh: { ms: luc(5), i: 15, ds: ["nag"] } } }), hv(2, { hoi: { nh: { ms: luc(5), i: 35, ds: ["nt"] } } }), hv(3)], {});
+test("Câu kế tiếp: lần trước câu 15 ⇒ lần này 16, giữ dãy cũ · hết câu 34 ⇒ về câu 2 (19/12 thầy duyệt)", () => {
+  const r = dung([hv(1, { hoi: { nh: { ms: luc(5), i: 15, ds: ["nag"] } } }), hv(2, { hoi: { nh: { ms: luc(5), i: 35, ds: ["nt"] } } }), hv(3), hv(4, { hoi: { nh: { ms: luc(5), i: 34, ds: ["nt"] } } }), hv(5, { hoi: { nh: { ms: luc(5), i: 33, ds: ["nt"] } } })], {});
   assert.deepEqual(cua(r, 1).cau, { s: "nag", i: 16, k: "", ma: "nag16", vi: "Lần trước /nag15" }); assert.equal(cua(r, 1).truoc.i, 15);
-  assert.equal(cua(r, 2).cau.i, 1);
+  assert.deepEqual([4, 5, 2].map((k) => cua(r, k).cau.i), [2, 34, 2]); // ai đang ở câu 35 (đời cũ) cũng về câu 2
   assert.equal(cua(r, 3).cau.s, "ng"); // chưa nhắc lần nào: dãy theo xưng hô "chị"
+});
+
+test("19/12 thầy (câu 11): nghỉ hơn 1 năm rồi học KHOÁ MỚI ⇒ thang bắt đầu lại; mở lại KHOÁ CŨ ⇒ đi tiếp", () => {
+  const nh = { ms: luc(400), i: 12, ds: ["nt"] };
+  const r = dung([
+    hv(1, { the: { sd: T - 20, rd: T - 25 }, hoi: { xh: "em", ev: [], nh } }),                // khoá mới bắt đầu sau lần nhắc cuối 380 ngày, chưa gửi bài
+    hv(2, { the: { sd: T - 20, rd: T - 25 }, hoi: { xh: "em", ev: [], nh, bai: luc(10) } }), // như trên, đã gửi bài của khoá mới
+    hv(3, { the: { sd: T - 500, rd: T - 500, ed: T + 60 }, hoi: { xh: "em", ev: [], nh } }), // khoá cũ mở lại (vd hết bảo lưu) ⇒ đi tiếp
+    hv(4, { the: { sd: T - 200, rd: T - 200 }, hoi: { xh: "em", ev: [], nh } }),              // bắt đầu sau lần nhắc cuối chưa tới 1 năm ⇒ đi tiếp
+  ], {});
+  assert.deepEqual([1, 2, 3, 4].map((k) => cua(r, k).cau.ma), ["new", "group", "nt13", "nt13"]);
+  assert.match(cua(r, 1).cau.vi, /^Khoá mới sau hơn 1 năm nghỉ · /);
 });
 
 // ===== 14/12: THANG CÂU NHẮC theo 3 hình note tay của CSKH: /new → nt1 → /group → nt2 → nt3…

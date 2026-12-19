@@ -193,6 +193,7 @@ export function renderReminderTab() {
   const shownReview = reminderState.soXem || 10;
   const shownOverdue = reminderState.soTon || 30;
   const shownPiled = reminderState.soDon || 30;
+  const shownToday = reminderState.soNay || 30; // 19/12 (bảng vướng 14/12 C7): 135 people today ⇒ 30 at a time
 
   const currentCard = activeRow
     ? renderReminderCard(activeRow)
@@ -207,7 +208,7 @@ export function renderReminderTab() {
     ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
     ${data.quetLuc && Date.now() - data.quetLuc > STALE_SCAN_MS ? `<div class="reminder-alert is-red">Máy quét dừng từ ${formatClockVN(data.quetLuc)}. Báo quản lý.</div>` : ""}
     ${review.length ? `<div class="group-heading is-red">CẦN XEM TRƯỚC KHI NHẮC · ${review.length}${runButton("xem")}</div>${review.slice(0, shownReview).map(renderRow).join("")}${renderMoreButton('data-more="xem"', shownReview, review.length)}` : ""}
-    ${today.length ? `<div class="group-heading">HÔM NAY · ${today.length}${runButton("nay")}</div>${today.map(renderRow).join("")}` : ""}
+    ${today.length ? `<div class="group-heading">HÔM NAY · ${today.length}${runButton("nay")}</div>${today.slice(0, shownToday).map(renderRow).join("")}${renderMoreButton('data-more="nay"', shownToday, today.length)}` : ""}
     ${overdue.length ? `<div class="group-heading is-red">TỒN · ${overdue.length}${runButton("ton")}</div>${overdue.slice(0, shownOverdue).map(renderRow).join("")}${renderMoreButton('data-more="ton"', shownOverdue, overdue.length)}` : ""}
     ${counts.don ? `<div class="group-heading" title="Tới hạn trong đợt nghỉ nhắc, không tính là tồn. Cũ nhất ở trên.">DỒN TỪ ĐỢT NGHỈ · ${counts.don}${runButton("don")}<button class="link-btn" data-toggle-group="don">${reminderState.moDon ? "Ẩn" : "Xem"}</button></div>${
       reminderState.moDon
@@ -241,7 +242,7 @@ function readSkipReason() {
 
 export function bindReminderTab() {
   const toggles = { da: "moDa", don: "moDon", gian: "moGian", khong: "moKhong" };
-  const moreKeys = { xem: ["soXem", 10], ton: ["soTon", 30], don: ["soDon", 30] };
+  const moreKeys = { nay: ["soNay", 30], xem: ["soXem", 10], ton: ["soTon", 30], don: ["soDon", 30] };
   onPanelClick("[data-more]", (button) => {
     const [key, initial] = moreKeys[button.dataset.more];
     reminderState[key] = (reminderState[key] || initial) + 30;
