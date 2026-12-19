@@ -141,10 +141,10 @@ test("thẻ Trả nốt: bấm giao dịch gợi ý ⇒ hỏi lại rồi mới 
   assert.equal((panelEl.innerHTML.match(/>Tạm dừng khoá</g) || []).length, 1, "chỉ khoản Trả một phần quá hạn");
   assert.match(panelEl.innerHTML, /A09991 · Sales Giả/, "Quản lý thấy ai chốt");
   calls = [];
-  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, choWeb: true } : { viec: [], the: {} });
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "tam-dung", tu: "2026-12-19" } } : { viec: [], the: {} });
   await clickWhere("[data-debt-act]", (d) => d.debtAct === "tam-dung");
   await clickWhere("[data-debt-go]");
-  assert.match(panelEl.innerHTML, /Đã ghi tạm dừng khoá A09991\. Web Hồ sơ chưa tự khoá video, phần đó đang làm\./);
+  assert.match(panelEl.innerHTML, /Đã tạm dừng khoá A09991 từ 19\/12\. Học viên tạm không xem được video\./);
 });
 
 test("thầy 19/12: trả đủ lúc khoá đang tạm dừng ⇒ thẻ chỉ có Mở lại (Quản lý); mở lại báo khoảng trống từ–tới, hạn lùi, không tính bảo lưu", async () => {
@@ -156,7 +156,7 @@ test("thầy 19/12: trả đủ lúc khoá đang tạm dừng ⇒ thẻ chỉ c�
   drawCards();
   assert.match(panelEl.innerHTML, /<div class="muted">Đã trả đủ · khoá tạm dừng từ 16\/12, chờ Quản lý mở lại<\/div>/);
   assert.doesNotMatch(panelEl.innerHTML, />Đã trả đủ<|>Đổi hạn<|>Bỏ cọc<|>Tạm dừng khoá</);
-  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, choWeb: true, dong: { viec: "mo-lai", tu: "2026-12-16", den: "2026-12-19", soNgay: 3 } } : { viec: [], the: {} });
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "mo-lai", tu: "2026-12-16", den: "2026-12-19", soNgay: 3 } } : { viec: [], the: {} });
   await clickWhere("[data-debt-act]", (d) => d.debtAct === "mo-lai");
   await clickWhere("[data-debt-go]");
   assert.match(panelEl.innerHTML, /Đã ghi mở lại khoá A09991\. Tạm dừng 16\/12–19\/12 \(3 ngày\): hạn kết thúc lùi 3 ngày, không tính bảo lưu\./);
@@ -211,4 +211,113 @@ test("Uỷ ban lượt 36 ĐẸP: Sửa phiếu không còn hiện dòng Thanh t
   assert.doesNotMatch(panelEl.innerHTML, /Cọc 500\.000đ, còn 2\.040\.000đ/, "đang sửa: không còn dòng số cũ");
   assert.match(panelEl.innerHTML, /giao sau 17h/, "dòng Sales gõ vẫn còn");
   assert.match(panelEl.innerHTML, /data-pay="coc" aria-pressed="true"/);
+  // BÍ THƯ 20/12: hạn được đổi trên thẻ lúc phiếu đang mở ⇒ máy chủ giữ hạn mới, phiếu hiện một dòng báo
+  const data = state.slip.data;
+  reply = (m) => m.path === "/api/tao-ho-so/phieu-chot" ? { ok: true, id: "p1", sua: true, bao: "Hạn đã đổi thành 30/01/2027" }
+    : m.path === "/api/tao-ho-so/phieu-de-xuat" ? data : { viec: [], the: {} };
+  for (const [sel, v] of [["#slipPhoneInput", "0966666666"], ["#slipGmailInput", "khach.gia@example.com"], ["#slipFeeInput", "2.540.000"], ["#slipPaidInput", "500.000"], ["#slipDueInput", "18/01/2027"]]) {
+    const el = appState.root.querySelector(sel); if (el) el.value = v;
+  }
+  appState.root.querySelector("#closeSlipBtn").onclick({}); await settle(); appState.render(); await settle(); appState.render();
+  assert.match(panelEl.innerHTML, /Hạn đã đổi thành 30\/01\/2027/, JSON.stringify(calls.map((c) => c.path)) + (state.slipForm?.msg || ""));
+  appState.root.querySelector("#editSlipBtn").onclick({}); appState.render();
+  assert.doesNotMatch(panelEl.innerHTML, /Hạn đã đổi thành/, "bấm Sửa phiếu thì dòng báo tắt");
+});
+
+test("nối web: Mở lại báo hạn hết mới web trả về; Tạm dừng báo ngày của web, không còn câu 'web chưa làm'", async () => {
+  appState.render = drawCards;
+  appState.user = { id: "Q1", ten: "Quản Lý Giả", vai: "ql" };
+  const row = { ...ROWS[1], tamDung: { tu: "2026-12-16", nguoi: "Quản Lý Giả" } };
+  D.debts.data = { viec: [row], the: THE }; D.debts.at = Date.now(); D.debts.user = "Q1";
+  drawCards();
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "mo-lai", tu: "2026-12-16", den: "2026-12-19", soNgay: 3, hetMoi: "2027-04-03" } } : { viec: [], the: {} });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "mo-lai");
+  await clickWhere("[data-debt-go]");
+  assert.match(panelEl.innerHTML, /hạn kết thúc lùi 3 ngày, hết hạn mới 03\/04\/2027, không tính bảo lưu\./);
+  assert.doesNotMatch(panelEl.innerHTML, /chưa tự|đang làm/);
+  D.debts.data = { viec: [ROWS[1]], the: THE }; D.debts.at = Date.now();
+  drawCards();
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "tam-dung", tu: "2026-12-20" } } : { viec: [], the: {} });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "tam-dung");
+  await clickWhere("[data-debt-go]");
+  assert.match(panelEl.innerHTML, /Đã tạm dừng khoá A09991 từ 20\/12\. Học viên tạm không xem được video\./);
+});
+
+test("Uỷ ban lượt 36 ĐẸP: Đổi hạn trên thẻ ⇒ phiếu của hội thoại đó đọc lại (không cần ↻), trừ khi đang Sửa phiếu", async () => {
+  appState.render = drawCards;
+  const row = { ...ROWS[0], conv: CONV };
+  D.debts.data = { viec: [row], the: THE }; D.debts.at = Date.now();
+  const state = getSalesState(CONV);
+  state.slip = { data: { conv: CONV } }; state.slipForm = { buoc: "xong" };
+  drawCards();
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "doi-han" } } : { viec: [row], the: THE });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "doi-han");
+  appState.root.querySelector("#debtDueInput").value = "30/12/2026";
+  await clickWhere("[data-debt-go]");
+  assert.equal(state.slip, null, "phiếu đọc lại"); assert.match(panelEl.innerHTML, /sang 30\/12/);
+  // đang sửa phiếu ⇒ giữ nguyên chữ đang gõ
+  state.slip = { data: { conv: CONV } }; state.slipForm = { buoc: "sua", diaChi: "đang gõ" };
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "doi-han");
+  appState.root.querySelector("#debtDueInput").value = "31/12/2026";
+  await clickWhere("[data-debt-go]");
+  assert.equal(state.slipForm.diaChi, "đang gõ");
+});
+
+test("Uỷ ban 20/12 ĐẸP: web chậm ⇒ 'Đang gửi…' thay nút (không bấm lần hai), 'Đang tải Trả nốt…' khi hỏi lâu; mở lại trong ngày không ghi '0 ngày'; Page lớn đang giữ phiếu đổi ngay", async () => {
+  appState.render = drawCards;
+  appState.user = { id: "Q1", ten: "Quản Lý Giả", vai: "ql" };
+  D.debts.data = { viec: [ROWS[1]], the: THE }; D.debts.at = Date.now(); D.debts.user = "Q1";
+  drawCards();
+  let tra; reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? new Promise((r) => { tra = r; }) : { viec: [ROWS[1]], the: THE });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "tam-dung");
+  appState.root.querySelectorAll("[data-debt-go]")[0].onclick({}); await settle(); drawCards();
+  assert.match(panelEl.innerHTML, /Đang gửi…/); assert.doesNotMatch(panelEl.innerHTML, /data-debt-go/, "không còn nút Xác nhận để bấm lần hai");
+  tra({ ok: true, dong: { viec: "tam-dung", tu: "2026-12-20" } }); await settle(); drawCards();
+  assert.match(panelEl.innerHTML, /Đã tạm dừng khoá A09991 từ 20\/12/);
+  // mở lại cùng ngày
+  D.debts.data = { viec: [{ ...ROWS[1], tamDung: { tu: "2026-12-20", nguoi: "Quản Lý Giả" } }], the: THE }; D.debts.at = Date.now(); D.debts.msg = "";
+  drawCards();
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: "mo-lai", tu: "2026-12-20", den: "2026-12-20", soNgay: 0, hetMoi: "2027-04-01" } } : { viec: [], the: {} });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "mo-lai");
+  await clickWhere("[data-debt-go]");
+  assert.match(panelEl.innerHTML, /Mở lại trong ngày tạm dừng: hạn kết thúc không đổi\./); assert.doesNotMatch(panelEl.innerHTML, /0 ngày/);
+  // đang tải (hỏi lâu hơn 1,5 giây)
+  Object.assign(D.debts, { data: null, msg: "", asking: true, askAt: Date.now() - 2000 });
+  assert.match(D.renderDebtCards(), /Đang tải Trả nốt…/);
+  D.debts.asking = false;
+  // Page lớn đang giữ phiếu pE (cọc) ⇒ Đổi hạn đổi dòng đỏ ngay; Đã trả đủ ⇒ hết dòng đỏ
+  appState.user = { id: "S1", ten: "Sales Giả", vai: "sales" }; D.debts.user = "S1";
+  const lon = getSalesState("999_9");
+  lon.flow = { phieu: { id: "pE", goc: { phieu: { hanTraNot: "2026-12-18" }, choTraDu: "Khách mới cọc 1.000.000đ, còn 1.800.000đ (hạn 18/12). Cọc chưa học, trả đủ rồi mới tạo hồ sơ." } } };
+  D.debts.data = { viec: [ROWS[2]], the: THE }; D.debts.at = Date.now();
+  drawCards();
+  reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? { ok: true, dong: { viec: m.body.hanhDong } } : { viec: [ROWS[2]], the: THE });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "doi-han");
+  appState.root.querySelector("#debtDueInput").value = "05/01/2027";
+  await clickWhere("[data-debt-go]");
+  assert.match(lon.flow.phieu.goc.choTraDu, /\(hạn 05\/01\/2027\)/); assert.equal(lon.flow.phieu.goc.phieu.hanTraNot, "2027-01-05");
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "tra-du");
+  await clickWhere("[data-debt-go]");
+  assert.equal(lon.flow.phieu.goc.choTraDu, "", "trả đủ ⇒ Tạo hồ sơ không còn bị giữ");
+});
+
+test("Uỷ ban 20/12 ĐẸP: đang 'Đang gửi…' mà bấm ↻ ⇒ câu lỗi về sau vẫn hiện ở đầu khối", async () => {
+  appState.render = drawCards;
+  appState.user = { id: "Q1", ten: "Quản Lý Giả", vai: "ql" };
+  D.debts.data = { viec: [ROWS[1]], the: THE }; D.debts.at = Date.now(); D.debts.user = "Q1";
+  drawCards();
+  let tra; reply = (m) => (m.path === "/api/tao-ho-so/tra-not-xac-nhan" ? new Promise((r) => { tra = r; }) : { viec: [ROWS[1]], the: THE });
+  await clickWhere("[data-debt-act]", (d) => d.debtAct === "tam-dung");
+  appState.root.querySelectorAll("[data-debt-go]")[0].onclick({}); await settle(); drawCards();
+  await clickWhere("[data-debt-reload]");
+  tra({ loi: "Khoá đang bảo lưu. Hết bảo lưu mới tạm dừng được." }); await settle(); drawCards();
+  assert.match(panelEl.innerHTML, /Khách Xê: Khoá đang bảo lưu\. Hết bảo lưu mới tạm dừng được\./);
+});
+
+test("BÍ THƯ 20/12: web lỗi ⇒ khối Trả nốt vẫn hiện danh sách, kèm một dòng 'Chưa so được với web Hồ sơ…'", async () => {
+  appState.render = drawCards;
+  D.debts.data = { viec: ROWS, the: THE, webLoi: "Chưa so được với web Hồ sơ, đang hiện theo lần so trước." }; D.debts.at = Date.now();
+  drawCards();
+  assert.match(panelEl.innerHTML, /Trả nốt · 3/);
+  assert.match(panelEl.innerHTML, /Chưa so được với web Hồ sơ, đang hiện theo lần so trước\./);
 });

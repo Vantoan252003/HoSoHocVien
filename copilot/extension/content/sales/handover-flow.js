@@ -669,6 +669,15 @@ export function formatVnTime(iso) {
   return `${displayDate(date.toISOString())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
+/** Uỷ ban 20/12 ĐẸP 1: the Trả nốt card changed a slip ⇒ every Page lớn form holding that slip shows it at once (no ↻).
+ *  Only the slip's own facts change (red "cọc chưa trả đủ" line, due date); boxes Sales typed stay. */
+export function updateHeldSlip(id, change) {
+  for (const state of salesStates.values()) {
+    const goc = state.flow?.phieu?.id === id ? state.flow.phieu.goc : null;
+    if (goc) change(goc);
+  }
+}
+
 // Fill the form from a slip. `how` = how it matched (shared FB id ⇒ Gmail ⇒ phone, or "Sales chọn").
 // `late` = found by itself while Sales is already on the form ⇒ one line says so.
 export function applySlip(flow, slip, how, late = false) {

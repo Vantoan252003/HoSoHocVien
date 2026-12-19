@@ -510,7 +510,7 @@ http.createServer(async (req, res) => {
       if (viec === "gan-tag") { const r = await ganTagHS(b, ai); log(`gắn tag tạo hồ sơ ${b.ma || ""}: ${r.ok ? r.da.join(", ") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 13/12 20:20 thầy: "Có, gắn giùm" (chỉ thêm, không gỡ)
       if (viec === "gui-tin") { const r = await guiTinHS(b, ai); log(`gửi tin tạo hồ sơ ${b.ma || ""}: ${r.ok ? "xong " + r.da.length + " tin" : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
       if (viec === "kiem") { const r = await kiemTaoHS(b, ai); return send(res, 200, r); }
-      if (viec.startsWith("tra-not")) { const r = traNot(viec, b, ai); if (viec !== "tra-not") log(`trả nốt ${viec.slice(8)}: ${r.ok ? (r.dong?.viec || "cài đặt") + " " + String(b.id || "") : r.loi}`); return send(res, r.loi ? 400 : 200, r); }
+      if (viec.startsWith("tra-not")) { const r = await traNot(viec, b, ai); if (viec !== "tra-not") log(`trả nốt ${viec.slice(8)}: ${r.ok ? (r.dong?.viec || "cài đặt") + " " + String(b.id || "") : r.loi}`); return send(res, r.loi ? 400 : 200, r); }
       if (viec === "tao") {
         const ph = b.phieuId ? phieuTheoId(b.phieuId) : null; // nguồn + người chốt lấy từ phiếu trên máy chủ, không lấy từ tiện ích
         const chan = chanTaoHoSo(ph); if (chan) return send(res, 400, { loi: chan }); // 19/12: cọc chưa trả đủ thì chưa tạo hồ sơ

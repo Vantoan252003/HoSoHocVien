@@ -304,7 +304,7 @@ let lastSlipConversation = null;
 
 export function renderClosingSlip(panelEl, conversationId) {
   if (lastSlipConversation !== conversationId) {
-    if (lastSlipConversation) Object.assign(getSalesState(lastSlipConversation), { slipDropErr: "", slipKept: null });
+    if (lastSlipConversation) Object.assign(getSalesState(lastSlipConversation), { slipDropErr: "", slipKept: null, slipSavedNote: "" });
     lastSlipConversation = conversationId;
   }
   const state = getSalesState(conversationId);
@@ -326,6 +326,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     bindSalesTabs(() => syncInputs?.());
     onPanelClick("#rereadSlipBtn", () => {
       debts.at = 0; // ↻ cũng hỏi lại khối Trả nốt
+      state.slipSavedNote = "";
       state.slipDropErr = "";
       state.slipKept = null;
       state.slip = null;
@@ -373,6 +374,7 @@ export function renderClosingSlip(panelEl, conversationId) {
     <div class="lesson-title">${escapeHtml(data.ten || "Khách")}</div>
     ${state.slipNote && form.buoc !== "xong" ? `<div class="muted">${escapeHtml(state.slipNote)}</div>` : ""}
     ${state.slipDropErr && form.buoc !== "xong" ? `<div class="error-text">${escapeHtml(state.slipDropErr)}</div>` : ""}
+    ${state.slipSavedNote && form.buoc === "xong" ? `<div class="error-text">${escapeHtml(state.slipSavedNote)}</div>` : ""}
     ${form.buoc !== "xong" ? renderKeptTyping(state, closed?.phieu) : ""}
   </div>`;
   let body;
@@ -438,6 +440,7 @@ function bindSlip(state, form, conversationId) {
   });
   on("#editSlipBtn", () => {
     form.buoc = "sua";
+    state.slipSavedNote = "";
     // Uỷ ban lượt 36: the Thanh toán line the server wrote is left out while editing (it showed the old numbers); the server writes it again
     form.ghiChuDong = noteLinesOf(form).filter((line) => !AUTO_PAY_LINE.test(line.noiDung));
     form.ghiChu = noteText(form.ghiChuDong);
@@ -615,6 +618,11 @@ function bindSlip(state, form, conversationId) {
       state.slipAskDrop = false;
       state.slip = null; // read again ⇒ shows the closed slip
       state.slipForm = null;
+      // BÍ THƯ 20/12: the due date was changed on the Trả nốt card while this slip was open ⇒ the new date was kept; say so once
+      state.slipSavedNote = response.bao || "";
+      // Uỷ ban lượt 36 ĐẸP: the Trả nốt block drops its old line ("Đã đổi hạn … sang …") and asks again (the slip may carry a new due date)
+      debts.msg = "";
+      debts.at = 0;
       requestRender();
     };
   }

@@ -136,20 +136,27 @@ def _dang(h: Enr) -> tuple[int, int, int | None] | None:
     return next((x for x in h.tam if x[2] is None), None)
 
 
-def tam_dung(db: Session, w: World, h: Enr, me: Me, T: int, ly_do: str) -> dict:
+def chan_tam_dung(h: Enr, T: int) -> str:
+    """Lý do không tạm dừng được hôm nay ("" = được). Dùng chung cho tam_dung() và tra-not-trang-thai (SCT 20/12: Trợ lý ẩn nút)."""
     if h.sd is None:
-        raise HTTPException(409, "Khoá chưa kích hoạt, chưa có gì để tạm dừng.")
+        return "Khoá chưa kích hoạt, chưa có gì để tạm dừng."
     if h.sd > T:
-        raise HTTPException(409, "Khoá chưa tới ngày bắt đầu học.")
+        return "Khoá chưa tới ngày bắt đầu học."
     if _dang(h):
-        raise HTTPException(409, "Khoá đang tạm dừng rồi.")
+        return "Khoá đang tạm dừng rồi."
     if h.on_res(T):
-        raise HTTPException(409, "Khoá đang bảo lưu. Hết bảo lưu mới tạm dừng được.")
+        return "Khoá đang bảo lưu. Hết bảo lưu mới tạm dừng được."
     e = h.end()
     if e is not None and T > e:
-        raise HTTPException(409, f"Khoá đã hết hạn ngày {fmt(e)}.")
+        return f"Khoá đã hết hạn ngày {fmt(e)}."
     if any(s <= T < en for _, s, en in h.tam if en is not None):
-        raise HTTPException(409, "Hôm nay đã nằm trong một đợt tạm dừng.")
+        return "Hôm nay đã nằm trong một đợt tạm dừng."
+    return ""
+
+
+def tam_dung(db: Session, w: World, h: Enr, me: Me, T: int, ly_do: str) -> dict:
+    if ly := chan_tam_dung(h, T):
+        raise HTTPException(409, ly)
     r = M.TamDungNo(enrollment_id=h.id, tu=n2d(T), ly_do=ly_do.strip(), tam_by=me.label)
     db.add(r)
     db.flush()
@@ -292,9 +299,20 @@ def trang_thai(db: Session, w: World, T: int, ds: list[str]) -> dict:
             out[m] = None
             continue
         t = db.get(M.TraNot, h.id)
+        # BÍ THƯ 20/12 (Uỷ ban VƯỚNG thẻ Trả nốt), dạng SCT xin: đợt đang dừng, đợt gần nhất đã mở lại, lý do không tạm dừng được. Chỉ đọc.
+        ds_td = list(db.scalars(select(M.TamDungNo).where(M.TamDungNo.enrollment_id == h.id).order_by(M.TamDungNo.tu.desc(), M.TamDungNo.id.desc())))
+        dang = next((r for r in ds_td if r.den is None), None)
+        mo = next((r for r in ds_td if r.den is not None), None)
+        het = h.end()
         out[m] = {"coTraNot": bool(t), "conLai": t.con_lai if t else 0, "daTra": t.da_tra if t else 0,
                   "hanTraNot": t.han.isoformat() if t else None, "dangTamDung": h.on_tam(T),
-                  "traDu": {"luc": t.tra_du_at.isoformat(timespec="seconds"), "ai": t.tra_du_by} if t and t.tra_du_at else None}
+                  "traDu": {"luc": t.tra_du_at.isoformat(timespec="seconds"), "ai": t.tra_du_by} if t and t.tra_du_at else None,
+                  "tamDung": {"id": dang.id, "tu": dang.tu.isoformat(), "ai": dang.tam_by,
+                              "luc": dang.tam_at.isoformat(timespec="seconds") if dang.tam_at else None} if dang else None,
+                  "moLaiCuoi": {"id": mo.id, "tu": mo.tu.isoformat(), "den": mo.den.isoformat(), "soNgay": (mo.den - mo.tu).days,
+                                "hetMoi": n2d(het).isoformat() if het is not None else None, "ai": mo.mo_by,
+                                "luc": mo.mo_at.isoformat(timespec="seconds") if mo.mo_at else None} if mo else None,
+                  "chanTamDung": chan_tam_dung(h, T)}
     return out
 
 

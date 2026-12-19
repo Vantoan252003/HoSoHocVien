@@ -237,8 +237,17 @@ def test_tro_ly_doc_trang_thai_tra_not_theo_ma(db):
     ma = World(db, 1).E[eid].code
     k = tra_not.trang_thai(db, World(db, 1), T, [ma, "A99999"])
     assert k["A99999"] is None
-    assert k[ma] == {"coTraNot": True, "conLai": 1400000, "daTra": 1400000, "hanTraNot": "2027-01-18", "dangTamDung": False, "traDu": None}
+    assert k[ma] == {"coTraNot": True, "conLai": 1400000, "daTra": 1400000, "hanTraNot": "2027-01-18", "dangTamDung": False, "traDu": None, "tamDung": None, "moLaiCuoi": None,
+                     "chanTamDung": ""}
     tra_not.tam_dung(db, World(db, 2), World(db, 2).E[eid], QL, T, "")
     tra_not.tra_du_web(eid, db=db, me=SALES, w=World(db, 3), T=T)
     k = tra_not.trang_thai(db, World(db, 4), T, [ma])[ma]
     assert k["conLai"] == 0 and k["dangTamDung"] is True and k["traDu"]["ai"] == SALES.label and k["traDu"]["luc"]
+    # BÍ THƯ 20/12 (Uỷ ban VƯỚNG): ngày tạm dừng, người bấm thật (không "Máy"); mở lại thì có ngày, người mở
+    td = k["tamDung"]
+    assert td["tu"] == iso(T) and td["ai"] == QL.label and td["luc"] and k["moLaiCuoi"] is None and k["chanTamDung"] == "Khoá đang tạm dừng rồi."
+    tra_not.mo_lai(db, World(db, 5), World(db, 5).E[eid], QL2, T + 3)
+    k = tra_not.trang_thai(db, World(db, 6), T + 3, [ma])[ma]
+    mo = k["moLaiCuoi"]
+    assert k["tamDung"] is None and mo["tu"] == iso(T) and mo["den"] == iso(T + 3) and mo["soNgay"] == 3 and mo["ai"] == QL2.label and mo["luc"]
+    assert mo["hetMoi"] == iso(World(db, 6).E[eid].end()) and k["chanTamDung"] == ""

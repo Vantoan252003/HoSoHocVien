@@ -349,6 +349,14 @@ export async function chot(b, ai) {
     if (!cu && nenId) { const h = dongHuy(nenId, conv); if (h) return { loi: `${h.ten || "Người khác"} đã huỷ phiếu này lúc ${gioVN(h.luc)}. Xem lại rồi chốt lại nếu cần.`, doiLai: true }; }
   }
   if (cu?.daNoi) return { loi: `Phiếu này đã dùng để tạo hồ sơ ${cu.daNoi.ma || ""} ở Page lớn, không sửa được nữa.` };
+  // Uỷ ban VƯỚNG 2 (20/12): Sales mở Sửa phiếu TRƯỚC khi hạn được đổi trên thẻ, không đụng ô hạn, rồi Lưu ⇒ giữ hạn vừa đổi.
+  // Sales gõ hạn khác ở ô hạn thì lần ghi đó (mới hơn) thắng như cũ.
+  // BÍ THƯ 20/12: giữ hạn mới và báo một dòng "Hạn đã đổi thành dd/mm/yyyy".
+  let bao = "";
+  if (cu && ["coc", "mot-phan"].includes(p.thanhToan) && String(p.hanTraNot || "") === String(cu.phieu?.hanTraNot || "") && hanTraNotCua(cu) !== (cu.phieu?.hanTraNot || hanTraNotCua({ ...cu, id: "" }))) {
+    p.hanTraNot = hanTraNotCua(cu);
+    bao = `Hạn đã đổi thành ${p.hanTraNot.slice(8, 10)}/${p.hanTraNot.slice(5, 7)}/${p.hanTraNot.slice(0, 4)}`;
+  }
   const tt = thanhToanVao(p, phieu.thanhTien, cu ? [cu.phieu?.hanTraNot, hanTraNotCua(cu)] : []); // sửa phiếu: hạn cũ đã qua mà không đổi thì vẫn nhận
   if (tt.loi) return { loi: tt.loi };
   Object.assign(phieu, tt.phieu);
@@ -359,7 +367,7 @@ export async function chot(b, ai) {
   const dong = { id: cu?.id || crypto.randomBytes(6).toString("hex"), luc: new Date(bayGio).toISOString(), nguoi: { id: ai.id, ten: ai.ten }, trang, nguon: TEN_TRANG[trang], conv,
     ten: tenKhach(goc), maFb: maFb(goc), phieu };
   them(dong);
-  return { ok: true, id: dong.id, luc: dong.luc, sua: !!cu };
+  return { ok: true, id: dong.id, luc: dong.luc, sua: !!cu, ...(bao ? { bao } : {}) };
 }
 
 // Cài đặt trả nốt do Quản lý sửa (tra-not.mjs lưu). Để ở đây để phiếu chốt đưa được hạn mặc định mà không nhập vòng.
@@ -400,7 +408,8 @@ function dongThanhToan(dong, phieu) {
 export function soTraNot() {
   try { return fs.readFileSync(fileURLToPath(new URL("tra-not.jsonl", D)), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
 }
-const dongTraNot = (so, id) => so.filter((x) => x.phieu === id && (x.viec === "tra-du" || x.viec === "bo-coc")).pop() || null;
+// "mo-khoan" = web hoàn tác "đã trả đủ" ⇒ khoản mở lại (cùng luật với tra-not.mjs)
+const dongTraNot = (so, id) => { const d = so.filter((x) => x.phieu === id && ["tra-du", "bo-coc", "mo-khoan"].includes(x.viec)).pop(); return d && d.viec !== "mo-khoan" ? d : null; };
 /** Phiếu còn chờ Page lớn nhận: 30 ngày từ lúc chốt. Cọc: còn chờ tới khi trả đủ (rồi 30 ngày từ lúc trả đủ); bỏ cọc thì thôi. */
 function mocCho(p, so) { // mốc tính "đã chờ bao lâu"; Infinity = thôi chờ
   if (p.phieu?.thanhToan !== "coc") return Date.parse(p.luc);
