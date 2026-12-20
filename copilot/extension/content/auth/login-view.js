@@ -6,7 +6,31 @@ import { escapeHtml } from "../shared/dom.js";
 import { authState, submitLoginCode } from "./session.js";
 
 // Pilot build only: codes grouped by team (GV, CSKH, Sales, Quản lý), click to fill. Production has no such list.
-const testCodes = { groups: null, isOpen: false };
+// groups: null = not asked yet (or the last ask failed), [] = the server said "no list" (web HIEN_MA_THU off).
+const testCodes = { groups: null, isOpen: false, asking: false, retryMs: 0, retryTimer: null };
+const RETRY_FIRST_MS = 3000;
+const RETRY_MAX_MS = 60000;
+
+// 20/12 BÍ THƯ: a failed call (8787 restarting, extension just updated) must not be remembered as "no list".
+// Ask again later, waiting longer each time so a restarting server is not hammered.
+function askTestCodes() {
+  testCodes.asking = true;
+  callCopilotApi("/api/ma-thu").then((response) => {
+    testCodes.asking = false;
+    if (!response?.loi && Array.isArray(response?.nhom)) {
+      testCodes.groups = response.nhom;
+      testCodes.retryMs = 0;
+    } else {
+      testCodes.retryMs = Math.min(testCodes.retryMs ? testCodes.retryMs * 2 : RETRY_FIRST_MS, RETRY_MAX_MS);
+      clearTimeout(testCodes.retryTimer);
+      testCodes.retryTimer = setTimeout(() => {
+        testCodes.retryTimer = null;
+        renderTestCodes();
+      }, testCodes.retryMs);
+    }
+    renderTestCodes();
+  });
+}
 
 export function renderSignedOutPanel(headerHtml) {
   if (authState.checking) {
@@ -27,11 +51,7 @@ function renderTestCodes() {
   const holder = queryPanel("#testCodes");
   if (!holder) return;
   if (!testCodes.groups) {
-    testCodes.groups = [];
-    callCopilotApi("/api/ma-thu").then((response) => {
-      testCodes.groups = response.nhom || [];
-      renderTestCodes();
-    });
+    if (!testCodes.asking && !testCodes.retryTimer) askTestCodes();
     return;
   }
   if (!testCodes.groups.length) return;
