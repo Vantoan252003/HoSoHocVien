@@ -1,4 +1,4 @@
-// Content script on local web Hồ sơ học viên (127.0.0.1:8765) and web Đăng ký ca (127.0.0.1:3000), 27/11–01/12.
+// Content script on web Hồ sơ học viên + Đăng ký ca (the app at localhost:3000) and the old static web (127.0.0.1:8765), 27/11–01/12.
 // Classic script (not a module). It only relays:
 //  - Pancake → Hồ sơ: one-time student data parked by the background worker (chuyen:<id>, deleted on read, 10 min max);
 //  - Hồ sơ → Pancake panel: new course codes / student cards / pending code, through extension storage;
@@ -11,10 +11,21 @@
   const STUDENT_CODE_PATTERN = /^[A-Z]\d{5}$/;
   const DISCONNECTED = { loi: "Tiện ích mất kết nối, tải lại trang." };
   const RELOADED = { loi: "Tiện ích vừa cập nhật, F5 trang." };
+  // 21/12: a fresh tab opened by the panel finds what to show under this key (background/config.js FRESH_TAB_KEY).
+  const FRESH_TAB_KEY = "mo-web";
+  const FRESH_TAB_TTL_MS = 60e3;
+  const OTHER_APPS = /^\/(dang-ky-ca|giam-doc)(\/|$)/;
 
   const text = (value, max) => String(value ?? "").slice(0, max);
   const postToPage = (message) => window.postMessage(message, location.origin);
-  const sendStudentData = (data) => postToPage({ type: "tu-pancake", data });
+  // 21/12: the app may mount after this script runs; it says "hoi-tro-ly" once when it mounts, and then gets the
+  // last message again. A page that was already listening never says it again, so nothing arrives twice.
+  let waiting = null;
+  const deliver = (message) => {
+    waiting = message;
+    postToPage(message);
+  };
+  const sendStudentData = (data) => deliver({ type: "tu-pancake", data });
 
   // Listen to messages the Hồ sơ page posts to itself (never from other frames).
   const onPageMessage = (type, handler) => {
@@ -79,7 +90,11 @@
   // 28/11: tell the page the extension is here; relay video-permission grants/removals to the server.
   const announce = () => postToPage({ type: "tro-ly-co" });
   announce();
-  onPageMessage("hoi-tro-ly", announce);
+  onPageMessage("hoi-tro-ly", () => {
+    announce();
+    if (waiting) postToPage(waiting);
+    waiting = null;
+  });
   onPageMessage("quyen-video", (data) => {
     if (typeof data.id !== "string" || typeof data.d !== "object") return;
     const request = data.d;
@@ -218,11 +233,24 @@
   const viewMatch = /#xem=([A-Z]\d{5})/.exec(location.hash);
   if (viewMatch) {
     clearHash();
-    postToPage({ type: "xem-hv", ma: viewMatch[1] });
+    deliver({ type: "xem-hv", ma: viewMatch[1] });
   }
   const handoverMatch = /#tu-pancake=([\w-]+)/.exec(location.hash);
   if (handoverMatch) {
     clearHash();
     receive(handoverMatch[1]);
+  }
+
+  // 21/12: a fresh Hồ sơ tab (localhost:3000) opened by the panel: what to show is parked in storage, read once.
+  // Not on Đăng ký ca / Giám đốc, which share the port; not on the old 8765 web.
+  if (!viewMatch && !handoverMatch && location.port === "3000" && !OTHER_APPS.test(location.pathname)) {
+    chrome.storage.local.get(FRESH_TAB_KEY).then((stored) => {
+      const pending = stored[FRESH_TAB_KEY];
+      if (!pending) return;
+      chrome.storage.local.remove(FRESH_TAB_KEY);
+      if (Date.now() - (pending.luc || 0) > FRESH_TAB_TTL_MS) return;
+      if (STUDENT_CODE_PATTERN.test(String(pending.xem || ""))) deliver({ type: "xem-hv", ma: pending.xem });
+      else if (/^[\w-]+$/.test(String(pending.tu || ""))) receive(pending.tu);
+    });
   }
 })();
