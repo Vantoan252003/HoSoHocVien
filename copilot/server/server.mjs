@@ -37,6 +37,7 @@ import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
 import { batThieuMa } from "./thieu-ma.mjs";
+import { batDoiChieu } from "./doi-chieu-sales.mjs";
 import { kiemDoi } from "./bao-luu-web.mjs";
 import { batTagBaoLuu, baoLuuDoi, canhTag } from "./tag-bao-luu.mjs"; // tag Bảo lưu tự gắn / tự gỡ: hai công tắc GAN_THAT, GO_THAT trong file đó
 import { batSoanTruoc } from "./cau-rieng.mjs"; // 02/12 thầy: máy soạn trước câu riêng (00:05 + bù trong giờ làm), chỉ đọc Pancake
@@ -565,6 +566,7 @@ batDongHanh(log); // 15/12 thầy: huy hiệu ★ Đồng Hành lấy từ hồ 
 batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
 batXemHoiAm(log); // 01/12: học viên trả lời thư thayminhpiano chưa (chỉ ngày + số thư), 30 phút/lần, chỉ khi đã nối Apps Script
 batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
+batDoiChieu(log); // 20/12 BÍ THƯ: đối chiếu Sales / hồ sơ / Pancake (chỉ đọc file sẵn có), 07:00–22:30, 30 phút/lần ⇒ doi-chieu-sales.json cho web
 batTagBaoLuu(log); // 12/12 + 14/12 thầy: có đợt bảo lưu đang chạy thì có tag, hết thì gỡ; công tắc ở đầu tag-bao-luu.mjs; 07:00–22:30
 batSoanTruoc(log); // 02/12 thầy: "prefer máy luôn tự gen trước" ⇒ mở Trợ lý là có câu, không phải đợi; nháp ở data-private/nhac-tra-bai/nhap-rieng.json
 
