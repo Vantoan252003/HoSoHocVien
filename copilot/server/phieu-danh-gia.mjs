@@ -13,6 +13,7 @@ import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { layTinNhan } from "./pancake.mjs";
+import { khoangBL } from "../nhap-phieu-khung/phieu-khung.mjs"; // 20/12 điểm 4: cùng chữ khoảng bảo lưu với phiếu khung mới
 import { vietKhungMoi } from "../nhap-phieu-khung/phieu-khung-may.mjs"; // 14/12 thầy: phiếu theo khung hiện tại + Assessment details y mẫu
 import { nhipKhoa, kemNhac2 } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
 import { goiAI } from "../lib/ai.mjs";
@@ -171,8 +172,8 @@ export const BAN_TRANG = 2; // đổi cách hiển thị ⇒ tăng số này, m�
 export function trangPhieu(p) {
   const { info: f } = p, ai = sachAI(p.ai), T = ngayVN(p.luc); // ngày trên phiếu = ngày máy viết phiếu
   const ten = f.ten || "Học viên", grade = /GRADE\s*(\d)/i.exec(f.khoa)?.[1];
-  // 20/12 thầy chốt "số 2" (điểm 4): e là ngày học lại ⇒ ngày nghỉ cuối là e − 1. Phiếu cũ đã dựng giữ chữ cũ (BAN_TRANG không tăng).
-  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${e - s} ngày, từ ${dm(s)} đến hết ${dm(e - 1)}, học lại từ ${dm(e)}`);
+  // 20/12 thầy chốt "số 2" (điểm 4), Uỷ ban lượt 41: chữ chung ở khoangBL (phieu-khung.mjs). Phiếu cũ đã dựng giữ chữ cũ (BAN_TRANG không tăng).
+  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${khoangBL(s, e, T)}`);
   const theoChuong = {}; p.bai.forEach((b) => { (theoChuong[b.chuong || 0] ??= []).push(b); });
   const cuoi = p.bai.filter((b) => !b.bh).at(-1) || p.bai.at(-1);
   const chuongCo = new Set([...(ai?.chuong || []).map((c) => c.so), ...p.bai.map((b) => b.chuong).filter(Boolean)]);
