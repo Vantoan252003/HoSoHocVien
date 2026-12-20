@@ -80,6 +80,18 @@ test("Mục 1, 3: thẻ GV không lặp 'đã dùng x/90' (khối Bảo lưu đ�
   appState.user = { ten: "GV giả", id: "g", vai: "gv", tenVai: "GV" };
   const gv = await ve("dot");
   assert.match(gv, /<b>Đợt 1<\/b>/); assert.doesNotMatch(gv, /BL1|học lại .* → |Nghỉ /); assert.doesNotMatch(gv, /đã dùng|reserve-bar/);
+  // 20/12 (thầy chốt): ngày cuối bảo lưu là còn nghỉ, ngày sau đó học lại. Thẻ: "01/12 – hết 07/12 · học lại 08/12".
+  const { formatDisplayDay: ngay } = await import("../extension/content/shared/dates.js");
+  assert.ok(gv.includes(`${ngay(T - 40)} – hết ${ngay(T - 21)} · học lại ${ngay(T - 20)}`), "đợt bảo lưu ghi ngày cuối còn nghỉ và ngày học lại");
+  assert.doesNotMatch(gv, /reserve-period-sub">[^<]*→/);
+  // 20/12 BÍ THƯ: ngày nghỉ cuối chỉ ghi "Kết thúc hôm nay", không kèm "· còn 1 ngày".
+  const { todayDayNumber } = await import("../extension/content/shared/dates.js");
+  const H = todayDayNumber();
+  tra.cuoi = { ngay: H, the: [{ ...khoa("A90005", H - 60), bl: [[H - 6, H + 1]] }], thieu: [] };
+  const cuoi = await ve("cuoi");
+  assert.match(cuoi, /Kết thúc hôm nay/);
+  assert.ok(cuoi.includes(`${ngay(H - 6)} – hết ${ngay(H)} · học lại ${ngay(H + 1)}</div>`), "ngày cuối không kèm đuôi còn N ngày");
+  assert.doesNotMatch(cuoi, /còn 1 ngày/);
   assert.match(await ve("chua"), /Chưa nối hồ sơ/);
   appState.user = { ten: "Sales giả", id: "s", vai: "sales", tenVai: "Sales" };
   assert.match(await ve("dot"), /đã dùng <b class="">20<\/b>\/90 ngày/);
@@ -129,7 +141,8 @@ test("Bảo lưu gọi là 'đợt'; máy gọi là 'máy'; không xưng 'thầy
 
 // 15/12 Uỷ ban "ĐỐI CHIẾU BẢN 2", sau lời thầy "chắc chắn ko cắt bỏ những phần quan trọng nhé": 4 chỗ trả lại.
 test("Bản 2 mục 5 (an toàn): dòng đọc lại 'Nghỉ …, học lại … · N ngày' còn trước khi Chốt bảo lưu", () => {
-  assert.match(src("reservation/reservation-panel.js"), /<div>Nghỉ \$\{formatShort\(form\.start\)\}, học lại \$\{formatShort\(form\.end\)\} · \$\{preview\.ngay\} ngày<\/div>/);
+  // 20/12 thầy chốt (điểm 4): dòng vẫn còn, chữ đổi thành "Nghỉ từ … đến hết …, học lại từ … · N ngày" (formatPeriodBack).
+  assert.match(src("reservation/reservation-panel.js"), /<div>Nghỉ \$\{formatPeriodBack\(form\.start, form\.end\)\} · \$\{preview\.ngay\} ngày<\/div>/);
 });
 
 test("Bản 2 mục 21: không có câu gốc thì vẫn báo, không để ô trống", async () => {

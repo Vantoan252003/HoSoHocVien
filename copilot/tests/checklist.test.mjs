@@ -1508,3 +1508,15 @@ test("20/12: clip gửi sáng ngày bắt đầu bảo lưu (nhập đợt sau �
   assert.deepEqual([W.so()[dem].loai, W.so()[dem].truocBL, ra(dem).nhom], ["sua-bai", true, ""]);
   W.H.don();
 });
+
+// Câu 4, thầy chốt "số 2, chốt nhé" (20/12): end_on là NGÀY HỌC LẠI. Bảo lưu 7 ngày từ 01/12 thì nghỉ tới hết 07/12, 08/12 học lại.
+test("20/12 điểm 4: ngày trước end_on còn bảo lưu (gửi bài là việc Bảo lưu); đúng ngày end_on là học lại (Sửa bài thường)", async () => {
+  const W = await dung({ ca: [["G1", 60]] });
+  const nghi = W.hv(1, [[50, "hv", "clip"]], { bl: [[T() - 6, T() + 1]] }); // hôm nay là ngày nghỉ cuối
+  const hoc = W.hv(2, [[40, "hv", "clip"]], { bl: [[T() - 7, T()]] }); // hôm nay là ngày học lại
+  await W.chay();
+  assert.deepEqual([W.so()[nghi].loai, W.so()[nghi].baoLuu], ["bao-luu", true]);
+  assert.deepEqual([W.so()[hoc].loai, !!W.so()[hoc].baoLuu], ["sua-bai", false]);
+  const r = W.xem(G1).giu.find((x) => x.conv === hoc); assert.deepEqual([r.nhom, r.ghi], ["", ""]);
+  W.H.don();
+});

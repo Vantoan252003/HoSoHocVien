@@ -10,7 +10,7 @@ import { escapeHtml } from "../shared/dom.js";
 import { fillEmptyReplyComposer } from "../shared/pancake-dom.js";
 import { buildHomeworkQuestion, buildProposal, buildReservationMessage, listOpenPeriods, updateForm } from "./reservation-form.js";
 // 15/12 thầy chốt: ngày năm nay ghi dd/mm, năm khác dd/mm/yyyy (câu gửi khách vẫn dùng formatShort của reservation-form.js).
-import { formatDisplayDmy, formatDisplayIso as formatShort, isoToDmy, todayIsoVN } from "../shared/dates.js";
+import { addDaysIso, formatDisplayDmy, formatDisplayIso as formatShort, isoToDmy, todayIsoVN } from "../shared/dates.js";
 import {
   UNDO_SECONDS,
   askConfirm,
@@ -56,6 +56,11 @@ function describePeriodState(period) {
   return `${state} · Quản lý${nameOf(period.duyetBoi)} duyệt${period.duyetNgay ? ` ${formatShort(period.duyetNgay)}` : ""}${told}`;
 }
 
+// 20/12 thầy chốt (điểm 4): ngày Học lại (e) là ngày học đầu tiên, ngày nghỉ cuối là e − 1. Ghi "từ 01/12 đến hết 07/12", không ghi "01/12–08/12".
+const isIso = (iso) => /^\d{4}-\d{2}-\d{2}/.test(String(iso || ""));
+const formatPeriod = (s, e) => (isIso(e) ? `từ ${formatShort(s)} đến hết ${formatShort(addDaysIso(e, -1))}` : `từ ${formatShort(s)}`);
+const formatPeriodBack = (s, e) => `${formatPeriod(s, e)}${isIso(e) ? `, học lại từ ${formatShort(e)}` : ""}`;
+
 // Approved in the last 30 days and nobody told the student yet ⇒ the GV tells them (thầy 15/12: "GV nhắn nhé").
 const APPROVED_NOTICE_DAYS = 30;
 function listApprovedToTell(course, todayIso) {
@@ -70,13 +75,13 @@ export function buildApprovedMessage(state, course, period) {
 
 function renderApprovedNotice(period) {
   return `<div class="resv-notice" role="status">
-    <b>Quản lý${nameOf(period.duyetBoi)} đã duyệt đợt ${formatShort(period.s)}–${formatShort(period.e)}</b>
+    <b>Quản lý${nameOf(period.duyetBoi)} đã duyệt đợt ${formatPeriodBack(period.s, period.e)}</b>
     <div class="resv-actions"><button data-resv-okfill="${escapeHtml(period.bao.k)}">Điền vào ô soạn</button><button data-resv-told="${escapeHtml(period.bao.k)}">Đã báo học viên</button></div>
   </div>`;
 }
 
 function renderRejectedNotice(item) {
-  const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
+  const period = formatPeriod(item.s, item.e);
   if (item.da) {
     return `<div class="resv-kept muted">Đợt ${period} bị từ chối, ${escapeHtml(item.da.ten || "đã có người")} đã báo học viên.</div>`;
   }
@@ -88,7 +93,7 @@ function renderRejectedNotice(item) {
 }
 
 function renderHomeworkNotice(item) {
-  const period = `${formatShort(item.s)}–${formatShort(item.e)}`;
+  const period = formatPeriod(item.s, item.e);
   if (item.giu) {
     return `<div class="resv-kept muted">Giữ đợt bảo lưu ${period}. <button class="link-btn" data-resv-unkeep="${escapeHtml(item.k)}" title="Bỏ giữ, hiện lại lời báo học viên gửi bài khi đang bảo lưu">Bỏ giữ</button></div>`;
   }
@@ -107,7 +112,7 @@ function renderHomeworkNotice(item) {
 function renderConfirm(state) {
   const { kind, period, reason, preview } = state.confirm;
   const ending = kind === "ketThuc";
-  const range = `${formatShort(period.s)}–${formatShort(period.e)}`;
+  const range = formatPeriod(period.s, period.e);
   const effect = ending
     ? preview?.loi
       ? errorLine(preview.loi)
@@ -194,7 +199,7 @@ function renderPreview(state) {
   const limit = getCourse(state)?.toiDa;
   // 15/12 Uỷ ban bản 2 mục 5: keep the read-back line of the dates before "Chốt bảo lưu" (safety step).
   return `<div>Hạn khoá: ${escapeHtml(formatDisplayDmy(preview.hetCu))} → <b>${escapeHtml(formatDisplayDmy(preview.hetMoi))}</b></div>
-    <div>Nghỉ ${formatShort(form.start)}, học lại ${formatShort(form.end)} · ${preview.ngay} ngày</div>
+    <div>Nghỉ ${formatPeriodBack(form.start, form.end)} · ${preview.ngay} ngày</div>
     <div>${preview.dung != null ? `Đã dùng ${preview.dung} → ` : "Tổng "}<b>${preview.sau}/${limit}</b> ngày</div>
     ${preview.tre && !state.editing ? `<div class="resv-warn">Ngày nghỉ đã qua, kiểm lại.</div>` : ""}
     ${preview.vuot ? `<div class="resv-warn">Vượt ${limit} ngày</div>` : ""}`;
@@ -223,7 +228,7 @@ function renderForm(state) {
   const submit = getSubmitState(state);
   const field = (id, label, inputHtml) => `<label class="resv-field" for="${id}"><span>${label}</span>${inputHtml}</label>`;
   return `<div class="resv-form">
-    ${editing ? `<b>Sửa đợt ${formatShort(editing.s)}–${formatShort(editing.e)}</b>` : ""}
+    ${editing ? `<b>Sửa đợt ${formatPeriod(editing.s, editing.e)}</b>` : ""}
     <div class="resv-fields">
       ${field("resvDays", "Số ngày", `<input id="resvDays" inputmode="numeric" maxlength="3" autocomplete="off" value="${escapeHtml(form.days)}">`)}
       ${field("resvStart", "Nghỉ từ", renderDateField({ id: "resvStart", value: form.start }))}
@@ -246,7 +251,7 @@ function renderPeriods(state, course) {
   if (!periods.length || state.editing) return "";
   return `<div class="resv-periods">${periods
     .map(
-      (period) => `<div><span>Đợt ${period.so}: <b>${formatShort(period.s)}–${formatShort(period.e)}</b> · ${describePeriodState(period)}</span>
+      (period) => `<div><span>Đợt ${period.so}: <b>${formatPeriod(period.s, period.e)}</b> · ${describePeriodState(period)}</span>
         <span class="resv-links">${period.cho ? "" : `<button class="link-btn" data-resv-edit="${period.id}">Sửa</button>`}<button class="link-btn danger-link" data-resv-cancel="${period.id}">Huỷ</button></span></div>`,
     )
     .join("")}</div>`;

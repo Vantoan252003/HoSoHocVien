@@ -1348,6 +1348,10 @@ test("20/12: Quản lý thấy 'N ca nhắn chờ rồi bỏ đó' gập sẵn, 
   assert.equal(view.rowOf("111_7")?.ten, "Khách <i>"); assert.equal(view.rowOf("111_9")?.ten, "Lệch", "dòng lệch tag bấm được (sót từ 19/12)");
   checklist.data = { ...checklist.data, hen: { ...hen, chan: true } }; checklist.showStall = false;
   assert.doesNotMatch(view.renderChecklist(), /đang chỉ đếm/);
+  // Uỷ ban lượt 40 (ĐẸP): hết ca treo thì không ghi "0 ca nhắn chờ rồi bỏ đó · 1 đã xử lý sau".
+  checklist.data = { ...checklist.data, hen: { chan: false, ds: [hen.ds[1]] } };
+  html = view.renderChecklist();
+  assert.match(html, /id="stallRowsBtn" aria-expanded="false">1 ca nhắn chờ, đã xử lý sau \(đang chỉ đếm\) ▸/); assert.doesNotMatch(html, /0 ca nhắn chờ/);
   Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
   assert.doesNotMatch(view.renderChecklist(), /stallRowsBtn/);
 });

@@ -171,7 +171,8 @@ export const BAN_TRANG = 2; // đổi cách hiển thị ⇒ tăng số này, m�
 export function trangPhieu(p) {
   const { info: f } = p, ai = sachAI(p.ai), T = ngayVN(p.luc); // ngày trên phiếu = ngày máy viết phiếu
   const ten = f.ten || "Học viên", grade = /GRADE\s*(\d)/i.exec(f.khoa)?.[1];
-  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${e - s} ngày (${dm(s)} – ${dm(e)})`);
+  // 20/12 thầy chốt "số 2" (điểm 4): e là ngày học lại ⇒ ngày nghỉ cuối là e − 1. Phiếu cũ đã dựng giữ chữ cũ (BAN_TRANG không tăng).
+  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${e - s} ngày, từ ${dm(s)} đến hết ${dm(e - 1)}, học lại từ ${dm(e)}`);
   const theoChuong = {}; p.bai.forEach((b) => { (theoChuong[b.chuong || 0] ??= []).push(b); });
   const cuoi = p.bai.filter((b) => !b.bh).at(-1) || p.bai.at(-1);
   const chuongCo = new Set([...(ai?.chuong || []).map((c) => c.so), ...p.bai.map((b) => b.chuong).filter(Boolean)]);

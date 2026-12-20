@@ -63,8 +63,10 @@ export function listReservationPeriods(course) {
 }
 
 export function getReservationPeriodStatus(period, today) {
-  if (period.end === today) return ["Kết thúc hôm nay", "tt-bad", "is-active"];
+  // 20/12 thầy: "ngày cuối bảo lưu tính là còn nghỉ" ⇒ end is the first day back; the last rest day is end − 1.
+  // Display only (student card); nothing else reads this label as a rule.
   if (period.start > today) return ["Đã hẹn", "outline-reserve", "is-scheduled"];
+  if (period.end - 1 === today) return ["Kết thúc hôm nay", "tt-bad", "is-active"];
   if (period.start <= today && today < period.end) return ["Đang bảo lưu", "tt-bl", "is-active"];
   return ["Đã kết thúc", "tt-mute", "is-done"];
 }

@@ -354,7 +354,8 @@ function renderStallRows() {
     return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${who} · ${after}</span>`)}</div>`;
   };
   const list = checklist.showStall ? rows.map(line).join("") : "";
-  const label = `${open} ca nhắn chờ rồi bỏ đó${later ? ` · ${later} đã xử lý sau` : ""}${stall.chan ? "" : " (đang chỉ đếm)"}`;
+  // Uỷ ban lượt 40 (ĐẸP): không còn ca treo thì không ghi "0 ca … rồi bỏ đó".
+  const label = `${open ? `${open} ca nhắn chờ rồi bỏ đó${later ? ` · ${later} đã xử lý sau` : ""}` : `${later} ca nhắn chờ, đã xử lý sau`}${stall.chan ? "" : " (đang chỉ đếm)"}`;
   return `<button class="link-btn" id="stallRowsBtn" aria-expanded="${checklist.showStall}">${label} ${checklist.showStall ? "▾" : "▸"}</button>${list}`;
 }
 

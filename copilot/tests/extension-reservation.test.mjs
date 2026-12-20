@@ -690,7 +690,8 @@ test("over 90 days: pending says 'chờ Quản lý duyệt', approved says who, 
   const { renderReservationPanel } = await import("../extension/content/reservation/reservation-panel.js");
   state.open = false;
   const collapsed = renderReservationPanel({});
-  assert.match(collapsed, /Quản lý QL giả từ chối đợt 01\/01\/2027–01\/05\/2027 \(120 ngày\): Quá dài/, "seen even when collapsed");
+  // 20/12 thầy chốt (điểm 4): ngày Học lại là ngày học đầu tiên ⇒ "đến hết" ngày trước đó.
+  assert.match(collapsed, /Quản lý QL giả từ chối đợt từ 01\/01\/2027 đến hết 30\/04\/2027 \(120 ngày\): Quá dài/, "seen even when collapsed");
   assert.match(collapsed, /data-resv-told/);
   state.open = true; state.addingPeriod = false;
   const open = renderReservationPanel({});
@@ -741,7 +742,8 @@ test("approved over-limit period: notice with the web sentence to fill, 'Đã b�
   const panel = await import("../extension/content/reservation/reservation-panel.js");
   state.open = false;
   const html = panel.renderReservationPanel({});
-  assert.match(html, /Quản lý QL giả đã duyệt đợt 20\/12–20\/04\/2027/, "seen even when collapsed");
+  // 20/12 thầy chốt (điểm 4): "từ … đến hết …, học lại từ …".
+  assert.match(html, /Quản lý QL giả đã duyệt đợt từ 20\/12 đến hết 19\/04\/2027, học lại từ 20\/04\/2027/, "seen even when collapsed");
   assert.equal(html.match(/data-resv-told/g).length, 1, "an approval older than 30 days is not brought up again");
   assert.match(html, /data-resv-okfill/);
   const message = panel.buildApprovedMessage(state, state.data.khoa[0], state.data.khoa[0].dot[0]);
@@ -752,4 +754,35 @@ test("approved over-limit period: notice with the web sentence to fill, 'Đã b�
   state.open = true; state.addingPeriod = false;
   assert.match(panel.renderReservationPanel({}), /Quản lý QL giả duyệt 13\/12 · GV giả đã báo học viên/);
   assert.equal(page.box.value, "", "nothing written to Pancake without a press");
+});
+
+// 20/12 thầy chốt "số 2" (điểm 4): end_on là NGÀY HỌC LẠI. Bảo lưu 7 ngày từ 15/12 ⇒ nghỉ hết 21/12, học lại 22/12.
+// Chữ GV đọc trong khung ghi "từ 15/12 đến hết 21/12", không còn "15/12–22/12". Câu gửi khách chờ thầy chốt câu, chưa đổi.
+test("điểm 4: danh sách đợt, dòng đọc lại, bước xác nhận, lời báo gửi bài, form sửa đều ghi 'từ … đến hết (Học lại − 1)'", async () => {
+  const dot = { id: 7, so: 1, s: "2026-12-15", e: "2026-12-22", ngay: 7, cho: false, tt: "Sắp bảo lưu" };
+  liveServer([{ ...dot }]);
+  const state = await ready("7");
+  state.open = true; state.addingPeriod = false;
+  let html = panel.renderReservationPanel({});
+  assert.match(html, /Đợt 1: <b>từ 15\/12 đến hết 21\/12<\/b>/);
+  assert.doesNotMatch(html, /\d\d\/\d\d–\d\d\/\d\d/, "không còn kiểu 15/12–22/12");
+  state.addingPeriod = true;
+  html = panel.renderReservationPanel({});
+  assert.match(html, /<div>Nghỉ từ 14\/12 đến hết 20\/12, học lại từ 21\/12 · 14 ngày<\/div>/, "dòng đọc lại trước khi chốt (form 7 ngày, máy chủ giả trả 14)");
+  await store.askConfirm(state, "huy", 1, { ...dot }, "giả");
+  assert.match(panel.renderReservationPanel({}), /Huỷ đợt từ 15\/12 đến hết 21\/12\. Học viên đã đồng ý\?/);
+  state.confirm = null;
+  state.data.guiBai = [{ k: "g1", s: dot.s, e: dot.e, gui: "2026-12-16", sau: 1, huy: true }];
+  assert.match(panel.renderReservationPanel({}), /Đang bảo lưu từ 15\/12 đến hết 21\/12 mà đã gửi bài 16\/12/);
+  state.data.guiBai = [{ ...state.data.guiBai[0], giu: true }];
+  assert.match(panel.renderReservationPanel({}), /Giữ đợt bảo lưu từ 15\/12 đến hết 21\/12\./);
+  state.data.guiBai = [];
+  state.editing = { ...dot, courseId: 1 };
+  assert.match(panel.renderReservationPanel({}), /<b>Sửa đợt từ 15\/12 đến hết 21\/12<\/b>/);
+  state.editing = null;
+  // đợt 1 ngày: nghỉ đúng một ngày
+  state.data.khoa[0].dot = [{ ...dot, e: "2026-12-16", ngay: 1 }];
+  assert.match(panel.renderReservationPanel({}), /Đợt 1: <b>từ 15\/12 đến hết 15\/12<\/b>/);
+  // câu gửi khách giữ nguyên tới khi thầy chốt câu
+  assert.match(form.buildReservationMessage({ start: "2026-12-15", end: "2026-12-22", courseEnd: "", pronoun: "chị", serious: false }), /ngày kết thúc của mình sẽ là ngày 22\/12/);
 });

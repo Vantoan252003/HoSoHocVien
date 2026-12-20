@@ -160,15 +160,16 @@ function renderReservationBlock(course, card, today) {
   const all = listReservationPeriods(course);
   const renderPeriod = (period) => {
     const [label, pillTone, rowTone] = getReservationPeriodStatus(period, today);
+    // 20/12 BÍ THƯ: the last rest day says only "Kết thúc hôm nay", without "· còn 1 ngày".
     const extra =
       period.start > today
         ? `bắt đầu sau ${period.start - today} ngày`
-        : period.start <= today && today < period.end
+        : period.start <= today && today < period.end - 1
           ? `còn ${period.end - today} ngày`
           : "";
     return `<div class="reserve-period ${rowTone}" title="Hết hạn mới sau đợt này: ${formatDayNumber(period.newEnd)}">
       <div class="reserve-period-head"><b>Đợt ${period.index}</b><span>${period.days} ngày</span><span class="status-pill ${pillTone}">${label}</span></div>
-      <div class="reserve-period-sub">${formatDayNumber(period.start)} → ${formatDayNumber(period.end)}${extra ? ` · <b>${extra}</b>` : ""}</div>
+      <div class="reserve-period-sub">${formatDayNumber(period.start)} – hết ${formatDayNumber(period.end - 1)} · học lại ${formatDayNumber(period.end)}${extra ? ` · <b>${extra}</b>` : ""}</div>
     </div>`;
   };
   // Running / scheduled periods always show; finished ones only the latest, the rest behind "Xem thêm".
