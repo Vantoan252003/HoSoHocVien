@@ -1,5 +1,5 @@
 // 14/12 thầy: "Bảo lưu" inside the panel. Pure rules + the store against a fake Chrome and a fake Pancake page. Fake rows only.
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { addDaysIso, isoToDmy } from "../extension/content/shared/dates.js";
@@ -10,6 +10,11 @@ import { isHandoverSession, isReservationSession } from "../extension/content/pr
 import { applyLiveCourse } from "../extension/content/profile-bridge/student-status.js";
 
 const TODAY = "2026-12-14";
+// 20/12: chữ ngày theo luật "khác năm thì đủ năm" tính theo hôm nay ⇒ bài có ngày cố định chạy với đồng hồ giả đứng ở TODAY.
+const atToday = (fn) => async (...args) => {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse(`${TODAY}T05:00:00Z`) });
+  try { return await fn(...args); } finally { mock.timers.reset(); }
+};
 const course = (extra = {}) => ({ id: 1, sid: 11, ma: "A99001", ten: "HV giả", goi: "20W", bd: "2026-11-01", het: "2027-02-01", dung: 0, toiDa: 90, chan: null, xung: "chị", dot: [], ...extra });
 
 let page; // fake Pancake: which conversation is open, the reply box, the fake server
@@ -140,13 +145,14 @@ test("course choice: never guesses between two people, even when the machine has
   assert.equal(form.pickCourse({ khoa: [course({ chan: "hết hạn" }), course({ id: 3 })] }).id, 3);
 });
 
-test("student message is the GV sentence of the web, with the new course end", () => {
+test("student message is the GV sentence of the web, with the new course end", atToday(() => {
   assert.equal(
     form.buildReservationMessage({ start: TODAY, end: "2026-12-28", courseEnd: "15/02/2027", pronoun: "chị" }),
-    "thầy bảo lưu cho mình từ ngày 14/12 nha, ngày kết thúc của mình sẽ là ngày 28/12 nè\nkhoá học của mình sẽ kéo dài tới ngày 15/02/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé ^^",
+    // 20/12 thầy chốt "Đổi câu mới": ngày 28/12 là ngày học lại ⇒ nghỉ đến hết 27/12. Các dòng khác giữ nguyên.
+    "thầy bảo lưu cho mình từ ngày 14/12 đến hết ngày 27/12 nha, ngày 28/12 mình học lại nè\nkhoá học của mình sẽ kéo dài tới ngày 15/02/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé ^^",
   );
   assert.ok(!/ {2}|undefined/.test(form.buildReservationMessage({ start: TODAY, end: TODAY, courseEnd: "x", pronoun: "" })));
-});
+}));
 
 test("tag wording: report-only tells the person to do it; unknown results never claim success", () => {
   assert.equal(form.describeTag("dinhGan"), "Gắn tag Bảo lưu tay.");
@@ -288,15 +294,15 @@ test("notes of the AI card: recent and serious only", () => {
   assert.equal(find(undefined), null);
 });
 
-test("in mourning the sentence has no '^^' and no 'chăm chỉ'", () => {
+test("in mourning the sentence has no '^^' and no 'chăm chỉ'", atToday(() => {
   const dates = { start: "2026-12-15", end: "2026-12-29", courseEnd: "15/02/2027", pronoun: "chị" };
   for (const serious of ["tang", "benh", "benhNha"]) {
     const text = form.buildReservationMessage({ ...dates, serious });
     assert.doesNotMatch(text, /\^|chăm|vui/);
-    assert.match(text, /15\/12.*29\/12[\s\S]*15\/02\/2027/);
+    assert.match(text, /từ ngày 15\/12 đến hết ngày 28\/12 rồi chị nhé\n[\s\S]*15\/02\/2027/); // 20/12 thầy chốt: 29/12 là ngày học lại
   }
   assert.match(form.buildReservationMessage({ ...dates, serious: "tang" }), /lo việc gia đình/);
-});
+}));
 
 test("opened on purpose: the form is there although the student never asked", async () => {
   const conversation = page.open;
@@ -309,13 +315,13 @@ test("opened on purpose: the form is there although the student never asked", as
 });
 
 // 15/12 thầy duyệt hai câu, "nhớ cho máy tự sửa theo nhân xưng": the saved pronoun is used whole, in both places.
-test("approved sentences follow the saved pronoun, whatever its form; unknown ⇒ left out", async () => {
+test("approved sentences follow the saved pronoun, whatever its form; unknown ⇒ left out", atToday(async () => {
   const dates = { start: "2026-12-15", end: "2026-12-29", courseEnd: "02/05/2027", serious: "tang" };
   for (const name of ["anh", "em", "con", "cô", "chú", "bác", "Bom", "chị Liên", "sư cô"]) {
     assert.equal(form.buildProposal(name), `vậy ${name} có muốn thầy hỗ trợ cho mình bảo lưu một thời gian cho ổn định không ${name}`);
-    assert.match(form.buildReservationMessage({ ...dates, pronoun: name }), new RegExp(`đến 29/12 rồi ${name} nhé\\n`));
+    assert.match(form.buildReservationMessage({ ...dates, pronoun: name }), new RegExp(`đến hết ngày 28/12 rồi ${name} nhé\\n`)); // 20/12: học lại 29/12
   }
-  assert.match(form.buildReservationMessage({ ...dates, pronoun: "" }), /đến 29\/12 rồi nhé\n/);
+  assert.match(form.buildReservationMessage({ ...dates, pronoun: "" }), /đến hết ngày 28\/12 rồi nhé\n/);
   assert.doesNotMatch(form.buildProposal("") + form.buildReservationMessage({ ...dates, pronoun: "" }), /undefined|null|  /);
 
   const conversation = `111_${++nextConversation}`;
@@ -323,10 +329,10 @@ test("approved sentences follow the saved pronoun, whatever its form; unknown �
   await store.loadReservation(conversation);
   appState.sessions.set(conversation, { data: { card: { xung_ho: { cap: "chị – thầy" } } } });
   assert.equal(store.getPronoun(store.getReservationState(conversation)), "sư cô"); // the profile wins over the AI's guess
-});
+}));
 
 // 15/12, learnt from thầy's real reply to a student with exams: the reason is answered first, then the dates.
-test("reason first: exams, business trip, holiday, busy; nothing is added when the reason is unknown", () => {
+test("reason first: exams, business trip, holiday, busy; nothing is added when the reason is unknown", atToday(() => {
   for (const [text, reason] of [["em đang ôn thi ạ", "thi"], ["tuần này em vướng cuối kỳ", "thi"], ["chị đi công tác 2 tuần", "congTac"], ["nhà em đi du lịch", "diChoi"], ["dạo này em bận quá", "ban"],
     ["em chuyển công tác tỉnh khác", null], ["thi thoảng em mới tập", null], ["cho em bảo lưu nhé", null], [null, null]]) assert.equal(form.readReason(text), reason, String(text));
   const dates = { start: "2026-12-15", end: "2026-12-23", courseEnd: "26/04/2027", pronoun: "em" };
@@ -334,7 +340,7 @@ test("reason first: exams, business trip, holiday, busy; nothing is added when t
   assert.equal(form.buildReservationMessage({ ...dates, reason: "thi" }), `ráng thi cử nhe em, xong lại quay lại với cây đàn nè\nchúc em thi tốt nè\n\n${plain}`);
   assert.match(plain, /^thầy bảo lưu/);
   assert.doesNotMatch(form.buildReservationMessage({ ...dates, reason: "ban", serious: "tang" }), /\^\^|việc gia đình/); // mourning weeks ago, busy now
-});
+}));
 
 test("'tới ngày 23/12' fills the return date; unclear dates are left to the person", () => {
   const read = (text) => form.readReturnDate(text, TODAY);
@@ -728,7 +734,7 @@ test("approved over-limit period says which manager approved it and when", async
 });
 
 // 15/12 thầy, mục 7: "GV nhắn nhé" — after a manager approves, the GV tells the student with the web's sentence.
-test("approved over-limit period: notice with the web sentence to fill, 'Đã báo học viên' shared, then quiet", async () => {
+test("approved over-limit period: notice with the web sentence to fill, 'Đã báo học viên' shared, then quiet", atToday(async () => {
   const bao = { k: "1|2026-12-20|2027-04-20|2026-12-13|duyet", da: null };
   const approved = { id: 9, so: 1, s: "2026-12-20", e: "2027-04-20", ngay: 121, cho: false, tt: "Sắp bảo lưu", duyetBoi: "QL giả", duyetNgay: "2026-12-13", bao };
   const old = { id: 5, so: 2, s: "2026-06-01", e: "2026-09-01", ngay: 92, cho: false, tt: "Đã xong", duyetBoi: "QL giả", duyetNgay: "2026-05-30", bao: { k: "1|2026-06-01|2026-09-01|2026-05-30|duyet", da: null } };
@@ -747,18 +753,18 @@ test("approved over-limit period: notice with the web sentence to fill, 'Đã b�
   assert.equal(html.match(/data-resv-told/g).length, 1, "an approval older than 30 days is not brought up again");
   assert.match(html, /data-resv-okfill/);
   const message = panel.buildApprovedMessage(state, state.data.khoa[0], state.data.khoa[0].dot[0]);
-  assert.match(message, /^thầy bảo lưu cho mình từ ngày 20\/12 nha, ngày kết thúc của mình sẽ là ngày 20\/04(\/2027)? nè\nkhoá học của mình sẽ kéo dài tới ngày 01\/06\/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé \^\^$/);
+  assert.match(message, /^thầy bảo lưu cho mình từ ngày 20\/12 đến hết ngày 19\/04(\/2027)? nha, ngày 20\/04(\/2027)? mình học lại nè\nkhoá học của mình sẽ kéo dài tới ngày 01\/06\/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé \^\^$/);
   await store.markStudentTold(state, bao.k);
   assert.deepEqual(page.calls.at(-1), { action: "daBaoHocVien", conv: conversation, khoa: 1, k: bao.k, phien: "fake" });
   assert.doesNotMatch(panel.renderReservationPanel({}), /đã duyệt đợt/, "told ⇒ no more notice");
   state.open = true; state.addingPeriod = false;
   assert.match(panel.renderReservationPanel({}), /Quản lý QL giả duyệt 13\/12 · GV giả đã báo học viên/);
   assert.equal(page.box.value, "", "nothing written to Pancake without a press");
-});
+}));
 
 // 20/12 thầy chốt "số 2" (điểm 4): end_on là NGÀY HỌC LẠI. Bảo lưu 7 ngày từ 15/12 ⇒ nghỉ hết 21/12, học lại 22/12.
 // Chữ GV đọc trong khung ghi "từ 15/12 đến hết 21/12", không còn "15/12–22/12". Câu gửi khách chờ thầy chốt câu, chưa đổi.
-test("điểm 4: danh sách đợt, dòng đọc lại, bước xác nhận, lời báo gửi bài, form sửa đều ghi 'từ … đến hết (Học lại − 1)'", async () => {
+test("điểm 4: danh sách đợt, dòng đọc lại, bước xác nhận, lời báo gửi bài, form sửa đều ghi 'từ … đến hết (Học lại − 1)'", atToday(async () => {
   const dot = { id: 7, so: 1, s: "2026-12-15", e: "2026-12-22", ngay: 7, cho: false, tt: "Sắp bảo lưu" };
   liveServer([{ ...dot }]);
   const state = await ready("7");
@@ -783,6 +789,24 @@ test("điểm 4: danh sách đợt, dòng đọc lại, bước xác nhận, l�
   // đợt 1 ngày: nghỉ đúng một ngày
   state.data.khoa[0].dot = [{ ...dot, e: "2026-12-16", ngay: 1 }];
   assert.match(panel.renderReservationPanel({}), /Đợt 1: <b>từ 15\/12 đến hết 15\/12<\/b>/);
-  // câu gửi khách giữ nguyên tới khi thầy chốt câu
-  assert.match(form.buildReservationMessage({ start: "2026-12-15", end: "2026-12-22", courseEnd: "", pronoun: "chị", serious: false }), /ngày kết thúc của mình sẽ là ngày 22\/12/);
-});
+  // câu gửi khách: thầy chốt "Đổi câu mới" (20/12), xem bài kế
+  assert.match(form.buildReservationMessage({ start: "2026-12-15", end: "2026-12-22", courseEnd: "", pronoun: "chị", serious: false }), /từ ngày 15\/12 đến hết ngày 21\/12 nha, ngày 22\/12 mình học lại nè/);
+}));
+
+// 20/12 thầy chốt nguyên văn "Đổi câu mới" (BÍ THƯ chuyển ~14:15): chỉ đổi dòng ngày; dd/mm, khác năm đủ năm; đợt 1 ngày "ngày X".
+// Hạn khoá, hẹn gặp lại, "^^", lời mở, xưng hô giữ nguyên từng chữ. Câu nháp hỏi huỷ chưa đổi.
+test("câu gửi khách mới: thường, tang/bệnh, 1 ngày, khác năm, lời mở; các dòng khác giữ nguyên", atToday(() => {
+  const y = Number(TODAY.slice(0, 4)) + 1; // năm sau so với hôm nay ⇒ phải ghi đủ năm
+  const msg = (extra) => form.buildReservationMessage({ courseEnd: "15/02/2027", pronoun: "chị", ...extra });
+  assert.equal(msg({ start: "2026-12-01", end: "2026-12-08" }),
+    "thầy bảo lưu cho mình từ ngày 01/12 đến hết ngày 07/12 nha, ngày 08/12 mình học lại nè\nkhoá học của mình sẽ kéo dài tới ngày 15/02/2027 nhé\n\nthầy hẹn gặp lại chị sau đợt bảo lưu nhé ^^");
+  assert.equal(msg({ start: "2026-12-31", end: `${y}-01-01` }).split("\n")[0], `thầy bảo lưu cho mình ngày 31/12 nha, ngày 01/01/${y} mình học lại nè`, "1 ngày, sang năm");
+  assert.equal(msg({ start: "2026-12-25", end: `${y}-01-15` }).split("\n")[0], `thầy bảo lưu cho mình từ ngày 25/12 đến hết ngày 14/01/${y} nha, ngày 15/01/${y} mình học lại nè`);
+  assert.equal(msg({ start: "2026-12-01", end: "2026-12-08", serious: "benh" }),
+    "mình cứ yên tâm nghỉ ngơi, thầy bảo lưu cho mình từ ngày 01/12 đến hết ngày 07/12 rồi chị nhé\nkhoá học của mình sẽ kéo dài tới ngày 15/02/2027");
+  assert.equal(msg({ start: "2026-12-01", end: "2026-12-02", serious: "tang", pronoun: "" }).split("\n")[0], "mình cứ yên tâm lo việc gia đình, thầy bảo lưu cho mình ngày 01/12 rồi nhé");
+  assert.match(msg({ start: "2026-12-01", end: "2026-12-08", reason: "thi", pronoun: "em" }), /^ráng thi cử nhe em, xong lại quay lại với cây đàn nè\nchúc em thi tốt nè\n\nthầy bảo lưu cho mình từ ngày 01\/12 đến hết ngày 07\/12 nha, ngày 08\/12 mình học lại nè\n/);
+  assert.doesNotMatch(msg({ start: "2026-12-01", end: "2026-12-08" }), /ngày kết thúc|  |undefined/);
+  // câu nháp hỏi huỷ chưa có câu thầy duyệt ⇒ giữ nguyên
+  assert.equal(form.buildHomeworkQuestion({ huy: true, s: "2026-12-01", e: "2026-12-08" }, "chị"), "thầy nhận được bài của chị rồi nè ^^\nchị có muốn huỷ đợt bảo lưu 01/12–08/12 để học tiếp luôn không?");
+}));

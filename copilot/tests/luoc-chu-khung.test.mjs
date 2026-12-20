@@ -136,7 +136,8 @@ test("Bảo lưu gọi là 'đợt'; máy gọi là 'máy'; không xưng 'thầy
   assert.doesNotMatch(src("profile-bridge/student-card.js"), /BL\$\{/);
   const chung = ["index.js", "panel-header.js", "shared/dom.js"].map(src).join("\n");
   assert.doesNotMatch(chung, /AI xem|AI: \$|Nơi bán AI|Trợ lý đoán|thầy đổi được|Xem khung Trợ lý|return "Thầy"|return "HV"/);
-  assert.match(src("reservation/reservation-form.js"), /thầy bảo lưu cho mình từ ngày \$\{formatShort\(start\)\}/); // câu gửi khách không đổi
+  // câu gửi khách chỉ đổi theo lời thầy: 20/12 thầy chốt "Đổi câu mới" (dòng ngày), vẫn xưng "thầy" với khách
+  assert.match(src("reservation/reservation-form.js"), /`thầy bảo lưu cho mình \$\{restRange\(start, end\)\} nha, ngày \$\{dayText\(end\)\} mình học lại nè\\n`/);
 });
 
 // 15/12 Uỷ ban "ĐỐI CHIẾU BẢN 2", sau lời thầy "chắc chắn ko cắt bỏ những phần quan trọng nhé": 4 chỗ trả lại.

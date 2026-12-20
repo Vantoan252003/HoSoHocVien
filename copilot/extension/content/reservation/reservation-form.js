@@ -1,7 +1,7 @@
 // PURE: reservation form dates, course choice and message texts (no DOM, no chrome.*), unit-tested in Node.
 // The panel never computes course end dates, limits or errors: those always come from the web Hồ sơ app.
 
-import { addDaysIso, isoToDmy } from "../shared/dates.js";
+import { addDaysIso, formatDisplayIso, isoToDmy } from "../shared/dates.js";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 365;
@@ -62,18 +62,22 @@ export function listOpenPeriods(course, todayIso) {
 
 // "Câu GV hay dùng" of web Hồ sơ (tinBL). Unknown pronoun ⇒ left out, never guessed.
 // In mourning or illness: no "^^", no cheerful ending.
+// 20/12 thầy chốt "Đổi câu mới" (điểm 4): end là NGÀY HỌC LẠI ⇒ ngày nghỉ cuối là end − 1. Chỉ đổi dòng ngày; dd/mm, khác năm đủ năm;
+// đợt 1 ngày ghi "ngày X". Các dòng khác giữ nguyên từng chữ.
+const dayText = (iso) => formatDisplayIso(iso);
+const restRange = (start, end) => (isIsoDate(end) && countDays(start, end) > 1 ? `từ ngày ${dayText(start)} đến hết ngày ${dayText(addDaysIso(end, -1))}` : `ngày ${dayText(start)}`);
 export function buildReservationMessage({ start, end, courseEnd, pronoun, serious = null, reason = null }) {
   if (serious && !reason) {
     const opening = serious === "benh" ? "mình cứ yên tâm nghỉ ngơi" : "mình cứ yên tâm lo việc gia đình";
     return (
-      `${opening}, thầy bảo lưu cho mình từ ngày ${formatShort(start)} đến ${formatShort(end)} rồi${pronoun ? ` ${pronoun}` : ""} nhé\n` +
+      `${opening}, thầy bảo lưu cho mình ${restRange(start, end)} rồi${pronoun ? ` ${pronoun}` : ""} nhé\n` +
       `khoá học của mình sẽ kéo dài tới ngày ${courseEnd}`
     );
   }
   const opening = buildOpening(reason, pronoun);
   return (
     (opening ? `${opening}\n\n` : "") +
-    `thầy bảo lưu cho mình từ ngày ${formatShort(start)} nha, ngày kết thúc của mình sẽ là ngày ${formatShort(end)} nè\n` +
+    `thầy bảo lưu cho mình ${restRange(start, end)} nha, ngày ${dayText(end)} mình học lại nè\n` +
     `khoá học của mình sẽ kéo dài tới ngày ${courseEnd} nhé\n\n` +
     `thầy hẹn gặp lại ${pronoun ? `${pronoun} ` : ""}sau đợt bảo lưu nhé${serious ? "" : " ^^"}`
   );
