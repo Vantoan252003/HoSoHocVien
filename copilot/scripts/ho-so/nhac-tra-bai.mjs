@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { timDauHieu, laCSKH, laTinMay } from "../../lib/dau-hieu-nhac.mjs";
 import { nhanMau, demXung, gomThang, canDocLai, canDocThang } from "../../lib/thang-nhac.mjs"; // 14/12: /new và /group cũng là câu mẫu
 import { layTinNhan } from "../../server/pancake.mjs";
+import { laTuHoc } from "../../lib/goi-tu-hoc.mjs"; // 20/12: khoá Tự học không nhắc trả bài ⇒ không đọc
 import { ghiChuTre } from "../../lib/xung-ho.mjs"; // 19/12: ghi chú "te" / "PH" là dấu hiệu trẻ em
 // 30/11 thầy: màn duyệt cần CHỨNG CỨ ⇒ bộ đệm giữ thêm (vẫn KHÔNG lưu chữ tin nhắn):
 //   ev = 8 sự kiện gần nhất {ms, ai: hv|cs|gv, k: mau|clip|anh|tim|hoi|tin}; dh = mã dấu hiệu nhạy cảm {ms, ma, ai} trong 60 ngày.
@@ -78,7 +79,7 @@ function hocVienDangHoc() {
   const noi = JSON.parse(fs.readFileSync(new URL("noi-pancake.json", D_HS)));
   const T = ngayVN(Date.now()), ra = new Map();
   for (const [ma, x] of Object.entries(the)) {
-    const n = noi[ma]; if (!n || n.page !== "LON" || x.sd == null) continue;
+    const n = noi[ma]; if (!n || n.page !== "LON" || x.sd == null || laTuHoc(x)) continue;
     if (!(x.sd <= T && T <= x.ed) || (x.bl || []).some(([s, e]) => s <= T && T < e)) continue;
     if (!ra.has(n.conv)) ra.set(n.conv, []); ra.get(n.conv).push(ma);
   }

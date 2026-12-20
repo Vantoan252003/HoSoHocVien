@@ -24,6 +24,7 @@ import {
   leaveTask,
   loadDailyTasks,
   markTaskDone,
+  unmarkTask,
   persistTaskRun,
   startTaskRun,
   TASK_GROUPS,
@@ -187,8 +188,11 @@ export function renderDailyTasksTab() {
     const oldOpen = old.filter((task) => !isTaskDone(task)).length;
     const oldExpanded = dailyTasks.mo.qua7;
     const renderRow = (task) => {
+      // 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4 ĐẸP): ✓ says what it is based on (hover); a ✓ kept in nhac-tay can be taken back.
       const status = isTaskDone(task)
-        ? " · ✓"
+        ? ` · <span title="${escapeHtml(task.cc || "Đã đánh dấu trong lần mở này")}">✓</span>${
+            task.tay || dailyTasks.xong[task.id] ? ` <button class="link-btn" data-task-unmark="${escapeHtml(task.id)}">Bỏ đánh dấu</button>` : ""
+          }${getTaskWork(task).boLoi ? ` <span class="error-text">${escapeHtml(getTaskWork(task).boLoi)}</span>` : ""}`
         : getTaskWork(task).ghi === "loi"
           ? ` · <span class="error-text">chưa ghi được</span>`
           : !task.conv
@@ -217,8 +221,15 @@ export function renderDailyTasksTab() {
   const open = dailyTasks.ds.filter((task) => !isTaskDone(task)).length;
   // Uỷ ban đợt 4 mục 3: Pancake reported a failed send after the ✓ (the run had moved on) ⇒ the ✓ was taken back.
   const failed = dailyTasks.loiGui;
+  // 20/12 BÍ THƯ duyệt: Facebook says the message cannot reach the student ⇒ same Gmail path as the reminder list.
+  const failedHead = failed?.gmail === "chuyen"
+    ? `Facebook báo không tới: đã chuyển ${escapeHtml(failed.ten)} sang Liên hệ qua Gmail ở tab Nhắc trả bài`
+    : failed?.gmail === "san"
+      ? `Facebook báo không tới: ${escapeHtml(failed.ten)} đã ở Liên hệ qua Gmail ở tab Nhắc trả bài`
+      : `Tin cho ${escapeHtml(failed?.ten || "")} chưa tới học viên`;
+  const failedNote = failed?.gmailLoi ? `<div>${escapeHtml(failed.gmailLoi)}</div>` : "";
   const failedLine = failed
-    ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-task-open="${escapeHtml(failed.id)}">Mở</button><button class="link-btn" data-task-failed="seen">Đã xem</button></div></div>`
+    ? `<div class="reminder-alert is-red"><b>${failedHead}</b> (${escapeHtml(failed.cau)})${failedNote}<div class="reminder-actions"><button data-task-open="${escapeHtml(failed.id)}">Mở</button><button class="link-btn" data-task-failed="seen">Đã xem</button></div></div>`
     : "";
   return `<div class="reminder-panel">${failedLine}${renderRunBanner()}${paused}${renderOpenPersonTasks()}
     ${dailyTasks.xongLuot && !taskRun.chay ? `<div class="my-6 muted">✓ Xong lượt ${escapeHtml(getTaskGroupLabel(dailyTasks.xongLuot))}</div>` : ""}
@@ -261,6 +272,10 @@ export function bindDailyTasksTab() {
   onPanelClick("[data-task-failed]", () => {
     dailyTasks.loiGui = null;
     requestRender();
+  });
+  onPanelClick("[data-task-unmark]", (button) => {
+    const task = findTask(button.dataset.taskUnmark);
+    if (task) unmarkTask(task);
   });
   onPanelClick("[data-task-mark]", (button) => {
     const task = findTask(button.dataset.taskMark);

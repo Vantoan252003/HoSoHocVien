@@ -381,3 +381,27 @@ test("Máy quét: người xưng con mà thang chưa có ô te thì đọc trọ
   assert.equal(canDocThang({ xh: "chi", tron: true, nh: { i: 5 } }, { luc: 1 }), false);
   assert.equal(gomThang([], 1).te, 0);
 });
+
+test("20/12 BÍ THƯ duyệt: khoá gói Tự học (TH, không GV sửa bài) không vào danh sách nhắc trả bài; cùng hội thoại còn khoá khác thì vẫn nhắc", () => {
+  const ba = hv(3); const khac = { ...hv(3), ma: "A90013", the: { sd: T - 30, ed: T + 100, rd: T - 30, bl: [], goi: "20W" } };
+  const r = dung([hv(1, { the: { goi: "TH" } }), hv(2, { the: { goi: "20W" } }), { ...ba, the: { ...ba.the, goi: "TH" } }, khac], {});
+  assert.deepEqual(r.ds.map((x) => x.conv).sort(), ["111_2", "111_3"]);
+  assert.deepEqual(cua(r, 3).ma, ["A90013"], "chỉ khoá 20W của hội thoại 3");
+});
+
+test("20/12 BÍ THƯ duyệt (Uỷ ban đợt 4): máy tự chuyển Gmail ⇒ lịch sử ghi 'Máy' kèm người đang mở; ngoài danh sách thì không ghi; đã ở Gmail thì thôi", () => {
+  dung([hv(1), hv(2, { the: { ed: T - 1 } })], {});
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "gmail", may: true, ai: "CSKH Một", lydo: "Facebook báo: học viên đã chặn tin nhắn của trang" }), { ok: true });
+  const tt = H.doc("nhac-tra-bai/trang-thai.json");
+  assert.equal(tt.luat["111_1"].ai, "Máy"); assert.equal(tt.luat["111_1"].may, 1);
+  assert.match(tt.luat["111_1"].lydo, /chặn tin nhắn của trang · CSKH Một đang mở hội thoại$/);
+  assert.equal(tt.ls["111_1"].at(-1).ai, "Máy"); assert.match(tt.ls["111_1"].at(-1).viec, /^Máy chuyển sang liên hệ qua Gmail/);
+  assert.deepEqual(M.datLuat({ conv: "111_1", loai: "gmail", may: true, ai: "CSKH Hai", lydo: "x" }), { ok: true, san: true });
+  const ngoai = M.datLuat({ conv: "111_2", loai: "gmail", may: true, ai: "CSKH Một", lydo: "x" });
+  assert.equal(ngoai.ngoai, true); assert.match(ngoai.loi, /không ở danh sách nhắc trả bài/);
+  assert.equal(H.doc("nhac-tra-bai/trang-thai.json").luat["111_2"], undefined, "không ghi gì");
+  // nút tay "Gửi không tới?" vẫn ghi tên CSKH
+  M.datLuat({ conv: "111_1", loai: "xoa", ai: "CSKH Một" });
+  M.datLuat({ conv: "111_1", loai: "gmail", ai: "CSKH Một", lydo: "CSKH báo: tin không gửi tới" });
+  assert.equal(H.doc("nhac-tra-bai/trang-thai.json").luat["111_1"].ai, "CSKH Một");
+});

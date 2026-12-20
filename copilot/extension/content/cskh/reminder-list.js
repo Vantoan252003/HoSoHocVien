@@ -201,8 +201,20 @@ export function renderReminderTab() {
 
   // 15/12 Uỷ ban đợt 4 mục 2 (ca B): Pancake reported a failed send after the run had moved on.
   const failed = reminderState.loiGui;
+  // 20/12 BÍ THƯ duyệt: the machine moved the person to "contact by Gmail" ⇒ the run waits here ("Đi tiếp" continues).
+  const failedHead = failed?.gmail === "chuyen"
+    ? `Facebook báo không tới: đã chuyển ${escapeHtml(failed.ten)} sang Liên hệ qua Gmail`
+    : `Tin cho ${escapeHtml(failed?.ten || "")} chưa tới học viên`;
+  const failedNote = failed?.gmailLoi ? `<div>${escapeHtml(failed.gmailLoi)}</div>` : "";
+  const goOn = !failed
+    ? ""
+    : groupRun.chay && groupRun.muc === failed.conv
+      ? `<button class="primary-btn" data-send-failed="next">Đi tiếp</button>`
+      : failed.lam && !groupRun.chay && !webRun.chay
+        ? `<button class="primary-btn" data-send-failed="resume">Làm tiếp</button>`
+        : "";
   const failedLine = failed
-    ? `<div class="reminder-alert is-red"><b>Tin cho ${escapeHtml(failed.ten)} chưa tới học viên</b> (${escapeHtml(failed.cau)})<div class="reminder-actions"><button data-open-conv="${escapeHtml(failed.conv)}">Mở</button><button class="link-btn" data-send-failed="seen">Đã xem</button></div></div>`
+    ? `<div class="reminder-alert is-red"><b>${failedHead}</b> (${escapeHtml(failed.cau)})${failedNote}<div class="reminder-actions">${goOn}<button data-open-conv="${escapeHtml(failed.conv)}">Mở</button><button class="link-btn" data-send-failed="seen">Đã xem</button></div></div>`
     : "";
   return `<div class="reminder-panel">${failedLine}${renderWebRunBanner()}${renderGroupRunBanner()}${currentCard}
     ${reminderState.tim ? `<div class="my-4 muted">Đang tìm ${escapeHtml(reminderState.tim)} trên Pancake…</div>` : ""}
@@ -253,9 +265,12 @@ export function bindReminderTab() {
     reminderState[key] = !reminderState[key];
     requestRender();
   });
-  onPanelClick("[data-send-failed]", () => {
+  onPanelClick("[data-send-failed]", (button) => {
+    const failed = reminderState.loiGui;
     reminderState.loiGui = null;
-    requestRender();
+    if (button.dataset.sendFailed === "next" && failed && groupRun.chay && groupRun.muc === failed.conv) return advanceGroupRun();
+    if (button.dataset.sendFailed === "resume" && failed?.lam && !groupRun.chay) return startGroupRun(failed.lam);
+    return requestRender();
   });
   onPanelClick("[data-open-conv]", (button) => {
     if (button.dataset.openConv !== appState.activeConvId) goToConversation(button.dataset.openConv);

@@ -4,6 +4,7 @@
 // ⇒ next person. "Để lại" always needs a reason. No auto-send, no tag change, no note writes.
 /* global chrome */
 
+import { onUserChange } from "../auth/session.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { todayVietnamDayNumber } from "../shared/dates.js";
@@ -173,6 +174,23 @@ export async function markTaskDone(task) {
   }
 }
 
+// 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4 ĐẸP): take back a ✓ kept in nhac-tay (marked by hand, or "Trợ lý thấy đã gửi").
+// A ✓ the machine read from Pancake is not taken back here (the server keeps that proof).
+export async function unmarkTask(task) {
+  const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "hoan", ai: appState.user?.ten });
+  if (response.loi) {
+    // 20/12 Uỷ ban ĐẸP: the row shows why it was refused (msg alone only shows in the open card).
+    getTaskWork(task).boLoi = "Chưa bỏ được: " + response.loi;
+    requestRender();
+    return;
+  }
+  delete dailyTasks.xong[task.id];
+  getTaskWork(task).boLoi = "";
+  getTaskWork(task).b = 0;
+  await loadDailyTasks();
+  requestRender();
+}
+
 export async function leaveTask(task, reason) {
   const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "bo", lydo: reason, ai: appState.user?.ten });
   if (response.loi) {
@@ -323,6 +341,13 @@ function redrawWhileOpening() {
 }
 
 export function startDailyTasks() {
+  // 20/12 Uỷ ban ĐẸP: red lines (send failure, "Chưa bỏ được") of the previous account do not carry over.
+  onUserChange(() => {
+    dailyTasks.loiGui = null;
+    // Uỷ ban thử lại: the red line inside "Việc của người này hôm nay" (work.msg) too — every msg is this session's UI note.
+    for (const work of Object.values(dailyTasks.w || {})) if (work) work.boLoi = work.msg = "";
+    requestRender();
+  });
   loadDailyTasks();
   setInterval(loadDailyTasks, 60e3);
   chrome.storage.local.get(["vh-luot"]).then((stored) => {
@@ -332,7 +357,20 @@ export function startDailyTasks() {
     }
     if (getPanelMode() === "cskh") requestRender();
   });
-  addSendFailureListener(async (conversationId, sentence) => {
+  addSendFailureListener(async (conversationId, sentence, info = {}) => {
+    // 20/12 BÍ THƯ duyệt: Facebook says the message cannot reach the student ⇒ same Gmail path as the reminder list
+    // (send-failure.js moved the person, or says why not) and the run STOPS; "Làm tiếp" goes on with the next person.
+    if (info.facebook) {
+      const task = (dailyTasks.ds || []).find((item) => item.conv === conversationId && dailyTasks.w[item.id]);
+      if (task) dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence, gmail: info.gmail, gmailLoi: info.gmailLoi || "" };
+      if (taskRun.chay) {
+        if (getRunTask()?.conv === conversationId) taskRun.i++;
+        taskRun.chay = false;
+        taskRun.dung = true;
+        dailyTasks.cho = false;
+        persistTaskRun();
+      }
+    }
     for (const task of dailyTasks.ds || []) {
       const work = dailyTasks.w[task.id];
       if (task.conv !== conversationId || !work) continue;
@@ -348,7 +386,7 @@ export function startDailyTasks() {
         }
         work.guiLuc = 0;
         work.msg = `${sentence}. Tin chưa tới học viên.${response.loi ? ` Chưa bỏ được dấu ✓ (${response.loi}).` : ""}`;
-        dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence };
+        if (!info.facebook) dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence };
       }
     }
     requestRender();

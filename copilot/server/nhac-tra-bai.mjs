@@ -18,6 +18,7 @@
 //   - ĐÃ NHẮC: máy tự nhận (máy quét): gửi đúng phím tắt ⇒ nhảy câu; câu riêng (tin đầu của nhân viên sau ≥5 ngày im) ⇒ không nhảy câu.
 //   - LƯỢT: CSKH duyệt danh sách hôm nay trên web (phím tắt / câu riêng / bỏ qua) ⇒ khung Pancake mở lần lượt từng người, điền sẵn, người bấm gửi.
 import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
+import { laTuHoc } from "../lib/goi-tu-hoc.mjs"; // 20/12: khoá Tự học không nhắc trả bài
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dauHieu, cauGoi, timDauHieu, laCSKH, laTinMay } from "../lib/dau-hieu-nhac.mjs";
@@ -77,6 +78,7 @@ function dangHoc() {
   for (const [ma, x] of Object.entries(the)) {
     const n = noi[ma]; if (!n || n.page !== "LON" || x.sd == null) continue;
     dau.set(n.conv, Math.min(dau.get(n.conv) ?? Infinity, x.sd));
+    if (laTuHoc(x)) continue; // 20/12 BÍ THƯ duyệt: khoá Tự học không có GV sửa bài ⇒ không nhắc trả bài, không thư Gmail
     if (!(x.sd <= T && T <= x.ed) || (x.bl || []).some(([s, e]) => s <= T && T < e)) continue;
     const o = ra.get(n.conv) || { ma: [], sd: x.sd, ed: x.ed, rd: x.rd ?? x.sd, gt: n.gender || null, gm: null }; o.ma.push(ma); o.gm ||= x.gm || null; o.sd = Math.min(o.sd, x.sd); o.ed = Math.max(o.ed, x.ed); o.rd = Math.min(o.rd, x.rd ?? x.sd); ra.set(n.conv, o);
   }
@@ -283,8 +285,17 @@ function datNghi(b) {
 export function datLuat(b) {
   if (b?.loai === "nghi" || b?.loai === "nghi_xoa") return datNghi(b);
   const conv = String(b?.conv || ""); if (!/^\d+_\d+$/.test(conv)) return { loi: "Thiếu hội thoại." };
-  const ai = String(b.ai || "").slice(0, 40) || "CSKH", tt = docTT(); tt.luat ??= {}; tt.day ??= {};
+  let ai = String(b.ai || "").slice(0, 40) || "CSKH", lydo = String(b.lydo || "").slice(0, 200);
+  const tt = docTT(); tt.luat ??= {}; tt.day ??= {};
   const cu = tt.luat[conv];
+  // 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4): máy tự chuyển sang Gmail khi Facebook báo không tới ⇒ lịch sử ghi "Máy", kèm người đang mở hội thoại.
+  //   Chỉ người đang trong danh sách nhắc trả bài (thư Gmail chỉ gửi được cho người đó); ngoài danh sách thì không ghi gì, báo lại cho khung.
+  const mayChuyen = b.loai === "gmail" && !!b.may;
+  if (mayChuyen) {
+    if (!dangHoc().has(conv)) return { loi: "Người này không ở danh sách nhắc trả bài (chưa học, đang bảo lưu hoặc đã hết khoá), chưa gửi thư Gmail từ Trợ lý được.", ngoai: true };
+    if (cu?.loai === "gmail") return { ok: true, san: true };
+    lydo = (lydo + " · " + ai + " đang mở hội thoại").slice(0, 200); ai = "Máy";
+  }
   if (b.loai === "xoa") delete tt.luat[conv];
   else if (b.loai === "tam") {
     const den = typeof b.den === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.den) ? Math.floor(Date.parse(b.den + "T00:00:00Z") / 864e5) : Math.round(Number(b.den));
@@ -292,7 +303,7 @@ export function datLuat(b) {
     tt.luat[conv] = { loai: "tam", den, ai, luc: Date.now(), lydo: String(b.lydo || "").slice(0, 200) };
   }
   // 01/12: "gmail" = chuyển sang liên hệ qua Gmail; "gmail_gui" = CSKH báo đã gửi thư (ghi thêm một lần gửi, giữ nguyên ngày chuyển).
-  else if (b.loai === "gmail") tt.luat[conv] = { loai: "gmail", ai, luc: Date.now(), lydo: String(b.lydo || "").slice(0, 200), thu: cu?.loai === "gmail" ? cu.thu || [] : [] };
+  else if (b.loai === "gmail") tt.luat[conv] = { loai: "gmail", ai, luc: Date.now(), lydo, thu: cu?.loai === "gmail" ? cu.thu || [] : [], ...(mayChuyen ? { may: 1 } : {}) };
   else if (b.loai === "gmail_gui") {
     if (cu?.loai !== "gmail") return { loi: "Người này chưa chuyển sang liên hệ qua Gmail." };
     // may = máy gửi qua Apps Script thayminhpiano sau 2 lần duyệt (d1 = người duyệt lần 1); không có may = CSKH tự gửi trong Gmail rồi bấm Đã gửi
@@ -310,8 +321,8 @@ export function datLuat(b) {
   else if (b.loai === "day") { if (!DAY[b.s]) return { loi: "Dãy câu không đúng." }; tt.day[conv] = b.s; }
   else return { loi: "Thiếu loại." };
   if (b.loai !== "day") {
-    const viec = b.loai === "gmail" ? "Chuyển sang liên hệ qua Gmail" : b.loai === "gmail_gui" ? (b.may ? "Gửi thư từ thayminhpiano (xác nhận 2 bước)" : "Đã gửi thư Gmail (gửi tay)") : b.loai === "khong" ? "Ngưng nhắc" : b.loai === "tam" ? "Tạm ngưng tới " + fNg(tt.luat[conv].den) : b.loai === "van" ? "Mở khoá, vẫn nhắc (bỏ qua ghi chú Pancake / máy ngưng sau 5 lần)" : b.loai === "gian" ? "Giãn: chỉ nhắc cuối tuần" : b.loai === "bogian" ? "Bỏ giãn" : "Mở khoá";
-    tt.ls ??= {}; (tt.ls[conv] ??= []).push({ luc: Date.now(), ai, viec, lydo: String(b.lydo || "").slice(0, 200) }); tt.ls[conv] = tt.ls[conv].slice(-20);
+    const viec = mayChuyen ? "Máy chuyển sang liên hệ qua Gmail (Facebook báo không tới)" : b.loai === "gmail" ? "Chuyển sang liên hệ qua Gmail" : b.loai === "gmail_gui" ? (b.may ? "Gửi thư từ thayminhpiano (xác nhận 2 bước)" : "Đã gửi thư Gmail (gửi tay)") : b.loai === "khong" ? "Ngưng nhắc" : b.loai === "tam" ? "Tạm ngưng tới " + fNg(tt.luat[conv].den) : b.loai === "van" ? "Mở khoá, vẫn nhắc (bỏ qua ghi chú Pancake / máy ngưng sau 5 lần)" : b.loai === "gian" ? "Giãn: chỉ nhắc cuối tuần" : b.loai === "bogian" ? "Bỏ giãn" : "Mở khoá";
+    tt.ls ??= {}; (tt.ls[conv] ??= []).push({ luc: Date.now(), ai, viec, lydo }); tt.ls[conv] = tt.ls[conv].slice(-20);
   }
   ghiTT(tt); ghiChoWeb(); return { ok: true };
 }

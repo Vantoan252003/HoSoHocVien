@@ -35,6 +35,7 @@ const dauThang = (n) => { const d = D_(n); return dn(d.getUTCFullYear(), d.getUT
 const gonGm = (g) => { g = String(g || "").replace(/\s/g, "").toLowerCase(); if (!g.includes("@")) return ""; let [u, d] = g.split("@"); if (d === "googlemail.com" || /^(gmai|gmal|gmial)/.test(d)) d = "gmail.com"; u = u.split("+")[0]; if (d === "gmail.com") u = u.replace(/\./g, ""); return u + "@" + d; };
 
 import { xungHoSo, coDauHieuTre, mauGanNhat } from "../lib/xung-ho.mjs"; // 13/12: xưng hô lấy từ hồ sơ trước
+import { laTuHoc } from "../lib/goi-tu-hoc.mjs"; // 20/12: khoá Tự học ⇒ Nhắc 1, 2 không điền câu, không phiếu
 import { TUAN_GOI } from "../lib/luat-goi.mjs"; // 12/12: số tuần mỗi gói đọc từ file chung data/luat-goi.json
 const KIEU = {
   l1: [{ k: "A", ten: "Có kết quả tập", sc: { em: "nhac1AT", "chị": "nhac1AG", con: "nhac1AK" } }, { k: "B", ten: "Không có clip trả bài", sc: { em: "nhac1BT", "chị": "nhac1BG", con: "nhac1BK" } }, { k: "C", ten: "Học từ kỳ thứ 2", sc: { "*": "nhac1C" } }],
@@ -275,9 +276,12 @@ function lamGiaHan(HV, th, T) {
 //   19/12 thầy (câu 12) muốn người đã hẹn ngày VẪN được nhắc, bằng cách nhắn CSKH đã đề xuất; tin thật chưa có câu nào cho trường hợp này
 //   (69/71 ca CSKH không nhắn, 2 ca nhắn là nhầm) ⇒ chờ thầy duyệt câu, chưa điền.
 // Trả dòng chữ hiện trên khung thay cho câu mẫu, hoặc "" khi vẫn điền như thường. Web: cùng luật (backend/app/ho_so/kich_hoat.py).
+export const TU_HOC_TRONG = "Khoá Tự học, chưa có câu nhắc hết hạn. Máy không điền câu.";
 function khongDien(v, gh) {
   const h = v.h, L = loaiTin(v);
   if (L === "hoc" && ["gtl1", "gtl2", "gtl3", "gtl4"].every((m) => tinSalesDaGui(h.ma).has(m) || tinSalesDaGui(maGoc(h)).has(m))) return "Sales đã gửi đủ bộ tài liệu lúc tạo hồ sơ, không cần gửi lại.";
+  // 20/12 BÍ THƯ duyệt: khoá Tự học (không GV sửa bài) vẫn hiện Nhắc 1, Nhắc 2 nhưng không điền câu: câu thường nói về clip, bảng đánh giá.
+  if ((L === "l1" || L === "l2") && laTuHoc(h)) return TU_HOC_TRONG;
   if ((L !== "l1" && L !== "l2") || !gh(h)) return "";
   const moi = gh.moi(h), don = gh.don(h), duoi = " Chưa có câu được duyệt cho trường hợp này, máy không điền câu mời gia hạn.";
   if ((moi && moi.sd == null) || (!moi && don)) return "";
@@ -343,6 +347,17 @@ export function viecCSKH(luc = Date.now()) {
     return null; // web còn bảng dò Pancake cũ (tới 26/11), không còn chạm cửa sổ 8 ngày
   };
   const xongV = (v) => { if (tay(v)) return true; const L = den(v); return L ? L === "xanh" : v.h.nhac[v.key] != null; };
+  // 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4 ĐẸP): việc đã xong ghi DỰA VÀO ĐÂU, lúc nào (khung hiện khi rê chuột vào ✓).
+  //   tay = 1: dấu nằm ở nhac-tay.json (CSKH đánh dấu, hoặc Trợ lý thấy CSKH đã gửi) ⇒ khung cho "Bỏ đánh dấu" (/api/nhac-tay kq "hoan").
+  const gio = (ms) => { const d = new Date(ms + 7 * 3600e3); return fmtS(ngayVN(ms)) + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+  const canCu = (v) => {
+    const id = v.h.ma + "|" + v.key, t = NTAY[id];
+    if (tay(v) && t) return (t.tl ? "Trợ lý thấy đã gửi tin" : "Đánh dấu tay") + (t.ai ? " · " + t.ai : "") + (t.luc ? " · " + gio(t.luc) : "");
+    const x = XN[id];
+    if (x && x.tt === "xanh") return (x.ly || "Máy đọc Pancake thấy đã nhắc") + (x.nguoi ? " · " + x.nguoi : "") + (x.luc ? " · máy đọc lúc " + gio(+x.luc) : "");
+    if (loaiTin(v) === "l1") { const p = PDG[v.h.ma]; if (p && p.n1 != null && p.ed === v.D + 7) return "Máy thấy câu Nhắc 1 ngày " + fmtS(p.n1); }
+    return v.h.nhac[v.key] != null ? "Sheet Hồ sơ ghi đã nhắc" : "";
+  };
   const gh = lamGiaHan(HV, th, T), hom = [], sot = [];
   const tu = Math.min(T - TON_GAN, MOC_TON);
   // chỉ xét những ngày có thể ra việc (viecNgay): đầu tháng nhắc kích hoạt, ngày bắt đầu, hết hạn - 7, hết hạn, hết bảo lưu
@@ -356,8 +371,8 @@ export function viecCSKH(luc = Date.now()) {
   for (const [v, ton] of [...sot.map((v) => [v, 1]), ...hom.map((v) => [v, 0])]) {
     const h = v.h, L = loaiTin(v), pm = PMOI[h.ma], id = h.ma + "|" + v.key, trong = khongDien(v, gh), kieu = trong ? [] : kieuTL(v, T, gh);
     ds.push({ id, ma: h.ma, ten: h.tpk || h.fb, conv: h.n && h.n.page === "LON" ? h.n.conv : null, loai: L, D: v.D, ton, xong: xongV(v) ? 1 : 0, txt: v.txt, xung: xungCua(h) === "bạn" ? "" : xungCua(h), goi: h.goi,
-      ...(ton && v.D < T - TON_GAN ? { qua: 1 } : {}), kieu, kmd: kieu.kmd ?? (KIEU[L] && !trong ? kieuMacDinh(v, PDG[h.ma]) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
-      phieu: L === "l2" && pm && !pm.thu && !PDG[h.ma]?.kem ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
+      ...(ton && v.D < T - TON_GAN ? { qua: 1 } : {}), ...(xongV(v) ? { cc: canCu(v), ...(tay(v) ? { tay: 1 } : {}) } : {}), kieu, kmd: kieu.kmd ?? (KIEU[L] && !trong ? kieuMacDinh(v, PDG[h.ma]) : ""), ...(trong ? { trong } : {}), bo: NTAY_BO[id] && NTAY_BO[id].ngay === T ? NTAY_BO[id].lydo : "",
+      phieu: L === "l2" && pm && !pm.thu && !PDG[h.ma]?.kem && !laTuHoc(h) ? Array.from({ length: pm.trang || 1 }, (_, i) => WEB + "/phieu/" + encodeURIComponent(h.ma) + "-moi-" + (i + 1) + ".png?" + (pm.luc || "")) : null });
   }
   return { ngay: T, luc, ai: "Máy chủ", nguon: th.ngay, ds };
 }

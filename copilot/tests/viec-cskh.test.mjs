@@ -419,3 +419,33 @@ test("19/12 thầy chốt (câu 15) \"Gập trong Còn tồn\": việc quá 7 ng
   assert.deepEqual([t.A99072.ton, "qua" in t.A99072], [1, false]);
   H2.don();
 });
+
+test("20/12 BÍ THƯ duyệt: khoá Tự học (TH) vẫn có Nhắc kích hoạt, Bắt đầu học; Nhắc 1, Nhắc 2 hiện việc nhưng không điền câu, không phiếu", async () => {
+  const H2 = hopCat(["server/viec-cskh.mjs"]), M2 = await H2.nap("server/viec-cskh.mjs");
+  try {
+    H2.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: T - 1, gop: [], conv: {}, the: {
+      A99071: hs({ goi: "TH", rd: dn(2026, 7, 15), sd: null }),   // nhắc kích hoạt
+      A99072: hs({ goi: "TH", rd: T - 10, sd: T, ed: T + 168 }),  // bắt đầu học
+      A99073: hs({ goi: "TH", ed: T + 7 }),                       // Nhắc 1
+      A99074: hs({ goi: "TH", ed: T, n1: T - 7 }),                // Nhắc 2, có ảnh phiếu (không đưa ra)
+      A99075: hs({ goi: "20W", ed: T, n1: T - 7 }),               // đối chứng 20W
+    } });
+    H2.ghi("ho-so-hoc-vien/phieu/moi.json", { A99074: { trang: 1, luc: "v" }, A99075: { trang: 1, luc: "v" } });
+    const r2 = M2.viecCSKH(LUC), mot = (ma) => r2.ds.find((x) => x.ma === ma);
+    assert.equal(mot("A99071").loai, "kh"); assert.ok(mot("A99071").kieu.length && !mot("A99071").trong);
+    assert.equal(mot("A99072").loai, "hoc"); assert.ok(mot("A99072").kieu.length && !mot("A99072").trong);
+    for (const ma of ["A99073", "A99074"]) {
+      const v = mot(ma);
+      assert.equal(v.trong, M2.TU_HOC_TRONG, ma); assert.deepEqual(v.kieu, [], ma); assert.equal(v.kmd, "", ma); assert.equal(v.phieu, null, ma);
+    }
+    assert.ok(mot("A99075").phieu?.length && mot("A99075").kieu.length, "20W vẫn như cũ");
+  } finally { H2.don(); }
+});
+
+test("20/12 (Uỷ ban đợt 4 ĐẸP): việc đã xong ghi căn cứ (cc); dấu trong nhac-tay có cờ tay để Bỏ đánh dấu", () => {
+  const xong8 = theo("A99008")[0];       // nhac-tay.json, ngày hôm nay
+  assert.equal(xong8.xong, 1); assert.equal(xong8.tay, 1); assert.match(xong8.cc, /^Đánh dấu tay/);
+  const H3 = r.ds.filter((x) => x.xong && !x.tay);
+  for (const v of H3) assert.ok(v.cc, v.id + " thiếu căn cứ");
+  assert.equal(theo("A99005")[0].cc, undefined, "chưa xong thì không có căn cứ");
+});

@@ -2,11 +2,12 @@
 // Gmail fallback ONLY when FACEBOOK says the message cannot reach the student (not a Pancake / network error).
 // Read-only: we only read text Pancake adds to the page.
 
+import { onUserChange } from "../auth/session.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, requestRender } from "../shared/app-state.js";
 import { getReplyComposer } from "../shared/pancake-dom.js";
-import { moveOnIfDone } from "./reminder-runs.js";
-import { findReminderRow, getWorkState, loadReminders, reminderState } from "./reminder-store.js";
+import { stopGroupRun } from "./reminder-runs.js";
+import { findReminderRow, getWorkState, groupRun, loadReminders, reminderState } from "./reminder-store.js";
 
 // Exact Vietnamese strings Pancake shows on failure (read from Pancake's locale bundle 01/12).
 const FACEBOOK_FAILURES = [
@@ -39,7 +40,6 @@ async function handleSendFailure(sentence, isFacebook) {
   if (!conversationId || hasRecentSendFailure(conversationId, 60e3)) return;
   const elsewhere = conversationId !== appState.activeConvId;
   failures[conversationId] = { luc: Date.now(), cau: sentence, fb: isFacebook };
-  listeners.forEach((listener) => listener(conversationId, sentence));
 
   const row = findReminderRow(conversationId);
   if (row) {
@@ -59,25 +59,47 @@ async function handleSendFailure(sentence, isFacebook) {
   } else if (row && elsewhere) {
     reminderState.loiGui = { conv: conversationId, ten: row.ten || row.ma.join(", "), cau: sentence, luc: Date.now() };
   }
-  if (row && isFacebook && !row.gmail) {
+  // 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4): Facebook says the message cannot reach the student ⇒ the machine moves the person to
+  // "contact by Gmail" (history says "Máy"), from the reminder list AND from today's tasks. The run STOPS on this person:
+  // a red line says what happened, "Đi tiếp" continues. Not in the reminder list ⇒ the server records nothing and says why.
+  let gmail = null; // "chuyen" moved now · "san" already on Gmail · "ngoai" not in the reminder list · "loi" not recorded
+  let gmailLoi = "";
+  if (isFacebook && row?.gmail) gmail = "san";
+  else if (isFacebook) {
     // The machine may have just marked "reminded" for this failed send ⇒ undo, then move to "contact by Gmail".
-    if (reminderState.vuaDa?.conv === conversationId && Date.now() - reminderState.vuaDa.luc < 120e3) {
+    if (row && reminderState.vuaDa?.conv === conversationId && Date.now() - reminderState.vuaDa.luc < 120e3) {
       await callCopilotApi("/api/nhac-tra-bai/danh-dau", "POST", { conv: conversationId, kq: "chua", ai: appState.user?.ten });
     }
-    await callCopilotApi("/api/nhac-tra-bai/luat", "POST", {
+    const response = await callCopilotApi("/api/nhac-tra-bai/luat", "POST", {
       conv: conversationId,
       loai: "gmail",
+      may: true,
       ai: appState.user?.ten,
       lydo: sentence,
     });
-    reminderState.luc = 0;
-    await loadReminders();
-    moveOnIfDone(conversationId);
+    gmail = response.ngoai ? "ngoai" : response.loi ? "loi" : response.san ? "san" : "chuyen";
+    gmailLoi = response.loi || "";
+    if (row) {
+      reminderState.loiGui = { conv: conversationId, ten: row.ten || row.ma.join(", "), cau: sentence, luc: Date.now(), gmail, gmailLoi };
+      // The run already moved to the next person before Pancake reported (ca B) ⇒ stop the run there; "Làm tiếp" restarts the group.
+      if (gmail === "chuyen" && groupRun.chay && groupRun.muc !== conversationId) {
+        reminderState.loiGui.lam = groupRun.nhom;
+        stopGroupRun(false);
+      }
+      reminderState.luc = 0;
+      await loadReminders();
+    }
   }
+  listeners.forEach((listener) => listener(conversationId, sentence, { facebook: isFacebook, gmail, gmailLoi }));
   requestRender();
 }
 
 export function startSendFailureWatch() {
+  // 20/12 Uỷ ban ĐẸP: the red "tin chưa tới" line belongs to whoever was signed in; a new account starts clean.
+  onUserChange(() => {
+    reminderState.loiGui = null;
+    requestRender();
+  });
   setInterval(() => {
     const textarea = getReplyComposer();
     const text = textarea ? textarea.value.trim() : "";

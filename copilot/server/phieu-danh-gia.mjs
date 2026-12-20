@@ -16,6 +16,7 @@ import { layTinNhan } from "./pancake.mjs";
 import { vietKhungMoi } from "../nhap-phieu-khung/phieu-khung-may.mjs"; // 14/12 thầy: phiếu theo khung hiện tại + Assessment details y mẫu
 import { nhipKhoa, kemNhac2 } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
 import { goiAI } from "../lib/ai.mjs";
+import { laTuHoc } from "../lib/goi-tu-hoc.mjs"; // 20/12 BÍ THƯ duyệt: khoá Tự học không phiếu, không tính kém (SỞ Y TẾ)
 
 const D = new URL("../data-private/phieu-danh-gia/", import.meta.url);
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
@@ -102,6 +103,7 @@ export function phieuCo(ma) { const x = docJ(new URL(encodeURIComponent(ma) + ".
 export async function taoPhieu(b, log = () => {}) {
   const ma = String(b?.ma || "").trim();
   if (!/^[A-Z]\d{5}( \(\w+\))?$/.test(ma)) return { loi: "Mã khoá không đúng." };
+  if (laTuHoc(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the[ma])) return { loi: "Khoá Tự học không có phiếu cuối khoá." };
   const cu = docJ(new URL(encodeURIComponent(ma) + ".json", D), null);
   if (cu?.khung === 3) return { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, cu: true, luc: cu.luc };
   if (dangViet.has(ma)) return b.cho ? dangViet.get(ma) : { ok: true, dang: true };
@@ -252,7 +254,7 @@ let dangChay = false;
 export async function soatKem1(the, noi, T, log = () => {}) {
   let n = 0, kem = 0;
   for (const [ma, x] of Object.entries(the)) {
-    const con = x.sd != null && x.sd <= T ? x.ed - T : -1; if (con < 0 || con > 8) continue;
+    const con = x.sd != null && x.sd <= T ? x.ed - T : -1; if (con < 0 || con > 8 || laTuHoc(x)) continue;
     const conv = noi[ma.split(" ")[0]]; if (conv?.page !== "LON" || docJ(new URL("ds.json", D_WEB), {})[ma]?.kem1?.ed === x.ed) continue;
     try { const r = nhipKhoa(x, (await layTinNhan(conv.conv, 1500)).list, T); danhDau(ma, { kem1: { ed: x.ed, kem: r.kem ? 1 : 0, clip: r.clip, im: r.im } }); n++; kem += r.kem ? 1 : 0; }
     catch (e) { log("nhắc 1: chưa tính được nhịp trả bài " + String(e.message || e).slice(0, 80)); }
@@ -268,7 +270,7 @@ export function batVietSan(log) {
       const T = hom(), the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
       await soatKem1(the, noi, T, log);
       const n1 = docN1(); let moi = 0, viet = 0;
-      const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7
+      const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7 && !laTuHoc(x)
         && !(x.bl || []).some(([s, e]) => s <= T && T < e) && noi[ma.split(" ")[0]]?.page === "LON");
       for (const [ma, x] of ds) {
         if (n1[ma]?.ed === x.ed) continue;

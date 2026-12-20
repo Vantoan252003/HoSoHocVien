@@ -60,5 +60,11 @@ test("Máy thấy Nhắc 1 câu B và ghi là câu B; phiếu không làm khi đ
     assert.equal(globalThis.__AI || 0, 0);
     const ds = JSON.parse(fs.readFileSync(H.goc + "/data-private/ho-so-hoc-vien/phieu/ds.json", "utf8"));
     assert.equal(ds.A90001.kem, 1);
+    // 20/12 BÍ THƯ duyệt: khoá Tự học (TH, không GV sửa bài) không có phiếu cuối khoá, không gọi AI
+    H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { conv: {}, the: { A90002: { sd: T - 170, ed, goi: "TH", khoa: "NLCB", bl: [] } } });
+    H.ghi("ho-so-hoc-vien/noi-pancake.json", { A90002: { conv: "c2", page: "LON" } });
+    const r2 = await M.taoPhieu({ ma: "A90002", cho: true, ten: "Người giả" });
+    assert.equal(r2.loi, "Khoá Tự học không có phiếu cuối khoá.");
+    assert.equal(globalThis.__AI || 0, 0);
   } finally { H.don(); delete globalThis.__AI; }
 });
