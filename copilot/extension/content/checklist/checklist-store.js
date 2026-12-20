@@ -171,6 +171,15 @@ export function setSalesTab(tab) {
   if ((checklist.salesTab === "wait" || checklist.salesTab === "follow") && hasChecklist()) loadChecklist();
 }
 
+// 20/12 BÍ THƯ (replaces the bot, Dũng 19/12): every conversation a GV opens is reported to the server, so a case nobody
+// holds goes straight to the GV who opened it in the last 10 minutes (no two people on one case). Once per change of conversation.
+let lastOpened = null;
+export function reportOpen(conv) {
+  if (!conv || conv === lastOpened || !appState.user || getPanelMode() !== "gv") return;
+  lastOpened = conv;
+  post("mo", { conv });
+}
+
 // 15/12 thầy: a row from another page (Page nhỏ / Zalo / Page lớn) is never handled here; it opens in a new tab beside this one.
 let lastAway = { conv: null, at: 0 };
 export function openAway(task) {

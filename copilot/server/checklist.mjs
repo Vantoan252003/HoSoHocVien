@@ -41,8 +41,9 @@ function moSo() {
   if (so) return so;
   const f = doc(F_SO, {});
   const { giao: _boQua, ...con } = f; // "giao" của bản 15/12 trưa: khẩu phần nay tính theo số đang giữ, không cần nữa
-  so = { viec: {}, guiSales: {}, theoDoi: {}, xong: [], chuyenDi: [], rut: [], bao: [], som: [], xin: [], vao: {}, ai: {}, guiTraVe: [], hen: [], ...con };
+  so = { viec: {}, guiSales: {}, theoDoi: {}, xong: [], chuyenDi: [], rut: [], bao: [], som: [], xin: [], vao: {}, ai: {}, guiTraVe: [], hen: [], moGan: {}, ...con };
   if (!Array.isArray(so.guiTraVe)) so.guiTraVe = [];
+  if (!so.moGan || typeof so.moGan !== "object") so.moGan = {};
   if (!Array.isArray(so.hen)) so.hen = [];
   if (!so.guiSales || typeof so.guiSales !== "object") so.guiSales = {};
   if (!so.theoDoi || typeof so.theoDoi !== "object") so.theoDoi = {};
@@ -50,9 +51,10 @@ function moSo() {
 }
 const luu = () => ghi(F_SO, so);
 export const cheDo = () => ({ che: "thu", gv: [], dung: null, ai: false, chanHen: false, ...doc(F_CHE, {}) });
+// Nhật ký từng ngày, để đối chiếu với bot và để Quản lý tra lại. Nằm trong data-private, không lên git.
+const nhatKy = (dong) => { try { const t = new Date(Date.now() + 7 * GIO).toISOString(); fs.mkdirSync(duong("checklist"), { recursive: true }); fs.appendFileSync(duong(`checklist/nhat-ky-${t.slice(0, 10)}.jsonl`), JSON.stringify({ gio: t.slice(11, 19), ...dong }) + "\n"); } catch {} };
 const ls = (v, ai, viec, them = "") => { (v.ls ??= []).push({ luc: Date.now(), ai, viec, ...(them && { them }) }); if (v.ls.length > 40) v.ls.splice(0, v.ls.length - 40);
-  // Nhật ký từng ngày, để đối chiếu với bot và để Quản lý tra lại. Nằm trong data-private, không lên git.
-  try { const t = new Date(Date.now() + 7 * GIO).toISOString(); fs.mkdirSync(duong("checklist"), { recursive: true }); fs.appendFileSync(duong(`checklist/nhat-ky-${t.slice(0, 10)}.jsonl`), JSON.stringify({ gio: t.slice(11, 19), conv: v.conv, ma: v.ma || null, loai: v.loai, cac: v.cac || null, tu: v.tu, ai, viec, them }) + "\n"); } catch {} };
+  nhatKy({ conv: v.conv, ma: v.ma || null, loai: v.loai, cac: v.cac || null, tu: v.tu, ai, viec, them }); };
 
 // ---------------------------------------------------------------- tên trên Pancake → nhân sự
 const chu = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().split(/\s+/).filter(Boolean);
@@ -97,6 +99,54 @@ function ghiHen(S, v, r) {
 /** Có trả lời thật sau lần nhắn chờ: đóng dòng, ghi ai xử lý và lúc nào. */
 function dongHen(S, conv, luc, ten, id) {
   for (const h of S.hen) if (h.conv === conv && !h.sau && h.luc < luc) h.sau = { luc, ten: ten || null, id: id || null };
+}
+
+// ---------------------------------------------------------------- lưới đỡ hoàn tiền, nghỉ học
+// 20/12 BÍ THƯ (trước khi tắt bot; thư Dũng 19/12 mục 4: "hoàn tiền, nghỉ học thì bot luôn báo quản lý, không để AI tự xếp"):
+// ca AI CHƯA ĐỌC (AI tắt, chạm trần tiền, hay chưa tới lượt) mà tin học viên có chữ hoàn tiền / nghỉ học / huỷ khoá ⇒ Quản lý giữ,
+// KHÔNG giao GV. Chỉ đẩy về phía an toàn: không bao giờ tự gỡ ca khỏi Quản lý. Ca chưa soát xong thì chưa giao.
+// Đọc Pancake hỏng LUOI_HONG lần liền thì cho qua, giao như cũ (ca không treo mãi). Không ghi chữ tin vào sổ hay nhật ký.
+const LUOI_MOI_VONG = 30, LUOI_SONG = 3, LUOI_HONG = 2, LUOI_HAN = 40e3; // Pancake chậm: quá 40 giây thì để phần còn lại cho vòng sau
+// Chữ có dấu khớp đúng dấu, gõ không dấu cũng khớp; "nghĩ học" (dấu ngã) KHÔNG khớp "nghỉ học".
+// "thôi", "dừng" phải có dấu: không dấu dễ là "thời hạn", "đúng hạn".
+const KHONG_CHU = String.raw`(?<![\p{L}\p{N}])`, HET_CHU = String.raw`(?![\p{L}\p{N}])`;
+const MAU_QL = [
+  ["hoàn tiền", String.raw`h(o|ò)(a|à)n\s+(l(ạ|a)i\s+)?(ti(ề|e)n|h(ọ|o)c\s+ph(í|i))`],
+  ["trả lại tiền", String.raw`(tr(ả|a)|l(ấ|a)y|r(ú|u)t)\s+l(ạ|a)i\s+(ti(ề|e)n|h(ọ|o)c\s+ph(í|i))`],
+  ["nghỉ học", String.raw`(ngh(ỉ|i)|b(ỏ|o)|thôi|dừng)\s+h(ọ|o)c`],
+  ["nghỉ hẳn", String.raw`(ngh(ỉ|i)\s+h(ẳ|a)n|(bỏ|thôi|dừng)\s+hẳn)`],
+  ["không học nữa", String.raw`kh(ô|o)ng\s+(h(ọ|o)c|theo)\s+(n(ữ|u)a|ti(ế|e)p)`],
+  ["huỷ khoá", String.raw`(h(ủ|u)(ỷ|y)|dừng)\s+(kh(ó|o)(á|a)|(đ|d)(ă|a)ng\s+k(ý|y|í|i))`],
+].map(([ten, m]) => [ten, new RegExp(KHONG_CHU + m + HET_CHU, "u")]);
+/** Tin học viên có chữ hoàn tiền / nghỉ học / huỷ khoá? Trả tên mẫu khớp ("hoàn tiền"…), không khớp thì null. */
+export function mauQL(text) {
+  const t = String(text || "").normalize("NFC").toLowerCase();
+  return MAU_QL.find(([, r]) => r.test(t))?.[0] || null;
+}
+let luoiBat = false;
+/** Ca này còn phải qua lưới đỡ trước khi giao (AI chưa đọc lượt tin hiện tại, lưới chưa soát)? Ca gửi tay (Sales, CSKH, Quản lý) thì không. */
+const chuaSoat = (v) => luoiBat && !v.tay && !!v.khoa && v.ai?.khoa !== v.khoa && v.luoi?.khoa !== v.khoa;
+async function luoiDo(S, d, now) {
+  luoiBat = !!d.doanChat;
+  if (!luoiBat) return;
+  const hang = Object.values(S.viec).filter((v) => (v.tt === "cho" || v.tt === "giu") && chuaSoat(v)).sort((a, b) => a.tu - b.tu).slice(0, LUOI_MOI_VONG);
+  const soat = async (v) => {
+    const khoa = v.khoa, tin = await d.doanChat(v.conv).catch(() => null);
+    if (S.viec[v.conv] !== v || v.khoa !== khoa) return;
+    if (!tin) {
+      v.luoiHong = (v.luoiHong || 0) + 1;
+      if (v.luoiHong >= LUOI_HONG) { v.luoi = { khoa, hong: true }; delete v.luoiHong; ls(v, "Máy", "lưới đỡ: đọc tin hỏng, cho qua"); }
+      return;
+    }
+    delete v.luoiHong; v.luoi = { khoa };
+    const mau = tin.filter((m) => m.vai === "hv" && m.ms >= v.tu).map((m) => mauQL(m.text)).find(Boolean);
+    if (!mau || (v.tt !== "cho" && v.tt !== "giu")) return;
+    ls(v, "Máy", "lưới đỡ: chuyển Quản lý", mau);
+    Object.assign(v, { tt: "ql", nhanQL: true, chuyen: { ai: "Máy", id: v.giu?.id || null, luc: now, ghi: `Tin có chữ "${mau}": Quản lý giữ` } });
+    delete v.giu; delete v.hoTro;
+  };
+  const bat = Date.now();
+  for (let i = 0; i < hang.length && Date.now() - bat < LUOI_HAN; i += LUOI_SONG) await Promise.all(hang.slice(i, i + LUOI_SONG).map(soat));
 }
 
 // ---------------------------------------------------------------- nguồn
@@ -350,6 +400,8 @@ async function vong(d) {
     if (khop) Object.assign(x, { tt: kq.tt === "ok" ? "ok" : "no", ai: kq.ai || "", lyDo: kq.ly || "", quyet: now });
     else S.xin = S.xin.filter((y) => y !== x); // không còn dấu yêu cầu này (bị yêu cầu khác ghi đè): bỏ, GV gửi lại được
   }
+  // 4b) lưới đỡ hoàn tiền, nghỉ học (ca AI chưa đọc): soát trước khi giao
+  await luoiDo(S, d, now);
   // 5) giao
   const cu = !dem.lanCuoi || now / 1000 - dem.lanCuoi > 900; hong = cu ? 1 : 0;
   if (!che.dung && !cu && !truc.loi) giao(S, gvs, now);
@@ -444,10 +496,12 @@ function dangTruc(S, now) {
   // "sap" (web 16/12): quãng sau trong ngày; vào sớm, hoặc tới giờ mà lịch trực chưa hỏi lại, vẫn tính là đang trực
   for (const g of [...truc.ds, ...truc.sap]) {
     const k = `${g.id}|${g.tu}`, r = (S.vao[k] ??= { tu: g.tu, den: g.den, dau: [], vao: null });
+    r.ten = g.ten; r.denMoi = g.den;
     if (r.vao == null) { const x = S.xong.filter((y) => y.id === g.id && y.dau >= g.tu - 10 * PHUT).sort((a, b) => a.dau - b.dau)[0]; if (x) r.vao = Math.max(g.tu, x.dau); }
     const dauDungHan = r.dau.length > 0 && r.dau.every((c) => S.xong.some((y) => y.conv === c && y.id === g.id && y.han && y.luc <= y.han + 10 * PHUT));
     const som = batDauSom(S, g);
     r.tre = som ? 0 : K.phutTre({ tu: g.tu, vao: r.vao, dauCo: r.dau.length > 0, dauDungHan });
+    r.som = !!som; r.luotDau = !som && !!r.vao && r.vao - g.tu > K.VAO_TRE && r.dau.length > 0 && dauDungHan; // trễ được bỏ qua nhờ lượt đầu xong đúng hạn
     // 19/12 BÍ THƯ: ca bị cắt vì "Xin nghỉ sớm" thì KHÔNG kéo dài cuối ca theo phút vào trễ (GV đã xin về: việc rời đúng giờ mới).
     // Đổi giờ thường giữ luật vào trễ. Web không cho GV đổi giờ đã bắt đầu, nên ca bị cắt về một giờ ĐÃ QUA lúc máy thấy = nghỉ sớm
     // (hoặc Quản lý sửa giờ đang chạy, tính như nghỉ sớm); cắt về giờ chưa tới = đổi giờ.
@@ -459,6 +513,16 @@ function dangTruc(S, now) {
   // Quãng đã bắt đầu mà biến khỏi lịch (nghỉ sớm từ giờ đầu quãng): cũng là nghỉ sớm, để ghi đúng lý do trả về.
   const con = new Set([...truc.ds, ...truc.sap].map((g) => `${g.id}|${g.tu}`));
   for (const [k, r] of Object.entries(S.vao)) if (!con.has(k) && r.tu <= now && now < r.den && r.catDen == null) { r.catDen = r.tu; r.nghi = true; }
+  // 20/12 BÍ THƯ (thay sổ vi phạm của bot): hết mỗi quãng ca ghi MỘT dòng nhật ký ngày, chỉ số phút thô, không tính WU.
+  for (const [k, r] of Object.entries(S.vao)) {
+    if (r.ghiSo) continue;
+    const nghi = r.catDen != null && r.nghi, keo = nghi ? 0 : r.tre || 0, het = (r.catDen ?? r.denMoi ?? r.den) + keo * PHUT;
+    if (now < het) continue;
+    r.ghiSo = true;
+    nhatKy({ viec: "hết quãng ca", gv: k.split("|")[0], ten: r.ten || null, ca: `${gioPhut(r.tu)}–${gioPhut(r.denMoi ?? r.den)}`,
+      vao: r.vao ? gioPhut(r.vao) : null, phutVaoTre: r.vao ? Math.max(0, Math.round((r.vao - r.tu) / PHUT)) : null,
+      phutKeoDai: keo, luatLuotDau: !!r.luotDau, vaoSom: !!r.som, nghiSom: !!nghi });
+  }
   for (const [k, r] of Object.entries(S.vao)) if (now - r.den > NGAY) delete S.vao[k];
   return ra;
 }
@@ -630,6 +694,8 @@ function docMotLan(S, fn) {
 /** WU một người đang giữ cùng lúc [thầy 15/12]. bo = hội thoại đang xét, không tính chính nó. */
 const daGiao = (S, id, bo = null) => Math.round(dangGiu(S, id).filter((v) => v.conv !== bo).reduce((s, v) => s + K.wu(v), 0) * 10) / 10;
 const choGiao = (S) => Object.values(S.viec).filter((v) => v.tt === "cho");
+/** Việc chờ được giao ngay: đã qua lưới đỡ hoàn tiền, nghỉ học (hoặc AI đã đọc). */
+const choGiaoDuoc = (S) => choGiao(S).filter((v) => !chuaSoat(v));
 
 /** Mức mỗi GV giữ cùng lúc, co giãn theo lưu lượng (khung). */
 function muc(S, gvs) {
@@ -645,7 +711,7 @@ function ungVien(v, gvs, now, S, m) {
 }
 function giao(S, gvs, now) {
   const m = muc(S, gvs), vua = (g, v) => g.suc + 0.01 >= K.wu(v);
-  const giaoCho = (v, g) => {
+  const giaoCho = (v, g, viec = "giao") => {
     // 19/12 BÍ THƯ: hạn luôn đủ 30 phút từ lúc giao, kể cả khi lấn qua giờ hết ca (bot cũng vậy); hết ca thì giữ tới hạn rồi mới trả.
     v.tt = "giu"; v.giu = { id: g.id, ten: g.ten, luc: now, han: now + K.HAN };
     const r = S.vao[`${g.id}|${g.tu}`]; if (r && now - g.tu < K.CUA_SO && !r.dau.includes(v.conv)) r.dau.push(v.conv); // lượt đầu ca
@@ -655,7 +721,7 @@ function giao(S, gvs, now) {
       else if (x) Object.assign(x, { den: g.ten, denId: g.id, denLuc: now });
       delete v.chuyenTu;
     }
-    ls(v, "Máy", "giao", g.ten);
+    ls(v, "Máy", viec, g.ten);
   };
   // Mỗi vòng, người được giao ít nhất chọn việc đầu hàng của mình. Giao xong là ra khỏi hàng chờ nên không ai lấy trùng.
   const chia = (loc) => {
@@ -664,7 +730,7 @@ function giao(S, gvs, now) {
       for (const g of docMotLan(S, () => Object.values(gvs).sort((a, b) => daGiao(S, a.id) - daGiao(S, b.id) || (a.id < b.id ? -1 : 1)))) {
         // chọn việc và người: chỉ đọc; giao (ghi sổ) ở ngoài docMotLan
         const [v, trong] = docMotLan(S, () => {
-          const v = choGiao(S).filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
+          const v = choGiaoDuoc(S).filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
           return [v, v ? ungVien(v, gvs, now, S, m).filter((x) => vua(x, v)) : null];
         });
         if (!v) continue;
@@ -672,12 +738,23 @@ function giao(S, gvs, now) {
       }
     }
   };
+  // 0) 20/12 BÍ THƯ (thay bot): ca chưa ai giữ mà GV đang trực vừa mở hội thoại trong 10 phút ⇒ giao thẳng người mở GẦN NHẤT,
+  //    kể cả khi người đó đã kín khẩu phần (người đang nhìn ca; tránh hai người cùng làm một ca). Không giao khi người đó
+  //    còn dưới 5 phút cuối ca, hay chính người đó vừa để ca này quá hạn. BÍ THƯ 20/12: chỉ được vượt trần 5 WU tối đa 1 việc;
+  //    đang giữ quá trần rồi thì không ưu tiên nữa, giao bình thường (không ai mở dồn nhiều hội thoại để gom ca).
+  for (const [c, ds] of Object.entries(S.moGan)) { const con = ds.filter((x) => now - x.luc < K.MO_GAN); if (con.length) S.moGan[c] = con; else delete S.moGan[c]; }
+  for (const v of choGiaoDuoc(S)) {
+    const ds = (S.moGan[v.conv] || []).filter((x) => gvs[x.id]).sort((a, b) => b.luc - a.luc); if (!ds.length) continue;
+    const hop = ungVien(v, gvs, now, S, m).filter((g) => !(v.tranh || []).includes(g.id) && K.sucChua(g, now, K.TRAN, 0) > 0 && daGiao(S, g.id, v.conv) <= K.TRAN + 0.01);
+    const g = ds.map((x) => hop.find((y) => y.id === x.id)).find(Boolean);
+    if (g) giaoCho(v, g, "giao (vừa mở hội thoại)");
+  }
   const bac = (v) => K.nhom(v, gvs[v.phuTrach] || null, now).so;
   // 1) Đồng hành và học viên của GV phụ trách đang trực: đứng trên ca gấp (thầy 15/12).
   chia((v) => bac(v) <= 1);
   // 2) Yêu cầu từ Sales / CSKH (Phản hồi gấp, Check trình độ) và ca gấp: khi GV trong ca đã kín thì trả ca CHƯA MỞ đứng sau nó để lấy chỗ;
   //    nếu mọi ca đang giữ đều đã mở thì yêu cầu gửi tay (v.tay) VẪN BẮT BUỘC CHEN NGANG giao thẳng cho GV phù hợp trong ca (thầy 16/12).
-  for (const v of choGiao(S).filter((x) => (x.gap || x.loai === "check" || x.tay) && bac(x) <= 3).sort((a, b) => K.soSanh(a, b, null, now))) {
+  for (const v of choGiaoDuoc(S).filter((x) => (x.gap || x.loai === "check" || x.tay) && bac(x) <= 3).sort((a, b) => K.soSanh(a, b, null, now))) {
     const hop = ungVien(v, gvs, now, S, m).filter((g) => K.sucChua(g, now, K.TRAN, 0) > 0); if (!hop.length) continue;
     const coCho = hop.filter((g) => vua(g, v)), g = K.chonNguoi(v, coCho.length ? coCho : hop);
     const bacV = K.nhom(v, g, now).so;
@@ -1209,7 +1286,14 @@ export function theoDoi(b, ai, d) {
   }
   luu(); return { ok: true };
 }
-export function mo(b, ai) { const v = moSo().viec[b.conv]; if (v?.tt === "giu" && (v.giu.id === ai.id)) { v.giu.mo ??= Date.now(); luu(); } return { ok: true }; }
+/** Tiện ích báo GV vừa mở một hội thoại (bấm trong Checklist, hay mở thẳng trên Pancake). Việc người đó đang giữ: đánh dấu đã mở.
+ *  20/12 BÍ THƯ (thay bot, thư Dũng 19/12 mục 4): ghi người mở để khung giao thẳng ca chưa ai giữ cho người vừa mở trong 10 phút. */
+export function mo(b, ai) {
+  const S = moSo(), conv = chuoi(b?.conv, 80), now = Date.now(), v = S.viec[conv];
+  if (v?.tt === "giu" && v.giu.id === ai.id) v.giu.mo ??= now;
+  if (ai.vai === "gv" && CONV.test(conv)) S.moGan[conv] = [...(S.moGan[conv] || []).filter((x) => x.id !== ai.id && now - x.luc < K.MO_GAN), { id: ai.id, ten: ai.ten, luc: now }];
+  luu(); return { ok: true };
+}
 export function dung(b, ai) { const c = cheDo(); c.dung = b.dung ? { ai: ai.ten, luc: Date.now() } : null; ghi(F_CHE, c); return { ok: true }; }
 
 const VUA_VAO = 2 * PHUT;

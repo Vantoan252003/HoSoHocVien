@@ -16,7 +16,7 @@ import {
   renderHolderNotice,
   renderTeacherTabs,
 } from "./checklist/checklist-view.js";
-import { checklist, closeChecklist, startChecklistPolling } from "./checklist/checklist-store.js";
+import { checklist, closeChecklist, reportOpen, startChecklistPolling } from "./checklist/checklist-store.js";
 import { renderSignedOutPanel, bindSignedOutPanel } from "./auth/login-view.js";
 import { onUserChange, restoreSession, restoreViewAs, startSessionSync } from "./auth/session.js";
 import { renderAttentionNotes } from "./context/attention-notes.js";
@@ -402,6 +402,7 @@ function bootstrap() {
     const detectedId = getActiveConversationId();
     if (!detectedId || detectedId === appState.activeConvId) return;
     appState.activeConvId = detectedId;
+    reportOpen(detectedId); // 20/12: the server gives an unheld case to the GV who just opened it
 
     // Sales / CSKH: no automatic AI card; their panels load what they need.
     if (getPanelMode() !== "gv") {

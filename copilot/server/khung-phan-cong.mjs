@@ -36,6 +36,7 @@ export const YEN = 2 * PHUT; // GV (hay học viên) nhắn xong, im 2 phút th�
 export const MOI_DONG = 14 * NGAY; // [thầy] vừa đóng tiền trong 14 ngày
 export const BANG_NHAU = 5 * PHUT; // [thầy] chờ chênh nhau dưới 5 phút thì coi là bằng nhau
 export const VAO_TRE = 15 * PHUT; // [bot mục 6] quá 15 phút mới là vào ca trễ
+export const MO_GAN = 10 * PHUT; // [bot, BÍ THƯ 20/12] GV vừa mở hội thoại trong 10 phút thì ca chưa ai giữ giao thẳng người đó
 
 /** Các loại việc của một ca (hybrid = nhiều loại). */
 export const cac = (v) => (v.cac?.length ? v.cac : [v.loai]);
