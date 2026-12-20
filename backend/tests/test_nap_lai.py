@@ -326,3 +326,13 @@ def test_khoa_da_chuyen_nguoi_khong_bi_nap_de(db):
     e1 = e_of(db, "A00001")
     assert e1.student_id == sid_moi and e1.gmail == "nhan@example.com" and e1.fb_name == "Người nhận"
     assert e_of(db, "A00005").student_id == sid_cu
+
+
+def test_nap_lai_chay_ngam_khong_tao_bang():
+    """BÍ THƯ 20/12 (sổ nợ SXD mục 1, bước 1): scripts/nap_lai.py chạy từ cây đang sửa mỗi 15 phút trên CSDL thật,
+    nên không được gọi create_all (19/12 model viết dở đã thành bảng thật). Bảng mới chỉ sinh khi khởi động lại máy chủ."""
+    import ast
+    from pathlib import Path
+    cay = ast.parse((Path(__file__).resolve().parents[1] / "scripts" / "nap_lai.py").read_text(encoding="utf-8"))
+    goi = [n.lineno for n in ast.walk(cay) if isinstance(n, ast.Attribute) and n.attr in ("create_all", "create")]
+    assert goi == [], f"nap_lai.py gọi tạo bảng ở dòng {goi}"

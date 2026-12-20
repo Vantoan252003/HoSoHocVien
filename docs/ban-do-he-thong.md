@@ -497,3 +497,11 @@ Các thư mục `gui-thu/`, `quyen-video/`, `tro-ly/` có file khoá. Không in 
   - Dòng hết hạn ghi "khoá, giữ tài khoản tới dd/mm/yyyy".
   - Chưa gia hạn: thêm dòng dự kiến (chữ mờ, trên cùng) "Tự xoá tài khoản xem video (1 năm sau hết hạn, nếu không gia hạn)". Quá 1 năm thì dòng này thành mốc đã qua.
   - Nền tảng video sau này ghi nhật ký thật vào cùng khối.
+
+### 8.14 Luật Đăng ký ca do Quản lý sửa (BÍ THƯ duyệt 20/12)
+
+- Năm luật không còn viết cứng: số lần tự duyệt, tổng số lần xin đổi giờ mỗi tuần, số giờ tối đa mỗi lần, giờ hạn gửi lịch (Chủ Nhật), số người cần từng ca. Mặc định 3, 6, 8, 20:00, Sáng/Trưa/Khuya 2, Chiều/Tối 3.
+- Quản lý (và Giám đốc) sửa ở Quy trình → Đăng ký ca → khối "Luật đang áp" → **Sửa**: xem trước, Xác nhận, áp ngay; không áp ngược cho yêu cầu đã gửi. Hoàn tác 10 giây, chỉ người vừa sửa. Mọi lần sửa và hoàn tác ghi nhật ký (`ca-luat`).
+- Lưu ở bảng `ho_so_cai_dat` khoá `ca-luat`; dòng hỏng thì dùng mặc định. Mã: `backend/app/dang_ky_ca/luat_sua.py`, đường `GET /api/ca/luat`, `POST /api/ca/luat/xem-truoc|sua|hoan-tac`; giao diện `frontend/src/dang-ky-ca/pages/LuatDangAp.tsx`.
+- Dấu "?" cạnh hạn gửi, Tuần này, Đổi giờ, Độ phủ hiện câu luật theo số đang áp. Câu Quy trình cũng theo số đang áp; tổng = 0 thì ghi "Hiện không xin đổi giờ trên web được".
+- Hệ số (x1.5, mốc 30 giờ), xin nghỉ sớm, vào ca sớm (6 tiếng / 45 phút) chỉ hiện, chưa sửa trên web.

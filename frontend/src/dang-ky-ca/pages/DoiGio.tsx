@@ -1,10 +1,10 @@
 // Quản lý · Đổi giờ: chép theo renderYC bản gốc. Duyệt yêu cầu đổi giờ của GV, đặt hệ số cho giờ thêm.
 import { useState } from 'react'
-import { useGhi, useTuan, type Tuan } from '../api'
-import { CA, HS_CHON, SLOTS } from '../luat'
+import { canCa, useGhi, useTuan, type Tuan } from '../api'
+import { HS_CHON, SLOTS } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
-import { Pill } from './bits'
+import { Hoi, Pill } from './bits'
 import { DsDoi } from './DsDoi'
 import { TraVe } from './TraVe'
 
@@ -34,7 +34,7 @@ function Bang({ t, chiCho }: { t: Tuan; chiCho?: boolean }) {
   return (
     <>
       <section className="card board" aria-label={'Yêu cầu đổi giờ' + (chiCho ? ' tuần ' + t.ten : '')} style={t.daXuLy?.length && !chiCho ? undefined : { gridColumn: '1 / -1' }}>
-        <div className="board-head"><h2>Yêu cầu đổi giờ{chiCho && <> · tuần {t.ten}</>}</h2>{t.khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}<span className="muted">{cho.length + ns.length} chờ duyệt</span></div>
+        <div className="board-head"><h2>Yêu cầu đổi giờ{chiCho && <> · tuần {t.ten}</>}<Hoi chu={t.luat?.moTa.doiGio} nhan="Luật đổi giờ" /></h2>{t.khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}<span className="muted">{cho.length + ns.length} chờ duyệt</span></div>
         {ns.length > 0 && (
           <div className="yc-ds" aria-label="Xin nghỉ sớm">{ns.map((x) => (
             <div key={x.id} className="yc">
@@ -60,10 +60,10 @@ function Bang({ t, chiCho }: { t: Tuan; chiCho?: boolean }) {
         {cho.length ? (
           <div className="yc-ds">{cho.map((g) => {
             const y = g.yc!, c = ycHs[g.id] || 'tu'
-            const thieu = y.bo.filter((k) => dem(k) - 1 < CA[SLOTS[k % 100].ci].can).length
+            const thieu = y.bo.filter((k) => dem(k) - 1 < canCa(t, SLOTS[k % 100].ci)).length
             return (
               <div key={g.id} className="yc">
-                <div className="yc-dau"><b>{g.ten}</b>{y.nguon === 'tro-ly' && <span className="pill nhap" title="GV gửi từ Trợ lý lúc bấm vào ca sớm">Trợ lý</span>}<span className="muted">{y.luc} · đang có {g.sel.length}h{!y.nguon && t.luotGv?.[g.ten] ? ` · lượt ${t.luotGv[g.ten]}/6 tuần này` : ''}</span></div>
+                <div className="yc-dau"><b>{g.ten}</b>{y.nguon === 'tro-ly' && <span className="pill nhap" title="GV gửi từ Trợ lý lúc bấm vào ca sớm">Trợ lý</span>}<span className="muted">{y.luc} · đang có {g.sel.length}h{!y.nguon && t.luotGv?.[g.ten] ? ` · lượt ${t.luotGv[g.ten]}/${t.luat?.toiDa ?? ''} tuần này` : ''}</span></div>
                 <DsDoi them={y.them} bo={y.bo} ngay={t.ngay} />{y.ly && <p className="yc-ly">“{y.ly}”</p>}
                 {thieu > 0 && <div className="warn"><div>Bỏ giờ thì {thieu} giờ thiếu người.</div></div>}
                 {y.them.length > 0 && (

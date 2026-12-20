@@ -4,11 +4,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent } from 'react'
 import { useSession } from '../../core/session'
-import { useGhi, useTuan, type LichGv, type Tuan } from '../api'
-import { CA, daQua, dangChay, gioCa, HET_LUOT, heSo, khac, khoangGio, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
+import { canCa, useGhi, useTuan, type LichGv, type Tuan } from '../api'
+import { CA, daQua, dangChay, gioCa, HET_LUOT, heSo, KHONG_LUOT, khac, khoangGio, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
-import { DemNguoc, IcKhoa, Pill, useHep } from './bits'
+import { DemNguoc, Hoi, IcKhoa, Pill, useHep } from './bits'
 import { DsDoi } from './DsDoi'
 import { TraVe } from './TraVe'
 
@@ -193,7 +193,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
           <div key={'sl' + si} className="sl num">{lbl(s.h)}</div>,
           ...cols.map((d) => {
             const k = key(d, si), on = sel.has(k), info = hs.get(k), kh = dem(k)
-            const thieu = CA[ci].can - kh - (on ? 1 : 0)
+            const thieu = canCa(t, ci) - kh - (on ? 1 : 0)
             const cu = nho.sel.has(k), them = !!nho.doiGio && on && !cu, bo = !!nho.doiGio && !on && cu
             const daQ = qua(k)
             const cls = ['cell', on ? 'on' : '', on && c.chieu ? 'chieu' : '', info?.vuot ? 'vuot' : '', info?.rieng ? 'rieng' : '', them ? 'them' : '', bo ? 'bo' : '', daQ ? 'qua' : ''].join(' ')
@@ -221,7 +221,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   return (
     <>
       <section className="card board" aria-label="Lịch của tôi">
-        <div className="board-head"><h2>Lịch của {ten}</h2><Pill t={khoa ? 'chot' : nho.tt} /><span className="muted">{khoa ? 'Lịch tuần này đã chốt' : <>Hạn gửi: {t.hanTxt} · <DemNguoc han={han} /></>}</span></div>
+        <div className="board-head"><h2>Lịch của {ten}</h2><Pill t={khoa ? 'chot' : nho.tt} /><span className="muted">{khoa ? 'Lịch tuần này đã chốt' : <>Hạn gửi: {t.hanTxt} · <DemNguoc han={han} /><Hoi chu={t.luat?.moTa.han} nhan="Luật hạn gửi lịch" /></>}</span></div>
         <div className="legend">
           <span><i style={{ background: 'var(--accent)', borderColor: 'var(--accent)' }} />Giờ đã chọn</span>
           <span><i style={{ background: 'var(--chieu)', borderColor: 'var(--chieu)' }} />Ca Chiều</span>
@@ -245,7 +245,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
       </section>
       <aside>
         <section className="card panel" aria-label="Tóm tắt tuần">
-          <h3>{nho.doiGio ? 'Tuần này nếu được duyệt' : 'Tuần này'}</h3>
+          <h3>{nho.doiGio ? 'Tuần này nếu được duyệt' : 'Tuần này'}<Hoi chu={t.luat?.moTa.heSo} nhan="Luật hệ số" /></h3>
           <div className="big"><b className="num">{tong}</b><span>giờ đã chọn</span></div>
           <div className="bar"><span className={tong > 30 ? 'over' : ''} style={{ width: pct + '%' }} /><em style={{ left: '75%' }} /></div>
           <div className="bar-lbl num"><span>0</span><span style={{ marginLeft: 'auto', marginRight: '14%' }}>mốc 30h</span><span>40</span></div>
@@ -280,6 +280,9 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
 
 type Ghi<V, O = { ok: boolean }> = ReturnType<typeof useGhi<V, O>>
 type XinVao = { tuan: string; them: number[]; bo: number[]; ly: string }
+/** Uỷ ban ĐẸP 20/12: dấu "?" cạnh nút Xin nghỉ sớm hay bị nút Hỏi nhanh che khi sát đáy màn ⇒ luật nghỉ sớm dời lên "?" ở tiêu đề khung */
+const luatDoi = (t: Tuan) => t.luat && <><p>{t.luat.moTa.doiGio}</p><p>Xin nghỉ sớm: {t.luat.moTa.nghiSom}</p></>
+
 type XinRa = { ok: boolean; tuDuyet: boolean; luot?: number }
 /** Lần tự duyệt vừa gửi → giờ hết Hoàn tác (ms). Để ngoài component cho khỏi mất khi trang vẽ lại (Q10: 10 giây). */
 const VUA_TU_DUYET: { luot: number; het: number } = { luot: 0, het: 0 }
@@ -325,7 +328,7 @@ function NghiSom({ t, toi }: { t: Tuan; toi: LichGv }) {
     return <>{kq}<button className="btn" id="ns-mo" style={{ marginTop: 10 }} title="Không tính lượt đổi giờ." onClick={() => datF({ n: lien.length, ly: '' })}>Xin nghỉ sớm</button></>
   }
   return (
-    <div className="doi-p" style={{ marginTop: 12 }} aria-label="Xin nghỉ sớm"><b>Xin nghỉ sớm</b>
+    <div className="doi-p" style={{ marginTop: 12 }} aria-label="Xin nghỉ sớm"><b>Xin nghỉ sớm</b><Hoi chu={t.luat?.moTa.nghiSom} nhan="Luật xin nghỉ sớm" />
       <label className="lb" htmlFor="ns-n">Nghỉ giờ</label>
       <select id="ns-n" value={f.n} onChange={(e) => datF({ ...f, n: +e.target.value })}>
         {lien.map((_, i) => <option key={i} value={i + 1}>{kh(i + 1)}</option>)}
@@ -355,7 +358,7 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
     const { them, bo } = khac(nho.sel, nho.doiGio)
     const n = them.length + bo.length, max = L?.moiLan ?? 8
     return (
-      <section className="card panel doi-p" aria-label="Xin đổi giờ"><h3>{sua ? 'Sửa yêu cầu đổi giờ' : 'Xin đổi giờ'}</h3><DsDoi them={them} bo={bo} ngay={t.ngay} />
+      <section className="card panel doi-p" aria-label="Xin đổi giờ"><h3>{sua ? 'Sửa yêu cầu đổi giờ' : 'Xin đổi giờ'}<Hoi chu={t.luat?.moTa.doiGio} nhan="Luật đổi giờ" /></h3><DsDoi them={them} bo={bo} ngay={t.ngay} />
         {n > max && <div className="warn" id="yc-qua-8"><div>Một lần gửi tối đa {max} thay đổi, đang có {n}. Bỏ bớt rồi gửi, phần còn lại gửi lần sau.</div></div>}
         <label className="lb" htmlFor="yc-ly" title="Không bắt buộc">Lý do</label>
         <textarea id="yc-ly" rows={2} placeholder="VD: T5 em bận việc nhà, đổi sang chiều T6" defaultValue={nho.ycLy} onInput={(e) => { nho.ycLy = e.currentTarget.value }} />
@@ -375,7 +378,7 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
   }
   if (y) {
     return (
-      <section className="card panel" aria-label="Yêu cầu đổi giờ"><h3>Yêu cầu đổi giờ</h3>
+      <section className="card panel" aria-label="Yêu cầu đổi giờ"><h3>Yêu cầu đổi giờ<Hoi chu={luatDoi(t)} nhan="Luật đổi giờ, xin nghỉ sớm" /></h3>
         <p style={{ margin: '0 0 8px' }}><span className="pill nhap">Chờ quản lý duyệt</span> <span className="muted">{y.luc}</span></p>
         <DsDoi them={y.them} bo={y.bo} ngay={t.ngay} />{y.ly && <p className="yc-ly">“{y.ly}”</p>}
         <div className="actions" style={{ marginTop: 10 }}>
@@ -386,11 +389,11 @@ function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: ()
     )
   }
   return (
-    <section className="card panel" aria-label="Đổi giờ"><h3>Đổi giờ</h3>
+    <section className="card panel" aria-label="Đổi giờ"><h3>Đổi giờ<Hoi chu={luatDoi(t)} nhan="Luật đổi giờ, xin nghỉ sớm" /></h3>
       {kq && <div className="warn" style={{ marginBottom: 10 }}><div className={kq.tt === 'ok' ? 'ok' : ''}>{kq.tuDuyet ? 'Web đã tự duyệt lần đổi giờ. Lịch bên trái đã cập nhật.' : kq.tt === 'ok' ? `${kq.ai} đã đồng ý yêu cầu đổi giờ${kq.f ? `, giờ thêm tính x${kq.f.toFixed(1)}` : ''}. Lịch bên trái đã cập nhật.` : `${kq.ai} chưa đồng ý yêu cầu đổi giờ${kq.ly ? `: ${kq.ly}` : ''}. Lịch giữ như cũ.`}
         {kq.tuDuyet && kq.luot && <> <HoanTacTuDuyet key={kq.luot} t={t} luot={kq.luot} /></>}</div></div>}
       <p className="note" style={{ margin: '0 0 10px' }}>Lịch đã chốt.{L && conLai > 0 && <> {tuDuyet ? `Còn ${L.tuDuyet - L.da} lần tự duyệt, sau đó ${L.toiDa - L.tuDuyet} lần chờ Quản lý duyệt.` : `Còn ${conLai} lần, cần Quản lý duyệt.`}</>}</p>
-      {conLai > 0 ? <button className="btn pri" id="yc-mo" onClick={moXin}>Xin đổi giờ</button> : <div className="warn" id="yc-het"><div>{HET_LUOT}</div></div>}
+      {conLai > 0 ? <button className="btn pri" id="yc-mo" onClick={moXin}>Xin đổi giờ</button> : <div className="warn" id="yc-het"><div>{L && L.toiDa === 0 ? KHONG_LUOT : HET_LUOT}</div></div>}
       {tang}<NghiSom t={t} toi={toi} /><TraVe ds={t.traVe} gv />
     </section>
   )

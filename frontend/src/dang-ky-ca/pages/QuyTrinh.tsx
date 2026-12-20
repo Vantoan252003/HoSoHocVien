@@ -4,9 +4,9 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../../core/session'
-import { useTuan } from '../api'
+import { useLuat, useTuan } from '../api'
 import { moTuQuyTrinh } from '../goc/may.js'
-import { CA } from '../luat'
+import { LuatDangAp } from './LuatDangAp'
 import { useTuanDangXem } from '../tuan'
 import { DemNguoc, Pill } from './bits'
 
@@ -17,7 +17,8 @@ type Neu = [ReactNode, ReactNode]
 let qtNho = 'sb' // tab con đang mở (qtTab bản gốc): giữ khi sang tab khác rồi quay lại
 
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>
-const can = (k: number) => CA.filter((c) => c.can === k).map((c) => c.ten).join(', ')
+/** "Lần 1–3" / "Lần 4" (số theo luật đang áp, Quản lý sửa được) */
+const lan = (a: number, b: number) => (a === b ? `Lần ${a}` : `Lần ${a}–${b}`)
 
 const khoi = (ten: string, nho: string, than: ReactNode) => (
   <section className="qt-k"><h2>{ten}{nho ? <>{' '}<small>{nho}</small></> : null}</h2>{than}</section>
@@ -31,6 +32,8 @@ export function QuyTrinh() {
   const laGv = user?.shiftRole !== 'ql'
   const { tuan } = useTuanDangXem()
   const q = useTuan(tuan).data
+  const L = useLuat().data?.luat // BÍ THƯ 20/12: số luật theo bản Quản lý đang áp, không ghi cứng
+  const moTa = useLuat().data?.moTa
   const [qt, datQt] = useState(qtNho)
   const TAB: [string, string][] = [['sb', 'Sửa bài'], ['th', 'Tình huống'], ['hs', 'Bảo lưu & hồ sơ'], ['ca', 'Đăng ký ca'], ...(laGv ? [] : [['ql', 'Quản lý'] as [string, string]])]
   const qtTab = TAB.some((t) => t[0] === qt) ? qt : 'sb'
@@ -123,6 +126,8 @@ export function QuyTrinh() {
 
     // ---------- Đăng ký ca ----------
     ca: () => {
+      if (!L || !moTa) return <p className="muted">Đang tải…</p>
+      const td = L.tuDuyet, tong = L.toiDa
       let nay: ReactNode = null
       if (laGv && q?.toi) {
         const me = q.toi, khoa = q.khoa
@@ -131,19 +136,20 @@ export function QuyTrinh() {
       return <>
         <p className="dan">Mỗi tuần đăng ký một lần. Lịch và kết quả xem ngay trên trang này, không cần mở sheet.</p>
         {nay}
-        {khoi('Mỗi tuần: đăng ký lịch', 'trước 20:00 Chủ Nhật', buoc([
+        <LuatDangAp />
+        {khoi('Mỗi tuần: đăng ký lịch', `trước ${L.hanGio}:00 Chủ Nhật`, buoc([
           [<>Mở <K>Đăng ký</K>, chọn những giờ mình làm được.</>, <>Giữ chuột kéo để chọn nhiều giờ một lượt; bấm vào số giờ ở đầu ca để chọn cả ca. Tuần giống tuần trước thì bấm <K>Chép lịch tuần trước</K> rồi sửa.</>, 'dk'],
-          ['Ưu tiên những ô có chấm đỏ.', `Chấm đỏ là giờ chưa có ai trực. Mỗi giờ cần ${CA[0].can} người (${can(CA[0].can)}) hoặc 3 người (${can(3)}).`],
+          ['Ưu tiên những ô có chấm đỏ.', `Chấm đỏ là giờ chưa có ai trực. ${moTa.can}`],
           ['Nhìn ô “Tuần này” bên phải trước khi gửi.', 'Máy tự tính hệ số: Ca Chiều x1.5 mọi ngày, sau mốc 30 giờ mỗi giờ cộng thêm 0.5. Không cần gõ hệ số.'],
           [<>Bấm <K>Gửi đăng ký</K>.</>, <><K>Lưu nháp</K> chưa tính là đã gửi. Gửi sau hạn vẫn được, nhưng nhật ký ghi là gửi trễ.</>],
           ['Gửi rồi vẫn sửa được, cho tới khi quản lý chốt.', <>Bấm <K>Điều chỉnh lịch đăng ký</K>, sửa xong bấm <K>Gửi lại</K>. Chưa gửi lại thì quản lý vẫn thấy lịch cũ.</>],
         ]))}
         {khoi('Sau khi quản lý chốt lịch', '', buoc([
-          [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>. Mỗi lần gửi tối đa 8 thay đổi; một thay đổi là một ô giờ thêm hoặc bỏ.</>, 'dk'],
-          ['Mỗi tuần (Thứ Hai đến Chủ Nhật) có 6 lần gửi.', 'Lần 1–3: web tự duyệt, lịch đổi ngay, có 10 giây để Hoàn tác (hoàn tác thì được trả lần đó). Lần 4–6: chờ quản lý duyệt; quản lý từ chối vẫn tính lần. Rút yêu cầu trước khi quản lý xử lý thì không tính. Lần chưa dùng không cộng sang tuần sau.'],
-          ['Hết 6 lần thì nút Xin đổi giờ không còn.', 'Cần đổi thêm thì nhắn quản lý duyệt thủ công.'],
+          [<>Cần đổi giờ: mở <K>Đăng ký</K>, bấm <K>Xin đổi giờ</K>.</>, <>Chọn lại trên lưới, ghi lý do một dòng, rồi <K>Gửi yêu cầu</K>. Mỗi lần gửi tối đa {L.moiLan} thay đổi; một thay đổi là một ô giờ thêm hoặc bỏ.</>, 'dk'],
+          tong === 0 ? ['Hiện không xin đổi giờ trên web được.', 'Quản lý đang đặt 0 lần mỗi tuần. Cần đổi thì nhắn quản lý duyệt thủ công.'] : [`Mỗi tuần (Thứ Hai đến Chủ Nhật) có ${tong} lần gửi.`, (td ? `${lan(1, td)}: web tự duyệt, lịch đổi ngay, có 10 giây để Hoàn tác (hoàn tác thì được trả lần đó). ` : '') + (tong > td ? `${lan(td + 1, tong)}: chờ quản lý duyệt; quản lý từ chối vẫn tính lần. Rút yêu cầu trước khi quản lý xử lý thì không tính. ` : '') + 'Lần chưa dùng không cộng sang tuần sau.'],
+          ...(tong ? [[`Hết ${tong} lần thì nút Xin đổi giờ không còn.`, 'Cần đổi thêm thì nhắn quản lý duyệt thủ công.'] as Buoc] : []),
           ['Giờ đã qua hoặc đang chạy không xin đổi được.', 'Trên lưới, các ô đó bị khoá. Cần sửa thì báo quản lý.'],
-          [<>Đang trong giờ làm mà phải nghỉ: bấm <K>Xin nghỉ sớm</K>, chọn nghỉ tới giờ nào, ghi lý do.</>, 'Quản lý duyệt. Không tính vào 6 lần đổi giờ.'],
+          [<>Đang trong giờ làm mà phải nghỉ: bấm <K>Xin nghỉ sớm</K>, chọn nghỉ tới giờ nào, ghi lý do.</>, tong ? `Quản lý duyệt. Không tính vào ${tong} lần đổi giờ.` : 'Quản lý duyệt.'],
           ['Nhóm Zalo DAILY AUDIT chỉ để báo sự cố gấp, như mất điện, mất mạng giữa ca.', 'Quản lý sửa lịch trên web cho những sự cố đó, không tính lần đổi giờ của mình. Đổi giờ thường thì làm trên web, không xin trong nhóm.'],
           ['Ô có chấm tím là giờ tăng ca quản lý thêm vào.', 'Quản lý thêm khi khung đó thiếu người. Không nhận được thì báo quản lý ngay.'],
         ]))}
@@ -163,7 +169,7 @@ export function QuyTrinh() {
         {khoi('Gặp trường hợp này thì làm vậy', '', neu([
           ['Chọn nhầm nhiều ô', <>Nhấn Ctrl+Z hoặc bấm <K>Hoàn tác</K> để lùi từng bước. <K>Xoá hết</K> để chọn lại từ đầu.</>],
           ['Đột xuất không trực được giờ đã chốt', <>Giờ chưa tới: bấm <K>Xin đổi giờ</K> ngay. Đang trong giờ: bấm <K>Xin nghỉ sớm</K>. Ghi chú ở giờ đó trong Lịch làm → Cả đội để người trực cùng biết.</>],
-          ['Muốn làm thêm giờ sau khi đã chốt', <>Cũng dùng <K>Xin đổi giờ</K>: chọn thêm giờ trên lưới rồi gửi. Lần 1–3 trong tuần lịch đổi ngay.</>],
+          ['Muốn làm thêm giờ sau khi đã chốt', <>Cũng dùng <K>Xin đổi giờ</K>: chọn thêm giờ trên lưới rồi gửi. {td ? `${lan(1, td)} trong tuần lịch đổi ngay.` : 'Quản lý duyệt rồi lịch mới đổi.'}</>],
           ['Quên mã, hoặc nghi người khác biết mã', 'Báo quản lý cấp mã mới. Mã cũ mất hiệu lực ngay. Mã này dùng chung cho cả web Hồ sơ học viên và Trợ lý.'],
           ['Gõ sai mã 5 lần liền', 'Trang khoá 15 phút. Chờ hết giờ rồi gõ lại, không cần báo ai.'],
         ]))}
@@ -171,11 +177,11 @@ export function QuyTrinh() {
     },
 
     // ---------- Quản lý (chỉ quản lý thấy) ----------
-    ql: () => <>
+    ql: () => !L ? <p className="muted">Đang tải…</p> : <>
       {khoi('Mỗi tuần', '', buoc([
-        [<>Trước 20:00 Chủ Nhật: mở <K>Độ phủ</K>, xem ai chưa gửi lịch và giờ nào còn thiếu người.</>, 'Ô đỏ là giờ chưa ai trực, ô vàng là thiếu người. Nhắc GV bổ sung trước khi chốt.'],
+        [<>Trước {L.hanGio}:00 Chủ Nhật: mở <K>Độ phủ</K>, xem ai chưa gửi lịch và giờ nào còn thiếu người.</>, 'Ô đỏ là giờ chưa ai trực, ô vàng là thiếu người. Nhắc GV bổ sung trước khi chốt.'],
         [<>Qua hạn gửi: bấm <K>Chốt lịch tuần</K>.</>, 'Từ lúc chốt, GV không tự sửa lịch được nữa, chỉ đổi qua yêu cầu.'],
-        [<>Mở <K>Đổi giờ</K> mỗi ngày: bấm <K>Đồng ý</K> hoặc <K>Từ chối</K>.</>, 'Chỉ yêu cầu lần 4–6 trong tuần của GV và Xin nghỉ sớm mới cần duyệt; lần 1–3 web tự duyệt, hiện ở mục Đã xử lý với chữ "Tự duyệt". Máy báo trước nếu cho bỏ giờ làm khung đó thiếu người. Giờ thêm thì chọn hệ số: Tự tính, x1.0, x1.5 hoặc x2.0.'],
+        [<>Mở <K>Đổi giờ</K> mỗi ngày: bấm <K>Đồng ý</K> hoặc <K>Từ chối</K>.</>, (L.toiDa > L.tuDuyet ? `Chỉ yêu cầu ${lan(L.tuDuyet + 1, L.toiDa).toLowerCase()} trong tuần của GV và Xin nghỉ sớm mới cần duyệt` : 'Chỉ Xin nghỉ sớm mới cần duyệt') + (L.tuDuyet ? `; ${lan(1, L.tuDuyet).toLowerCase()} web tự duyệt, hiện ở mục Đã xử lý với chữ "Tự duyệt".` : '.') + ' Máy báo trước nếu cho bỏ giờ làm khung đó thiếu người. Giờ thêm thì chọn hệ số: Tự tính, x1.0, x1.5 hoặc x2.0.'],
         ['Lần tự duyệt làm một giờ thiếu người thì Độ phủ hiện dòng cảnh báo.', 'Bấm vào giờ trong dòng đó để mở ô, rồi thêm GV tăng ca bù.'],
         ['GV báo sự cố gấp ở nhóm Zalo DAILY AUDIT (mất điện, mất mạng giữa ca)', <>Sửa lịch GV ở <K>Độ phủ</K>, không trừ lần đổi giờ của GV. Nhóm chỉ còn dùng cho sự cố gấp.</>],
         [<>Giờ thiếu người sau khi chốt: ở <K>Độ phủ</K> bấm vào ô đó rồi <K>Thêm GV tăng ca</K>.</>, 'GV thấy giờ tăng ca bằng chấm tím trên lịch của mình. Thêm tăng ca vào giờ đã qua thì bắt buộc ghi lý do.'],

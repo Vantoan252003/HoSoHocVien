@@ -95,6 +95,7 @@ def dang_chay(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
     return gio_bat_dau(tuan, k) <= luc < gio_bat_dau(tuan, k) + dt.timedelta(hours=1)
 
 
+# Mặc định của luật Quản lý sửa được (BÍ THƯ 20/12): số đang áp đọc ở luat_sua.doc(db), không đọc thẳng các hằng này.
 # Thầy 19/12: "Mỗi tuần đc request AUTO phê duyệt trong web - dời/đổi ca max 3 lần ... chỉ dc max 3 lần nữa, là nút request ko còn hiện."
 # Q1 tuần T2→CN · Q2 "một lần bấm gửi chỉ đc thay đổi tối đa 8 chi tiết" (một chi tiết = một ô giờ thêm hoặc bỏ).
 LUOT_TU_DUYET = 3
@@ -103,13 +104,14 @@ DOI_MOI_LAN = 8
 HET_LUOT = "Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công."  # Q9, BÍ THƯ chốt chữ
 
 
-def han_gui(tuan: dt.date) -> dt.datetime:
-    return dt.datetime.combine(tuan - dt.timedelta(days=1), dt.time(HAN_GIO, 0))
+def han_gui(tuan: dt.date, gio: int = HAN_GIO) -> dt.datetime:
+    """gio: giờ hạn đang áp (Quản lý sửa được từ 20/12, luat_sua.doc); HAN_GIO chỉ là mặc định."""
+    return dt.datetime.combine(tuan - dt.timedelta(days=1), dt.time(gio, 0))
 
 
-def han_txt(tuan: dt.date) -> str:
+def han_txt(tuan: dt.date, gio: int = HAN_GIO) -> str:
     cn = tuan - dt.timedelta(days=1)
-    return f"{HAN_GIO}:00 Chủ Nhật {cn.day:02d}/{cn.month:02d}"
+    return f"{gio}:00 Chủ Nhật {cn.day:02d}/{cn.month:02d}"
 
 
 def ten_tuan(tuan: dt.date) -> str:

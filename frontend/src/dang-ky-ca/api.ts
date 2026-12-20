@@ -31,6 +31,8 @@ export interface Tuan {
   tuanDk: string
   tuanNay: string
   soGv: number
+  /** BÍ THƯ 20/12: luật đang áp (Quản lý sửa được). can: số người cần mỗi ca theo thứ tự CA; moTa: câu dấu "?" dựng ở máy chủ */
+  luat?: { can: number[]; toiDa: number; moTa: MoTa }
   // GV
   toi?: LichGv
   dem?: Record<string, number>
@@ -50,6 +52,16 @@ export interface Tuan {
   /** Q12: bài bot giao lượt đã trả về (Quản lý: cả đội; GV: của mình) */
   traVe?: TraVe[]
 }
+export interface MoTa { doiGio: string; han: string; can: string; heSo: string; nghiSom: string; vaoSom: string }
+export interface LuatSo { tuDuyet: number; toiDa: number; moiLan: number; hanGio: number; can: number[] }
+export interface Luat {
+  luat: LuatSo; macDinh: LuatSo; moTa: MoTa; ca: string[]; sua: boolean
+  gioiHan?: Record<'toiDa' | 'moiLan' | 'hanGio' | 'can', [number, number]>
+  lichSu?: { tm: string; ai: string; viec: string }[]
+}
+/** Số người cần của ca ci theo luật đang áp (Quản lý sửa được). */
+export const canCa = (t: Tuan, ci: number) => t.luat?.can[ci] ?? 0
+export const useLuat = () => useQuery({ queryKey: ['ca', 'luat'], queryFn: () => api<Luat>('/ca/luat') })
 export interface TraVe { id: number; n: string; hv: string; cid: string; page: string; lyDo: string; tra: string; giaoLai: string | null; giaoLaiLuc: string | null }
 
 export const useTuan = (tuan: string | null) =>

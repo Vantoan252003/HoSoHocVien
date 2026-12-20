@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app.models_all  # noqa: E402,F401
 from app.core.config import get_settings  # noqa: E402
-from app.core.db import Base, SessionLocal, engine  # noqa: E402
+from app.core.db import SessionLocal  # noqa: E402
 from app.giam_doc import gop  # noqa: E402
 from app.ho_so import models as M  # noqa: E402
 from app.ho_so.nap_lai import LoiNap, cap_nhat  # noqa: E402
@@ -191,7 +191,8 @@ def main() -> int:
         return 1
     mtime = html.stat().st_mtime
 
-    Base.metadata.create_all(engine)  # chỉ tạo bảng còn thiếu (sheet_baselines)
+    # BÍ THƯ 20/12 (sổ nợ SXD mục 1, bước 1): nạp lại KHÔNG tạo bảng. Nạp lại chạy từ cây đang sửa mỗi 15 phút, nên model viết dở
+    # từng thành bảng thật (19/12). Bảng mới chỉ sinh khi khởi động lại máy chủ web (main.py). sheet_baselines đã có trên CSDL thật.
     db = SessionLocal()
     try:
         tt = doc_tt(db)

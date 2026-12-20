@@ -1783,6 +1783,7 @@ const lichTu=x=>({sel:new Set(x.sel||[]),tt:x.tt||"chua",rieng:new Map(Object.en
 /** Lịch một tuần từ /api/ca/tuan. xem = tuần đang xem ở thanh trên; tuần khác chỉ dùng cho Hôm nay / Ngày mai của Lịch làm. */
 export function napTuan(q,xem){
   if(!q)return;
+  if(q.luat&&Array.isArray(q.luat.can))q.luat.can.forEach((n,i)=>{if(CA[i])CA[i].can=n;}); // BÍ THƯ 20/12: số người cần do Quản lý sửa, lấy từ máy chủ
   const i0=Math.round((Date.parse(q.tuan+"T00:00:00Z")-NGAY_DAU)/864e5);
   const lich={};(q.ds||q.doi||[]).forEach(x=>{lich[x.ten]=lichTu(x);});
   if(q.toi&&ME)lich[ME]=lichTu(q.toi);

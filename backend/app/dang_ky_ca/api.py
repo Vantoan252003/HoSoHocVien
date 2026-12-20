@@ -15,11 +15,12 @@ from ..core.deps import Me, current_staff, real_today, today
 from ..core.ngay import n2d
 from . import models as M
 from .ca_truc import tra_ve_json
-from .luat import (CA, DOI_MOI_LAN, HET_LUOT, HS_CHON, LUOT_TOI_DA, LUOT_TU_DUYET, SLOTS, TAC, TAC_TEN, da_qua, dang_chay, han_gui,
+from . import luat_sua as LS
+from .luat import (CA, HET_LUOT, HS_CHON, SLOTS, TAC, TAC_TEN, da_qua, dang_chay, han_gui,
                    han_txt, hop_le, hs_txt, ca_txt, key, ngay_cua, ngay_txt, phan_check, slot_cua, ten_tuan, thu_hai, tuan_dang_ky)
 
 router = APIRouter(prefix="/api/ca", tags=["Đăng ký ca"])
-VIEC_NHAT_KY = ("ca", "ca-xau", "dang-nhap", "dang-nhap-xau", "dang-xuat", "staff-code", "ava")
+VIEC_NHAT_KY = ("ca", "ca-xau", "dang-nhap", "dang-nhap-xau", "dang-xuat", "staff-code", "ava", LS.VIEC)
 
 
 # ---------------------------------------------------------------- vai
@@ -91,7 +92,8 @@ def dem_luot(db: Session, w: dt.date, sid: str) -> int:
 
 
 def luot_json(db: Session, w: dt.date, sid: str) -> dict:
-    return {"da": dem_luot(db, w, sid), "tuDuyet": LUOT_TU_DUYET, "toiDa": LUOT_TOI_DA, "moiLan": DOI_MOI_LAN}
+    L = LS.doc(db)
+    return {"da": dem_luot(db, w, sid), "tuDuyet": L["tuDuyet"], "toiDa": L["toiDa"], "moiLan": L["moiLan"]}
 
 
 def doi_txt(w: dt.date, ks: list[int]) -> str:
@@ -120,8 +122,9 @@ def ap_doi(r: M.CaReg, them: list[int], bo: list[int], hs: str = "tu") -> None:
     r.sel, r.rieng, r.tang = sorted(sel), {str(k): v for k, v in rieng.items()}, sorted(tang)
 
 
-def can_cua(k: int) -> int:
-    return CA[SLOTS[slot_cua(k)]["ci"]]["can"]
+def can_cua(k: int, can: list[int]) -> int:
+    """can: số người cần mỗi ca đang áp (luat_sua.doc(db)["can"], Quản lý sửa được)."""
+    return can[SLOTS[slot_cua(k)]["ci"]]
 
 
 def so_nguoi(db: Session, w: dt.date, k: int) -> int:
@@ -181,13 +184,15 @@ def xem_tuan(tuan: str | None = Query(None), db: Session = Depends(get_db), me: 
     gvs = ds_gv(db)
     regs = lich_cua(db, w)
     lk = khoa(db, w)
-    han = han_gui(w)
+    L = LS.doc(db)
+    han = han_gui(w, L["hanGio"])
     out = {
         "tuan": w.isoformat(), "ten": ten_tuan(w) + ("" if (w + dt.timedelta(days=6)).year == dt.date.today().year else f"/{(w + dt.timedelta(days=6)).year}"),  # thầy 15/12: năm nay không ghi năm
-        "ngay": [ngay_txt(w, d) for d in range(7)], "han": han.isoformat(), "hanTxt": han_txt(w),
+        "ngay": [ngay_txt(w, d) for d in range(7)], "han": han.isoformat(), "hanTxt": han_txt(w, L["hanGio"]),
         "quaHan": dt.datetime.now() > han,
         "khoa": lk, "tuanDk": tuan_dang_ky(hom_nay).isoformat(), "tuanNay": thu_hai(hom_nay).isoformat(),
         "soGv": len(gvs),
+        "luat": {"can": L["can"], "toiDa": L["toiDa"], "moTa": LS.mo_ta(L)},  # BÍ THƯ 20/12: số người cần và câu "?" theo luật đang áp
     }
     if me.ca_role == "gv":
         r = regs.get(me.id)
@@ -220,9 +225,9 @@ def xem_tuan(tuan: str | None = Query(None), db: Session = Depends(get_db), me: 
         "check": {str(k): v for k, v in chk.items()},
         "quyen": {ten[sid]: v for sid, v in quyen.items()},
         "daXuLy": [{"tm": luc_txt(x.at, hom_nay), "n": ten.get(x.staff_id, x.staff_id), "txt": x.txt} for x in da],
-        "nghiSomCho": [{**_ns_json(x, w, hom_nay), "sid": x.staff_id, "n": ten.get(x.staff_id, x.staff_id), "thieu": thieu_neu_nghi(w, regs, ten, x)}
+        "nghiSomCho": [{**_ns_json(x, w, hom_nay), "sid": x.staff_id, "n": ten.get(x.staff_id, x.staff_id), "thieu": thieu_neu_nghi(w, regs, ten, x, L["can"])}
                     for x in db.scalars(select(M.CaNghiSom).where(M.CaNghiSom.week == w, M.CaNghiSom.tt == "cho").order_by(M.CaNghiSom.id))],
-        "thieuTuDuyet": thieu_tu_duyet(db, w, regs, ten),
+        "thieuTuDuyet": thieu_tu_duyet(db, w, regs, ten, L["can"]),
         "luotGv": {ten[sid]: n for sid in ten if (n := dem_luot(db, w, sid))},
         # Q12: Checklist ca GV báo bài trả về khi GV hết ca, đổi giờ, nghỉ sớm. ĐẸP lượt 35: luôn là bài TUẦN NÀY (trang hay mở sẵn tuần sau)
         "traVe": tra_ve_json(db, thu_hai(hom_nay), ten),
@@ -230,28 +235,28 @@ def xem_tuan(tuan: str | None = Query(None), db: Session = Depends(get_db), me: 
     return out
 
 
-def thieu_neu_nghi(w: dt.date, regs: dict[str, M.CaReg], ten: dict[str, str], x: M.CaNghiSom) -> list[dict]:
+def thieu_neu_nghi(w: dt.date, regs: dict[str, M.CaReg], ten: dict[str, str], x: M.CaNghiSom, can: list[int]) -> list[dict]:
     """ĐẸP lượt 33 (BÍ THƯ 19/12): Quản lý đồng ý nghỉ sớm thì các giờ đó còn bao nhiêu người, đếm như Độ phủ (GV đang làm, mức cần
     của ca). Giờ nào dưới mức thì trả về để web hiện một dòng cảnh báo. Chỉ báo, không chặn."""
     out = []
     for k in x.ks:
         con = sum(1 for sid, r in regs.items() if sid in ten and sid != x.staff_id and k in (r.sel or []))
-        if con < can_cua(k):
-            out.append({"k": k, "txt": doi_txt(w, [k]), "con": con, "can": can_cua(k)})
+        if con < can_cua(k, can):
+            out.append({"k": k, "txt": doi_txt(w, [k]), "con": con, "can": can_cua(k, can)})
     return out
 
 
-def thieu_tu_duyet(db: Session, w: dt.date, regs: dict[str, M.CaReg], ten: dict[str, str]) -> list[dict]:
+def thieu_tu_duyet(db: Session, w: dt.date, regs: dict[str, M.CaReg], ten: dict[str, str], can: list[int]) -> list[dict]:
     """Q11 (a): lần tự duyệt bỏ giờ làm giờ đó thiếu người thì vẫn duyệt, Quản lý thấy ở Độ phủ. Chỉ giờ chưa tới và vẫn còn thiếu."""
     luc = bay_gio()
     out, thay = [], set()
     for x in db.scalars(select(M.CaLuot).where(M.CaLuot.week == w, M.CaLuot.loai == "tu-duyet", M.CaLuot.thieu.is_not(None)).order_by(M.CaLuot.id)):
         for k in x.thieu or []:
             co = sum(1 for sid, r in regs.items() if sid in ten and k in (r.sel or []))
-            if k in thay or da_qua(w, k, luc) or co >= can_cua(k):
+            if k in thay or da_qua(w, k, luc) or co >= can_cua(k, can):
                 continue
             thay.add(k)
-            out.append({"k": k, "n": ten.get(x.staff_id, x.staff_id), "txt": doi_txt(w, [k]), "co": co, "can": can_cua(k)})
+            out.append({"k": k, "n": ten.get(x.staff_id, x.staff_id), "txt": doi_txt(w, [k]), "co": co, "can": can_cua(k, can)})
     return out
 
 
@@ -286,7 +291,7 @@ def luu(body: LuuIn, db: Session = Depends(get_db), me: Me = Depends(gv_ca), T: 
     r = db.get(M.CaReg, (w, me.id)) or M.CaReg(week=w, staff_id=me.id, sel=[], status="nhap", rieng={}, tang=[])
     r.sel = sel
     if body.gui:
-        tre = dt.datetime.now() > han_gui(w)
+        tre = dt.datetime.now() > han_gui(w, LS.doc(db)["hanGio"])
         ghi(db, T, me.label, f"{'Gửi lại' if r.sel_gui is not None else 'Gửi'} đăng ký ({len(sel)} giờ){' · gửi trễ' if tre else ''}", tre)
         r.status, r.sel_gui, r.gui_at = "gui", sel, dt.datetime.now()
     else:
@@ -339,8 +344,9 @@ def xin_doi(body: XinDoiIn, db: Session = Depends(get_db), me: Me = Depends(gv_c
     bo = [k for k in sach(body.bo) if k in co]
     if not them and not bo:
         raise HTTPException(400, "Chưa đổi giờ nào.")
-    if len(them) + len(bo) > DOI_MOI_LAN:
-        raise HTTPException(422, f"Một lần gửi tối đa {DOI_MOI_LAN} thay đổi (đang có {len(them) + len(bo)}). Bỏ bớt rồi gửi, phần còn lại gửi lần sau.")
+    L = LS.doc(db)  # luật đang áp lúc gửi (Quản lý sửa được, không hồi tố)
+    if len(them) + len(bo) > L["moiLan"]:
+        raise HTTPException(422, f"Một lần gửi tối đa {L['moiLan']} thay đổi (đang có {len(them) + len(bo)}). Bỏ bớt rồi gửi, phần còn lại gửi lần sau.")
     luc = bay_gio()
     if any(da_qua(w, k, luc) for k in them + bo):  # thầy 19/12: giờ đã qua (kể cả ô đang chạy, Q8) chỉ Quản lý sửa
         raise HTTPException(409, "Có giờ đã qua hoặc đang chạy. Giờ đó chỉ Quản lý sửa được.")
@@ -358,19 +364,19 @@ def xin_doi(body: XinDoiIn, db: Session = Depends(get_db), me: Me = Depends(gv_c
         db.commit()
         return {"ok": True, "tuDuyet": False}
     n = dem_luot(db, w, me.id)
-    if n >= LUOT_TOI_DA:
+    if n >= L["toiDa"]:
         raise HTTPException(409, HET_LUOT)
-    if n < LUOT_TU_DUYET:
+    if n < L["tuDuyet"]:
         truoc = {"sel": list(r.sel or []), "rieng": dict(r.rieng or {}), "tang": list(r.tang or [])}
         ap_doi(r, them, bo)
         db.flush()
-        thieu = [k for k in bo if so_nguoi(db, w, k) < can_cua(k)]
+        thieu = [k for k in bo if so_nguoi(db, w, k) < can_cua(k, L["can"])]
         x = M.CaLuot(week=w, staff_id=me.id, loai="tu-duyet", them=them, bo=bo, ly=ly, truoc=truoc, thieu=thieu or None, at=dt.datetime.now())
         db.add(x)
         db.flush()
         r.yc, r.yc_kq = None, {"tt": "ok", "ai": "Tự duyệt", "tuDuyet": True, "luot": x.id}
-        db.add(M.CaChange(week=w, staff_id=me.id, txt=f"Tự duyệt (lượt {n + 1}/{LUOT_TOI_DA}): {phan}"[:200]))
-        ghi(db, T, me.label, f"Đổi giờ, tự duyệt (lượt {n + 1}/{LUOT_TOI_DA}): {phan}" + (f" · làm thiếu người {doi_txt(w, thieu)}" if thieu else ""))
+        db.add(M.CaChange(week=w, staff_id=me.id, txt=f"Tự duyệt (lượt {n + 1}/{L['toiDa']}): {phan}"[:200]))
+        ghi(db, T, me.label, f"Đổi giờ, tự duyệt (lượt {n + 1}/{L['toiDa']}): {phan}" + (f" · làm thiếu người {doi_txt(w, thieu)}" if thieu else ""))
         db.commit()
         return {"ok": True, "tuDuyet": True, "luot": x.id, "txt": phan}
     x = M.CaLuot(week=w, staff_id=me.id, loai="cho", them=them, bo=bo, ly=ly, at=dt.datetime.now())
@@ -378,7 +384,7 @@ def xin_doi(body: XinDoiIn, db: Session = Depends(get_db), me: Me = Depends(gv_c
     db.flush()
     r.yc = {"them": them, "bo": bo, "ly": ly, "at": dt.datetime.now().isoformat(timespec="minutes"), "luot": x.id}
     r.yc_kq = None
-    ghi(db, T, me.label, f"Xin đổi giờ (lượt {n + 1}/{LUOT_TOI_DA}, chờ Quản lý duyệt): {phan}")
+    ghi(db, T, me.label, f"Xin đổi giờ (lượt {n + 1}/{L['toiDa']}, chờ Quản lý duyệt): {phan}")
     db.commit()
     return {"ok": True, "tuDuyet": False}
 
@@ -706,6 +712,48 @@ def doi_quyen(body: QuyenIn, db: Session = Depends(get_db), me: Me = Depends(ql_
         raise HTTPException(400, "Không đổi được")
     db.merge(M.CaQuyen(staff_id=p.id, task=body.task, on=body.on))
     ghi(db, T, me.label, f"{'Bật' if body.on else 'Tắt'} quyền {TAC_TEN[body.task]} của {p.name}")
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- luật Quản lý sửa được (BÍ THƯ chốt 20/12)
+def _ghi_luat(db: Session, T: int, me: Me):
+    return lambda viec: db.add(CM.AuditLog(at=dt.datetime.now(), day=n2d(T), actor=me.label, enrollment_code="", action=LS.VIEC, detail=viec))
+
+
+@router.get("/luat")
+def xem_luat(db: Session = Depends(get_db), me: Me = Depends(nguoi_ca)):
+    """Luật đang áp + câu mô tả. Mọi vai đọc được; lịch sử và quyền sửa chỉ Quản lý (Giám đốc có vai ql ở Đăng ký ca)."""
+    L = LS.doc(db)
+    out = {"luat": L, "macDinh": LS.MAC_DINH, "moTa": LS.mo_ta(L), "ca": [c["ten"] for c in CA], "sua": me.ca_role == "ql"}
+    if me.ca_role == "ql":
+        hom_nay = n2d(real_today())
+        out |= {"gioiHan": LS.GIOI_HAN, "lichSu": LS.lich_su(db, lambda t: luc_txt(t, hom_nay))}
+    return out
+
+
+@router.post("/luat/xem-truoc")
+def xem_truoc_luat(body: LS.LuatIn, db: Session = Depends(get_db), me: Me = Depends(ql_ca), T: int = Depends(today)):
+    """Câu mô tả theo số mới, chưa lưu. Hạn mới đã qua thì chỉ cảnh báo, không chặn (BÍ THƯ 20/12 d)."""
+    moi = LS.kiem(body)
+    w = tuan_dang_ky(n2d(T))
+    canh = []
+    if not khoa(db, w) and bay_gio() > han_gui(w, moi["hanGio"]) and moi["hanGio"] != LS.doc(db)["hanGio"]:
+        canh.append(f"Hạn gửi lịch tuần {ten_tuan(w)} sẽ là {han_txt(w, moi['hanGio'])}, đã qua. GV gửi từ giờ sẽ bị ghi là gửi trễ.")
+    return {"moTa": LS.mo_ta(moi), "doi": LS.doi_txt(LS.doc(db), moi), "canhBao": canh}
+
+
+@router.post("/luat/sua")
+def sua_luat(body: LS.LuatIn, db: Session = Depends(get_db), me: Me = Depends(ql_ca), T: int = Depends(today)):
+    """Áp ngay từ lúc xác nhận, không hồi tố. Có Hoàn tác 10 giây (người vừa sửa)."""
+    doi = LS.luu(db, me.label, LS.kiem(body), _ghi_luat(db, T, me))
+    db.commit()
+    return {"ok": True, "doi": doi}
+
+
+@router.post("/luat/hoan-tac")
+def hoan_tac_luat(db: Session = Depends(get_db), me: Me = Depends(ql_ca), T: int = Depends(today)):
+    LS.hoan_tac(db, me.label, _ghi_luat(db, T, me))
     db.commit()
     return {"ok": True}
 

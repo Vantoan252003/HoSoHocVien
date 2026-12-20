@@ -2,11 +2,11 @@
 // sau khi chốt thì thêm GV tăng ca vào ô đó. Bên phải: danh sách GV, nút Chốt lịch tuần, luật đã chốt.
 import { useEffect, useRef, useState } from 'react'
 import { Ava } from '../../core/shell/Ava'
-import { useGhi, useTuan, type Tuan } from '../api'
+import { canCa, useGhi, useTuan, type Tuan } from '../api'
 import { CA, daQua, HS_CHON, hsTxt, key, khoangGio, lbl, ngayCua, SLOTS, THU } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
-import { DemNguoc, Pill, useHep } from './bits'
+import { DemNguoc, Hoi, Pill, useHep } from './bits'
 import { TraVe } from './TraVe'
 
 export function DoPhu() {
@@ -120,7 +120,7 @@ function Bang({ t }: { t: Tuan }) {
   const dem = (k: number) => ds.reduce((n, g) => n + (g.tt !== 'chua' && g.sel.includes(k) ? 1 : 0), 0)
 
   let thieuTong = 0
-  for (let d = 0; d < 7; d++) SLOTS.forEach((s, si) => { if (dem(key(d, si)) < CA[s.ci].can) thieuTong++ })
+  for (let d = 0; d < 7; d++) SLOTS.forEach((s, si) => { if (dem(key(d, si)) < canCa(t, s.ci)) thieuTong++ })
   const daGui = ds.filter((g) => g.tt === 'gui').length
   const soYc = ds.filter((g) => g.yc).length
   const tenNgan = t.ten.replace(/\/\d{4}$/, '')
@@ -134,7 +134,7 @@ function Bang({ t }: { t: Tuan }) {
           {khoa && boAi !== g.id && <button className="btn sm ql-bo" aria-label={`Bỏ ${g.ten} khỏi giờ này`} title="Bỏ giờ này khỏi lịch GV (kể cả giờ đã qua). Bắt buộc lý do." onClick={() => datBoAi(g.id)}>Bỏ</button>}
           {khoa && boAi === g.id && <BoGio t={t} k={pick!} g={g} quayLai={() => datBoAi(null)} xong={(v) => { datBoAi(null); datVuaBo(v) }} />}
         </li>)}</ul> : <p className="muted" style={{ margin: 0 }}>Chưa ai đăng ký khung này.</p>}
-        <p className="note">Cần {CA[SLOTS[si].ci].can} người. Phụ trách check: {ck ? ck.n + (ck.muon ? ' (mượn giờ sau)' : '') : 'chưa có'}. Gồm cả lịch còn nháp.</p>
+        <p className="note">Cần {canCa(t, SLOTS[si].ci)} người. Phụ trách check: {ck ? ck.n + (ck.muon ? ' (mượn giờ sau)' : '') : 'chưa có'}. Gồm cả lịch còn nháp.</p>
         {khoa && <FormTang key={pick} t={t} k={pick} ds={ds} />}
       </section>
     )
@@ -144,7 +144,7 @@ function Bang({ t }: { t: Tuan }) {
     <>
       <section className="card board" aria-label="Độ phủ cả đội">
         <div className="board-head"><h2>Độ phủ cả đội</h2>{khoa ? <Pill t="chot" /> : <span className="pill nhap">Đang nhận đăng ký</span>}
-          {!khoa && <span className="muted">Hạn gửi {t.hanTxt} · <DemNguoc han={Date.parse(t.han)} /></span>}</div>
+          {!khoa && <span className="muted">Hạn gửi {t.hanTxt} · <DemNguoc han={Date.parse(t.han)} /><Hoi chu={t.luat?.moTa.han} nhan="Luật hạn gửi lịch" /></span>}</div>
         {/* Q11 (a) thầy 19/12: tự duyệt bỏ giờ làm thiếu người vẫn duyệt, Quản lý thấy ở đây để bù (tăng ca) */}
         {!!t.thieuTuDuyet?.length && <div className="warn" id="thieu-tu-duyet" style={{ margin: '8px 0' }}><div>Đổi giờ tự duyệt làm thiếu người:{' '}
           {t.thieuTuDuyet.map((x, i) => <span key={x.k}>{i > 0 && ', '}<button className="lk-phieu" onClick={() => { datDay(ngayCua(x.k)); datPick(x.k); datBoAi(null) }}>{x.txt}</button> ({x.n} bỏ, còn {x.co}/{x.can})</span>)}</div></div>}
@@ -154,20 +154,20 @@ function Bang({ t }: { t: Tuan }) {
           <div className={'stat ' + (thieuTong ? 'bad' : '')}><b className="num">{thieuTong}</b><span>giờ thiếu người</span></div>
           <div className={'stat ' + (soYc ? 'bad' : '')}><b className="num">{soYc}</b><span>yêu cầu đổi giờ chờ duyệt</span></div>
         </div>
-        <div className="legend"><span><i style={{ background: 'var(--heat-0)' }} />Không ai</span><span><i style={{ background: 'var(--heat-1)' }} />Thiếu</span><span><i style={{ background: 'var(--heat-2)' }} />Đủ</span><span><i style={{ background: 'var(--heat-3)' }} />Dư</span></div>
+        <div className="legend"><span><i style={{ background: 'var(--heat-0)' }} />Không ai</span><span><i style={{ background: 'var(--heat-1)' }} />Thiếu</span><span><i style={{ background: 'var(--heat-2)' }} />Đủ</span><span><i style={{ background: 'var(--heat-3)' }} />Dư</span><Hoi chu={t.luat?.moTa.can} nhan="Luật số người cần" /></div>
         <div className="days" role="group" aria-label="Chọn ngày">{THU.map((tx, d) => {
-          const thieu = SLOTS.reduce((n, s, si) => n + (dem(key(d, si)) < CA[s.ci].can ? 1 : 0), 0)
+          const thieu = SLOTS.reduce((n, s, si) => n + (dem(key(d, si)) < canCa(t, s.ci) ? 1 : 0), 0)
           return <button key={d} data-day={d} aria-pressed={d === day} className={thieu ? 'bad' : ''} onClick={() => datDay(d)}><b>{tx}</b><span>{t.ngay[d]} · {thieu ? `thiếu ${thieu} giờ` : 'đủ người'}</span></button>
         })}</div>
         <div className="grid" style={tpl} title={khoa ? 'Bấm một ô để xem ai trực hoặc thêm GV tăng ca' : 'Bấm một ô để xem ai trực'}>
           <div />
           {cols.map((d) => <div key={'h' + d} className="gh">{THU[d]}<small className="num">{t.ngay[d]}</small></div>)}
           {CA.map((c, ci) => [
-            <div key={'ca' + ci} className="ca" style={tpl}><div className="ca-lbl">{c.ten} <span className={'tag ' + (c.chieu ? 'c' : '')}>cần {c.can}</span></div>{cols.map((d) => <div key={d} />)}</div>,
+            <div key={'ca' + ci} className="ca" style={tpl}><div className="ca-lbl">{c.ten} <span className={'tag ' + (c.chieu ? 'c' : '')}>cần {canCa(t, ci)}</span></div>{cols.map((d) => <div key={d} />)}</div>,
             ...SLOTS.flatMap((s, si) => s.ci !== ci ? [] : [
               <div key={'sl' + si} className="sl num">{lbl(s.h)}</div>,
               ...cols.map((d) => {
-                const k = key(d, si), n = dem(k), need = c.can, lv = n === 0 ? 0 : n < need ? 1 : n === need ? 2 : 3
+                const k = key(d, si), n = dem(k), need = canCa(t, ci), lv = n === 0 ? 0 : n < need ? 1 : n === need ? 2 : 3
                 return <button key={k} className={`heat h${lv} num`} data-pick={k} aria-pressed={pick === k} aria-label={`${THU[d]} ${lbl(s.h)}: ${n} người, cần ${need}`} onClick={() => { datPick(pick === k ? null : k); datBoAi(null) }}>{n}/{need}</button>
               }),
             ]),

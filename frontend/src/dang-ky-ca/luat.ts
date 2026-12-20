@@ -1,13 +1,14 @@
 // Luật Đăng ký ca, chép từ demo/dang-ky-ca-mo-phong.html (bản gốc). Máy chủ dùng cùng bộ số (backend/app/dang_ky_ca/luat.py).
+// BÍ THƯ 20/12: số người cần mỗi ca, lượt đổi giờ, hạn gửi do Quản lý sửa, nên KHÔNG chép ở đây: đọc t.luat / useLuat() từ máy chủ.
 // Một ô = ngày*100 + thứ tự khung giờ (key(d,si) bản gốc).
 
-export interface Ca { ten: string; gio: string; slots: number[]; can: number; chieu?: boolean }
+export interface Ca { ten: string; gio: string; slots: number[]; chieu?: boolean }
 export const CA: Ca[] = [
-  { ten: 'Sáng', gio: '8–12h', slots: [8, 9, 10, 11], can: 2 },
-  { ten: 'Trưa', gio: '12–16h', slots: [12, 13, 14, 15], can: 2 },
-  { ten: 'Chiều', gio: '16–20h', slots: [16, 17, 18, 19], can: 3, chieu: true },
-  { ten: 'Tối', gio: '20–24h', slots: [20, 21, 22, 23], can: 3 },
-  { ten: 'Khuya', gio: '0–3h rạng sáng', slots: [0, 1, 2], can: 2 },
+  { ten: 'Sáng', gio: '8–12h', slots: [8, 9, 10, 11] },
+  { ten: 'Trưa', gio: '12–16h', slots: [12, 13, 14, 15] },
+  { ten: 'Chiều', gio: '16–20h', slots: [16, 17, 18, 19], chieu: true },
+  { ten: 'Tối', gio: '20–24h', slots: [20, 21, 22, 23] },
+  { ten: 'Khuya', gio: '0–3h rạng sáng', slots: [0, 1, 2] },
 ]
 export const SLOTS: { h: number; ci: number }[] = []
 CA.forEach((c, ci) => c.slots.forEach((h) => SLOTS.push({ h, ci })))
@@ -57,6 +58,8 @@ export const daQua = (tuan: string, k: number, luc = Date.now()) => gioBatDau(tu
 export const dangChay = (tuan: string, k: number, luc = Date.now()) => gioBatDau(tuan, k) <= luc && luc < gioBatDau(tuan, k) + 3_600_000
 /** Q9, BÍ THƯ chốt chữ. Khớp HET_LUOT ở máy chủ. */
 export const HET_LUOT = 'Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công.'
+/** BÍ THƯ 20/12: Quản lý đặt tổng = 0 lần/tuần */
+export const KHONG_LUOT = 'Hiện không xin đổi giờ trên web được. Cần đổi thì nhắn Quản lý duyệt thủ công.'
 export const hsTxt = (v: string) => (v === 'tu' ? 'hệ số tự tính' : 'x' + (+v).toFixed(1))
 
 export function khac(a: Set<number>, b: Set<number>) {
