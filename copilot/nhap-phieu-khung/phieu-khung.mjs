@@ -58,9 +58,10 @@ const dmy = (n) => { const d = new Date(n * 864e5); return `${d2(d.getUTCDate())
 const dm = (n) => dmy(n).slice(0, 5);
 // 20/12 thầy chốt "số 2" (điểm 4): e là ngày học lại ⇒ ngày nghỉ cuối là e − 1. Uỷ ban lượt 41, BÍ THƯ duyệt: khác năm với ngày lập
 // phiếu (den) thì ghi đủ năm (cách viết chung); đợt 1 ngày ghi "ngày dd/mm". Dùng chung cho phiếu khung mới và trang phiếu cũ (phieu-danh-gia.mjs).
-export function khoangBL(s, e, den) {
+// sp = dấu cách giữa chữ và ngày: phiếu khung mới dùng dấu cách không ngắt (Uỷ ban lượt 42, BÍ THƯ gật) để ngày không rơi xuống dòng một mình.
+export function khoangBL(s, e, den, sp = " ") {
   const nam = new Date(den * 864e5).getUTCFullYear(), ng = (n) => (new Date(n * 864e5).getUTCFullYear() === nam ? dm(n) : dmy(n));
-  return `${e - s} ngày, ${e - s === 1 ? `ngày ${ng(s)}` : `từ ${ng(s)} đến hết ${ng(e - 1)}`}, học lại từ ${ng(e)}`;
+  return `${e - s} ngày, ${e - s === 1 ? `ngày${sp}${ng(s)}` : `từ${sp}${ng(s)} đến hết${sp}${ng(e - 1)}`}, học lại từ${sp}${ng(e)}`;
 }
 export const ngayTin = (utc) => Math.floor((Date.parse(String(utc).endsWith("Z") ? utc : utc + "Z") + 7 * 3600e3) / 864e5);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -220,7 +221,7 @@ export function ghepPhieu(info, kq, { den, soClip }) {
   const tiep = CHANG[nay.so]; // chặng ngay sau
   return {
     khung: 3, ma: info.ma, ten: info.ten, khoa: info.khoa, ngay: dmy(den), bd: dmy(info.sd), kt: dmy(info.ed), thoi_luong: `${info.tuan} tuần`,
-    bl: (info.bl || []).map(([s, e]) => khoangBL(s, e, den)),
+    bl: (info.bl || []).map(([s, e], i, ds) => `${ds.length > 1 ? `Đợt ${i + 1}: ` : ""}${khoangBL(s, e, den, "\u00a0")}`), // từ 2 đợt: "Đợt N:" cho dễ tách (Uỷ ban lượt 42)
     so: [[String(xong.length), "bài hoàn thành"], [String(soClip), "clip trả bài"], ...(soClip ? [[(hoc / soClip).toFixed(1).replace(/\.0$/, "").replace(".", ","), "ngày / clip trả bài"]] : [])],
     chuong, mau: nay.mau, tick: Object.entries(kq.o).filter(([, v]) => v.dat).map(([k]) => k), chon: Object.fromEntries(Object.entries(kq.muc).map(([k, v]) => [k, v.chon])),
     sua: kq.sua && { ten: kq.sua.ten, en: kq.sua.en, dong: [["Bài tập", kq.sua.bai_tap], ["Đạt khi", kq.sua.dat_khi]] },

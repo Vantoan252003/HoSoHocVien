@@ -14,7 +14,12 @@ test("điểm 4: khoangBL và phiếu khung mới (phiếu gửi khách hiện n
   assert.deepEqual(BL.map(([s, e]) => khoangBL(s, e, den)), DUNG);
   const info = { ma: "A90001", ten: "Người giả", khoa: "NLCB GRADE 1", sd: den - 400, ed: den + 1, bl: BL, tuan: 24 };
   const kq = { bai: [{ ma: "b1", ten: "b1", bh: 1, tt: "dang", dau: den - 10, cuoi: den - 5 }], o: {}, muc: {}, sua: null };
-  assert.deepEqual(ghepPhieu(info, kq, { den, soClip: 1 }).bl, DUNG);
+  // Uỷ ban lượt 42, BÍ THƯ gật: từ 2 đợt có "Đợt N:"; chữ và ngày nối bằng dấu cách không ngắt (chỉ phiếu khung mới).
+  const nb = (t) => t.replace(/(từ|đến hết|học lại từ|ngày) (\d\d\/)/g, "$1\u00a0$2");
+  assert.deepEqual(ghepPhieu(info, kq, { den, soClip: 1 }).bl, DUNG.map((c, i) => `Đợt ${i + 1}: ${nb(c)}`));
+  const mot = ghepPhieu({ ...info, bl: [BL[0]] }, kq, { den, soClip: 1 }).bl;
+  assert.deepEqual(mot, ["7 ngày, từ\u00a001/12 đến hết\u00a007/12, học lại từ\u00a008/12"], "1 đợt: không có 'Đợt 1:'");
+  assert.equal(ghepPhieu({ ...info, bl: [] }, kq, { den, soClip: 1 }).bl.length, 0);
 });
 
 test("điểm 4: phiếu cuối khoá ghi đợt bảo lưu 'N ngày, từ … đến hết (học lại − 1), học lại từ …'", async () => {
