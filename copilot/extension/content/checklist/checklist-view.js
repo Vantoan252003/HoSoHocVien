@@ -239,7 +239,9 @@ function renderTask(task, kind) {
   const now = Date.now();
   const [label, tone] = task.laHoTro ? ["Hỗ trợ", "is-urgent"] : GROUP[task.nhom] || ["", ""];
   const helping = task.hoTro?.length ? `Đã yêu cầu ${task.hoTro.map((h) => h.ten).join(", ")} hỗ trợ` : null;
-  const detail = [answerText(task.traLoi) || null, helping, task.ghi || null, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`].filter(Boolean).join(" · ");
+  // 20/12 thầy "Đợi thầy chút là sai quy trình": once blocking is on, a stalling reply does not tick the row; say why.
+  const stalled = task.hen && kind !== "done" ? "Tin vừa rồi chỉ là nhắn chờ, chưa tính xong" : null;
+  const detail = [answerText(task.traLoi) || null, helping, task.ghi || null, stalled, task.nhom === "gap" && task.lydo ? task.lydo : null, kind === "done" ? null : `chờ ${formatWait(now - task.tu)}`].filter(Boolean).join(" · ");
   const work = task.nhom === "check" && !task.laHoTro ? `<i class="is-check">${escapeHtml(task.loai)}</i>` : `${label ? `<i class="${tone}">${label}</i>` : ""}${escapeHtml(task.loai)}`;
   const info = `<b>${escapeHtml(task.ten)}</b><span>${pageTag(task)}${work}${detail ? ` · ${escapeHtml(detail)}` : ""}</span>`;
   if (kind === "next") return `<div class="cl-row is-next${awayClass(task)}"><span class="cl-box"></span><span class="cl-name">${info}</span></div>`;
@@ -251,9 +253,14 @@ function renderTask(task, kind) {
   const moreBtn = task.laHoTro
     ? ""
     : `<button class="cl-more" data-exit="${escapeHtml(task.conv)}" aria-expanded="${checklist.exit?.conv === task.conv || checklist.exitWait?.conv === task.conv}" aria-label="Tuỳ chọn ca này" title="Yêu cầu hỗ trợ / Bỏ qua">⋯</button>`;
+  // 20/12 BÍ THƯ: a student on reservation sent work ⇒ one button opens the conversation with the Bảo lưu block, to cancel or cut it short.
+  const reserveBtn = task.baoLuu && !task.laHoTro && !isAway(task)
+    ? `<button class="cl-go" data-open-reservation="${escapeHtml(task.conv)}" title="Mở hội thoại và phần Bảo lưu của khung">Mở Bảo lưu</button>`
+    : "";
   return `<div class="cl-row${task.conv === appState.activeConvId ? " is-open" : ""}${awayClass(task)}"><span class="cl-box" title="Tự đánh dấu xong khi thấy đã trả lời trên Pancake"></span>
     ${nameCell(task, info)}
     ${time}
+    ${reserveBtn}
     ${moreBtn}</div>${renderExit(task)}`;
 }
 
@@ -331,6 +338,26 @@ function renderMismatchRows() {
   return `<button class="link-btn" id="mismatchRowsBtn" aria-expanded="${checklist.showMismatch}">${rows.length} ca lệch tag HỌC VIÊN và hồ sơ ${checklist.showMismatch ? "▾" : "▸"}</button>${list}`;
 }
 
+// 20/12 thầy "Đợi thầy chút là sai quy trình": the teacher only wrote a stalling reply. Open rows hung over 30 minutes; rows someone
+// answered properly afterwards stay for the working day. A list for the manager only: no WU is counted here.
+function renderStallRows() {
+  const stall = checklist.data.hen;
+  const rows = stall?.ds || [];
+  if (!rows.length) return "";
+  const open = rows.filter((row) => !row.sau).length;
+  const later = rows.length - open;
+  const line = (row) => {
+    const who = `${escapeHtml(row.gv || "GV")} nhắn chờ lúc ${clock(row.luc)}`;
+    const after = row.sau
+      ? `${escapeHtml(row.sau.ten || "GV")} trả lời lúc ${clock(row.sau.luc)}`
+      : `treo ${formatWait(Date.now() - row.luc)}${row.giu ? ` · ${escapeHtml(row.giu)} đang giữ` : ""}`;
+    return `<div class="cl-row${awayClass(row)}">${nameCell(row, `<b>${escapeHtml(row.ten)}</b><span>${pageTag(row)}${who} · ${after}</span>`)}</div>`;
+  };
+  const list = checklist.showStall ? rows.map(line).join("") : "";
+  const label = `${open} ca nhắn chờ rồi bỏ đó${later ? ` · ${later} đã xử lý sau` : ""}${stall.chan ? "" : " (đang chỉ đếm)"}`;
+  return `<button class="link-btn" id="stallRowsBtn" aria-expanded="${checklist.showStall}">${label} ${checklist.showStall ? "▾" : "▸"}</button>${list}`;
+}
+
 function renderEarlyStarts() {
   const rows = checklist.data.som || [];
   if (!rows.length) return "";
@@ -368,7 +395,7 @@ function renderManagerBar() {
     ? `<select id="checklistGv" aria-label="Xem checklist của">${goneOption}${data.gvs.map((gv) => `<option value="${escapeHtml(gv.id)}"${gv.id === data.ca?.id ? " selected" : ""}>${escapeHtml(gv.ten)}</option>`).join("")}</select>`
     : `<span class="muted">Chưa có GV trong ca</span>`;
   const reading = data.doc ? ` title="${data.doc} ca đang đọc"` : "";
-  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderMismatchRows()}${renderReports()}${renderEarlyStarts()}`;
+  return `<div class="cl-manager">${options}<span class="muted"${reading}>${data.cho} ca chờ giao</span><button id="checklistPause">${data.dung ? "Giao lại" : "Tạm dừng giao"}</button></div>${renderOldRows()}${renderMismatchRows()}${renderStallRows()}${renderReports()}${renderEarlyStarts()}`;
 }
 
 function renderLostExit(giu) {
@@ -676,9 +703,9 @@ export function renderHolderNotice() {
   return `<p class="cl-note" id="holderNotice"><b>${escapeHtml(open.ten)}</b> đang giữ ca này, hạn ${clock(open.han)}.</p>`;
 }
 
-const rowOf = (conv) => {
+export const rowOf = (conv) => {
   const data = checklist.data || {};
-  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.yeuCau || []), ...(data.guiSales || []), ...(data.theoDoi || []), ...(data.lau || []), ...(data.chuyenDi || []), ...(data.rut || []), ...(data.bao || [])].find((row) => row.conv === conv);
+  return [...(data.giu || []), ...(data.xong || []), ...(data.chuyen || []), ...(data.yeuCau || []), ...(data.guiSales || []), ...(data.theoDoi || []), ...(data.lau || []), ...(data.lech || []), ...(data.hen?.ds || []), ...(data.chuyenDi || []), ...(data.rut || []), ...(data.bao || [])].find((row) => row.conv === conv);
 };
 
 function bindRows() {
@@ -687,6 +714,10 @@ function bindRows() {
     if (row) openTask(row);
   });
   onPanelClick("[data-open-away]", (button) => openAway(rowOf(button.dataset.openAway)));
+  onPanelClick("[data-open-reservation]", (button) => {
+    const row = rowOf(button.dataset.openReservation);
+    if (row) openTask(row, { reservation: true });
+  });
   onPanelClick("[data-undo]", (button) => submitUndo(button.dataset.undo));
   onPanelClick("[data-undo-sales]", (button) => submitUndoSales(button.dataset.undoSales));
   onPanelClick("[data-answer]", (button) => {
@@ -783,6 +814,10 @@ export function bindChecklist() {
   onPanelClick("#checklistPause", () => setPaused(!checklist.data.dung));
   onPanelClick("#oldRowsBtn", () => {
     checklist.showOld = !checklist.showOld;
+    requestRender();
+  });
+  onPanelClick("#stallRowsBtn", () => {
+    checklist.showStall = !checklist.showStall;
     requestRender();
   });
   onPanelClick("#mismatchRowsBtn", () => {

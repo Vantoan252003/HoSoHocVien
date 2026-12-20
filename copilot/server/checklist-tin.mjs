@@ -28,7 +28,7 @@ export function duongMo(conv) {
   return t ? `https://pancake.vn/${encodeURIComponent(id(t))}?c_id=${encodeURIComponent(conv)}` : null;
 }
 
-/** 30 tin mới nhất của một hội thoại Page nhỏ / Zalo: [{ ms, gv, nguoi }]. gv = tin do trang gửi (nhân viên). */
+/** 30 tin mới nhất của một hội thoại Page nhỏ / Zalo: [{ ms, gv, nguoi, text, kem }]. gv = tin do trang gửi (nhân viên). */
 export async function tinTrang(conv, hanMs = 15e3) {
   const t = trangCua(conv);
   if (!t || t === "LON") throw new Error("không phải hội thoại Page nhỏ / Zalo");
@@ -42,7 +42,9 @@ export async function tinTrang(conv, hanMs = 15e3) {
   if (!r.ok || !b || b.success === false) throw new Error(r.status ? `Pancake báo lỗi (${r.status})` : "Không gọi được Pancake");
   const tin = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m?.id && !m.is_removed).map((m) => {
     const fr = m.from ?? {}, gv = !!fr.uid || String(fr.id) === pid;
-    return { ms: Date.parse(String(m.inserted_at).replace(/(\.\d+)?$/, "Z")), gv, nguoi: gv ? fr.admin_name || TEN[t] : "HV" };
+    // 20/12: chữ tin và cờ đính kèm chỉ để xét "nhắn chờ" trong lúc đọc, checklist không lưu chữ.
+    const text = String(m.original_message ?? m.message ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
+    return { ms: Date.parse(String(m.inserted_at).replace(/(\.\d+)?$/, "Z")), gv, nguoi: gv ? fr.admin_name || TEN[t] : "HV", text, kem: (m.attachments ?? []).length > 0 };
   });
   // 16/12 thầy: Check trình độ ở Page nhỏ / Zalo có thể ghi kết quả vào Ghi chú Pancake cho Sales mà không nhắn thẳng khách.
   const ghiChu = (Array.isArray(b.notes) ? b.notes : []).filter((n) => n && !n.removed_at && n.message).map((n) => {

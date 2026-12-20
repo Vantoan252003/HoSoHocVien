@@ -54,8 +54,11 @@ const moiDong = (v, now) => v.dong != null && now - v.dong <= MOI_DONG;
 /** Bậc của một việc với một GV. Số nhỏ làm trước. ma: nhãn hiện trên màn hình. */
 export function nhom(v, gv, now) {
   const c = cac(v);
-  if (c.every((x) => x === "bao-luu")) return { so: 8, ma: "bao-luu" }; // bảo lưu đứng bét trong mọi hoàn cảnh
-  if (c.every((x) => x === "rau-ria" || x === "bao-luu")) return { so: 7, ma: "rau-ria" }; // đứng trước bảo lưu là râu ria
+  // 20/12 thầy "có chia, nhưng phải nằm ở tầng ưu tiên kém hơn": học viên ĐANG bảo lưu nhắn gì (bài, câu hỏi, lỗi video) cũng đứng bét,
+  // kể cả AI thấy gấp. Riêng ca Sales, CSKH hay Quản lý ghim tay (v.tay) giữ tầng ghim như cũ (BÍ THƯ 20/12).
+  if (v.baoLuu) { if (!v.tay) return { so: 8, ma: "bao-luu" }; }
+  else if (c.every((x) => x === "bao-luu")) return { so: 8, ma: "bao-luu" }; // việc xin bảo lưu đứng bét trong mọi hoàn cảnh
+  else if (c.every((x) => x === "rau-ria" || x === "bao-luu")) return { so: 7, ma: "rau-ria" }; // đứng trước bảo lưu là râu ria
   if (v.dongHanh) return { so: 0, ma: "dong-hanh" };
   if (v.phuTrach && v.phuTrach === gv?.id && !chiNhe(v)) return { so: 1, ma: "cua" }; // GV phụ trách: thầy BẢO LƯU; hồ sơ chưa có ô này nên bậc này đang trống
   if (v.gap) return { so: 2, ma: "gap" };

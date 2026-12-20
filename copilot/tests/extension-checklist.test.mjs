@@ -3,7 +3,8 @@ import { beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { appState } from "../extension/content/shared/app-state.js";
-import { checklist } from "../extension/content/checklist/checklist-store.js";
+import { checklist, openTask } from "../extension/content/checklist/checklist-store.js";
+import { getReservationState } from "../extension/content/reservation/reservation-store.js";
 import * as view from "../extension/content/checklist/checklist-view.js";
 
 const now = Date.now();
@@ -1305,4 +1306,48 @@ test("19/12 BÍ THƯ: Quản lý thấy 'N ca lệch tag HỌC VIÊN và hồ s�
   checklist.showMismatch = false;
   Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
   assert.doesNotMatch(view.renderChecklist(), /mismatchRowsBtn/);
+});
+
+// 20/12 BÍ THƯ chuyển lời thầy (khung phân công, 4 câu Dũng hỏi 18/12).
+test("20/12: học viên đang bảo lưu gửi bài ⇒ dòng có nút 'Mở Bảo lưu' và đúng một câu gợi; việc khác, dòng hỗ trợ, dòng ở page khác thì không", () => {
+  checklist.data.giu = [row({ conv: "111_1", loai: "Bảo lưu", nhom: "bao-luu", baoLuu: "huy", ghi: "Bảo lưu chưa đủ 7 ngày: hỏi khách có muốn huỷ bảo lưu không" }), row({ conv: "111_2" }), row({ conv: "111_4", baoLuu: "cat", laHoTro: true })];
+  const html = view.renderChecklist();
+  assert.deepEqual([...html.matchAll(/data-open-reservation="([^"]+)"/g)].map((match) => match[1]), ["111_1"]);
+  assert.match(html, /Mở Bảo lưu/); assert.match(html, /hỏi khách có muốn huỷ bảo lưu không/);
+  checklist.data.giu = [row({ conv: "pzl_u_9_1", trang: "ZALO", baoLuu: "cat" })];
+  assert.doesNotMatch(view.renderChecklist(), /data-open-reservation/);
+});
+
+test("20/12: bấm 'Mở Bảo lưu' ở hội thoại đang mở ⇒ rời Checklist và mở phần Bảo lưu của đúng hội thoại đó", async () => {
+  checklist.open = true; getReservationState("111_1").open = false;
+  await openTask(row({ conv: "111_1" }), { reservation: true });
+  assert.equal(checklist.open, false); assert.equal(getReservationState("111_1").open, true);
+  getReservationState("111_1").open = false; checklist.open = true;
+  await openTask(row({ conv: "111_1" }));
+  assert.equal(getReservationState("111_1").open, false, "bấm tên như thường thì không mở Bảo lưu");
+});
+
+test("20/12: khi bật chặn, dòng GV chỉ nhắn chờ ghi 'chưa tính xong'; dòng đã xong thì không", () => {
+  checklist.data.giu = [row({ hen: now - 5 * 60e3 })];
+  assert.match(view.renderChecklist(), /Tin vừa rồi chỉ là nhắn chờ, chưa tính xong/);
+  checklist.data.giu = [row()];
+  assert.doesNotMatch(view.renderChecklist(), /nhắn chờ/);
+});
+
+test("20/12: Quản lý thấy 'N ca nhắn chờ rồi bỏ đó' gập sẵn, ghi đang chỉ đếm; mở ra có GV, giờ, treo bao lâu / ai trả lời sau; GV không thấy; bấm tên tìm được dòng", () => {
+  Object.assign(appState, { user: { id: "Q", ten: "QL", vai: "ql" } });
+  const hen = { chan: false, ds: [{ conv: "111_7", ten: "Khách <i>", trang: "LON", gv: "GV giả", luc: now - 50 * 60e3, sau: null, giu: "GV khác" }, { conv: "111_8", ten: "HV hai", trang: "LON", gv: "GV giả", luc: now - 90 * 60e3, sau: { ten: "GV khác", luc: now - 20 * 60e3 } }] };
+  checklist.data = { ...checklist.data, gvs: [{ id: "G1", ten: "GV giả" }], cho: 0, hen, lech: [{ conv: "111_9", ten: "Lệch", trang: "LON", tu: now, kieu: "tag" }] };
+  checklist.showStall = false;
+  let html = view.renderChecklist();
+  assert.match(html, /id="stallRowsBtn" aria-expanded="false">1 ca nhắn chờ rồi bỏ đó · 1 đã xử lý sau \(đang chỉ đếm\) ▸/); assert.doesNotMatch(html, /Khách/);
+  checklist.showStall = true; html = view.renderChecklist();
+  assert.match(html, /Khách &lt;i&gt;[\s\S]*GV giả nhắn chờ lúc \d\d:\d\d · treo 50 phút · GV khác đang giữ/);
+  assert.match(html, /HV hai[\s\S]*GV khác trả lời lúc \d\d:\d\d/);
+  assert.match(html, /data-open-task="111_7"/);
+  assert.equal(view.rowOf("111_7")?.ten, "Khách <i>"); assert.equal(view.rowOf("111_9")?.ten, "Lệch", "dòng lệch tag bấm được (sót từ 19/12)");
+  checklist.data = { ...checklist.data, hen: { ...hen, chan: true } }; checklist.showStall = false;
+  assert.doesNotMatch(view.renderChecklist(), /đang chỉ đếm/);
+  Object.assign(appState, { user: { id: "G1", ten: "GV giả", vai: "gv" } });
+  assert.doesNotMatch(view.renderChecklist(), /stallRowsBtn/);
 });

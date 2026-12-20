@@ -41,14 +41,15 @@ function moSo() {
   if (so) return so;
   const f = doc(F_SO, {});
   const { giao: _boQua, ...con } = f; // "giao" của bản 15/12 trưa: khẩu phần nay tính theo số đang giữ, không cần nữa
-  so = { viec: {}, guiSales: {}, theoDoi: {}, xong: [], chuyenDi: [], rut: [], bao: [], som: [], xin: [], vao: {}, ai: {}, guiTraVe: [], ...con };
+  so = { viec: {}, guiSales: {}, theoDoi: {}, xong: [], chuyenDi: [], rut: [], bao: [], som: [], xin: [], vao: {}, ai: {}, guiTraVe: [], hen: [], ...con };
   if (!Array.isArray(so.guiTraVe)) so.guiTraVe = [];
+  if (!Array.isArray(so.hen)) so.hen = [];
   if (!so.guiSales || typeof so.guiSales !== "object") so.guiSales = {};
   if (!so.theoDoi || typeof so.theoDoi !== "object") so.theoDoi = {};
   return so;
 }
 const luu = () => ghi(F_SO, so);
-export const cheDo = () => ({ che: "thu", gv: [], dung: null, ai: false, ...doc(F_CHE, {}) });
+export const cheDo = () => ({ che: "thu", gv: [], dung: null, ai: false, chanHen: false, ...doc(F_CHE, {}) });
 const ls = (v, ai, viec, them = "") => { (v.ls ??= []).push({ luc: Date.now(), ai, viec, ...(them && { them }) }); if (v.ls.length > 40) v.ls.splice(0, v.ls.length - 40);
   // Nhật ký từng ngày, để đối chiếu với bot và để Quản lý tra lại. Nằm trong data-private, không lên git.
   try { const t = new Date(Date.now() + 7 * GIO).toISOString(); fs.mkdirSync(duong("checklist"), { recursive: true }); fs.appendFileSync(duong(`checklist/nhat-ky-${t.slice(0, 10)}.jsonl`), JSON.stringify({ gio: t.slice(11, 19), conv: v.conv, ma: v.ma || null, loai: v.loai, cac: v.cac || null, tu: v.tu, ai, viec, them }) + "\n"); } catch {} };
@@ -64,6 +65,40 @@ export function laAi(tenPancake, ds, vai = "gv") {
   return ds.find((p) => p.vai === vai && (khac ? p.ten === khac : chu(p.ten).every((x) => t.includes(x)))) || null;
 }
 
+// ---------------------------------------------------------------- nhắn chờ
+// 20/12 thầy: "khi đã xử lý xong, đúng quy trình. Đợi thầy chút là sai quy trình rồi". Tin GV chỉ hẹn chờ thì chưa phải xử lý xong.
+// BÍ THƯ 20/12: chạy CHỈ ĐẾM 2 ngày (vẫn tick như cũ, chỉ ghi sổ cho Quản lý xem), soát bắt oan rồi mới bật chặn (che-do.json "chanHen": true).
+// Nghiêng về phía tính là đã trả lời: tin dài, có đính kèm, ghi âm (chữ trống), hay không khớp mẫu đều KHÔNG phải nhắn chờ.
+const CHO_TOI_DA = 100; // ký tự
+const DAU = String.raw`^((da|vang|ok|oke|okie|okay|uh|um|a|ah|e|em|nha|nhe|ha)\s+){0,3}`;
+const AI_GV = String.raw`(thay|co|ad|admin|anh|chi|minh)`;
+const MAU_CHO = [
+  new RegExp(String.raw`\b(doi|cho)\s+${AI_GV}\s+((1|mot)\s+)?(xiu|chut|ti|lat|xi|it phut|vai phut)\b`), // đợi thầy xíu, chờ cô chút
+  new RegExp(String.raw`${DAU}(doi|cho)\s+((1|mot)\s+)?(xiu|chut|ti|lat|xi)\b`), // (dạ) đợi chút nhé
+  new RegExp(String.raw`${DAU}(de|cho)\s+${AI_GV}\s+(xem|nghe|coi|check|kiem tra)\b`), // để thầy xem, cho thầy nghe đã
+  new RegExp(String.raw`\b(toi|mai|lat nua|ti nua|chut nua|xiu nua|chieu|trua|sang mai|toi nay|chieu nay)\s+${AI_GV}\s+(se\s+)?(gui|tra loi|rep|sua|xem|nghe|phan hoi|nhan xet|check)\b`), // tối thầy sửa
+  new RegExp(String.raw`\b${AI_GV}\s+(se\s+)?(xem|nghe|sua|tra loi|rep|check|phan hoi)\s+(sau|lien|ngay)\b`), // thầy xem sau nhé
+  new RegExp(String.raw`${DAU}(${AI_GV}\s+)?(da\s+)?nhan(\s+duoc)?\s+(bai|video|clip)(\s+(roi|cua em))?(\s+(nha|nhe|a|ha|em))*$`), // đã nhận bài rồi nha
+];
+/** Tin này chỉ là nhắn chờ (không có ý xử lý)? Chữ trống (ghi âm, ảnh, sticker) = không. */
+export function laNhanCho(text) {
+  const t = String(text || "").trim();
+  if (!t || t.length > CHO_TOI_DA) return false;
+  const s = chu(t.replace(/[^\p{L}\p{N}\s]/gu, " ")).join(" ");
+  return MAU_CHO.some((r) => r.test(s));
+}
+/** Mọi tin GV (trừ ghi chú) sau tin học viên đều chỉ là nhắn chờ. */
+const chiNhanCho = (sau) => sau.length > 0 && sau.every((m) => m.loai !== "ghi-chu" && !m.kem && laNhanCho(m.text));
+/** Ghi sổ một lần nhắn chờ (không ghi chữ tin, không tính WU). */
+function ghiHen(S, v, r) {
+  if (S.hen.some((h) => h.conv === v.conv && h.luc === r.luc)) return;
+  S.hen.push({ conv: v.conv, ...(v.trang ? { trang: v.trang } : {}), ten: v.ten, ma: v.ma || null, loai: v.loai, id: r.ai?.id || null, gv: r.nguoi || null, luc: r.luc, sau: null });
+}
+/** Có trả lời thật sau lần nhắn chờ: đóng dòng, ghi ai xử lý và lúc nào. */
+function dongHen(S, conv, luc, ten, id) {
+  for (const h of S.hen) if (h.conv === conv && !h.sau && h.luc < luc) h.sau = { luc, ten: ten || null, id: id || null };
+}
+
 // ---------------------------------------------------------------- nguồn
 /** Học viên đang chờ từ lúc nào (tu: tin đầu chưa được trả lời, cuoi: tin mới nhất), gửi những gì (chỉ tính sau `moc`). Câu nhắc mẫu và tin CSKH không tính là đã trả lời. */
 export function dangCho(ev, moc = 0) {
@@ -71,6 +106,13 @@ export function dangCho(ev, moc = 0) {
   for (const e of x) { if (e.ms <= moc) break; if (e.ai === "gv" && e.k !== "mau") { gv = e.ms; break; } if (e.ai === "hv") { tu = e.ms; cuoi ||= e.ms; k.push(e.k); } }
   return { tu, k, gv, cuoi };
 }
+/** Giờ các clip học viên gửi trong lượt đang chờ (cùng cách đếm của dangCho), cũ trước. */
+function clipCho(ev, moc = 0) {
+  const x = [...(ev || [])].sort((a, b) => b.ms - a.ms), ra = [];
+  for (const e of x) { if (e.ms <= moc || (e.ai === "gv" && e.k !== "mau")) break; if (e.ai === "hv" && e.k === "clip") ra.push(e.ms); }
+  return ra.reverse();
+}
+const ngaySo = (ms) => Math.floor((ms + 7 * GIO) / NGAY); // số ngày giờ Việt Nam, cùng thang với sd/ed/bl của hồ sơ
 /** Học viên đang học ở Page lớn. dong = lần đóng tiền gần nhất (ngày đăng ký hay gia hạn trong hồ sơ). */
 /** Lần đóng tiền gần nhất (ms) theo hội thoại. [thầy 15/12] lấy ngày đăng ký hoặc gia hạn trong hồ sơ (rd của từng khoá; gia hạn là một khoá mới);
  *  "chuẩn hơn thì trích xuất từ sheet sales sau này do củ cải trắng phát triển": có nguồn đó thì chỉ thay hàm này. */
@@ -90,7 +132,8 @@ function hocVien() {
     const n = noi[ma]; if (!n || n.page !== "LON") continue;
     (cacMa[n.conv] ??= []).push(ma);
     if (x.sd == null || x.sd > T || T > x.ed) continue;
-    if ((x.bl || []).some(([s, e]) => s <= T && T < e)) { bl[n.conv] ??= { ma, phuTrach: x.gvpt || null }; continue; } // đang bảo lưu
+    const dot = (x.bl || []).find(([s, e]) => s <= T && T < e);
+    if (dot) { bl[n.conv] ??= { ma, phuTrach: x.gvpt || null, s: dot[0] }; continue; } // đang bảo lưu; s = ngày bắt đầu đợt (20/12: bài gửi trước ngày này vẫn sửa)
     (ra[n.conv] ??= { ma, phuTrach: x.gvpt || null, dongHanh: false }); // gvpt: GV phụ trách, thầy BẢO LƯU (sau phân theo form đầu khoá), hồ sơ chưa có ô này
   }
   for (const conv of dhTag) if (CONV.test(conv)) ra[conv] ??= { ma: null, phuTrach: null, dongHanh: true }; // có tag Đồng hành mà chưa nối hồ sơ
@@ -138,7 +181,18 @@ async function vong(d) {
     const sau = (tin || []).filter((m) => m.gv && m.ms > v.tu && (m.loai === "ghi-chu" ? v.loai === "check" && laGvHoacQl(m.nguoi) : v.tay ? laGvHoacQl(m.nguoi) : !khongPhaiGv(m.nguoi)));
     if (tin && !sau.length) continue;
     const ai = sau.map((m) => ({ m, p: laAi(m.nguoi, ns) })).filter((x) => x.p).at(-1);
-    traLoi[v.conv] = { luc: sau.at(-1)?.ms || c.gv, ai: ai?.p || null, nguoi: ai?.p.ten || sau.at(-1)?.nguoi || null, dau: ai ? sau.find((m) => laAi(m.nguoi, ns)?.id === ai.p.id)?.ms : null };
+    traLoi[v.conv] = { luc: sau.at(-1)?.ms || c.gv, ai: ai?.p || null, nguoi: ai?.p.ten || sau.at(-1)?.nguoi || null, dau: ai ? sau.find((m) => laAi(m.nguoi, ns)?.id === ai.p.id)?.ms : null,
+      hen: chiNhanCho(sau) };
+  }
+  // 1c) 20/12: nhắn chờ mà việc đã đóng (chế độ chỉ đếm tick luôn): đọc lại thưa để biết GV có quay lại trả lời thật không. Tối đa 5 hội thoại mỗi vòng, 2 phút/lần.
+  let docHen = 0;
+  for (const h of S.hen) {
+    if (h.sau || Date.now() - h.luc > NGAY || docHen >= 5) continue;
+    const v = S.viec[h.conv]; if (v && !ketThuc(v)) continue; // việc đang mở: bước 1 tự thấy
+    if (Date.now() - (h.docLuc || 0) < 2 * PHUT) continue; h.docLuc = Date.now(); docHen++;
+    const tin = await d.tinMoi(h.conv).catch(() => null); if (!tin) continue;
+    const that = tin.filter((m) => m.gv && m.ms > h.luc && m.loai !== "ghi-chu" && (m.kem || !laNhanCho(m.text)) && !laAi(m.nguoi, ns, "sales") && !laAi(m.nguoi, ns, "cskh")).at(-1);
+    if (that) dongHen(S, h.conv, that.ms, laAi(that.nguoi, ns)?.ten || that.nguoi, laAi(that.nguoi, ns)?.id);
   }
 
   const now = Date.now();
@@ -146,13 +200,18 @@ async function vong(d) {
   for (const [conv, r] of Object.entries(traLoi)) {
     const v = S.viec[conv];
     if (!v || ketThuc(v) || r.luc <= v.tu || now - r.luc < K.YEN || v.chuyen?.sai) continue;
-    ls(v, CN, "thấy đã trả lời", r.nguoi || "");
+    if (r.hen) {
+      ghiHen(S, v, r);
+      if (che.chanHen) { if (v.hen?.luc !== r.luc) { v.hen = { luc: r.luc, id: r.ai?.id || null, ten: r.nguoi || null }; ls(v, CN, "GV chỉ nhắn chờ, chưa tính xong", r.nguoi || ""); } continue; }
+    } else dongHen(S, conv, r.luc, r.nguoi, r.ai?.id);
+    ls(v, CN, r.hen ? "thấy đã trả lời (chỉ nhắn chờ, đang chạy chỉ đếm)" : "thấy đã trả lời", r.nguoi || "");
     if (v.tay) { v.daNho = nhoCua(v); v.daCacNho = v.cacNho || null; } // người gửi yêu cầu vẫn thấy "X đã xong lúc …"
     if (r.ai) S.xong.push({ conv, trang: v.trang, ten: v.ten, ma: v.ma || null, loai: v.loai, cac: v.cac || null, id: r.ai.id, luc: r.luc, dau: r.dau || r.luc, han: v.giu?.id === r.ai.id || (v.hoTro || []).some((h) => h.id === r.ai.id) ? v.giu?.han : null });
     Object.assign(v, { tt: "xong", xong: { luc: r.luc, id: r.ai?.id || null, ten: r.nguoi }, nguoiCu: r.ai?.id || v.nguoiCu || null });
-    for (const x of ["giu", "hoTro", "chuyen", "tay", "cacNho", "tranh", "gap", "chuyenTu", "traLoi"]) delete v[x];
+    for (const x of ["giu", "hoTro", "chuyen", "tay", "cacNho", "tranh", "gap", "chuyenTu", "traLoi", "hen"]) delete v[x];
   }
   S.xong = S.xong.filter((x) => now - x.luc < 2 * NGAY);
+  S.hen = S.hen.filter((x) => now - x.luc < 30 * NGAY); // 30 ngày cho Dũng audit
 
   // 1b) 17/12 thầy: tự tick yêu cầu GV → Sales khi nhân viên Sales nhắn trả lời khách trên Pancake (thay thả tim trên Messenger).
   const laTenTrangChung = (s) => /^(trang|page lon|page nho|zalo|admin|he thong)$/i.test(chu(s).join(" "));
@@ -201,25 +260,36 @@ async function vong(d) {
       if (S.viec[conv].tt === "cho" && !loai) delete S.viec[conv];
       continue;
     }
-    Object.assign(v, chung);
+    // Hết bảo lưu mà việc còn treo: bỏ cờ bảo lưu, việc về tầng thường như mọi học viên đang học.
+    if (v.baoLuu && v.loai === "bao-luu") { v.loai = loai || "giai-dap"; delete v.cac; }
+    Object.assign(v, chung, { baoLuu: false, truocBL: false });
     if (v.loai !== "check" && loai === "sua-bai") v.loai = loai;
     if (v.tt === "doc" && loai) Object.assign(v, { tt: "cho", loai: v.loai || loai });
   }
-  // 19/12 BÍ THƯ (luật thầy 12/12): học viên ĐANG BẢO LƯU mà gửi clip ⇒ giao GV một việc loại Bảo lưu "hỏi huỷ hay cắt ngắn bảo lưu",
-  // KHÔNG giao Sửa bài. Tin khác (không clip) của học viên đang bảo lưu vẫn không vào danh sách. AI không xếp lại loại này.
+  // Học viên ĐANG BẢO LƯU (luật thầy 12/12; 19/12 và 20/12 BÍ THƯ chuyển lời thầy "có chia, nhưng phải nằm ở tầng ưu tiên kém hơn"):
+  //  - gửi clip từ ngày bảo lưu ⇒ việc loại Bảo lưu, tầng bét, gợi GV một hướng theo số ngày (chưa đủ 7 ngày: hỏi huỷ; đủ 7: cắt ngắn, kết thúc hôm nay); AI không xếp lại;
+  //  - nhắn câu hỏi, báo lỗi video… (không clip) ⇒ vẫn giao, tầng bét, xếp loại như thường (dấu hỏi = Giải đáp, có AI thì AI đọc);
+  //  - clip gửi TRƯỚC ngày bắt đầu bảo lưu ⇒ Sửa bài thường, tầng thường (thầy 20/12 "đúng").
   for (const [conv, h] of Object.entries(BL)) {
-    const o = dem.hoi?.[conv], v = S.viec[conv], het = v && ketThuc(v);
-    const c = dangCho(o?.ev, het ? (v.xong || v.khong).luc : 0); if (!c.tu || !c.k.includes("clip")) continue;
+    const o = dem.hoi?.[conv], v = S.viec[conv], het = v && ketThuc(v), moc = het ? (v.xong || v.khong).luc : 0;
+    const c = dangCho(o?.ev, moc); if (!c.tu) continue;
+    const clip = clipCho(o?.ev, moc), batDau = h.s * NGAY - 7 * GIO;
+    const truoc = clip.length > 0 && clip[0] < batDau, sau = clip.find((ms) => ms >= batDau);
+    const loai = truoc ? "sua-bai" : sau ? "bao-luu" : K.phanLoai(c.k);
+    if (!loai && !coAI) continue;
     if ((!v || het) && now - c.tu > K.QUA_LAU) { lau.push({ conv, ten: o.ten || h.ma, ma: h.ma, tu: c.tu }); continue; }
-    const chung = { ma: h.ma, ten: o.ten || v?.ten || h.ma, phuTrach: h.phuTrach, dongHanh: false, dong: null, clip: true, khoa: `${PHIEN_AI}|${c.tu}|${c.cuoi}`, baoLuu: true };
-    if (!v || het) { S.viec[conv] = { conv, ...chung, loai: "bao-luu", cac: ["bao-luu"], tu: c.tu, nguoiCu: v?.nguoiCu || null, tt: "cho", ls: v?.ls || [] }; continue; }
+    const chung = { ma: h.ma, ten: o.ten || v?.ten || h.ma, phuTrach: h.phuTrach, dongHanh: false, dong: null, clip: clip.length > 0, khoa: `${PHIEN_AI}|${c.tu}|${c.cuoi}`,
+      baoLuu: !truoc, truocBL: truoc, blTu: h.s, blClip: sau ? ngaySo(sau) : null };
+    const cacBL = loai === "bao-luu" ? { cac: ["bao-luu"] } : {};
+    if (!v || het) { S.viec[conv] = { conv, ...chung, loai: loai || null, ...cacBL, tu: c.tu, nguoiCu: v?.nguoiCu || null, tt: coAI && !loai ? "doc" : "cho", ls: v?.ls || [] }; continue; }
     Object.assign(v, chung);
-    if (v.loai !== "check") Object.assign(v, { loai: "bao-luu", cac: ["bao-luu"] });
-    if (v.tt === "doc") v.tt = "cho";
+    if (v.loai !== "check" && loai === "bao-luu") Object.assign(v, cacBL, { loai });
+    else if (v.loai !== "check" && loai === "sua-bai") { if (v.loai === "bao-luu") delete v.cac; v.loai = loai; }
+    if (v.tt === "doc" && loai) Object.assign(v, { tt: "cho", loai: v.loai || loai });
   }
   lech = lechTag(dem, HV, BL, now, d.pageLon);
   // Học viên không còn chờ nữa (xin nghỉ, hết khoá, đang bảo lưu…): rút khỏi sổ, trừ lời nhờ của người hoặc ca Sales/QL vừa trả lại GV.
-  for (const v of Object.values(S.viec)) if (["cho", "giu", "doc"].includes(v.tt) && !v.tay && !v.traLoi && !HV[v.conv] && !(v.baoLuu && BL[v.conv])) delete S.viec[v.conv];
+  for (const v of Object.values(S.viec)) if (["cho", "giu", "doc"].includes(v.tt) && !v.tay && !v.traLoi && !HV[v.conv] && !((v.baoLuu || v.truocBL) && BL[v.conv])) delete S.viec[v.conv];
   for (const v of Object.values(S.viec)) if (ketThuc(v) && now - (v.xong || v.khong).luc > 2 * NGAY) delete S.viec[v.conv];
   // AI tắt, hết tiền trong ngày, hay đọc hỏng nhiều lần: ca chờ đọc xếp như cũ.
   for (const v of Object.values(S.viec)) if (v.tt === "doc" && (!coAI || (S.ai.usd || 0) >= (che.aiTran ?? 5) || (v.aiHong || 0) >= 3)) {
@@ -400,7 +470,7 @@ async function docAI(S, d, ns, che) {
   const now = Date.now(), dem = doc(F_DEM, {}), hn = new Date(now + 7 * GIO).toISOString().slice(0, 10);
   // Log mỗi ngày: số lượt đọc và tiền đã chi (tiền cũng đã cộng vào sổ chi chung chi-tieu-ai.json qua goiAI).
   if (S.ai.ngay && S.ai.ngay !== hn) { d.log?.(`checklist AI ngày ${S.ai.ngay}: ${S.ai.luot || 0} lượt đọc, $${(S.ai.usd || 0).toFixed(2)}`); Object.assign(S.ai, { ngay: hn, usd: 0, luot: 0, tran: false }); luu(); }
-  const cho = Object.values(S.viec).filter((v) => ["doc", "cho", "giu"].includes(v.tt) && v.khoa && !v.baoLuu && v.ai?.khoa !== v.khoa && (v.aiHong || 0) < 3
+  const cho = Object.values(S.viec).filter((v) => ["doc", "cho", "giu"].includes(v.tt) && v.khoa && !(v.baoLuu && v.loai === "bao-luu") && v.ai?.khoa !== v.khoa && (v.aiHong || 0) < 3
     && now - Number(v.khoa.split("|")[2] || 0) >= K.YEN);
   // 15/12 BÍ THƯ: Đồng hành trước, rồi ca chưa vào hàng (tin chữ, chỉ AI giao được), rồi tin mới nhất trước (dấu hiệu gấp thường ở tin mới).
   const cuoi = (v) => Number(v.khoa.split("|")[2] || 0);
@@ -635,11 +705,15 @@ function keTiepTho(S, gvs, now, moi) {
 }
 
 // ---------------------------------------------------------------- cho màn hình
-export const BAO_LUU_GHI = "Đang bảo lưu mà gửi clip: hỏi huỷ hay cắt ngắn bảo lưu (tối thiểu 7 ngày), không sửa bài";
+// 20/12 BÍ THƯ (luật thầy 12/12): thẻ việc học viên đang bảo lưu gửi bài gợi ĐÚNG MỘT hướng theo số ngày từ ngày bắt đầu bảo lưu tới ngày gửi clip. Câu ngắn.
+export const BAO_LUU_GHI = { huy: "Bảo lưu chưa đủ 7 ngày: hỏi khách có muốn huỷ bảo lưu không", cat: "Bảo lưu đủ 7 ngày: đề nghị cắt ngắn, kết thúc hôm nay", dang: "Đang bảo lưu", truoc: "Bài gửi trước ngày bảo lưu" };
+/** "huy" | "cat" khi học viên đang bảo lưu gửi bài, null với mọi việc khác. */
+const huongBL = (v) => (v.baoLuu && v.loai === "bao-luu" && v.blClip != null && v.blTu != null ? (v.blClip - v.blTu < 7 ? "huy" : "cat") : null);
+const ghiBL = (v) => (huongBL(v) ? BAO_LUU_GHI[huongBL(v)] : v.baoLuu ? BAO_LUU_GHI.dang : v.truocBL ? BAO_LUU_GHI.truoc : "");
 const tenLoai = (v) => (v.cac?.length > 1 ? v.cac : [v.loai]).map((x) => K.LOAI[x]?.ten || x).join(" + ");
 const trangVa = (x) => ({ trang: x.trang || "LON", link: NGUON_TRANG.duongMo(x.conv) });
 const gon = (v, gv, now) => ({ conv: v.conv, ...trangVa(v), ten: v.ten, ma: v.ma || null, loai: tenLoai(v), nhom: K.nhom(v, gv, now).ma, tu: v.tu, han: v.giu?.han || null, hoi: !!v.giu?.hoi,
-  ghi: v.tay ? `${v.tay.ai} yêu cầu lúc ${gioPhut(v.tay.luc)}${v.tay.ghi ? ": " + v.tay.ghi : ""}` : v.baoLuu ? BAO_LUU_GHI : "", nho: nhoCua(v), qua: !!v.giu?.qua,
+  ghi: v.tay ? `${v.tay.ai} yêu cầu lúc ${gioPhut(v.tay.luc)}${v.tay.ghi ? ": " + v.tay.ghi : ""}` : ghiBL(v), baoLuu: huongBL(v), hen: v.hen?.luc || null, nho: nhoCua(v), qua: !!v.giu?.qua,
   traLoi: v.traLoi ? { ai: v.traLoi.ai, vai: v.traLoi.vai, luc: v.traLoi.luc, ghi: v.traLoi.ghi || "", kieu: v.traLoi.kieu, hoi: v.traLoi.hoi || "" } : null,
   lydo: v.ai?.lydo || "", moiDong: v.dong != null && now - v.dong <= K.MOI_DONG });
 const gioPhut = (ms) => new Date(ms + 7 * GIO).toISOString().slice(11, 16);
@@ -796,6 +870,11 @@ function xemTho(b, ai) {
     ra.ai = che.ai ? { usd: Math.round((S.ai.usd || 0) * 100) / 100, luot: S.ai.luot || 0 } : null;
     ra.lau = [...lau].sort((a, c) => c.tu - a.tu).map((x) => ({ ...x, ...trangVa(x) }));
     ra.lech = lech.ds.map((x) => ({ ...x, ...trangVa(x) })); ra.lechCu = !!lech.cu;
+    // 20/12 thầy "Đợi thầy chút là sai quy trình": ca GV chỉ nhắn chờ, treo quá 30 phút; ca đã có người trả lời thật sau đó giữ trong ngày vận hành. Không tính WU.
+    const homNay = ngayVN(now);
+    ra.hen = { chan: !!che.chanHen, ds: S.hen.filter((h) => (h.sau ? ngayVN(h.sau.luc) === homNay : now - h.luc >= K.HAN && now - h.luc < 2 * NGAY))
+      .sort((a, c) => Boolean(a.sau) - Boolean(c.sau) || a.luc - c.luc)
+      .map((h) => ({ conv: h.conv, ...trangVa(h), ten: h.ten, ma: h.ma, gv: h.gv, luc: h.luc, sau: h.sau ? { ten: h.sau.ten, luc: h.sau.luc } : null, giu: S.viec[h.conv]?.tt === "giu" ? S.viec[h.conv].giu.ten : null })) };
     // 15/12 21:55 thầy: GV báo ca gửi sai thẩm quyền ⇒ lịch sử ai gửi, ai báo, lúc nào, Quản lý quyết gì.
     ra.som = [...S.som].filter((x) => now - x.luc < 7 * NGAY).sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ ten: x.ten, ca: x.ca, luc: x.luc, ly: x.ly, luon: !!x.luon, ...(x.dong ? { dong: x.dong } : {}) }));
     ra.bao = [...S.bao].sort((a, c) => c.luc - a.luc).slice(0, 30).map((x) => ({ conv: x.conv, ...trangVa(x), ten: x.ten, gui: x.gui, guiLuc: x.guiLuc, viec: x.viec, bao: x.bao, luc: x.luc, ghi: x.ghi, quyet: x.quyet || null }));

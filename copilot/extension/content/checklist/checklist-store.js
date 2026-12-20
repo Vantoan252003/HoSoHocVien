@@ -8,6 +8,7 @@ import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { getActiveCustomerName, openConversation } from "../shared/pancake-dom.js";
 import { markConversationHandled, unmarkConversationHandled } from "../shared/unread-guard.js";
+import { openReservation } from "../reservation/reservation-store.js";
 import { wakeUndoBar } from "./undo-bar.js"; // BÍ THƯ 17/12: mọi đếm ngược gửi lệnh có thanh Hoàn tác chung ở mọi tab
 
 const POLL_MS = 15e3;
@@ -48,6 +49,7 @@ export const checklist = {
   closeWait: null, // { endsAt, timer } 10 seconds after "Xác nhận đóng ca" to Hoàn tác: nothing sent yet
   showOld: false, // manager: rows waiting over 3 days are unfolded
   showMismatch: false, // manager: waiting rows whose HỌC VIÊN tag and profile disagree are unfolded (19/12)
+  showStall: false, // manager: rows where the teacher only wrote a stalling reply are unfolded (20/12)
   busy: false,
   msg: "",
   redraw: () => requestRender(), // replaced by the view: Sales / CSKH redraw only their own block, typed forms stay
@@ -183,12 +185,14 @@ export function openAway(task) {
 // 19/12 thầy ("cho ô cảnh báo hiện chỗ checklist, nói chung hiện liền ở vị trí công tác, bất cứ tab nào, sao cần đẩy qua tab
 // bối cảnh làm gì"): Checklist đóng, đổi sang Bối cảnh và báo máy chủ "mo" CHỈ SAU khi được chuyển (không có cảnh báo, hoặc
 // người chọn Chuyển). Chọn Quay lại ⇒ Checklist giữ nguyên, không báo "mo".
-export async function openTask(task) {
+// 20/12: { reservation: true } also opens the Bảo lưu block of that conversation (row of a student on reservation who sent work).
+export async function openTask(task, { reservation = false } = {}) {
   let moved = false;
   const leaveChecklist = () => {
     if (moved) return;
     moved = true;
     closeChecklist();
+    if (reservation) openReservation(task.conv);
     checklist.salesTab = "chat";
     const session = appState.sessions.get(task.conv);
     if (session) session.tab = "ctx";
