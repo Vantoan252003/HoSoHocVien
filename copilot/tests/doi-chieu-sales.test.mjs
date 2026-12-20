@@ -183,3 +183,62 @@ test("nguồn phiếu với mã phiếu chốt thật (hộp cát): phiếu nố
     assert.equal(r.dem.khop, 1);
   } finally { H2.don(); }
 });
+
+test("ĐẸP 2: hồ sơ có đơn cùng Gmail nhưng chốt xa ngày đăng ký ⇒ vẫn lệch, câu nói đúng là có đơn, cách bao nhiêu ngày, kèm chỗ của đơn", () => {
+  const r = tinh({
+    hoSo: [hs({ ma: "A90001", gmail: "mot@gmail.com", rd: T - 100 }), hs({ ma: "A90003", gmail: "ba@gmail.com", rd: T - 50, loai: "Gia hạn" })],
+    don: [don({ gmail: "mot@gmail.com", ngay: T - 65, loai: "quay-lai", cho: "ONLINE quý 42026 · dòng 7" }), don({ gmail: "ba@gmail.com", ngay: T - 5 })],
+  });
+  assert.equal(r.dem.lech.L3, 1);
+  const a = r.lech.find((x) => x.hoSo === "A90001");
+  assert.equal(a.ly, "Không có đơn Sales lúc đăng ký; Gmail này chỉ có đơn chốt sau ngày đăng ký 35 ngày (có thể là đơn gia hạn)");
+  assert.deepEqual(a.donGan, { ngayChot: "2026-10-16", cho: "ONLINE quý 42026 · dòng 7", nguon: "sheet" });
+  const c = r.canXem.find((x) => x.hoSo === "A90003");
+  assert.equal(c.luat, "L3b");
+  assert.equal(c.ly, "Không có đơn Sales lúc gia hạn; Gmail này chỉ có đơn chốt sau ngày đăng ký 45 ngày");
+  // không có đơn nào cùng Gmail thì câu cũ, không có donGan
+  const d = tinh({ hoSo: [hs({ gmail: "ten@gmail.com" })] }).lech[0];
+  assert.equal(d.ly, "Hồ sơ đăng ký lần đầu không có đơn Sales cùng Gmail");
+  assert.equal(d.donGan, undefined);
+});
+
+test("ĐẸP 1: tệp nguồn mất / hỏng / rỗng ⇒ không ghi đè số cũ, ghi kèm câu lỗi; lần sau đủ nguồn thì hết lỗi", async () => {
+  const goc = DC.ngayVN();
+  const tot = () => {
+    H.ghi("ho-so-hoc-vien/don-sales.json", { tu: goc - 270, ds: [[goc - 5, "Sales Một", "Đã giao", "Khách Giả", "Khách mới", "0911111111", "", "20 tuần", "ONLINE quý 42026!12"]] });
+    H.ghi("ho-so-hoc-vien/the-hoc-vien.json", { ngay: goc, the: { A90001: { ma: "A90001", gm: "hv.gia@gmail.com", rd: goc - 8, loai: "Đăng ký lần đầu", fb: "Học Viên Giả" } } });
+    H.ghi("ho-so-hoc-vien/thieu-ma.json", { ds: {} });
+  };
+  tot();
+  const dau = await DC.chayDoiChieu({ nguon: ["sheet"] });
+  assert.equal(dau.loiLamMoi, undefined);
+  const fs = await import("node:fs");
+  const F = (f) => H.goc + "/data-private/ho-so-hoc-vien/" + f;
+  for (const [lam, cau] of [
+    [() => H.xoa("ho-so-hoc-vien/the-hoc-vien.json"), "thiếu the-hoc-vien.json"],
+    [() => fs.writeFileSync(F("thieu-ma.json"), "{hỏng"), "hỏng thieu-ma.json"],
+    [() => H.ghi("ho-so-hoc-vien/don-sales.json", { tu: goc - 270, ds: [] }), "don-sales.json rỗng"],
+  ]) {
+    tot(); lam();
+    const ra = await DC.chayDoiChieu({ nguon: ["sheet"] });
+    const f = H.doc("ho-so-hoc-vien/doi-chieu-sales.json");
+    assert.deepEqual(f.dem, dau.dem, `${cau}: giữ nguyên số lần trước`);
+    assert.deepEqual(f.lech, dau.lech);
+    assert.equal(f.luc, dau.luc, "giờ cập nhật vẫn là lần làm mới được");
+    assert.deepEqual(f.loiLamMoi.loi, [cau]);
+    assert.match(f.loiLamMoi.cau, new RegExp(`^Lần làm mới cuối lỗi lúc \\d\\d:\\d\\d \\d\\d/\\d\\d: ${cau}$`));
+    assert.deepEqual(ra.loiLamMoi, f.loiLamMoi);
+  }
+  // nguồn chỉ "phieu" thì không đòi don-sales.json
+  tot(); H.xoa("ho-so-hoc-vien/don-sales.json");
+  assert.deepEqual(DC.loiNguon(["phieu"], new URL("file://" + H.goc + "/data-private/ho-so-hoc-vien/")), []);
+  // đủ nguồn lại ⇒ làm mới, hết dòng lỗi
+  tot();
+  const lai = await DC.chayDoiChieu({ nguon: ["sheet"] });
+  assert.equal(H.doc("ho-so-hoc-vien/doi-chieu-sales.json").loiLamMoi, undefined);
+  assert.equal(lai.loiLamMoi, undefined);
+  // chưa có bản cũ mà nguồn lỗi ⇒ không đẻ tệp
+  H.xoa("ho-so-hoc-vien/doi-chieu-sales.json"); H.xoa("ho-so-hoc-vien/the-hoc-vien.json");
+  assert.equal(await DC.chayDoiChieu({ nguon: ["sheet"] }), null);
+  assert.equal(H.doc("ho-so-hoc-vien/doi-chieu-sales.json"), null);
+});

@@ -19,6 +19,8 @@
 //            L6 còn nợ trả nốt, quá hạn
 //   CẦN XEM  (gập sẵn) L3b hồ sơ "Gia hạn" không có đơn · K90 đơn có Gmail không khớp hồ sơ nào, chốt quá 90 ngày
 // Nối khách chỉ bằng Gmail (không nối bằng tên). Giới hạn: hồ sơ chỉ tạo trên web mà không có trong sheet Hồ sơ thì chưa thấy.
+// 20/12 BÍ THƯ (Uỷ ban ĐẸP 1): tệp nguồn mất / hỏng / rỗng thì KHÔNG ghi đè tệp ra bằng số sai — giữ bản cũ, thêm loiLamMoi để web hiện.
+// 20/12 BÍ THƯ (Uỷ ban ĐẸP 2): L3 / L3b có đơn cùng Gmail nhưng chốt xa ngày đăng ký (đơn gia hạn…) ⇒ câu nói đúng là có đơn, lệch bao nhiêu ngày.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -109,11 +111,18 @@ export function tinhDoiChieu({ don = [], tu = null, hoSo = [], thieuMa = {}, tra
   const donTheoMa = new Set(don.map((d) => d.maHoSo).filter(Boolean));
   if (tu != null) for (const h of hoSo) {
     if (h.rd == null || h.rd < tu + DON_TRUOC || h.rd > T || hsDaKhop.has(h.ma) || hsGanGiong.has(h.ma) || donTheoMa.has(h.ma)) continue;
-    const g = gonGm(h.gmail);
-    if (g && (donTheoGm.get(g) || []).some((d) => h.rd >= d.ngay - GAN_NGAY && h.rd <= d.ngay + HO_SO_SAU)) continue;
-    const o = { ten: h.fb || "", ngayDangKy: isoNgay(h.rd), ...ghiHoSo(h) };
-    if (h.loai === "Gia hạn") { dem.canXem.L3b++; canXem.push(dong({ luat: "L3b", ly: "Hồ sơ gia hạn không có đơn Sales", ...o })); }
-    else { dem.lech.L3++; lech.push(dong({ luat: "L3", ly: g ? "Hồ sơ đăng ký lần đầu không có đơn Sales cùng Gmail" : "Hồ sơ không có Gmail, không tìm được đơn Sales", ...o })); }
+    const g = gonGm(h.gmail), cung = g ? donTheoGm.get(g) || [] : [];
+    if (cung.some((d) => h.rd >= d.ngay - GAN_NGAY && h.rd <= d.ngay + HO_SO_SAU)) continue;
+    const o = { ten: h.fb || "", ngayDangKy: isoNgay(h.rd), ...ghiHoSo(h) }, giaHan = h.loai === "Gia hạn";
+    let ly;
+    if (!g) ly = "Hồ sơ không có Gmail, không tìm được đơn Sales";
+    else if (cung.length) { // có đơn cùng Gmail nhưng chốt xa ngày đăng ký: nói đúng là có, cách bao nhiêu ngày
+      const gan = [...cung].sort((a, b) => Math.abs(a.ngay - h.rd) - Math.abs(b.ngay - h.rd))[0], n = gan.ngay - h.rd;
+      ly = `Không có đơn Sales lúc ${giaHan ? "gia hạn" : "đăng ký"}; Gmail này chỉ có đơn chốt ${n > 0 ? "sau" : "trước"} ngày đăng ký ${Math.abs(n)} ngày${n > 0 && !giaHan ? " (có thể là đơn gia hạn)" : ""}`; // "trước" gần như không xảy ra: đơn trước đó đã khớp ở lượt 1
+      o.donGan = { ngayChot: isoNgay(gan.ngay), cho: gan.cho, nguon: gan.nguon };
+    } else ly = giaHan ? "Hồ sơ gia hạn không có đơn Sales" : "Hồ sơ đăng ký lần đầu không có đơn Sales cùng Gmail";
+    if (giaHan) { dem.canXem.L3b++; canXem.push(dong({ luat: "L3b", ly, ...o })); }
+    else { dem.lech.L3++; lech.push(dong({ luat: "L3", ly, ...o })); }
   }
 
   // 3) thiếu mã khoá trên Pancake
@@ -188,6 +197,21 @@ export function nguonTaiLieu(f = new URL("../data-private/tao-ho-so/gui-tin.json
   return m;
 }
 
+/** Tệp nguồn bắt buộc mà mất / hỏng / rỗng ⇒ danh sách câu lỗi ("thiếu the-hoc-vien.json"…). Rỗng = đủ nguồn.
+ *  Phiếu chốt, sổ trả nốt, gửi tài liệu chưa có là bình thường (chưa ai dùng) nên không xét. */
+export function loiNguon(nguon = NGUON_DON, dir = D_HS) {
+  const can = [["the-hoc-vien.json", (o) => o?.the && Object.keys(o.the).length > 0], ["thieu-ma.json", (o) => o && typeof o.ds === "object" && o.ds !== null]];
+  if (nguon.includes("sheet")) can.unshift(["don-sales.json", (o) => Array.isArray(o?.ds) && o.ds.length > 0]);
+  return can.map(([f, du]) => {
+    let s; try { s = fs.readFileSync(new URL(f, dir), "utf8"); } catch { return `thiếu ${f}`; }
+    let o; try { o = JSON.parse(s); } catch { return `hỏng ${f}`; }
+    return du(o) ? "" : `${f} rỗng`;
+  }).filter(Boolean);
+}
+/** "14:05 20/12", giờ Việt Nam. */
+export const gioVN = (iso) => { const d = new Date(Date.parse(iso) + 7 * 3600e3), p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}`; };
+
 /** Gộp đơn hai nguồn: cùng Gmail, ngày chốt cách ≤3 ngày ⇒ một đơn, giữ phiếu (đủ người chốt, mã hồ sơ, tiền). */
 export function gopDon(...nguon) {
   const phieu = nguon.flatMap((n) => (n.ten === "phieu" ? n.don : [])), khac = nguon.flatMap((n) => (n.ten !== "phieu" ? n.don : []));
@@ -198,6 +222,14 @@ export function gopDon(...nguon) {
 
 /** Chạy một lượt và ghi file cho web. `nguon` = danh sách nguồn đơn (mặc định NGUON_DON). */
 export async function chayDoiChieu({ nguon = NGUON_DON, log = () => {} } = {}) {
+  const loi = loiNguon(nguon);
+  if (loi.length) { // giữ số lần trước, ghi kèm lỗi; chưa có bản cũ thì không ghi gì (web hiện "Chưa có dữ liệu")
+    const cu = docJ(P_RA, null), luc = new Date().toISOString();
+    const loiLamMoi = { luc, loi, cau: `Lần làm mới cuối lỗi lúc ${gioVN(luc)}: ${loi.join(", ")}` };
+    if (cu) ghiJ(P_RA, { ...cu, loiLamMoi });
+    log(`đối chiếu Sales: không làm mới (${loi.join(", ")}), ${cu ? "giữ số lần trước" : "chưa có bản cũ"}`);
+    return cu ? { ...cu, loiLamMoi } : null;
+  }
   const cac = [];
   let traNot = [];
   if (nguon.includes("sheet")) cac.push(nguonSheet());
