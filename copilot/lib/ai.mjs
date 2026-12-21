@@ -103,7 +103,7 @@ export async function goiAI(viec, prompt, { maxTokens = 4000, model: modelEp, ch
 
   // Kiểu API: "responses" (chuẩn OpenAI mới) hoặc "chat" (Chat Completions, bên trung gian hay hỗ trợ). "auto" = thử responses trước.
   const kieu = (env.AI_API_KIEU || "auto").toLowerCase();
-  // 20/11: việc chạy NỀN (đọc lại chat cũ rất dài) được chờ lâu hơn khung đang mở (ca Hoang Hoang: 2 × 45 giây vẫn hỏng).
+  // 20/11: việc chạy NỀN (đọc lại chat cũ rất dài) được chờ lâu hơn khung đang mở (ca một học viên: 2 × 45 giây vẫn hỏng).
   const tuyChon = choGiay ? { timeout: choGiay * 1000 } : undefined;
   let out;
   try {

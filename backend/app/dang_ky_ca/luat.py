@@ -48,12 +48,13 @@ def lbl(h: int) -> str:
     return f"{h:02d}–{(h + 1) % 24:02d}"
 
 
-def gio_fmt(h: int) -> str:
-    return f"{h % 24}:00"
+def gio_fmt(a: int, b: int) -> str:
+    """Một dải giờ liền nhau, viết như tên ca: "16–22h", "20–24h", "0–3h" (Uỷ ban 15/12: một kiểu cho mọi dải giờ)."""
+    return f"{a % 24}–{(b + 1) % 24 or 24}h"
 
 
 def khoang_gio(hs: list[int]) -> str:
-    """Giờ bắt đầu theo thứ tự trong ngày → "16:00 – 22:00  ·  0:00 – 2:00" (khoangGio bản gốc)."""
+    """Giờ bắt đầu theo thứ tự trong ngày → "16–22h, 0–2h" (khoangGio bản gốc)."""
     tt = list(hs)
     out, a, b = [], None, None
     for h in tt:
@@ -61,11 +62,11 @@ def khoang_gio(hs: list[int]) -> str:
             b = h
             continue
         if a is not None:
-            out.append(f"{gio_fmt(a)} – {gio_fmt(b + 1)}")
+            out.append(gio_fmt(a, b))
         a = b = h
     if a is not None:
-        out.append(f"{gio_fmt(a)} – {gio_fmt(b + 1)}")
-    return "  ·  ".join(out)
+        out.append(gio_fmt(a, b))
+    return ", ".join(out)
 
 
 def thu_hai(d: dt.date) -> dt.date:
@@ -77,13 +78,40 @@ def tuan_dang_ky(hom_nay: dt.date) -> dt.date:
     return thu_hai(hom_nay) + dt.timedelta(days=7)
 
 
-def han_gui(tuan: dt.date) -> dt.datetime:
-    return dt.datetime.combine(tuan - dt.timedelta(days=1), dt.time(HAN_GIO, 0))
+def gio_bat_dau(tuan: dt.date, k: int) -> dt.datetime:
+    """Lúc bắt đầu thật của ô k trong tuần: Ca Khuya (0–3h) thuộc ngày vận hành hôm trước, nên rơi vào ngày lịch sau."""
+    h = SLOTS[slot_cua(k)]["h"]
+    return dt.datetime.combine(tuan + dt.timedelta(days=ngay_cua(k) + (1 if h < 3 else 0)), dt.time(h))
 
 
-def han_txt(tuan: dt.date) -> str:
+def da_qua(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
+    """Thầy 19/12: GV KHÔNG được xin đổi giờ đã là quá khứ (Quản lý được sửa).
+    "Đã qua" = ô đã bắt đầu, kể cả ô đang chạy dở (thầy chốt Q8: "đúng"; VD 9:20 không xin bỏ 9–10h được, dùng Xin nghỉ sớm)."""
+    return gio_bat_dau(tuan, k) <= luc
+
+
+def dang_chay(tuan: dt.date, k: int, luc: dt.datetime) -> bool:
+    """Ô đang chạy dở: đã bắt đầu, chưa hết giờ. Chỉ ô này mới Xin nghỉ sớm được (đề xuất BÍ THƯ cho Q8)."""
+    return gio_bat_dau(tuan, k) <= luc < gio_bat_dau(tuan, k) + dt.timedelta(hours=1)
+
+
+# Mặc định của luật Quản lý sửa được (BÍ THƯ 20/12): số đang áp đọc ở luat_sua.doc(db), không đọc thẳng các hằng này.
+# Thầy 19/12: "Mỗi tuần đc request AUTO phê duyệt trong web - dời/đổi ca max 3 lần ... chỉ dc max 3 lần nữa, là nút request ko còn hiện."
+# Q1 tuần T2→CN · Q2 "một lần bấm gửi chỉ đc thay đổi tối đa 8 chi tiết" (một chi tiết = một ô giờ thêm hoặc bỏ).
+LUOT_TU_DUYET = 3
+LUOT_TOI_DA = 6
+DOI_MOI_LAN = 8
+HET_LUOT = "Đã hết lượt đổi giờ của tuần này. Cần đổi thêm thì nhắn Quản lý duyệt thủ công."  # Q9, BÍ THƯ chốt chữ
+
+
+def han_gui(tuan: dt.date, gio: int = HAN_GIO) -> dt.datetime:
+    """gio: giờ hạn đang áp (Quản lý sửa được từ 20/12, luat_sua.doc); HAN_GIO chỉ là mặc định."""
+    return dt.datetime.combine(tuan - dt.timedelta(days=1), dt.time(gio, 0))
+
+
+def han_txt(tuan: dt.date, gio: int = HAN_GIO) -> str:
     cn = tuan - dt.timedelta(days=1)
-    return f"{HAN_GIO}:00 Chủ Nhật {cn.day:02d}/{cn.month:02d}"
+    return f"{gio}:00 Chủ Nhật {cn.day:02d}/{cn.month:02d}"
 
 
 def ten_tuan(tuan: dt.date) -> str:
@@ -97,7 +125,7 @@ def ngay_txt(tuan: dt.date, d: int) -> str:
 
 
 def ca_txt(tuan: dt.date, ks: list[int]) -> str:
-    """Các ô của MỘT ngày → "T5 03/12 · 20:00 – 22:00"."""
+    """Các ô của MỘT ngày → "T5 03/12 · 20–22h"."""
     d = ngay_cua(ks[0])
     return f"{THU[d]} {ngay_txt(tuan, d)} · {khoang_gio([SLOTS[slot_cua(k)]['h'] for k in ks])}"
 

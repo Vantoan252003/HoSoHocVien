@@ -1,13 +1,15 @@
 """Dựng dữ liệu cho từng màn hình (chỉ đọc)."""
 from __future__ import annotations
 
+import datetime as dt
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
 from . import dong_hanh, tag_bao_luu, tro_ly
 from .engine import ACTIVE, STATUS_ORDER, Enr, World
-from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, activation_deadline, d2n, fmt, fmt_s, iso, month_start, norm_phone
+from .rules import COURSES, PACKAGES, REG_LABEL, RES_MAX, RES_MIN, activation_deadline, d2n, fmt, fmt_s, iso, n2d, month_start, norm_phone
 
 
 def res_state(r, T: int) -> tuple[str, str]:
@@ -48,15 +50,102 @@ def bonus_rows(h: Enr) -> list[dict]:
         why = (x.reason or "").strip()
         ds.append({"id": x.id, "kind": x.kind, "note": why if why and why.lower() != x.kind.lower() else "", "days": x.days,
                    "web": x.source == "web", "batch": x.batch_id, "by": x.added_by, "on": iso(x.added_on)})
+    if h.ngay_tam_dung():  # 19/12: khoảng trống tạm dừng – nợ học phí (không phải bảo lưu, không trừ 90 ngày)
+        ds.append({"kind": "Tạm dừng – nợ học phí", "note": "hạn lùi đúng số ngày dừng", "days": h.ngay_tam_dung()})
     if g["res"] and h.tla():
         ds.append({"kind": "Bảo lưu", "note": f"{sum(1 for r in h.res if not r.pending)} đợt, xem bảng dưới", "days": h.tla()})
     return ds
 
 
-def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dict | None:
+def _chuyen_di(db: Session, w: World, sid: int, T: int) -> list[dict]:
+    """Khoá người này đã chuyển cho người khác (B, C): người cũ vẫn xem lại được (đề xuất mục 6)."""
+    from .chuyen import HoSoChuyen, TEN
+
+    out = []
+    for x in db.scalars(select(HoSoChuyen).where(HoSoChuyen.tt == "ok", HoSoChuyen.loai.in_(["B", "C"])).order_by(HoSoChuyen.id)):
+        if (x.cu or {}).get("sid") != sid:
+            continue
+        h = w.E.get(x.enrollment_id)
+        out.append({"id": x.id, "loai": x.loai, "ten": TEN[x.loai], "code": h.code if h else "", "ngay": x.hieu_luc_at.date().isoformat(),
+                    "fbMoi": x.moi.get("fb"), "sidMoi": x.sid_moi, "tienDo": (x.cu or {}).get("tienDo"), "cu": x.cu, "ly": x.ly})
+    return out
+
+
+# Khoá việc video của CSKH (views.task_board): "<loại>@<mã khoá>@<ngày>". Loại gỡ ⇒ "Giữ lại" = vẫn bật; loại cấp ⇒ "Không cấp" = vẫn tắt.
+VIEC_GO = {"het": "hết hạn", "td": "tạm dừng – nợ học phí", "bl": "bắt đầu bảo lưu"}
+VIEC_CAP = {"hbl": "hết bảo lưu", "mtd": "mở lại sau tạm dừng – nợ học phí", "gh": "khoá gia hạn bắt đầu", "bd": "bắt đầu học"}
+
+
+def _loai_viec(k: str) -> tuple[bool, str] | None:
+    for ten, bang, bat in (("hbl", VIEC_CAP, False), ("mtd", VIEC_CAP, False), ("het", VIEC_GO, True), ("td", VIEC_GO, True),
+                           ("bl", VIEC_GO, True), ("gh", VIEC_CAP, False), ("bd", VIEC_CAP, False)):
+        if k.startswith(ten):
+            return bat, bang[ten]
+    return None
+
+
+def mot_nam_sau(n: int) -> int:
+    """Cùng ngày năm sau (29/02 ⇒ 28/02)."""
+    d = n2d(n)
+    try:
+        return d2n(d.replace(year=d.year + 1))
+    except ValueError:
+        return d2n(d.replace(year=d.year + 1, day=28))
+
+
+def lich_su_video(db: Session, w: World, sid: int, T: int) -> list[dict]:
+    """BÍ THƯ 19/12 (việc tồn của thầy: "LỊCH SỬ ADD/KICK QUYỀN XEM VIDEOS (trong hồ sơ)"). Lịch theo hồ sơ, chưa phải nhật ký
+    cấp/gỡ thật (chưa đụng Drive). Các mốc máy tính từ hồ sơ (video_events) + các lần CSKH bấm Giữ lại / Không cấp (video_holds).
+    Chỉ tới hôm nay, mới nhất trước. Nền tảng video riêng sau này ghi thật vào cùng chỗ."""
+    ds = w.person(sid)
+    tam = {r.id: r for r in db.scalars(select(M.TamDungNo).where(M.TamDungNo.enrollment_id.in_([h.id for h in ds])))} if ds else {}
+    # Thầy 19/12 (nền tảng video): "1 account hết hạn ko gia hạn, thì sẽ để ở trạng thái khoá mõm standby như vậy trong vòng 1 năm.
+    # Hết 1 năm tài khoản đó tự bị delete, muốn thì phải tạo acc mới". Bảo lưu: khoá, không xoá. Gia hạn trong 1 năm: mở lại tài khoản cũ.
+    out = []
+    nguoi_tao = dict(db.execute(select(M.Enrollment.code, M.Enrollment.created_by).where(M.Enrollment.id.in_([h.id for h in ds]))).all()) if ds else {}
+    nam_nay = n2d(T).year
+    ev = w.video_events(sid)
+    for x in ev:
+        if x["d"] > T:
+            continue
+        ai = "Tự động" if x["by"] == "Máy" else x["by"]
+        if x.get("tam") and (r := tam.get(x["tam"][0])):
+            ai = (r.tam_by if x["tam"][1] == "tam" else r.mo_by) or ai
+        if x["why"].startswith("Chốt khoá ") and nguoi_tao.get(x["why"][10:]):  # Uỷ ban ĐẸP 20/12: ghi đúng người tạo hồ sơ (sheet thì vẫn "Sales")
+            ai = nguoi_tao[x["why"][10:]]
+        ly = f"{x['why']}: khoá, giữ tài khoản tới {fmt(mot_nam_sau(x['d']))}" if x.get("het") else x["why"]
+        if x.get("tam") and n2d(x["d"]).year != nam_nay:  # cách viết chung: khác năm ghi đủ năm
+            ly = ly.replace(f"từ {fmt_s(x['d'])}", f"từ {fmt(x['d'])}", 1)
+        out.append({"ngay": iso(x["d"]), "bat": x["give"], "lyDo": ly, "ai": ai, "cskh": False, "duKien": False})
+    # Tự xoá: mốc cuối cùng (kể cả sau hôm nay) là hết hạn, và không còn khoá nào đăng ký chờ kích hoạt (gia hạn chưa học vẫn là gia hạn)
+    cho = any(h.sd is None and not h.het_han_kh(T) for h in ds)
+    if ev and ev[-1].get("het") and ev[-1]["d"] <= T and not cho:
+        xoa = mot_nam_sau(ev[-1]["d"])
+        out.append({"ngay": iso(xoa), "bat": False, "ai": "Tự động", "cskh": False, "duKien": xoa > T,
+                    "lyDo": "Tự xoá tài khoản xem video (1 năm sau hết hạn, nếu không gia hạn)" if xoa > T
+                    else "Tự xoá tài khoản xem video (đủ 1 năm sau hết hạn, không gia hạn)"})
+    codes = {h.code for h in ds}
+    for r in db.scalars(select(M.VideoHold)):
+        p = r.task_key.split("@")
+        if len(p) != 3 or p[1] not in codes or not (lv := _loai_viec(p[0])):
+            continue
+        bat, viec = lv
+        out.append({"ngay": p[2], "bat": bat, "lyDo": f"{'Giữ lại, không gỡ' if bat else 'Không cấp'} khi {viec} ({p[1]})", "ai": r.marked_by, "cskh": True, "duKien": False})
+    # Mới nhất trước; cùng ngày thì đảo đúng thứ tự xảy ra (mốc máy theo video_events, rồi tới CSKH bấm)
+    thu_tu = {id(x): i for i, x in enumerate(out)}
+    out.sort(key=lambda x: (x["ngay"], x["cskh"], thu_tu[id(x)]), reverse=True)
+    return out
+
+
+def person_detail(db: Session, w: World, sid: int, T: int, me_label: str, me_role: str = "") -> dict | None:
     ds = w.person(sid)
     if not ds:
-        return None
+        di = _chuyen_di(db, w, sid, T)
+        if not di:
+            return None
+        cu = di[-1]["cu"] or {}
+        return {"daChuyenHet": True, "chuyenDi": di,
+                "student": {"id": sid, "fb": cu.get("fb") or "", "fullName": cu.get("ten") or "", "gmail": cu.get("gmail") or "", "salutation": cu.get("xung")}}
     cur = w.current_of(sid, T)
     ids = [h.id for h in ds]
     codes = [h.code for h in ds]
@@ -70,7 +159,9 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
         })
     notes = []
     for n in db.scalars(select(M.Note).where(M.Note.enrollment_id.in_(ids)).order_by(M.Note.created_at.desc())):
-        notes.append({"on": n.day.isoformat(), "author": n.author, "code": w.E[n.enrollment_id].code, "body": n.body, "source": "web"})
+        moc = w.chuyen_nguoi.get(n.enrollment_id)  # 19/12 Chuyển hồ sơ: ghi chú giữ, ghi rõ phần trước ngày chuyển
+        notes.append({"on": n.day.isoformat(), "author": n.author + (" · trước ngày chuyển" if moc is not None and d2n(n.day) < moc else ""),
+                      "code": w.E[n.enrollment_id].code, "body": n.body, "source": "web"})
     for h in ds:
         if h.sheet_name_note:
             notes.append({"on": None, "author": "Sheet cũ · ô tên FB", "code": h.code, "body": h.sheet_name_note, "source": "sheet"})
@@ -81,6 +172,9 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
     gch = [{"on": g.day.isoformat(), "by": g.changed_by, "code": w.E[g.enrollment_id].code, "old": g.old_gmail, "new": g.new_gmail, "reason": g.reason}
            for g in db.scalars(select(M.GmailChange).where(M.GmailChange.enrollment_id.in_(ids)).order_by(M.GmailChange.id.desc()))]
     audit = list(db.scalars(select(M.AuditLog).where(M.AuditLog.enrollment_code.in_(codes)).order_by(M.AuditLog.id.desc())))
+    # 19/12 SCT mục 10: trả nốt chỉ Sales và Quản lý xem; tạm dừng ai cũng thấy (trạng thái khoá), chỉ Quản lý bấm
+    tn = {t.enrollment_id: t for t in db.scalars(select(M.TraNot).where(M.TraNot.enrollment_id.in_(ids)))} if me_role in ("sales", "ql") else {}
+    tdr = {r.id: r for r in db.scalars(select(M.TamDungNo).where(M.TamDungNo.enrollment_id.in_(ids)))}
 
     # dòng thời gian
     ev = []
@@ -90,6 +184,10 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
             ev.append({"d": h.sd, "text": "Bắt đầu học " + h.code})
         for i, b in enumerate(h.res_sorted()):
             ev.append({"d": b.s, "d2": b.e, "range": True, "text": f"Bảo lưu đợt {i + 1} · {b.days} ngày", "code": h.code, "pending": b.pending})
+        for _, s, e2 in h.tam:  # 19/12 SCT mục 10: "Tạm dừng – nợ học phí từ dd/mm/yyyy tới dd/mm/yyyy (N ngày)"
+            ev.append({"d": s, "d2": e2 if e2 is not None else T + 1, "range": True, "code": h.code, "tam": True, "dangDung": e2 is None,
+                       "text": f"Tạm dừng – nợ học phí từ {fmt(s)} tới {fmt(e2)} ({e2 - s} ngày)" if e2 is not None
+                       else f"Tạm dừng – nợ học phí từ {fmt(s)}, đang dừng"})
         for k, (d, src, by) in h.rem.items():
             if d is not None and d >= 0:
                 ev.append({"d": d, "text": remind_name(h, k) + (f" · {by}" if by and src == "manual" else "")})
@@ -99,15 +197,23 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
             ev.append({"d": e, "text": f"Hết hạn {h.code}" + (f" · {kq.lower()}" if kq else "")})
     for a in audit:
         ev.append({"d": d2n(a.day), "text": f"{a.actor} {a.detail}", "actor": a.actor})
+    for x in _chuyen_di(db, w, sid, T):  # khoá đã chuyển đi: audit nằm theo mã khoá, người cũ không còn mã đó
+        td = x["tienDo"]
+        ev.append({"d": d2n(dt.date.fromisoformat(x["ngay"])), "text": f"Khoá {x['code']} đã chuyển sang {x['fbMoi']} ({x['ten'].lower()})"
+                   + (f" · tiến độ tới lúc chuyển: {td['ten']}" if td else "")})
     ev.sort(key=lambda x: -x["d"])
     for x in ev:
         x["future"] = x["d"] > T
         x["ongoing"] = bool(x.get("range")) and x["d"] <= T < x["d2"]
-        x["day"], x["day2"] = iso(x["d"]), iso(x.get("d2"))
+        x["day"], x["day2"] = iso(x["d"]), None if x.get("dangDung") else iso(x.get("d2"))  # đang tạm dừng: chưa có ngày mở lại
 
     # tiến độ học
     progress = progress_for(db, w, ds, T)
 
+    from .chuyen import VUA_CHUYEN, cua_khoa
+    from .chuyen import dong_json as dong_chuyen
+
+    chuyen_cua = cua_khoa(db, ids)
     enr = []
     for h in reversed(ds):
         e = h.end()
@@ -127,6 +233,17 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
                               "by": b.requested_by, "tagOff": tag_bao_luu.thao_luc(f"{h.code}|{tro_ly.old_key(h, f'bl:{b.id}')}")}
                              for i, b in enumerate(rs)],
             "resUsed": h.tla(), "resMax": RES_MAX, "renewal": {"result": kq, "why": ly}, "createdVia": h.via,
+            # 18/12: hạn kích hoạt, hết hạn kích hoạt (Quản lý mở lại được), dấu đã mở lại
+            "activateBy": iso(h.han_kh), "activationExpired": h.het_han_kh(T),
+            "reopened": {"on": iso(h.mo_lai["ngay"]), "by": h.mo_lai["ai"], "reason": h.mo_lai["lyDo"]} if h.mo_lai else None,
+            "traNot": tn[h.id].json() if h.id in tn else None,
+            "tamDung": [{"id": i, "tu": iso(s), "den": iso(e2), "days": None if e2 is None else e2 - s, "lyDo": tdr[i].ly_do,
+                         "tamBy": tdr[i].tam_by, "tamAt": tdr[i].tam_at.isoformat(timespec="seconds"), "moBy": tdr[i].mo_by,
+                         "moAt": tdr[i].mo_at.isoformat(timespec="seconds") if tdr[i].mo_at else None} for i, s, e2 in h.tam if i in tdr],
+            "dangTamDung": h.on_tam(T),
+            # 19/12 Chuyển hồ sơ: các lần chuyển của khoá (cả yêu cầu đang chờ), "vừa chuyển người học" 14 ngày đầu
+            "chuyen": [dong_chuyen(x, w, T) for x in chuyen_cua[h.id]],
+            "vuaChuyen": iso(w.chuyen_nguoi[h.id]) if h.id in w.chuyen_nguoi and T - w.chuyen_nguoi[h.id] < VUA_CHUYEN else None,
         })
     pk_src = next((x for x in reversed(ds) if x.pk and x.pk[3]), ds[-1])
     phones = []
@@ -146,7 +263,7 @@ def person_detail(db: Session, w: World, sid: int, T: int, me_label: str) -> dic
         "cards": {"goi": cur.goi, "course": cur.course, "code": cur.code, "end": iso(e),
                   "remaining": e - T if e is not None and e >= T and cur.sd <= T else None,
                   "sd": iso(cur.sd), "regCount": len(ds), "firstReg": iso(ds[0].rd)},
-        "enrollments": enr, "timeline": ev, "notes": notes, "gmailChanges": gch, "progress": progress,
+        "enrollments": enr, "timeline": ev, "lichVideo": lich_su_video(db, w, sid, T), "notes": notes, "gmailChanges": gch, "progress": progress,
         # 12/12: được lên Khoá Đồng Hành từ 01/01/2027 (huy hiệu + dòng "★ Lên Khoá Đồng Hành…")
         "dongHanh": [{"code": h.code, "notActivated": h.sd is None} for h in dong_hanh.khoa_dh(ds)],
     }
@@ -180,6 +297,9 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
             out.append(box)
             continue
         a, b = iso(h.sd), iso(min(h.end(), T))
+        if h.id in w.chuyen_nguoi:  # 19/12 Chuyển hồ sơ (điểm 6): người học mới tính tiến độ từ ngày chuyển
+            a = max(a, iso(w.chuyen_nguoi[h.id]))
+            box["note"] = f"Khoá chuyển người học ngày {fmt(w.chuyen_nguoi[h.id])}: tiến độ tính từ ngày đó."
         lst = []
         for p in raw:
             f1 = p.first_on.isoformat()
@@ -208,8 +328,8 @@ def progress_for(db: Session, w: World, ds: list[Enr], T: int) -> list[dict]:
         box["current"] = max(nonles, key=lambda x: x["from"]) if nonles else None
         box["updated"] = (snap.get("luc") or "")[:10]
         box["unapproved"] = bool(snap.get("chuaDuyet"))
-        if not lst:
-            box["note"] = "Chưa thấy bài nào trong tin GV của khoảng học này."
+        if not lst:  # Uỷ ban ĐẸP 20/12: khoá vừa chuyển người học thì giữ dòng "tiến độ tính từ ngày đó", nối thêm
+            box["note"] = ((box.get("note") or "") + " Chưa thấy bài nào trong tin GV của khoảng học này.").strip()
         out.append(box)
     return out
 
@@ -282,7 +402,8 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
     # 12/12: đăng ký khi khoá cũ chưa hết ⇒ hạn tính từ ngày hết hạn khoá cũ ("fromOld")
     kh = sorted(((h, *w.activation(h)) for h in w.E.values() if h.sd is None and h.rd is not None), key=lambda x: (x[1], x[0].rd))
     kh_rows = [{"enrollment": w.summary(h, T), "deadline": iso(hk), "left": hk - T, "remindOn": iso(month_start(hk)), "rd": iso(h.rd),
-                "fromOld": iso(tu) if tu is not None and tu > h.rd else None} for h, hk, tu in kh]
+                "fromOld": iso(tu) if tu is not None and tu > h.rd else None, "reopened": h.mo_lai is not None, "expired": h.het_han_kh(T)}
+               for h, hk, tu in kh]
     # Đếm ngược 7 ngày hết hạn
     hh = []
     for h in w.E.values():
@@ -310,8 +431,9 @@ def task_board(w: World, T: int, holds: set[str]) -> dict:
         lights = {"read": iso(w.den_read), "from": iso(w.den_from), "to": iso(w.den_to)}
     return {
         "today": iso(T), "overdue": overdue, "groups": {"kh": grp("kh"), "hoc": grp("hoc"), "l1": l1, "l2": l2, "bl": grp("bl")},
-        "video": video, "activationCountdown": [r for r in kh_rows if r["left"] >= 0],
-        "activationOverdue": [r for r in kh_rows if r["left"] < 0], "expiryCountdown": hh, "lights": lights,
+        # 18/12: hết hạn kích hoạt (Quản lý chưa mở lại) tách riêng; đã mở lại thì về danh sách chờ như thường
+        "video": video, "activationCountdown": [r for r in kh_rows if not r["expired"]],
+        "activationOverdue": [r for r in kh_rows if r["expired"]], "expiryCountdown": hh, "lights": lights,
         "selfMarked": self_marked,
     }
 
@@ -348,6 +470,35 @@ def overview(w: World, T: int) -> dict:
     }
 
 
+def gui_bai_khi_bao_luu(w: World, T: int) -> list[dict]:
+    """12/12 (gbDanhSach bản gốc): học viên đang trong kỳ bảo lưu mà đã gửi bài. Chỉ đọc.
+
+    Từ ngày bắt đầu tới ngày gửi bài chưa đủ RES_MIN ngày ⇒ hỏi huỷ kỳ; đủ rồi ⇒ đề nghị kết thúc hôm nay.
+    Gửi bài đúng ngày hết bảo lưu thì không vào đây (phía CSKH tính việc đã xong)."""
+    bai = (w.snap.get("dx") or {}).get("bai") or {}
+    dang = [(h, b) for h in w.E.values() for b in h.res if not b.pending and b.s <= T < b.e]
+    if not bai or not dang:
+        return []
+    gan: dict[int, tuple[int, str]] = {}  # đợt → (ngày gửi bài, hội thoại); nhiều hội thoại thì lấy lần gửi gần nhất
+    for k, ms in bai.items():
+        conv = k.split("|", 1)[-1]
+        mas = w.conv_codes.get(conv)
+        if not mas:
+            continue
+        d = int((ms + 7 * 3_600_000) // 86_400_000)  # ngày theo giờ Việt Nam
+        for h, b in dang:
+            if (h.code in mas or h.base in mas) and b.s <= d < b.e and (b.id not in gan or d > gan[b.id][0]):
+                gan[b.id] = (d, conv)
+    out = []
+    for h, b in dang:
+        if b.id not in gan:
+            continue
+        d, conv = gan[b.id]
+        out.append({"key": f"{conv}|{b.s}", "resId": b.id, "s": iso(b.s), "e": iso(b.e), "days": b.days, "sent": iso(d), "after": d - b.s,
+                    "cancel": d - b.s < RES_MIN, "enrollment": w.summary(h, T)})
+    return sorted(out, key=lambda x: x["sent"])
+
+
 def suggestions(db: Session, w: World, T: int) -> dict | None:
     from .checks import res_block
 
@@ -378,7 +529,7 @@ def suggestions(db: Session, w: World, T: int) -> dict | None:
         else:
             out.setdefault(top["nhom"], []).append(r)
     today_dx = (snap.get("tuNgay") or T) + (snap.get("soNgay") or 3) - 1
-    return {"read": snap.get("luc"), "days": snap.get("soNgay"), "today": iso(today_dx), **out}
+    return {"read": snap.get("luc"), "days": snap.get("soNgay"), "today": iso(today_dx), "resMin": RES_MIN, "dangGui": gui_bai_khi_bao_luu(w, T), **out}
 
 
 def recent(w: World, T: int) -> dict:
@@ -419,7 +570,9 @@ def approvals(db: Session, w: World, T: int) -> dict:
             warn.append("Hồ sơ đã có " + ", ".join(t for t in [f"{len(h.res)} đợt bảo lưu" if h.res else "", "cộng ngày" if h.extras else ""] if t) + ".")
         dels.append({"id": r.id, "reason": r.reason, "by": r.requested_by, "on": iso(d2n(r.requested_on)), "regLabel": REG_LABEL[h.reg_type],
                      "range": "Chưa kích hoạt" if h.sd is None else f"{fmt(h.sd)} → {fmt(h.end())}", "warnings": warn, "enrollment": w.summary(h, T)})
-    return {"reservations": pend, "over": over_rows, "requests": reqs, "deletions": dels}
+    from .chuyen import cho_duyet
+
+    return {"reservations": pend, "over": over_rows, "requests": reqs, "deletions": dels, "chuyen": cho_duyet(db, w, T)}
 
 
 def tab_counts(w: World, T: int, role: str, db: Session) -> dict:
@@ -428,11 +581,11 @@ def tab_counts(w: World, T: int, role: str, db: Session) -> dict:
     out["viec"] = sum(1 for v in tl["today"] + tl["overdue"] if not v["done"])
     if role == "ql":
         a = approvals(db, w, T)
-        out["duyet"] = len(a["reservations"]) + len(a["requests"]) + len(a["deletions"])
+        out["duyet"] = len(a["reservations"]) + len(a["requests"]) + len(a["deletions"]) + len(a["chuyen"])
     if role in ("gv", "ql"):
         s = suggestions(db, w, T)
         if s:
-            out["bl"] = len(s["xin"]) + len(s["lon"])
+            out["bl"] = len(s["xin"]) + len(s["lon"]) + len(s["dangGui"])
     return out
 
 

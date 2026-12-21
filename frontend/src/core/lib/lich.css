@@ -1,0 +1,12 @@
+/* Lịch chọn ngày tự vẽ (lich.ts). Màu theo chủ đề sáng / tối của web. */
+.lich-noi{position:fixed;inset:auto;margin:0;z-index:2000;width:252px;padding:10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 10px 32px rgba(0,0,0,.28);font-size:14px;line-height:1.4}
+.lich-noi button{border:0;background:none;padding:0;border-radius:8px;font:inherit;color:inherit;cursor:pointer}
+.lich-noi button:hover{background:var(--sunk)}
+.lich-dau{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.lich-dau button{width:34px;height:32px;font-size:20px;line-height:1}
+.lich-o{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-variant-numeric:tabular-nums}
+.lich-o i{font-style:normal;font-size:11.5px;line-height:26px;color:var(--fg-3)}
+.lich-o button{height:32px}
+.lich-o button.nay{box-shadow:inset 0 0 0 1px var(--accent)}
+.lich-o button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.lich-o button:disabled{opacity:.35;background:none;cursor:default}

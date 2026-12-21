@@ -15,7 +15,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
 
-ROLE = Enum("gv", "cskh", "sales", "ql", name="role")
+# 19/12 thầy: mở sẵn vai Vận đơn (vd) và Kế toán (kt). Giao diện riêng đang làm; hai vai này không xem được Hồ sơ hay Đăng ký ca.
+ROLE = Enum("gv", "cskh", "sales", "ql", "vd", "kt", name="role")
+VAI_RIENG = {"vd": "Vận đơn", "kt": "Kế toán"}  # đăng nhập được, chỉ thấy trang "Giao diện riêng đang làm"
 
 
 def _now() -> dt.datetime:

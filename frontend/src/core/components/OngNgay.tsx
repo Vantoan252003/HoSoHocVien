@@ -1,6 +1,7 @@
 // Ô ngày của bản gốc (oNgay): gõ kiểu 28/11, có nút 📅 mở lịch, hàng nút nhanh và dòng "Thứ Ba · ngày mai" bên dưới.
 // Ô số ngày (oSoNgay): số + các nút hay dùng 7, 10, 14…
 import { useEffect, useRef, useState } from 'react'
+import { dongLich, moLich } from '../lib/lich'
 import { docNgay, hienNgay, thuCua } from '../lib/ngay'
 import { useSession } from '../session'
 
@@ -14,7 +15,7 @@ export function OngNgay({ id, value, onChange, nhanh = [] }: {
   const homNay = useSession().today
   const [chu, datChu] = useState(hienNgay(value))
   const [sai, datSai] = useState(false)
-  const lich = useRef<HTMLInputElement>(null)
+  const o = useRef<HTMLDivElement>(null)
   // Giá trị đổi từ ngoài (nút nhanh, ô khác tính ra) thì hiện lại cho khớp
   useEffect(() => {
     datChu((c) => (docNgay(c, true, homNay) === value ? c : hienNgay(value)))
@@ -35,20 +36,20 @@ export function OngNgay({ id, value, onChange, nhanh = [] }: {
     datChu(hienNgay(v))
     onChange(v)
   }
-  const moLich = () => {
-    const d = lich.current
-    if (!d) return
-    d.value = docNgay(chu, true, homNay) || homNay
-    try { d.showPicker() } catch { d.focus(); d.click() }
+  const bamLich = () => {
+    if (!o.current) return
+    moLich({
+      neo: o.current, value: docNgay(chu, true, homNay) || '', homNay,
+      chon: (v) => { datChu(hienNgay(v)); datSai(false); onChange(v) },
+    })
   }
+  useEffect(() => dongLich, [])
 
   return (
     <>
-      <div className="ongay">
+      <div className="ongay" ref={o}>
         <input type="text" inputMode="numeric" autoComplete="off" id={id} value={chu} placeholder="VD: 28/11" onChange={(e) => go(e.currentTarget.value)} onBlur={roi} />
-        <button type="button" className="lich" aria-label="Chọn trên lịch" title="Chọn trên lịch" onClick={moLich}>📅</button>
-        <input type="date" className="an" tabIndex={-1} aria-hidden="true" ref={lich} defaultValue={value}
-          onChange={(e) => { const v = e.currentTarget.value; if (v) { datChu(hienNgay(v)); datSai(false); onChange(v) } }} />
+        <button type="button" className="lich" aria-label="Chọn trên lịch" title="Chọn trên lịch" onClick={bamLich}>📅</button>
       </div>
       {nhanh.length > 0 && (
         <div className="nhanh">

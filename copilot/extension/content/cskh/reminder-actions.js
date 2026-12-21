@@ -15,9 +15,10 @@ export async function markReminder(row, result, extra = {}) {
     ai: appState.user?.ten,
     ...extra,
   });
-  getWorkState(row).msg = response.loi || (result === "da" ? "Đã đánh dấu đã nhắc." : "Đã bỏ đánh dấu.");
+  getWorkState(row).msg = response.loi || ""; // 15/12: the status pill already shows it
   reminderState.luc = 0;
   await loadReminders();
+  return !response.loi; // 15/12 Uỷ ban đợt 4 mục 2: callers change state only once the server has written
 }
 
 // Rule kinds (`loai`): khong (stop), tam (pause until `den`), gian (weekend-only), bogian, van, xoa,
@@ -67,6 +68,7 @@ export async function draftCustomSentence(row, redo) {
   }
   work.rieng = true;
   work.txt = response.cau;
+  work.mayTxt = response.cau;
   work.msg = response.canh || "";
   requestRender();
   return true;
@@ -94,7 +96,10 @@ export function fillReviewedSentence(row) {
     !work.dien &&
     (work.txt || "").trim() &&
     isReplyComposerEmpty();
-  if (!ready) return;
+  if (!ready) {
+    if (!work.dien && (work.txt || "").trim() && !isReplyComposerEmpty()) work.msg = "Ô soạn đang có chữ.";
+    return;
+  }
   const before = countPageMessages();
   const result = fillEmptyReplyComposer(work.txt, row.conv);
   if (result.loi) work.msg = result.loi;

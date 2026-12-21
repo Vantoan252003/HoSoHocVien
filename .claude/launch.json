@@ -46,6 +46,20 @@
         "cd frontend && API_PROXY=http://127.0.0.1:8010 exec npx vite --host 127.0.0.1 --port 5181 --strictPort"
       ],
       "port": 5181
+    },
+    {
+      "name": "harness-tien-ich",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8897",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "van-hanh/ban-giao-chat-13-12/gop-tien-ich-nhap/harness"
+      ],
+      "port": 8897
     }
   ]
 }

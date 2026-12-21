@@ -357,27 +357,6 @@ hr {
   border-top: 1px solid rgba(163, 45, 45, 0.15);
 }
 
-/* Calibration box */
-.calibration-box {
-  margin: 8px 10px 10px;
-  padding: 8px 10px;
-  border: 1px dashed #c9ced6;
-  border-radius: 10px;
-}
-
-.calibration-box .card-label {
-  color: #5f6670;
-}
-
-.calibration-seg {
-  flex-wrap: wrap;
-}
-
-.calibration-seg button {
-  font-size: 11.5px;
-  flex: 1 1 auto;
-}
-
 /* Pills, quotes & helper text */
 .card-sub {
   font-size: 12px;
@@ -471,6 +450,81 @@ hr {
   border-radius: 999px;
   color: #5f6670;
   padding: 0 8px;
+}
+
+/* 14/12 thầy: required field left empty ⇒ red border + reminder, like a Google form */
+.field-required {
+  color: #c5221f;
+  margin-left: 2px;
+}
+
+.field-row.is-missing .field-label {
+  color: #c5221f;
+}
+
+.field-row.is-missing :is(input, select, .segmented button) {
+  border-color: #c5221f;
+}
+
+.field-reminder {
+  color: #c5221f;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+/* 14/12 thầy: books = drop-down, multi-choice */
+.book-menu {
+  position: relative;
+}
+
+.book-menu-btn {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 24px 4px 8px;
+  text-align: left;
+  position: relative;
+}
+
+.book-menu-btn::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid #5f6670;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.book-menu-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #d0d5db;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.book-menu-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 6px;
+  text-align: left;
+}
+
+.book-tick {
+  flex: none;
+  width: 20px;
+  color: #0f6e56;
+  font-weight: 700;
 }
 
 .ask-answer {
@@ -968,6 +1022,11 @@ hr {
   background: none;
   color: #888;
 }
+/* 15/12: huy hiệu Đồng Hành, chép y web Hồ sơ (frontend goc.css); trong thẻ thì sát mã khoá */
+.dh-huy{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.4;color:#6b4200;background:linear-gradient(135deg,#fff1c2,#ffd35c);vertical-align:middle;white-space:nowrap;animation:dhSang 2.4s ease-in-out infinite}
+@keyframes dhSang{0%,100%{box-shadow:0 0 0 1px #eab53a,0 0 5px 1px rgba(255,196,50,.35)}50%{box-shadow:0 0 0 1px #eab53a,0 0 14px 4px rgba(255,196,50,.8)}}
+@media (prefers-reduced-motion:reduce){.dh-huy{animation:none;box-shadow:0 0 0 1px #eab53a}}
+.student-code-row .dh-huy{margin-left:2px}
 .student-open:hover {
   color: #185fa5;
   border-color: #cfd8e3;
@@ -1047,8 +1106,8 @@ hr {
 .reserve-usage b {
   color: #1f2328;
 }
-.reserve-usage b.is-near { color: #b4650a; }
-.reserve-usage b.is-over { color: #a32d2d; }
+.reserve-usage b.is-near, .resv b.is-near { color: #b4650a; }
+.reserve-usage b.is-over, .resv b.is-over { color: #a32d2d; }
 .reserve-bar {
   height: 4px;
   border-radius: 2px;
@@ -1336,6 +1395,62 @@ hr {
 .person-tasks { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #f1efe8; }
 .person-tasks > b { font-size: 12.5px; }
 
+/* Bảo lưu inside the panel (14/12), shared by GV and CSKH */
+.resv { margin: 6px 10px; padding: 6px 10px; border: 1px solid #e3e6ea; border-radius: 10px; font-size: 12.5px; }
+.resv { scroll-margin-top: 84px; }
+.resv.is-open { border-color: #c3a0e6; }
+.resv [hidden] { display: none; }
+.resv-head { display: flex; align-items: center; gap: 8px; }
+.resv-head > .muted { flex: 1; min-width: 0; }
+.resv-head b { color: #1f2328; }
+.resv-toggle { border: 0; background: none; padding: 0; font-weight: 600; white-space: nowrap; }
+.resv-toggle:hover { background: none; color: #7b4aa8; }
+.resv-body { display: grid; gap: 8px; margin-top: 8px; }
+.resv-form { display: grid; gap: 8px; }
+.resv-fields { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.resv-field { display: grid; gap: 2px; }
+.resv-field > span:first-child { font-size: 11px; color: #7a828c; }
+.resv input { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #d0d5db; border-radius: 7px; background: #fff; }
+.resv input:focus-visible { outline: 2px solid #c3a0e6; outline-offset: 0; }
+.date-field { position: relative; display: block; }
+.date-field input:not([type="date"]) { width: 100%; padding-right: 24px; }
+.date-field [data-date-open] { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 24px; min-height: 0; padding: 0; border: 0; background: none; font-size: 12px; line-height: 1; cursor: pointer; }
+.date-popup { position: fixed; z-index: 100000; width: 232px; padding: 8px; border: 1px solid #d0d5db; border-radius: 10px; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); font: 13px/1.4 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; }
+.date-popup button { min-height: 0; padding: 0; border: 0; border-radius: 7px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.date-popup-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.date-popup-head button { width: 30px; height: 28px; font-size: 18px; line-height: 1; }
+.date-popup-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-variant-numeric: tabular-nums; }
+.date-popup-days i { font-style: normal; font-size: 11px; line-height: 24px; color: #7a828c; }
+.date-popup-days button { height: 30px; }
+.date-popup button:hover { background: #f1ecf7; }
+.date-popup-days .is-today { box-shadow: inset 0 0 0 1px #c3a0e6; }
+.date-popup-days [aria-pressed="true"] { background: #7b4aa8; color: #fff; }
+.date-popup-days button:disabled { color: #c3c8ce; background: none; cursor: default; }
+.date-field input[aria-invalid="true"] { border-color: #c0392b; background: #fdf0ee; }
+.reminder-inline-form .date-field { width: 124px; }
+.resv-preview { min-height: 38px; padding: 6px 8px; border-radius: 8px; background: #f7f4fb; line-height: 1.5; }
+.resv-preview:empty { display: none; }
+.resv-preview .error-text { margin: 0; }
+.resv-line { margin: 4px 0 0; }
+.resv-warn { color: #854f0b; }
+.resv .primary-btn:disabled { opacity: 0.5; cursor: default; }
+.resv-quote { padding-left: 8px; border-left: 2px solid #c3a0e6; overflow-wrap: anywhere; }
+.resv-periods { display: grid; gap: 4px; }
+.resv-periods > div { display: flex; justify-content: space-between; gap: 8px; }
+.resv-links { display: flex; gap: 10px; }
+.resv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.resv-actions button { min-height: 28px; font-size: 12px; }
+.resv-actions .resv-strong { background: #7b4aa8; border-color: #7b4aa8; color: #fff; }
+.resv-actions .resv-strong:disabled { opacity: 0.5; }
+.resv-notice { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #faeeda; color: #412402; }
+.resv-notice .resv-actions button:not(.resv-strong) { color: #1f2328; }
+.resv-kept { margin-top: 6px; }
+.resv-confirm { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid #c3a0e6; border-radius: 8px; }
+.resv-done { padding: 8px 10px; border-radius: 8px; background: #e1f5ee; color: #085041; }
+.resv-done .error-text, .resv-done .muted { color: inherit; }
+.resv-done.is-pending { background: #faeeda; color: #412402; }
+.resv-message { margin: 6px 0 0; padding: 8px; border-radius: 6px; background: #fff; color: #1f2328; font: inherit; white-space: pre-wrap; }
+
 /* Small spacing utilities used by the merged panels (instead of inline styles) */
 .mt-3 { margin-top: 3px; }
 .mt-4 { margin-top: 4px; }
@@ -1352,3 +1467,202 @@ hr {
 .full-width { width: 100%; }
 .is-static { cursor: default; }
 button.is-label:disabled { opacity: 1; cursor: default; }
+
+/* 13/12 Sales "Tạo hồ sơ": optional order fields (book, phone, address) folded under <details> */
+.handover-more-fields {
+  padding: 6px 0 0;
+}
+
+/* 13/12 Sales "Tạo hồ sơ": 10-second countdown after step 2, undo is red */
+.handover-countdown {
+  font-weight: 600;
+  padding: 4px 0;
+}
+.primary-btn.danger-btn {
+  background: #a32d2d;
+  border-color: #a32d2d;
+}
+
+/* 13/12 Sales "Tạo hồ sơ": drafted messages to review (step 1 editable, step 2 read-only) before "Gửi tự động" */
+.handover-message-title {
+  margin-top: 6px;
+}
+.handover-message-edit {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+}
+.handover-message-text {
+  white-space: pre-wrap;
+  font-size: 12px;
+  padding: 2px 0 4px;
+}
+
+/* 13/12 17:14 Sales "Tạo hồ sơ": countdown ring (5 s) before the profile is created, undo still possible */
+.countdown-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.countdown-ring-track,
+.countdown-ring-bar {
+  fill: none;
+  stroke-width: 4;
+}
+.countdown-ring-track {
+  stroke: #e5e5e5;
+}
+.countdown-ring-bar {
+  stroke: #a32d2d;
+  stroke-linecap: round;
+}
+.countdown-ring-number {
+  font-size: 14px;
+  font-weight: 600;
+  fill: currentColor;
+}
+
+/* 13/12 "khác" pronoun: free text + back-to-list button */
+.pronoun-custom {
+  display: flex;
+  gap: 6px;
+}
+
+.pronoun-custom input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 13/12 Sales closing slip (phiếu chốt) on the small page / Zalo: the customer's address, kept as typed */
+.slip-address {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* GV shift checklist (15/12), also "Nhờ GV" on the Sales / CSKH panels */
+.cl { padding: 4px 12px 8px; }
+.cl-note { margin: 6px 0; padding: 7px 10px; border-radius: 8px; background: #faeeda; color: #633806; font-size: 12.5px; }
+.panel > .cl-note { margin: 6px 12px; }
+.cl-manager { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+.cl-manager select { flex: 1; min-width: 0; }
+.cl-shift { display: flex; justify-content: space-between; padding-top: 6px; }
+.cl-shift span { color: #4a515a; }
+.cl-bar { height: 5px; margin-top: 5px; border-radius: 3px; background: #e9ecef; overflow: hidden; }
+.cl-bar i { display: block; height: 100%; background: #0f6e56; transition: width 0.4s; }
+.cl-head { padding: 10px 0 2px; font-size: 11.5px; font-weight: 600; color: #5f6670; }
+.cl-row { display: flex; align-items: center; gap: 9px; padding: 7px 4px; border-bottom: 1px solid #eef0f2; }
+.cl-row.is-open { background: #e6f1fb; border-radius: 8px; }
+.cl-row.is-next .cl-name { opacity: 0.75; }
+.cl-box { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid #aab1b9; border-radius: 5px; font-size: 12px; }
+.is-next .cl-box { border-style: dashed; }
+.is-done .cl-box { border-color: #0f6e56; background: #0f6e56; color: #fff; }
+.cl-name { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.cl-name:hover { background: none; }
+.cl-name b { display: block; font-weight: 600; }
+.cl-name > span { display: block; font-size: 12px; color: #5f6670; overflow-wrap: anywhere; }
+.cl-name i { margin-right: 6px; font-style: normal; font-weight: 600; }
+.is-done .cl-name b { font-weight: 400; color: #5f6670; text-decoration: line-through; }
+.cl-time { font-size: 12px; color: #5f6670; white-space: nowrap; }
+.cl .is-urgent { color: #a32d2d; }
+.cl .is-late { color: #854f0b; }
+.cl .is-check { color: #185fa5; }
+.cl .is-mine { color: #0f6e56; }
+.cl-more { min-width: 30px; border: 0; font-size: 16px; }
+.cl-exit { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 10px; }
+.cl-exit input { flex: 1 1 180px; min-width: 0; }
+.cl-exit [aria-pressed="true"] { border-color: #185fa5; background: #e6f1fb; color: #185fa5; }
+.cl-ask { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
+.cl-ask { flex-wrap: wrap; }
+.is-passed .cl-box { border-style: dashed; color: #5f6670; }
+.is-passed .cl-name b { font-weight: 400; color: #5f6670; }
+/* 15/12: row from another page (Page nhỏ / Zalo / Page lớn): grey, dashed edge, opens only in a new tab. */
+.cl-row.is-away { background: #f3f4f6; border-left: 3px dashed #8a929c; border-radius: 6px; padding-left: 6px; }
+.cl-row.is-away .cl-name { cursor: default; }
+.cl-row.is-away .cl-name b { color: #4a5059; }
+.cl .is-page { padding: 1px 6px; border-radius: 4px; background: #4a5059; color: #fff; font-size: 11px; }
+.cl .is-page, .cl-name i { white-space: nowrap; }
+.cl-asked { margin: 0 0 6px; font-size: 12px; color: #3d434b; }
+.cl-asked .link-btn { margin-left: 4px; font-size: 12px; }
+.cl-go { display: block; margin-top: 4px; padding: 2px 8px; min-height: 0; white-space: nowrap; font-size: 12px; }
+.tabs button:disabled { opacity: 0.45; }
+
+/* 18/12: đánh dấu lại chưa đọc hỏng ⇒ dòng đỏ dưới đầu khung, bấm là quay về hội thoại đó */
+.unread-fail {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 20px);
+  margin: 6px 10px 0;
+  padding: 6px 8px;
+  border: 1px solid #e3a3a3;
+  border-radius: 8px;
+  background: #fcebeb;
+  color: #a32d2d;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 18/12: nút "Đánh dấu đã đọc" (lối để trôi), chỉ hiện khi hội thoại đang mở sẽ bị đánh dấu lại chưa đọc */
+.let-drift {
+  margin: 4px 10px 0;
+  text-align: right;
+}
+.let-drift-history {
+  margin: 4px 10px 0;
+  font-size: 12px;
+}
+.let-drift-history summary {
+  cursor: pointer;
+  color: #5f5e5a;
+}
+.let-drift-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 3px 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.let-drift-row:hover {
+  text-decoration: underline;
+}
+
+/* 18/12: cảnh báo trước khi Trợ lý chuyển khỏi hội thoại lúc mở chưa đọc, chưa xử lý */
+.leave-confirm {
+  /* 19/12 (SXD, Uỷ ban lượt 23c): đã cuộn xuống cuối Checklist / Nhắc trả bài rồi bấm thì cảnh báo vẫn phải thấy ngay ⇒
+     dính ngay dưới đầu khung (đầu khung cũng dính), --leave-top = chiều cao đầu khung, đặt lúc vẽ. */
+  position: sticky;
+  top: var(--leave-top, 0px);
+  z-index: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  margin: 6px 10px 0;
+  padding: 8px;
+  border: 1px solid #d97a7a; /* 19/12 thầy: "tôi muốn ô này hiện đỏ nha, đừng hiện vàng" */
+  border-radius: 6px;
+  background: #fcebeb;
+  color: #a32d2d;
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.leave-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.leave-actions button {
+  padding: 3px 10px;
+  border: 1px solid #c9c4b5;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}

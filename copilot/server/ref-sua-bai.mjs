@@ -59,8 +59,12 @@ function napKho() {
   return kho;
 }
 
-const GOI_CUA = (cap) => { const c = String(cap || "").toLowerCase();
-  return /phụ huynh|bé|\bcon\b|mẹ|ba\b/.test(c) ? "phụ huynh / bé" : /\bcô\b|\bchú\b/.test(c) ? "cô/chú" : /\bchị\b/.test(c) ? "chị" : /\banh\b/.test(c) ? "anh" : /\bem\b|\be\b/.test(c) ? "em" : "chưa rõ"; };
+// 13/12: tách theo chữ (bản trước dùng \b, không nhận chữ có dấu ở cuối nên "chị", "cô", "chú" luôn thành "chưa rõ") và chỉ xét chữ ĐẦU,
+// để "chị Liên" là chị, "sư cô" không thành cô. "con" KHÔNG tự là trẻ em: chỉ vào nhóm phụ huynh / bé khi thẻ đã thấy là nhóm đó (tep).
+export const GOI_CUA = (cap, tep = "") => {
+  const c = String(cap || "").normalize("NFC").toLowerCase(), chu = c.split(/[^\p{L}\p{M}]+/u).filter((w) => w && w !== "thầy"), x = chu[0];
+  if (/phụ huynh/.test(c) || /phụ huynh/i.test(tep || "") || chu.includes("bé") || ["mẹ", "ba", "bố", "má"].includes(x)) return "phụ huynh / bé";
+  return x === "cô" || x === "chú" ? "cô/chú" : x === "chị" || x === "anh" ? x : x === "em" || x === "e" ? "em" : "chưa rõ"; };
 const KET_QUA_CUA = (flow) => (Number(flow) === 0 ? "Chưa đạt, gửi lại" : "Đạt / qua bài");
 
 /**
@@ -68,8 +72,8 @@ const KET_QUA_CUA = (flow) => (Number(flow) === 0 ? "Chưa đạt, gửi lại" 
  * cùng kết quả (+3), mỗi loại lỗi trùng (+2), cùng cách gọi (+2; "chị" và "cô/chú" coi là gần nhau +1).
  * @param boQua mã ca không dùng (thêm vào ca giữ kín)
  */
-export function chonCaMau({ flow, loiText, cap }, { soMinh = 2, soDung = 1, boQua = [] } = {}) {
-  const kq = KET_QUA_CUA(flow), loai = loaiLoiCua(loiText), goi = GOI_CUA(cap);
+export function chonCaMau({ flow, loiText, cap, tep }, { soMinh = 2, soDung = 1, boQua = [] } = {}) {
+  const kq = KET_QUA_CUA(flow), loai = loaiLoiCua(loiText), goi = GOI_CUA(cap, tep);
   const bo = new Set(boQua);
   const diem = (c) => (c.ketQua === kq ? 3 : 0) + c.loai.filter((l) => loai.includes(l)).length * 2
     + (c.goi === goi ? 2 : (["chị", "cô/chú", "anh"].includes(c.goi) && ["chị", "cô/chú", "anh"].includes(goi)) ? 1 : 0);

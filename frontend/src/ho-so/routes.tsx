@@ -5,12 +5,14 @@ import { ApprovalsPage } from './pages/ApprovalsPage'
 import { BulkPage } from './pages/BulkPage'
 import { NewEnrollmentPage } from './pages/NewEnrollmentPage'
 import { OverviewPage } from './pages/OverviewPage'
+import { ProductsPage } from './pages/ProductsPage'
 import { ReservationsPage } from './pages/ReservationsPage'
 import { StudentPage } from './pages/StudentPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { TasksPage } from './pages/TasksPage'
 import { QuyTrinhPage } from './pages/QuyTrinhPage'
 import { HuongDanPage } from './pages/HuongDanPage'
+import { DonPage } from './pages/DonPage'
 import { StaffPage } from '../core/nhan-su/StaffPage'
 
 export const hoSoRoutes = (home: string) => (
@@ -24,8 +26,10 @@ export const hoSoRoutes = (home: string) => (
     <Route path="/tong-quan" element={<OverviewPage />} />
     <Route path="/cong-ngay" element={<BulkPage />} />
     <Route path="/nhan-su" element={<StaffPage />} />
+    <Route path="/san-pham" element={<ProductsPage />} />
     <Route path="/quy-trinh" element={<QuyTrinhPage />} />
     <Route path="/huong-dan" element={<HuongDanPage />} />
+    <Route path="/don" element={<DonPage />} />
     <Route path="*" element={<Navigate to={home} replace />} />
   </Route>
 )

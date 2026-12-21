@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Trợ lý Sửa Bài (thử nghiệm)",
-  "version": "0.6.0",
-  "description": "Khung Trợ lý trên Pancake cho GV, Sales, CSKH: đọc bối cảnh học viên, hỏi nhanh, viết nháp, thẻ học viên, nhắc trả bài, chuyển thông tin sang Hồ sơ học viên. Cảnh báo vận hành chạy nền (chỉ đọc). Không tự gửi tin.",
+  "name": "Trợ lý",
+  "version": "0.7.50",
+  "description": "Khung Trợ lý trên Pancake cho GV, Sales, CSKH: bối cảnh học viên, viết nháp, thẻ học viên, bảo lưu, nhắc trả bài, tạo hồ sơ.",
   "host_permissions": [
     "http://127.0.0.1:8787/*",
     "http://127.0.0.1:8765/*",
     "http://127.0.0.1:3000/*",
+    "http://localhost:3000/*",
     "https://docs.google.com/*",
     "https://*.googleusercontent.com/*",
     "https://pancake.vn/*",
@@ -30,7 +31,8 @@
     {
       "matches": [
         "http://127.0.0.1:8765/*",
-        "http://127.0.0.1:3000/*"
+        "http://127.0.0.1:3000/*",
+        "http://localhost:3000/*"
       ],
       "js": [
         "profile-site/bridge.js"

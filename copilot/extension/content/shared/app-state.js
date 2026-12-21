@@ -5,6 +5,7 @@
 export const appState = {
   root: null, // ShadowRoot of #tro-ly-sua-bai
   activeConvId: null, // Pancake conversation id currently selected ("<pageId>_<customerId>")
+  zaloConvId: null, // 13/12: personal Zalo conversation open (pzl_u_…), tracked for Sales only (closing slip)
   user: null, // { ten, id, vai, tenVai } after login; null = signed out
   viewAs: null, // manager preview mode: null (teacher view) | "sales" | "cskh"
   isDocked: false,

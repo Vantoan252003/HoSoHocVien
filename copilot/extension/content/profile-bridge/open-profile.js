@@ -1,40 +1,38 @@
-// Teacher panel: "Bảo lưu bên Hồ sơ học viên →" / "Điền hồ sơ mới / gia hạn →" when the AI thinks
-// this session is a reservation or a material hand-over (27/11). Data travels via extension storage
-// (one-time id), never in a URL.
+// Teacher panel: "Điền hồ sơ mới / gia hạn →" when the AI thinks this session is a material hand-over (27/11).
+// Data travels via extension storage (one-time id), never in a URL.
+// 14/12 thầy: reservations are done inside the panel (content/reservation/), so they no longer open the web.
 
 import { callCopilotApi, sendExtensionMessage } from "../shared/api.js";
 import { appState, queryPanel, requestRender } from "../shared/app-state.js";
 import { escapeHtml } from "../shared/dom.js";
 
-// "bl" = reservation, "tl" = new profile or renewal, null = no button.
-export function getProfileTaskKind(form, actionItems) {
-  const codes = actionItems.map((item) => item.luong || item.nhom);
-  if (/Bảo lưu/.test(form.tacVu) || codes.includes("BAO_LUU")) return "bl";
-  if (/Gửi tài liệu/.test(form.tacVu) || codes.includes("GUI_TL")) return "tl";
-  return null;
+const listTaskCodes = (session) => (session?.data?.card?.phien_moi?.viec || []).map((item) => item.luong || item.nhom);
+
+// Before the form exists (first render) the AI's own guess is used; afterwards what the teacher picked.
+export function isReservationSession(session) {
+  const task = session?.form?.tacVu ?? session?.data?.card?.phien_moi?.tac_vu ?? "";
+  return /Bảo lưu/.test(task) || listTaskCodes(session).includes("BAO_LUU");
+}
+
+export function isHandoverSession(session) {
+  if (isReservationSession(session)) return false;
+  return /Gửi tài liệu/.test(session.form.tacVu) || listTaskCodes(session).includes("GUI_TL");
 }
 
 export function renderOpenProfileButton(session) {
-  const actionItems = session.data.card?.phien_moi?.viec || [];
-  const kind = getProfileTaskKind(session.form, actionItems);
-  if (!kind) return "";
+  if (!isHandoverSession(session)) return "";
   const busy = session.profileHandoff?.busy;
-  const label = busy
-    ? "Đang gom thông tin…"
-    : kind === "bl"
-      ? "Bảo lưu bên Hồ sơ học viên →"
-      : "Điền hồ sơ mới / gia hạn →";
   const hint = session.profileHandoff?.loi
     ? `<div class="muted error-text">${escapeHtml(session.profileHandoff.loi)}</div>`
-    : `<div class="muted">Tự điền tên, Gmail, SĐT, mã khoá. Kiểm tra lại rồi mới lưu.</div>`;
-  return `<div class="cta-wrap profile-cta"><button class="primary-btn" id="openProfileBtn"${busy ? " disabled" : ""}>${label}</button>${hint}</div>`;
+    : "";
+  return `<div class="cta-wrap profile-cta"><button class="primary-btn" id="openProfileBtn" title="Tự điền tên, Gmail, SĐT, mã khoá. Kiểm tra lại rồi mới lưu."${busy ? " disabled" : ""}>${
+    busy ? "Đang gom thông tin…" : "Điền hồ sơ mới / gia hạn →"
+  }</button>${hint}</div>`;
 }
 
 async function handOffToProfileSite(session) {
   const conversationId = appState.activeConvId;
-  const card = session.data?.card || {};
-  const actionItems = card.phien_moi?.viec || [];
-  const kind = getProfileTaskKind(session.form, actionItems);
+  const actionItems = session.data?.card?.phien_moi?.viec || [];
   session.profileHandoff = { busy: true };
   requestRender();
 
@@ -44,14 +42,11 @@ async function handOffToProfileSite(session) {
     if (conversationId === appState.activeConvId) requestRender();
     return;
   }
-  const matchingItem = actionItems.find(
-    (item) => (item.luong || item.nhom) === (kind === "bl" ? "BAO_LUU" : "GUI_TL"),
-  );
+  const matchingItem = actionItems.find((item) => (item.luong || item.nhom) === "GUI_TL");
   const data = {
     ...profile,
-    viec: kind,
+    viec: "tl",
     troLy: matchingItem?.tom_tat || "",
-    xungHo: card.xung_ho?.cap || "",
     luc: Date.now(),
   };
   const response = await sendExtensionMessage({ type: "mo-ho-so", data });

@@ -1,7 +1,7 @@
 // Kiểm thử luật chọn ca để chuẩn bị sẵn thẻ (21/11). Chạy: npm test
-import { test } from "node:test";
+import { CO_MAY_CHU, testCanMayChu as test } from "./ho-tro/can-co.mjs"; // không nạp được lib/ai.mjs (thiếu openai hoặc file khoá) ⇒ bỏ qua cả file, có ghi lý do
 import assert from "node:assert/strict";
-import { canChuanBi } from "../server/chuan-bi-san.mjs";
+const { canChuanBi } = CO_MAY_CHU ? await import("../server/chuan-bi-san.mjs") : {};
 
 const BAY_GIO = Date.UTC(2026, 10, 21, 13, 0); // 20:00 giờ VN 21/11
 const tin = (vai, t, o = {}) => ({ vai, t, text: "", clip: false, ...o });

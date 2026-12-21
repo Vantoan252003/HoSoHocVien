@@ -1,14 +1,16 @@
 // Tab Đăng ký của GV: chép theo renderGV + panelDoi bản gốc (lưới tuần 7 ngày × 19 khung giờ, nhóm 5 ca; bảng tóm tắt bên phải).
 // Thao tác kiểu bảng tính: giữ chuột kéo chọn vùng chữ nhật, mũi tên di chuyển, Space chọn, Ctrl+Z hoàn tác.
 // Lịch đang chọn tự lưu lên máy chủ (nháp); "Gửi đăng ký" mới là gửi quản lý.
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent } from 'react'
 import { useSession } from '../../core/session'
-import { useGhi, useTuan, type LichGv, type Tuan } from '../api'
-import { CA, gioCa, heSo, khac, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
+import { canCa, useGhi, useTuan, type LichGv, type Tuan } from '../api'
+import { CA, daQua, dangChay, gioCa, HET_LUOT, heSo, KHONG_LUOT, khac, khoangGio, key, lbl, ngayCua, slotCua, SLOTS, THU, type TT } from '../luat'
 import { toast } from '../toast'
 import { useTuanDangXem } from '../tuan'
-import { DemNguoc, IcKhoa, Pill, useHep } from './bits'
+import { DemNguoc, Hoi, IcKhoa, Pill, useHep } from './bits'
 import { DsDoi } from './DsDoi'
+import { TraVe } from './TraVe'
 
 /** Giữ lại khi đổi tab (biến toàn cục của bản gốc) */
 const nho = {
@@ -48,7 +50,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
 
   const luu = useGhi<{ tuan: string; sel: number[]; gui?: boolean; nhap?: boolean }, { ok: boolean; tt: 'nhap' | 'gui'; guiLuc: string }>('/ca/luu', { im: true })
   const huy = useGhi<{ tuan: string }>('/ca/huy-sua')
-  const xin = useGhi<{ tuan: string; them: number[]; bo: number[]; ly: string }>('/ca/xin-doi')
+  const xin = useGhi<XinVao, XinRa>('/ca/xin-doi')
   const rut = useGhi<{ tuan: string }>('/ca/rut-doi')
 
   const khoa = t.khoa
@@ -63,6 +65,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   const cols = hep ? [nho.day] : [0, 1, 2, 3, 4, 5, 6]
   const dis = (khoa && !nho.doiGio) || daGui
   const dem = (k: number) => t.dem?.[String(k)] || 0
+  const qua = (k: number) => !!nho.doiGio && daQua(t.tuan, k) // đang xin đổi giờ: ô đã qua khoá lại (thầy 19/12)
 
   // ---- tự lưu nháp (đang chọn trên lưới) ----
   const henLuu = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -85,6 +88,8 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   // Ctrl+Z hoàn tác
   useEffect(() => {
     const f = (e: globalThis.KeyboardEvent) => {
+      const o = e.target as HTMLElement | null
+      if (o && (o.tagName === 'TEXTAREA' || o.tagName === 'INPUT' || o.isContentEditable)) return // đang gõ trong ô chữ: Cmd+Z là của ô chữ (Uỷ ban 16/12)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && nho.undo.length && (nho.doiGio || (!khoa && !(nho.tt === 'gui' && !nho.suaLai)))) {
         e.preventDefault(); setWs(nho.undo.pop()!); changed(); veLai(); toast('Đã hoàn tác.')
       }
@@ -102,7 +107,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
     const c1 = cols.indexOf(ngayCua(a)), c2 = cols.indexOf(ngayCua(k))
     const s1 = Math.min(slotCua(a), slotCua(k)), s2 = Math.max(slotCua(a), slotCua(k))
     const s = new Set(g.base)
-    for (let ci = Math.min(c1, c2); ci <= Math.max(c1, c2); ci++) for (let si = s1; si <= s2; si++) { const kk = key(cols[ci], si); if (g.mode) s.add(kk); else s.delete(kk) }
+    for (let ci = Math.min(c1, c2); ci <= Math.max(c1, c2); ci++) for (let si = s1; si <= s2; si++) { const kk = key(cols[ci], si); if (qua(kk)) continue; if (g.mode) s.add(kk); else s.delete(kk) }
     setWs(s); changed(); focusK.current = k; veLai()
   }
   const oCua = (e: { target: EventTarget }) => (e.target as HTMLElement).closest<HTMLButtonElement>('.cell')
@@ -137,7 +142,8 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
     const cs = (e.target as HTMLElement).closest<HTMLButtonElement>('.ca-sum')
     if (cs && !cs.disabled) {
       const [d, ci] = cs.dataset.ca!.split('-').map(Number), s = ws(); snap()
-      const ks = SLOTS.map((x, si) => (x.ci === ci ? key(d, si) : null)).filter((x): x is number => x !== null)
+      const ks = SLOTS.map((x, si) => (x.ci === ci ? key(d, si) : null)).filter((x): x is number => x !== null && !qua(x))
+      if (!ks.length) return
       const full = ks.every((k) => s.has(k))
       ks.forEach((k) => (full ? s.delete(k) : s.add(k)))
       changed(); focusK.current = null; veLai()
@@ -147,8 +153,8 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   // ---- các nút ----
   const chepTruoc = () => {
     const tt = new Set(t.truoc || [])
-    if (!tt.size) { toast(`Tuần ${t.tenTruoc} bạn chưa có giờ nào trên sheet để chép.`); return }
-    snap(); nho.sel = tt; changed(); focusK.current = null; veLai(); toast(`Đã chép lịch tuần ${t.tenTruoc}. Sửa lại cho tuần này rồi gửi.`)
+    if (!tt.size) { toast(`Tuần ${t.tenTruoc} chưa có giờ nào trên sheet để chép.`); return }
+    snap(); nho.sel = tt; changed(); focusK.current = null; veLai(); toast(`Đã chép lịch tuần ${t.tenTruoc}.`)
   }
   const hoanTac = () => { if (!nho.undo.length) return; setWs(nho.undo.pop()!); changed(); focusK.current = null; veLai() }
   const xoaHet = () => { snap(); setWs(new Set()); changed(); focusK.current = null; veLai(); toast('Đã xoá hết. Bấm Hoàn tác nếu xoá nhầm.') }
@@ -159,20 +165,20 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
       onSuccess: (r) => {
         nho.tt = 'gui'; nho.selGui = new Set(nho.sel); nho.guiLuc = r.guiLuc; nho.suaLai = false; nho.undo = []
         datVuaKhoa(true); setTimeout(() => datVuaKhoa(false), 0)
-        toast('Đã gửi. Bảng đã khoá, cần sửa thì bấm Điều chỉnh lịch đăng ký.')
+        toast('Đã gửi.')
       },
     })
   }
   const moSua = () => { if (khoa) return; nho.suaLai = true; nho.undo = []; veLai(); toast('Đã mở khoá. Sửa xong bấm Gửi lại.') }
   const huySua = () => {
     if (nho.selGui) { nho.sel = new Set(nho.selGui); nho.tt = 'gui' }
-    nho.suaLai = false; nho.undo = []; clearTimeout(henLuu.current); huy.mutate({ tuan: t.tuan }); veLai(); toast('Đã huỷ điều chỉnh. Lịch giữ như lần gửi trước.')
+    nho.suaLai = false; nho.undo = []; clearTimeout(henLuu.current); huy.mutate({ tuan: t.tuan }); veLai(); toast('Đã huỷ điều chỉnh.')
   }
 
   // ---- lưới ----
   const tpl = { gridTemplateColumns: `62px repeat(${cols.length},minmax(0,1fr))` }
   const luoi = (
-    <div className="grid" style={tpl} ref={gridRef} onPointerDown={onPointerDown} onPointerOver={onPointerOver} onKeyDown={onKeyDown} onClick={onClick}>
+    <div className="grid" style={tpl} title="Kéo để chọn hoặc bỏ nhiều giờ · Rê vào số giờ đầu ca để chọn cả ca · Phím mũi tên di chuyển, Space chọn · Ctrl+Z hoàn tác" ref={gridRef} onPointerDown={onPointerDown} onPointerOver={onPointerOver} onKeyDown={onKeyDown} onClick={onClick}>
       <div />
       {cols.map((d) => <div key={'h' + d} className="gh">{THU[d]}<small className="num">{t.ngay[d]}</small></div>)}
       {CA.map((c, ci) => [
@@ -180,18 +186,19 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
           <div className="ca-lbl">{c.ten}{c.chieu && <> <span className="tag c">x1.5</span></>}</div>
           {cols.map((d) => {
             const n = gioCa(sel, d, ci), full = n === c.slots.length, nhan = `${full ? 'Bỏ cả ca' : 'Chọn cả ca'} ${c.ten} ${THU[d]}`
-            return <button key={d} className="ca-sum num" data-ca={`${d}-${ci}`} disabled={dis} title={nhan} aria-label={nhan}><span className="v">{n ? n + 'h' : ''}</span><span className="add">{full ? 'bỏ cả ca' : '+ cả ca'}</span></button>
+            return <button key={d} className="ca-sum num" data-ca={`${d}-${ci}`} disabled={dis || SLOTS.every((x, si) => x.ci !== ci || qua(key(d, si)))} title={nhan} aria-label={nhan}><span className="v">{n ? n + 'h' : ''}</span><span className="add">{full ? 'bỏ cả ca' : '+ cả ca'}</span></button>
           })}
         </div>,
         ...SLOTS.flatMap((s, si) => s.ci !== ci ? [] : [
           <div key={'sl' + si} className="sl num">{lbl(s.h)}</div>,
           ...cols.map((d) => {
             const k = key(d, si), on = sel.has(k), info = hs.get(k), kh = dem(k)
-            const thieu = CA[ci].can - kh - (on ? 1 : 0)
+            const thieu = canCa(t, ci) - kh - (on ? 1 : 0)
             const cu = nho.sel.has(k), them = !!nho.doiGio && on && !cu, bo = !!nho.doiGio && !on && cu
-            const cls = ['cell', on ? 'on' : '', on && c.chieu ? 'chieu' : '', info?.vuot ? 'vuot' : '', info?.rieng ? 'rieng' : '', them ? 'them' : '', bo ? 'bo' : ''].join(' ')
-            const aria = `${THU[d]} ${lbl(s.h)}, ${on ? 'đã chọn' : 'chưa chọn'}${info ? `, hệ số dự kiến x${info.f.toFixed(1)}${info.rieng ? ' (quản lý đặt)' : ''}` : ''}${them ? ', giờ xin thêm' : ''}${bo ? ', giờ xin bỏ' : ''}${thieu > 0 ? `, khung này còn thiếu ${thieu} người` : ''}`
-            return <button key={k} className={cls} data-k={k} aria-pressed={on} aria-label={aria} disabled={dis}>{on ? '✓' : bo ? '✕' : ''}{kh === 0 && !on && <span className="need" aria-hidden="true" />}</button>
+            const daQ = qua(k)
+            const cls = ['cell', on ? 'on' : '', on && c.chieu ? 'chieu' : '', info?.vuot ? 'vuot' : '', info?.rieng ? 'rieng' : '', them ? 'them' : '', bo ? 'bo' : '', daQ ? 'qua' : ''].join(' ')
+            const aria = `${THU[d]} ${lbl(s.h)}, ${on ? 'đã chọn' : 'chưa chọn'}${info ? `, hệ số dự kiến x${info.f.toFixed(1)}${info.rieng ? ' (quản lý đặt)' : ''}` : ''}${them ? ', giờ xin thêm' : ''}${bo ? ', giờ xin bỏ' : ''}${thieu > 0 ? `, khung này còn thiếu ${thieu} người` : ''}${daQ ? ', giờ đã qua, chỉ Quản lý sửa' : ''}`
+            return <button key={k} className={cls} data-k={k} aria-pressed={on} aria-label={aria} disabled={dis || daQ} title={daQ ? 'Giờ đã qua. Chỉ Quản lý sửa được.' : undefined}>{on ? '✓' : bo ? '✕' : ''}{kh === 0 && !on && <span className="need" aria-hidden="true" />}</button>
           }),
         ]),
       ])}
@@ -214,12 +221,12 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
   return (
     <>
       <section className="card board" aria-label="Lịch của tôi">
-        <div className="board-head"><h2>Lịch của {ten}</h2><Pill t={khoa ? 'chot' : nho.tt} /><span className="muted">{khoa ? 'Lịch tuần này đã chốt' : <>Hạn gửi: {t.hanTxt} · <DemNguoc han={han} /></>}</span></div>
+        <div className="board-head"><h2>Lịch của {ten}</h2><Pill t={khoa ? 'chot' : nho.tt} /><span className="muted">{khoa ? 'Lịch tuần này đã chốt' : <>Hạn gửi: {t.hanTxt} · <DemNguoc han={han} /><Hoi chu={t.luat?.moTa.han} nhan="Luật hạn gửi lịch" /></>}</span></div>
         <div className="legend">
           <span><i style={{ background: 'var(--accent)', borderColor: 'var(--accent)' }} />Giờ đã chọn</span>
           <span><i style={{ background: 'var(--chieu)', borderColor: 'var(--chieu)' }} />Ca Chiều</span>
           <span><i style={{ background: 'var(--accent)', backgroundImage: 'repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.4) 4px 6px)' }} />Sau mốc 30 giờ</span>
-          <span><i style={{ background: 'var(--sunk)', backgroundImage: 'radial-gradient(circle at 70% 30%,var(--danger-fg) 0 2px,transparent 2.5px)' }} />Khung chưa có ai trực</span>
+          <span><i style={{ background: 'var(--sunk)', backgroundImage: 'radial-gradient(circle at 70% 30%,var(--danger-fg) 0 2px,transparent 2.5px)' }} />Giờ chưa có ai trực</span>
         </div>
         <div className="tools">
           <button className="btn" id="copy-prev" disabled={khoa || daGui} onClick={chepTruoc}>Chép lịch tuần trước</button>
@@ -227,11 +234,10 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
           <button className="btn" id="clear" disabled={dis || !sel.size} onClick={xoaHet}>Xoá hết</button>
         </div>
         {daGui ? (
-          <div className={'khoa-bar' + (vuaKhoa ? ' vua' : '')} role="status"><span className="k-ic" aria-hidden="true"><IcKhoa dong /></span><span className="k-t"><b>Đã gửi lịch{nho.guiLuc ? ' lúc ' + nho.guiLuc : ''} · bảng đang khoá</b><span>Quản lý chưa chốt nên vẫn điều chỉnh được.</span></span><button className="btn" id="mo-sua" onClick={moSua}>Điều chỉnh lịch đăng ký</button></div>
+          <div className={'khoa-bar' + (vuaKhoa ? ' vua' : '')} role="status"><span className="k-ic" aria-hidden="true"><IcKhoa dong /></span><span className="k-t"><b>Đã gửi lịch{nho.guiLuc ? ' ' + nho.guiLuc.toLowerCase() : ''} · bảng đang khoá</b></span><button className="btn" id="mo-sua" onClick={moSua}>Điều chỉnh lịch đăng ký</button></div>
         ) : dangSua ? (
-          <div className="khoa-bar sua" role="status"><span className="k-ic" aria-hidden="true"><IcKhoa dong={false} /></span><span className="k-t"><b>Đang điều chỉnh lịch đã gửi</b><span>Sửa xong bấm Gửi lại. Chưa gửi lại thì quản lý vẫn thấy lịch cũ.</span></span><button className="btn" id="huy-sua" onClick={huySua}>Huỷ điều chỉnh</button></div>
+          <div className="khoa-bar sua" role="status" title="Sửa xong bấm Gửi lại. Chưa gửi lại thì quản lý vẫn thấy lịch cũ."><span className="k-ic" aria-hidden="true"><IcKhoa dong={false} /></span><span className="k-t"><b>Đang điều chỉnh lịch đã gửi</b></span><button className="btn" id="huy-sua" onClick={huySua}>Huỷ điều chỉnh</button></div>
         ) : null}
-        <p className="hint" hidden={daGui}>Giữ chuột và kéo để chọn hoặc bỏ nhiều giờ một lượt · Rê vào số giờ ở đầu mỗi ca để chọn cả ca · <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> di chuyển, <kbd>Space</kbd> chọn · <kbd>Ctrl</kbd>+<kbd>Z</kbd> hoàn tác</p>
         <div className={daGui ? 'bang-khoa' + (vuaKhoa ? ' vua' : '') : ''}>
           <DaysBar sel={sel} day={nho.day} datDay={(d) => { nho.day = d; veLai() }} ngay={t.ngay} />
           {luoi}
@@ -239,7 +245,7 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
       </section>
       <aside>
         <section className="card panel" aria-label="Tóm tắt tuần">
-          <h3>{nho.doiGio ? 'Tuần này nếu được duyệt' : 'Tuần này'}</h3>
+          <h3>{nho.doiGio ? 'Tuần này nếu được duyệt' : 'Tuần này'}<Hoi chu={t.luat?.moTa.heSo} nhan="Luật hệ số" /></h3>
           <div className="big"><b className="num">{tong}</b><span>giờ đã chọn</span></div>
           <div className="bar"><span className={tong > 30 ? 'over' : ''} style={{ width: pct + '%' }} /><em style={{ left: '75%' }} /></div>
           <div className="bar-lbl num"><span>0</span><span style={{ marginLeft: 'auto', marginRight: '14%' }}>mốc 30h</span><span>40</span></div>
@@ -250,71 +256,145 @@ function Bang({ t, toi }: { t: Tuan; toi: LichGv }) {
             <div className="row"><span className="f x20">x2.0</span><span className="t">Sau mốc 30h, Ca Chiều</span><span className="h num">{n20}h</span></div>
             {nRieng > 0 && <div className="row"><span className="f xr">riêng</span><span className="t">Quản lý duyệt hệ số riêng</span><span className="h num">{nRieng}h</span></div>}
           </div>
-          <p className="note num">Tương đương {quyDoi.toLocaleString('vi-VN')} giờ công. Hệ số do hệ thống tự tính, không cần gõ x1.0 hay x1.5. Đây là dự kiến; lương tính theo giờ làm thực tế đã xác nhận.</p>
+          <p className="note num" title="Lương tính theo giờ làm thực tế đã xác nhận.">Tương đương {quyDoi.toLocaleString('vi-VN')} giờ công (dự kiến).</p>
           {vuotList.length > 0 && <ul className="vlist num">{vuotList.slice(0, 6).map((x) => <li key={x}>Vượt mốc: {x}</li>)}{vuotList.length > 6 && <li>… và {vuotList.length - 6} giờ nữa</li>}</ul>}
         </section>
-        {khoa ? <PanelDoi t={t} toi={toi} veLai={veLai} xin={xin} rut={rut} /> : daGui ? (
-          <section className="card panel" aria-label="Đã gửi"><h3>Đã gửi</h3>
-            <div className="warn"><div className="ok">Quản lý đã nhận lịch {nho.sel.size} giờ của bạn.</div></div>
-            <div className="actions" style={{ marginTop: 12 }}><button className="btn pri" id="mo-sua" onClick={moSua}>Điều chỉnh lịch đăng ký</button></div>
-            <p className="note">Bảng khoá để tránh bấm nhầm. Điều chỉnh được cho tới khi quản lý chốt lịch{t.quaHan ? '' : `, hạn gửi ${t.hanTxt}`}.</p>
-          </section>
-        ) : (
+        {khoa ? <PanelDoi t={t} toi={toi} veLai={veLai} xin={xin} rut={rut} /> : daGui ? null : (
           <section className="card panel" aria-label="Kiểm tra trước khi gửi">
             <h3>Trước khi gửi</h3>
-            <div className="warn">{tong ? <div className="ok">Lịch hợp lệ, gửi được.</div> : <div>Chưa chọn giờ nào.</div>}</div>
+            {!tong && <div className="warn"><div>Chưa chọn giờ nào.</div></div>}
             <div className="actions" style={{ marginTop: 12 }}>
               <button className="btn" id="save" disabled={khoa} onClick={luuNhap}>Lưu nháp</button>
-              <button className="btn pri" id="send" disabled={khoa || !tong || luu.isPending} onClick={gui}>{nho.tt === 'gui' || dangSua ? 'Gửi lại' : 'Gửi đăng ký'}</button>
+              <button className="btn pri" id="send" title={`Gửi xong bảng sẽ khoá lại. Cần sửa thì bấm Điều chỉnh lịch đăng ký, được tới khi quản lý chốt lịch. Hạn gửi ${t.hanTxt}.`} disabled={khoa || !tong || luu.isPending} onClick={gui}>{nho.tt === 'gui' || dangSua ? 'Gửi lại' : 'Gửi đăng ký'}</button>
             </div>
-            <p className="note">{t.quaHan ? 'Đã quá hạn gửi. Gửi bây giờ vẫn được, nhật ký ghi là gửi trễ.' : `Gửi xong bảng sẽ khoá lại. Cần sửa thì bấm Điều chỉnh lịch đăng ký, được tới khi quản lý chốt lịch. Hạn gửi ${t.hanTxt}.`}</p>
+            {t.quaHan && <p className="note">Đã quá hạn gửi. Gửi bây giờ vẫn được, nhật ký ghi là gửi trễ.</p>}
           </section>
         )}
+        {/* ĐẸP Uỷ ban 19/12: tuần chưa chốt (trang hay mở sẵn tuần sau) vẫn thấy bài đã trả về tuần này */}
+        {!khoa && t.traVe?.length ? <section className="card panel" aria-label="Bài đã trả về"><TraVe ds={t.traVe} gv /></section> : null}
       </aside>
     </>
   )
 }
 
 
-type Ghi<V> = ReturnType<typeof useGhi<V>>
-/** GV: sau khi chốt thì xin đổi giờ, quản lý duyệt (panelDoi bản gốc) */
-function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: () => void; xin: Ghi<{ tuan: string; them: number[]; bo: number[]; ly: string }>; rut: Ghi<{ tuan: string }> }) {
-  const y = toi.yc, kq = toi.ycKq
-  const tang = toi.tang.length ? <p className="note">Quản lý đã thêm {toi.tang.length} giờ tăng ca cho bạn (ô có chấm tím).</p> : null
-  const moXin = () => { nho.doiGio = new Set(nho.sel); nho.ycLy = ''; nho.undo = []; veLai(); toast('Chọn lại giờ trên lưới rồi bấm Gửi yêu cầu.') }
+type Ghi<V, O = { ok: boolean }> = ReturnType<typeof useGhi<V, O>>
+type XinVao = { tuan: string; them: number[]; bo: number[]; ly: string }
+/** Uỷ ban ĐẸP 20/12: dấu "?" cạnh nút Xin nghỉ sớm hay bị nút Hỏi nhanh che khi sát đáy màn ⇒ luật nghỉ sớm dời lên "?" ở tiêu đề khung */
+const luatDoi = (t: Tuan) => t.luat && <><p>{t.luat.moTa.doiGio}</p><p>Xin nghỉ sớm: {t.luat.moTa.nghiSom}</p></>
+
+type XinRa = { ok: boolean; tuDuyet: boolean; luot?: number }
+/** Lần tự duyệt vừa gửi → giờ hết Hoàn tác (ms). Để ngoài component cho khỏi mất khi trang vẽ lại (Q10: 10 giây). */
+const VUA_TU_DUYET: { luot: number; het: number } = { luot: 0, het: 0 }
+
+function HoanTacTuDuyet({ t, luot }: { t: Tuan; luot: number }) {
+  const [con, datCon] = useState(() => Math.ceil((VUA_TU_DUYET.het - Date.now()) / 1000))
+  const ht = useGhi<{ tuan: string; luot: number }>('/ca/hoan-tac-doi')
+  const qc = useQueryClient()
+  useEffect(() => {
+    const id = setInterval(() => datCon(Math.ceil((VUA_TU_DUYET.het - Date.now()) / 1000)), 250)
+    return () => clearInterval(id)
+  }, [])
+  if (con <= 0 || VUA_TU_DUYET.luot !== luot) return null
+  return <button className="btn" id="yc-hoan-tac" disabled={ht.isPending} onClick={() => ht.mutate({ tuan: t.tuan, luot }, {
+    onSuccess: () => { VUA_TU_DUYET.het = 0; toast('Đã hoàn tác. Lịch trở lại như trước, lượt được trả lại.') },
+    onError: () => { qc.invalidateQueries({ queryKey: ['ca'] }) }, // ĐẸP Uỷ ban 19/12: bị chặn thì tải lại lịch, khỏi hiện ô Quản lý đã bỏ
+  })}>Hoàn tác ({con} giây)</button>
+}
+
+/** Đề xuất của BÍ THƯ cho Q8 (thầy: "hoặc nên thêm module xin nghỉ sớm (kèm lý do)"): đang trong giờ làm thì xin nghỉ sớm,
+ *  bắt buộc lý do, Quản lý duyệt, không tính lượt đổi giờ. */
+function NghiSom({ t, toi }: { t: Tuan; toi: LichGv }) {
+  const [f, datF] = useState<{ n: number; ly: string } | null>(null)
+  const xin = useGhi<{ tuan: string; ks: number[]; ly: string }>('/ca/xin-nghi-som')
+  const rut = useGhi<{ tuan: string; id: number }>('/ca/rut-nghi-som')
+  const ns = t.nghiSom
+  if (ns?.tt === 'cho') {
+    return (
+      <div style={{ marginTop: 12 }}><b>Xin nghỉ sớm</b>
+        <p style={{ margin: '6px 0' }}><span className="pill nhap">Chờ quản lý duyệt</span> <span className="muted">{ns.luc}</span></p>
+        <p style={{ margin: '0 0 6px' }}>Nghỉ {ns.txt}</p>{ns.ly && <p className="yc-ly">“{ns.ly}”</p>}
+        <button className="btn" id="ns-rut" disabled={rut.isPending} onClick={() => rut.mutate({ tuan: t.tuan, id: ns.id }, { onSuccess: () => toast('Đã rút yêu cầu nghỉ sớm.') })}>Rút yêu cầu nghỉ sớm</button></div>
+    )
+  }
+  const kq = ns && <p className="note">{ns.tt === 'ok' ? `${ns.ai} đã đồng ý cho nghỉ sớm ${ns.txt}.` : `${ns.ai} chưa đồng ý cho nghỉ sớm ${ns.txt}${ns.lyQl ? `: ${ns.lyQl}` : ''}.`}</p>
+  const sel = new Set(toi.sel)
+  const k0 = toi.sel.find((k) => dangChay(t.tuan, k))
+  if (k0 === undefined) return kq || null
+  const lien = [k0]
+  while (slotCua(lien[lien.length - 1]) + 1 < SLOTS.length && sel.has(lien[lien.length - 1] + 1)) lien.push(lien[lien.length - 1] + 1)
+  const kh = (n: number) => khoangGio(lien.slice(0, n).map((k) => SLOTS[slotCua(k)].h))
+  if (!f) {
+    return <>{kq}<button className="btn" id="ns-mo" style={{ marginTop: 10 }} title="Không tính lượt đổi giờ." onClick={() => datF({ n: lien.length, ly: '' })}>Xin nghỉ sớm</button></>
+  }
+  return (
+    <div className="doi-p" style={{ marginTop: 12 }} aria-label="Xin nghỉ sớm"><b>Xin nghỉ sớm</b><Hoi chu={t.luat?.moTa.nghiSom} nhan="Luật xin nghỉ sớm" />
+      <label className="lb" htmlFor="ns-n">Nghỉ giờ</label>
+      <select id="ns-n" value={f.n} onChange={(e) => datF({ ...f, n: +e.target.value })}>
+        {lien.map((_, i) => <option key={i} value={i + 1}>{kh(i + 1)}</option>)}
+      </select>
+      <label className="lb" htmlFor="ns-ly">Lý do (bắt buộc)</label>
+      <textarea id="ns-ly" rows={2} placeholder="VD: mất điện, sốt cao" value={f.ly} onChange={(e) => datF({ ...f, ly: e.currentTarget.value })} />
+      <div className="actions" style={{ marginTop: 10 }}>
+        <button className="btn pri" id="ns-gui" disabled={f.ly.trim().length < 3 || xin.isPending} onClick={() => xin.mutate({ tuan: t.tuan, ks: lien.slice(0, f.n), ly: f.ly }, {
+          onSuccess: () => { datF(null); toast('Đã gửi xin nghỉ sớm, chờ Quản lý duyệt.') },
+        })}>Gửi Quản lý</button>
+        <button className="btn" onClick={() => datF(null)}>Quay lại</button>
+      </div>
+      <p className="note">Không tính lượt đổi giờ. Quản lý đồng ý thì các giờ này bỏ khỏi lịch.</p>
+    </div>
+  )
+}
+
+/** GV: sau khi chốt thì xin đổi giờ (panelDoi bản gốc). Thầy 19/12: 3 lượt đầu tuần web tự duyệt, 3 lượt sau chờ Quản lý, hết 6 thì thôi. */
+function PanelDoi({ t, toi, veLai, xin, rut }: { t: Tuan; toi: LichGv; veLai: () => void; xin: Ghi<XinVao, XinRa>; rut: Ghi<{ tuan: string }> }) {
+  const y = toi.yc, kq = toi.ycKq, L = t.luot
+  const tuDuyet = !L || L.da < L.tuDuyet
+  const conLai = L ? L.toiDa - L.da : 1
+  const tang = toi.tang.length ? <p className="note">Quản lý đã thêm {toi.tang.length} giờ tăng ca (ô có chấm tím).</p> : null
+  const moXin = () => { nho.doiGio = new Set(nho.sel); nho.ycLy = ''; nho.undo = []; veLai(); toast('Chọn lại giờ trên lưới.') }
+  const sua = !!y // đang sửa yêu cầu chờ duyệt: vẫn là lượt đó
   if (nho.doiGio) {
     const { them, bo } = khac(nho.sel, nho.doiGio)
+    const n = them.length + bo.length, max = L?.moiLan ?? 8
     return (
-      <section className="card panel doi-p" aria-label="Xin đổi giờ"><h3>Xin đổi giờ</h3><DsDoi them={them} bo={bo} ngay={t.ngay} />
-        <label className="lb" htmlFor="yc-ly">Lý do <span className="muted">(không bắt buộc)</span></label>
+      <section className="card panel doi-p" aria-label="Xin đổi giờ"><h3>{sua ? 'Sửa yêu cầu đổi giờ' : 'Xin đổi giờ'}<Hoi chu={t.luat?.moTa.doiGio} nhan="Luật đổi giờ" /></h3><DsDoi them={them} bo={bo} ngay={t.ngay} />
+        {n > max && <div className="warn" id="yc-qua-8"><div>Một lần gửi tối đa {max} thay đổi, đang có {n}. Bỏ bớt rồi gửi, phần còn lại gửi lần sau.</div></div>}
+        <label className="lb" htmlFor="yc-ly" title="Không bắt buộc">Lý do</label>
         <textarea id="yc-ly" rows={2} placeholder="VD: T5 em bận việc nhà, đổi sang chiều T6" defaultValue={nho.ycLy} onInput={(e) => { nho.ycLy = e.currentTarget.value }} />
         <div className="actions" style={{ marginTop: 10 }}>
-          <button className="btn pri" id="yc-gui" disabled={!(them.length || bo.length) || xin.isPending} onClick={() => xin.mutate({ tuan: t.tuan, them, bo, ly: nho.ycLy }, {
-            onSuccess: () => { nho.doiGio = null; nho.undo = []; veLai(); toast('Đã gửi yêu cầu. Quản lý đồng ý thì lịch tự cập nhật.') },
+          <button className="btn pri" id="yc-gui" disabled={!n || n > max || xin.isPending} onClick={() => xin.mutate({ tuan: t.tuan, them, bo, ly: nho.ycLy }, {
+            onSuccess: (r) => {
+              nho.doiGio = null; nho.undo = []
+              if (r.tuDuyet && r.luot) { Object.assign(VUA_TU_DUYET, { luot: r.luot, het: Date.now() + 10_000 }); toast('Đã đổi lịch. Web tự duyệt.') } else toast('Đã gửi yêu cầu, chờ Quản lý duyệt.')
+              veLai()
+            },
           })}>Gửi yêu cầu</button>
           <button className="btn" id="yc-huy" onClick={() => { nho.doiGio = null; nho.undo = []; veLai() }}>Huỷ</button>
         </div>
-        <p className="note">Lịch chính thức chưa đổi cho tới khi quản lý đồng ý.</p>
+        <p className="note">{sua ? 'Sửa yêu cầu đang chờ không tính thêm lượt.' : tuDuyet ? 'Lần này web tự duyệt: gửi là lịch đổi ngay, có 10 giây Hoàn tác.' : 'Lần này chờ Quản lý duyệt, lịch chưa đổi tới khi Quản lý đồng ý.'} Mỗi lần tối đa {max} thay đổi. Giờ đã qua hoặc đang chạy bị khoá, chỉ Quản lý sửa được.</p>
       </section>
     )
   }
   if (y) {
     return (
-      <section className="card panel" aria-label="Yêu cầu đổi giờ"><h3>Yêu cầu đổi giờ</h3>
+      <section className="card panel" aria-label="Yêu cầu đổi giờ"><h3>Yêu cầu đổi giờ<Hoi chu={luatDoi(t)} nhan="Luật đổi giờ, xin nghỉ sớm" /></h3>
         <p style={{ margin: '0 0 8px' }}><span className="pill nhap">Chờ quản lý duyệt</span> <span className="muted">{y.luc}</span></p>
         <DsDoi them={y.them} bo={y.bo} ngay={t.ngay} />{y.ly && <p className="yc-ly">“{y.ly}”</p>}
         <div className="actions" style={{ marginTop: 10 }}>
-          <button className="btn" id="yc-sua" onClick={() => { const n = new Set(nho.sel); y.bo.forEach((k) => n.delete(k)); y.them.forEach((k) => n.add(k)); nho.doiGio = n; nho.ycLy = y.ly; nho.undo = []; veLai() }}>Sửa yêu cầu</button>
-          <button className="btn" id="yc-rut" onClick={() => rut.mutate({ tuan: t.tuan }, { onSuccess: () => toast('Đã rút yêu cầu.') })}>Rút yêu cầu</button>
-        </div>{tang}
+          {y.nguon !== 'tro-ly' && <button className="btn" id="yc-sua" onClick={() => { const n = new Set(nho.sel); y.bo.filter((k) => !daQua(t.tuan, k)).forEach((k) => n.delete(k)); y.them.filter((k) => !daQua(t.tuan, k)).forEach((k) => n.add(k)); nho.doiGio = n; nho.ycLy = y.ly; nho.undo = []; veLai() }}>Sửa yêu cầu</button>}
+          <button className="btn" id="yc-rut" onClick={() => rut.mutate({ tuan: t.tuan }, { onSuccess: () => toast(y.nguon === 'tro-ly' ? 'Đã rút yêu cầu.' : 'Đã rút yêu cầu. Lượt này được trả lại.') })}>Rút yêu cầu</button>
+        </div>{tang}<NghiSom t={t} toi={toi} /><TraVe ds={t.traVe} gv />
       </section>
     )
   }
   return (
-    <section className="card panel" aria-label="Đổi giờ"><h3>Đổi giờ</h3>
-      {kq && <div className="warn" style={{ marginBottom: 10 }}><div className={kq.tt === 'ok' ? 'ok' : ''}>{kq.tt === 'ok' ? `${kq.ai} đã đồng ý yêu cầu đổi giờ${kq.f ? `, giờ thêm tính x${kq.f.toFixed(1)}` : ''}. Lịch bên trái đã cập nhật.` : `${kq.ai} chưa đồng ý yêu cầu đổi giờ. Lịch giữ như cũ.`}</div></div>}
-      <p className="note" style={{ margin: '0 0 10px' }}>Lịch đã chốt. Cần đổi thì bấm Xin đổi giờ, chọn lại trên lưới rồi gửi quản lý duyệt.</p>
-      <button className="btn pri" id="yc-mo" onClick={moXin}>Xin đổi giờ</button>{tang}
+    <section className="card panel" aria-label="Đổi giờ"><h3>Đổi giờ<Hoi chu={luatDoi(t)} nhan="Luật đổi giờ, xin nghỉ sớm" /></h3>
+      {kq && <div className="warn" style={{ marginBottom: 10 }}><div className={kq.tt === 'ok' ? 'ok' : ''}>{kq.tuDuyet ? 'Web đã tự duyệt lần đổi giờ. Lịch bên trái đã cập nhật.' : kq.tt === 'ok' ? `${kq.ai} đã đồng ý yêu cầu đổi giờ${kq.f ? `, giờ thêm tính x${kq.f.toFixed(1)}` : ''}. Lịch bên trái đã cập nhật.` : `${kq.ai} chưa đồng ý yêu cầu đổi giờ${kq.ly ? `: ${kq.ly}` : ''}. Lịch giữ như cũ.`}
+        {kq.tuDuyet && kq.luot && <> <HoanTacTuDuyet key={kq.luot} t={t} luot={kq.luot} /></>}</div></div>}
+      <p className="note" style={{ margin: '0 0 10px' }}>Lịch đã chốt.{L && conLai > 0 && <> {tuDuyet ? `Còn ${L.tuDuyet - L.da} lần tự duyệt, sau đó ${L.toiDa - L.tuDuyet} lần chờ Quản lý duyệt.` : `Còn ${conLai} lần, cần Quản lý duyệt.`}</>}</p>
+      {conLai > 0 ? <button className="btn pri" id="yc-mo" onClick={moXin}>Xin đổi giờ</button> : <div className="warn" id="yc-het"><div>{L && L.toiDa === 0 ? KHONG_LUOT : HET_LUOT}</div></div>}
+      {tang}<NghiSom t={t} toi={toi} /><TraVe ds={t.traVe} gv />
     </section>
   )
 }

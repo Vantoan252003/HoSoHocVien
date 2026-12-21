@@ -34,7 +34,7 @@ Antigravity soạn lúc `00:27` ngày `11/12/2026` theo yêu cầu của Thầy 
 
 ## 2. Lịch sử trao đổi & mốc sự kiện Bot Zalo (`08/12 – 10/12`)
 
-Toàn bộ lịch sử nằm trong Gmail của Thầy (`hoangminhthomas@gmail.com`) với Quốc Dũng (`lbqdung@gmail.com`):
+Toàn bộ lịch sử nằm trong Gmail của Thầy (`Gmail của thầy`) với Quốc Dũng (`Gmail của Dũng`):
 
 | Thời gian | Chiều | Mã thư Gmail | Nội dung chính |
 |---|---|---|---|

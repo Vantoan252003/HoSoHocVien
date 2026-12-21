@@ -12,17 +12,19 @@ import { NhanTuPancake } from './tro-ly/NhanTuPancake'
 import { DongBoThe } from './tro-ly/DongBoThe'
 import { useTroLy } from '../core/tro-ly/useTroLy'
 import { HoiNhanh } from './features/HoiNhanh'
+import { useSoGiuKy } from './features/giuKy'
 
 function TabRow({ cur }: { cur: TabKey | undefined }) {
   const { role } = useSession()
   const nav = useNavigate()
   const counts = useTabs().data
+  const giuKy = useSoGiuKy(ROLE_TABS[role].includes('bl'))
   const hangTab = useCuonToiTab<HTMLDivElement>(cur)
   return (
     <div ref={hangTab} className="seg sub-seg" role="tablist">
       {ROLE_TABS[role].map((k) => {
         const t = TABS[k]
-        const n = counts?.[k]
+        const n = k === 'bl' ? Math.max(0, (counts?.bl ?? 0) - giuKy) : counts?.[k]
         return (
           <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? 'on' : ''} data-mau={t.mau} onClick={() => nav(t.path)}>
             {tabLabel(t, role)}

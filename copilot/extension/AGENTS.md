@@ -29,7 +29,7 @@ copilot/extension/
 │       └── messenger-reader.js        # Read-only Facebook Messenger internal handoff group scraper
 │
 ├── profile-site/
-│   └── bridge.js                      # Classic content script on web Hồ sơ (8765) / Đăng ký ca (3000): postMessage <-> storage/API relay
+│   └── bridge.js                      # Classic content script on old web Hồ sơ (8765) / real web (3000): postMessage <-> storage/API relay
 │
 └── content/                           # UI overlay injected into https://pancake.vn/*
     ├── loader.js                      # Thin MV3 bootstrapper: `import(chrome.runtime.getURL("content/index.js"))`
@@ -52,12 +52,18 @@ copilot/extension/
     ├── profile-bridge/                # Link with web Hồ sơ học viên
     │   ├── student-status.js          # PURE: course status, main course, reservation periods/days, note lines, course merge
     │   ├── student-card.js            # "HỒ SƠ HỌC VIÊN" card (storage `the:`, `thc:`, `cho-ma`), fill code into Pancake note (person presses Enter)
-    │   ├── open-profile.js            # GV context tab: "Bảo lưu / Điền hồ sơ mới →" hand-over button
+    │   ├── open-profile.js            # GV context tab: "Điền hồ sơ mới / gia hạn →" hand-over button; `isReservationSession()`
     │   └── sheet-sync.js              # Manager "Đồng bộ sheet" button + sync-failure warning polling
+    ├── reservation/                   # "Bảo lưu" inside the panel (14/12), shared by GV and CSKH; every number and error comes from web Hồ sơ
+    │   ├── reservation-form.js        # PURE: days <-> dates, course choice, student messages (homework question is a DRAFT), tag wording
+    │   ├── reservation-store.js       # Per-conversation state, `/api/bao-luu/{xem,thu,chot,sua,huy,giu}`; refuses a press after the conversation changed
+    │   └── reservation-panel.js       # Renderer & bindings; typing refreshes only the preview, so the caret stays
     ├── sales/                         # Sales panel (hand-over after payment, no AI)
     │   ├── templates.js               # PURE: welcome / start-lesson / renewal messages, hand-over kind detection
-    │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ
-    │   └── panel.js                   # Sales panel renderer & bindings
+    │   ├── handover-flow.js           # Per-conversation flow state, storage `gc:` / `hsl:` watchers, send to web Hồ sơ, server writes the Pancake note (13/12)
+    │   ├── form-fields.js             # Shared by both Sales forms: field row (red when a required field is empty) + the "Xưng hô" field
+    │   ├── closing-slip.js            # "Phiếu chốt" on the small page / Zalo (13/12): server drafts, Sales presses Chốt; no Tạo hồ sơ there
+    │   └── panel.js                   # Sales panel renderer & bindings ("Tạo hồ sơ" một bấm 13/12: form checked live by the Hồ sơ app, 5 tasks)
     ├── cskh/                          # CSKH panel
     │   ├── panel.js                   # Tabs: "Việc hôm nay" / "Nhắc trả bài" / "Học viên"
     │   ├── daily-tasks.js             # `/api/viec-cskh` list, runs (storage `vh-luot`), step fill, sent detection, `/api/nhac-tay`
@@ -76,8 +82,7 @@ copilot/extension/
     │   ├── tab.js                     # Context tab renderer, expandable source quotes, Quick Ask form & bindings
     │   ├── attention-notes.js         # "Cần lưu ý" prioritization, life-event rules, severity tiers, coverage warnings
     │   ├── staff-attention.js         # "Cần lưu ý" block for Sales/CSKH (only for students with a course code)
-    │   ├── curriculum.js              # "Đang tập" curriculum position renderer & manual lesson override selector
-    │   └── calibration.js             # Manager-only blind Chemistry calibration widget
+    │   └── curriculum.js              # "Đang tập" curriculum position renderer & manual lesson override selector
     └── drafting/                      # "Soạn trả lời" (Drafting) tab
         ├── tab.js                     # Form init/DOM sync, variant switcher, generation flow, editable bubbles, insert guard
         ├── validator.js               # Pure client-side draft validator (unit-testable in Node; mirrors server/prompts.mjs)

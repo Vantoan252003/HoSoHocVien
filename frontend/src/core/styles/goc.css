@@ -143,6 +143,7 @@ button.chip{cursor:pointer}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.phu{background:var(--surface);color:var(--fg);border-color:var(--line-strong)}
+.btn.danger{background:var(--danger-fg);border-color:var(--danger-fg);color:var(--surface)} /* 18/12: việc nghiêm trọng (Hồ sơ dùng chung với Đăng ký ca) */
 .btn.lon{padding:10px 18px;width:100%;font-size:14px}
 .da{color:var(--ok-fg);font-weight:600;font-size:13px;white-space:nowrap}
 .lk{color:var(--accent);cursor:pointer;font-size:12.5px;font-weight:600;background:none;border:0;padding:0;text-decoration:none}
@@ -237,6 +238,9 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .soan.xoa{border-color:var(--danger-line);background:var(--danger-bg)}
 .soan-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .xh{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fg-3)}
+.xh-o{display:inline-flex;gap:4px;align-items:center}
+.xh-o select,.xh-o input{border:1px solid var(--line-strong);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--fg);font-size:13px}
+.xh-o input{width:112px}
 .soan textarea{width:100%;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;background:var(--surface);resize:vertical}
 .soan-n{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 
@@ -250,7 +254,7 @@ table.dot{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .bang .r.hd:hover{background:var(--surface)}
 .c-mob{display:none}
 .ph h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.tk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .tk .card{padding:10px 12px;background:var(--sunk);border-color:transparent;border-radius:10px}
 .tk .meta{color:var(--fg-2);font-size:12px}
 .tk b{display:block;font-size:18px;font-weight:700;margin:2px 0;letter-spacing:-.01em}
@@ -323,7 +327,6 @@ ul.gc{max-height:260px;overflow:auto}
 .ongay{position:relative;display:flex;gap:6px}
 .ongay input[type=text]{flex:1;min-width:0}
 .lich{flex:none;border:1px solid var(--line-strong);background:var(--surface);border-radius:9px;width:42px;cursor:pointer;font-size:15px}
-.fld input.an,.an{position:absolute;right:0;bottom:0;width:1px!important;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 .nhanh{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .sdt{font-size:13.5px;margin-top:4px}
 .songay{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.songay input{width:80px!important}
@@ -439,7 +442,7 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
   .row{grid-template-columns:1fr auto}
   .row .viec{grid-column:1/-1;order:3;margin-top:-6px}
   .grid2,.two,.two.ba{grid-template-columns:minmax(0,1fr)} /* minmax: cột không phình quá màn hình theo nội dung */
-  .grid2>.cot{display:contents}.c-dk{order:1}.c-td{order:2}.c-tl{order:3}.c-gc{order:4}
+  .grid2>.cot{display:contents}.c-dk{order:1}.c-td{order:2}.c-tl{order:3}.c-gc{order:4}.c-vd{order:5}
   .ngay{margin-left:0}
 }
 @media (max-width:600px){.dn-ds{grid-template-columns:minmax(0,1fr)}}
@@ -470,3 +473,30 @@ ul.gc li{display:flex;flex-direction:column;gap:2px;font-size:13.5px;border-left
 .ntb-tach{font-size:12px;font-weight:600;color:var(--fg-3);margin:10px 0 4px}
 .ntb-tach.ton{color:var(--danger-fg)}
 .ntb-tn{margin-top:8px}
+
+/* 19/12 tab Đơn (Sales, Quản lý): địa chỉ + ghi chú đơn 4 loại */
+.don{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.don-dau{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.don-dc{font-size:13.5px;margin:4px 0}
+.don-ds{list-style:none;margin:6px 0 4px;padding:0}
+.don-gc{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px}
+.don-gc.da-xoa .don-nd{text-decoration:line-through;color:var(--fg-3)}
+.don-nd{white-space:pre-wrap}
+.don-loai{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--sunk);color:var(--fg-2);white-space:nowrap}
+.don-loai.l-van-don{background:var(--accent-bg);color:var(--accent)}
+.don-loai.l-thanh-toan{background:var(--warn-bg);color:var(--warn-fg)}
+.don-loai.l-don-hoc{background:var(--sunk);color:var(--ok-fg)}
+.don-nut{display:inline-flex;gap:12px}.don-nut .lk.do{color:var(--danger-fg)}
+.don-hoi{font-size:12.5px;color:var(--danger-fg);font-weight:600}
+.don-cuoi{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+.don-cuoi>form,.don-cuoi>details[open]{flex-basis:100%}
+.don-xoa ul{list-style:none;margin:4px 0 0;padding:0}.don-xoa summary{cursor:pointer}
+/* 19/12 Chuyển hồ sơ: chọn kiểu (4 ô), dòng các lần chuyển dưới khoá, thẻ "Khoá vừa chuyển" */
+.chuyen-kieu{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+.chuyen-kieu .ck{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
+.chuyen-kieu .ck.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.chuyen-kieu .ck.tat{opacity:.55;cursor:not-allowed}
+.chuyen-kieu .ck input{margin-top:3px}.chuyen-kieu .ck b{display:block}
+.chuyen-ds{margin-top:6px;display:grid;gap:4px}
+.the-vua{display:inline-block;padding:0 6px;border-radius:6px;background:var(--warn-bg);color:var(--warn-fg);font-weight:600}
+.hoan-tac-chuyen{display:flex;align-items:center;gap:8px;margin:10px 0}

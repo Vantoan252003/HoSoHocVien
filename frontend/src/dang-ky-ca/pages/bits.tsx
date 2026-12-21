@@ -1,5 +1,5 @@
 // Mẩu giao diện dùng chung các tab Đăng ký ca (pill, icKhoa, conHan, narrow của bản gốc).
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { demTxt, PILL_TT, type TT } from '../luat'
 
 export const Pill = ({ t }: { t: TT }) => <span className={'pill ' + PILL_TT[t][0]}>{PILL_TT[t][1]}</span>
@@ -30,4 +30,39 @@ export function useHep() {
     return () => mq.removeEventListener('change', f)
   }, [])
   return hep
+}
+
+/** Dấu "?" cạnh tiêu đề có luật (BÍ THƯ chốt 20/12, lời thầy: "nó ko hiện ra, nhưng di chuyển vào dấu hỏi … sẽ ra phần mô tả").
+ *  Màn có chuột: rê vào là hiện, rời ra là tắt. Màn chạm: chạm là hiện, chạm ra ngoài là tắt. Bình thường không thêm chữ nào.
+ *  Chữ lấy từ máy chủ (luat_sua.mo_ta), không ghép số ở đây. Khung đặt cố định theo màn, không tràn mép trên điện thoại. */
+const coChuot = typeof matchMedia === 'function' ? matchMedia('(hover:hover) and (pointer:fine)') : null
+export function Hoi({ chu, nhan = 'Luật' }: { chu?: ReactNode; nhan?: string }) {
+  const [mo, datMo] = useState(false)
+  const [cho, datCho] = useState<{ left: number; top: number } | null>(null)
+  const nut = useRef<HTMLButtonElement>(null), khung = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (!mo || !nut.current || !khung.current) return
+    const b = nut.current.getBoundingClientRect(), k = khung.current.getBoundingClientRect(), W = innerWidth, H = innerHeight
+    const left = Math.max(8, Math.min(b.left + b.width / 2 - k.width / 2, W - k.width - 8))
+    const top = b.bottom + 6 + k.height <= H - 8 ? b.bottom + 6 : Math.max(8, b.top - 6 - k.height)
+    datCho({ left, top })
+  }, [mo])
+  useEffect(() => {
+    if (!mo) { datCho(null); return }
+    const ngoai = (e: Event) => { if (!nut.current?.contains(e.target as Node) && !khung.current?.contains(e.target as Node)) datMo(false) }
+    const tat = (e: Event) => { if (e.type !== 'keydown' || (e as KeyboardEvent).key === 'Escape') datMo(false) }
+    document.addEventListener('pointerdown', ngoai)
+    document.addEventListener('keydown', tat)
+    addEventListener('scroll', tat, true)
+    addEventListener('resize', tat)
+    return () => { document.removeEventListener('pointerdown', ngoai); document.removeEventListener('keydown', tat); removeEventListener('scroll', tat, true); removeEventListener('resize', tat) }
+  }, [mo])
+  if (!chu) return null
+  const chuot = !!coChuot?.matches
+  return (
+    <span className="hoi" onMouseEnter={chuot ? () => datMo(true) : undefined} onMouseLeave={chuot ? () => datMo(false) : undefined}>
+      <button ref={nut} type="button" className="hoi-nut" aria-label={nhan} aria-expanded={mo} onClick={() => datMo((x) => chuot || !x)}>?</button>
+      {mo && <span ref={khung} role="tooltip" className="hoi-khung" style={cho ? { left: cho.left, top: cho.top } : { visibility: 'hidden', left: 0, top: 0 }}>{chu}</span>}
+    </span>
+  )
 }

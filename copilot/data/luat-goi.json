@@ -10,27 +10,35 @@
   "goi": {
     "20W": { "ten": "Khoá 24 tuần", "dong": "cu", "ngay": 140, "fp": 28, "bl": true },
     "12W": { "ten": "Khoá 14 tuần", "dong": "cu", "ngay": 84, "fp": 14, "bl": false },
-    "8W": { "ten": "Khoá 8 tuần", "dong": "cu", "ngay": 56, "fp": 0, "bl": false }
+    "8W": { "ten": "Khoá 8 tuần", "dong": "cu", "ngay": 56, "fp": 0, "bl": false },
+    "DH": { "ten": "Khoá Đồng hành", "dong": "moi", "ngay": 140, "fp": 28, "bl": true, "_tam": "tạm 15/12, thầy: mốt sửa sau" },
+    "TH": { "ten": "Khoá Tự học", "dong": "moi", "ngay": 168, "fp": 0, "bl": false, "_tam": "tạm 15/12, thầy: mốt sửa sau" }
   },
   "sap_mo": {
-    "_mo_ban": "2027-01-01",
+    "_mo_ban": "2026-12-15",
     "TU_HOC": {
       "ten": "Khoá Tự học",
       "dong": "moi",
-      "da_chot": ["6 tháng (24 tuần)", "không có GV", "không ưu đãi cộng ngày", "video gửi theo cả grade (G1, hoặc G2+3)", "tự mua sách", "hết hạn tự thu hồi video"],
-      "chua_chot": ["có bảo lưu không (thầy: CÓ THỂ có)", "giá"]
+      "da_chot": ["6 tháng (24 tuần)", "không có GV", "không ưu đãi cộng ngày", "video gửi theo cả grade (G1, hoặc G2+3)", "tự mua sách", "hết hạn tự thu hồi video",
+        "tạm 15/12, thầy: mốt sửa sau: mã gói TH, 168 ngày, không ưu đãi",
+        "tạm 15/12, thầy: mốt sửa sau: KHÔNG bảo lưu (thầy chưa chốt, trước đó thầy nói CÓ THỂ có)",
+        "giá 800.000 (thầy: \"tự học cho đại 800k. Mốt sửa sau\")"],
+      "chua_chot": []
     },
     "SUA_BAI": {
       "ten": "Khoá Sửa bài",
       "dong": "moi",
-      "da_chot": ["chính là gói 24 tuần đang bán, mọi thứ như cũ", "sửa bài trong vài khung giờ cố định", "video gửi theo cả grade", "tự mua sách"],
-      "chua_chot": ["mã gói ghi trên hồ sơ"]
+      "da_chot": ["chính là gói 24 tuần đang bán, mọi thứ như cũ", "sửa bài trong vài khung giờ cố định", "video gửi theo cả grade", "tự mua sách",
+        "tạm 15/12, thầy: mốt sửa sau: dùng mã gói 20W, 140 + 28 ngày ưu đãi, bảo lưu như 20W, giá 2.800.000"],
+      "chua_chot": []
     },
     "DONG_HANH": {
       "ten": "Khoá Đồng hành",
       "dong": "moi",
-      "da_chot": ["24 tuần", "được bảo lưu", "3 sheet custom mỗi khoá", "tặng sách theo lộ trình riêng", "một GV chịu trách nhiệm"],
-      "chua_chot": ["mức bảo lưu (như hiện tại hoặc nhiều hơn)", "số ngày ưu đãi", "mã gói ghi trên hồ sơ"]
+      "da_chot": ["24 tuần", "được bảo lưu", "3 sheet custom mỗi khoá", "tặng sách theo lộ trình riêng", "một GV chịu trách nhiệm",
+        "giá 4.900.000 (thầy: \"4tr9 là giá đồng hành\")",
+        "tạm 15/12, thầy: mốt sửa sau: mã gói DH, 140 + 28 ngày ưu đãi, bảo lưu như 20W"],
+      "chua_chot": []
     }
   }
 }

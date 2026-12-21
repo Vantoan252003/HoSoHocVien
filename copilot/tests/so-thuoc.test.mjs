@@ -83,7 +83,7 @@ test("câu lệnh Sổ thuốc: đúng khung theo kết quả, có nội dung GV
 });
 
 const R = new URL("../data-private/ref-sua-bai/", import.meta.url);
-test("mọi mã nguồn trong sổ thuốc đều có thật và không phải ca giữ kín", { skip: !existsSync(new URL("ca", R)) && "máy này không có data-private" }, () => {
+test("mọi mã nguồn trong sổ thuốc đều có thật và không phải ca giữ kín", { skip: !(existsSync(new URL("ca", R)) && existsSync(new URL("so-thuoc/ca-gv.json", R))) && "máy này không có data-private/ref-sua-bai (ca/ và so-thuoc/ca-gv.json)" }, () => {
   const giuKin = new Set(JSON.parse(readFileSync(new URL("thu-nghiem-ab/GIU_KIN.json", R), "utf8")).ca);
   const vong2 = new Set(JSON.parse(readFileSync(new URL("vong-2/ca.json", R), "utf8")).map((c) => c.refId));
   const ma = JSON.stringify(SO_THUOC).match(/"n":\[[^\]]*\]/g).flatMap((s) => JSON.parse(s.slice(4)));

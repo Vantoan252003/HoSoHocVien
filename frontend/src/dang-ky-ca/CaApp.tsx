@@ -4,12 +4,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../core/api/client'
+import { VAI_RIENG } from '../core/api/types'
 import { Loading } from '../core/components/bits'
 import { useSession } from '../core/session'
 import { Ava, useAvaDs } from '../core/shell/Ava'
 import { ThongBao } from '../core/shell/ThongBao'
+import { TIN_HE_THONG } from '../core/shell/tinHeThong'
 import { useCuonToiTab } from '../core/shell/useCuonToiTab'
-import { useTuan } from './api'
+import { useTuan, type Tuan } from './api'
 import { CaLogin } from './CaLogin'
 import { batMay, laKhoangKq, moTab, napDuLieu, napTuan, nhacCB, nhanKhoang, soViecCB, tinMock } from './goc/may.js'
 import { baoDoi, useDuLieu, useMayDoi } from './goc/noi'
@@ -41,7 +43,10 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
   const laQl = user?.shiftRole === 'ql'
   useMayDoi()
   const hangTab = useCuonToiTab<HTMLDivElement>(cur)
-  const soYc = laQl ? (q?.ds || []).filter((x) => x.yc).length : 0
+  const qNay = useTuan(laQl && q && q.tuanNay !== q.tuan ? q.tuanNay : tuan).data // 16/12: yêu cầu vào ca sớm nằm ở tuần đang chạy
+  // 19/12: số chờ duyệt gồm cả Xin nghỉ sớm (đề xuất BÍ THƯ cho Q8)
+  const cho = (x?: Tuan) => (x?.ds || []).filter((g) => g.yc).length + (x?.nghiSomCho?.length || 0)
+  const soYc = laQl ? cho(q) + (qNay && q && qNay.tuan !== q.tuan ? cho(qNay) : 0) : 0
   const soCb = laQl ? soViecCB() : 0
   const doiTuan = (n: number) => {
     if (!q) return
@@ -64,9 +69,9 @@ function Top({ dsTab, cur }: { dsTab: [string, string, string][]; cur: string })
       )}
       {user && (
         <div className="who-me">
-          <button type="button" className="ava-nut" data-ava-mo={user.name} title="Chọn ava của bạn" aria-label="Chọn ava"><Ava ten={user.name} px={30} /></button>
+          <button type="button" className="ava-nut" data-ava-mo={user.name} title="Chọn ava" aria-label="Chọn ava"><Ava ten={user.name} px={30} /></button>
           <b>{user.name}{laQl ? ' · Quản lý' : ''}</b>
-          {user.role && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>}
+          {user.role && !VAI_RIENG[user.role] && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>}
           <button className="link-btn" id="logout" onClick={logout}>Đăng xuất</button>
         </div>
       )}
@@ -88,7 +93,8 @@ function Khung({ children, top, nhac }: { children: ReactNode; top: ReactNode; n
   return (
     <>
       {top}
-      <ThongBao heThong={tin ? [{ txt: tin, muc: 'thuong' }] : []} daDangNhap lop="mock" />
+      {/* 15/12 thầy: "sao mục thông báo ko liên thông qua bên đki ca nữa?" ⇒ cùng một dải như web Hồ sơ: tin quản lý, không có thì tin hệ thống chung; số giả thì thêm vào danh sách */}
+      <ThongBao heThong={tin ? [...TIN_HE_THONG, { txt: tin, muc: 'thuong' }] : TIN_HE_THONG} daDangNhap lop="mock" />
       <main id="app">
         {nh && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: nh }} onClick={(e) => { if ((e.target as HTMLElement).closest('[data-tab="cb"]')) nav('/dang-ky-ca/cap-bac') }} />}
         {children}

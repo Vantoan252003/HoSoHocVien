@@ -58,10 +58,10 @@ test("phần kiểm: bước Khen có câu chung chung khi thầy chưa cho đi�
 test("tiện ích: có nút điểm tốt, giới hạn 4 nút, và bản sao luật kiểm khen chung chung", () => {
   const oneTapSrc = readFileSync(new URL("../extension/content/drafting/one-tap-form.js", import.meta.url), "utf8");
   const validatorSrc = readFileSync(new URL("../extension/content/drafting/validator.js", import.meta.url), "utf8");
-  for (const x of ["data-praise-chip", "catalog.diemTot", "MAX_PRAISE_CHIPS = 4", "Điểm tốt thầy thấy trong clip"]) {
+  for (const x of ["data-praise-chip", "catalog.diemTot", "MAX_PRAISE_CHIPS = 4", "Điểm tốt thấy trong clip"]) {
     assert.ok(oneTapSrc.includes(x), `tiện ích thiếu: ${x}`);
   }
-  assert.ok(validatorSrc.includes("Khen chung chung (“${genericMatch}”) khi thầy chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này"));
+  assert.ok(validatorSrc.includes("Khen chung chung (“${genericMatch}”) khi chưa bấm điểm tốt nào: bấm điểm tốt hoặc bỏ câu này"));
   assert.equal(GENERIC_PRAISE_PATTERN.source, KHEN_CHUNG.source, "biểu thức khen chung chung ở tiện ích phải giống máy chủ");
 });
 

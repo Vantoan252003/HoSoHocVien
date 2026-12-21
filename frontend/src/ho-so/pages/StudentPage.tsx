@@ -3,20 +3,24 @@
 import { GhiDH, HuyHieuDH } from '../features/DongHanh'
 import { DongPhieu } from '../features/PhieuDanhGia'
 import { DriveThat } from '../features/DriveThat'
+import { ChonXungHo } from '../features/ChonXungHo'
+import { TraNotKhoa } from '../features/TraNot'
 import { notifications } from '@mantine/notifications'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStudent, useWrite, useMeta } from '../api'
 import type { EnrollmentDetail, ExtraRequest, PersonDetail, ReservationView } from '../types'
+import { ROLE_TABS } from '../tabs'
 import { Loading } from '../../core/components/bits'
 import { Pill } from '../../core/components/Pill'
-import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot } from '../features/FormSua'
+import { FormCongNgay, FormDoiGmail, FormHoSo, FormSuaDot, MoLaiKichHoat } from '../features/FormSua'
 import { copyText, fmt, fmtS, hienSDT, pancakeUrl } from '../../core/lib/format'
 import { useSession } from '../../core/session'
 import { Ava } from '../../core/shell/Ava'
+import { DaChuyenDi, DongChuyen, FormChuyen, HoanTacChuyen } from '../features/ChuyenHoSo'
 
 /** Form đang mở (S.fHS bản gốc): mỗi lúc một form, gắn vào một mã khoá */
-type HopThoai = { kind: 'hs' | 'them' | 'gm'; id: number; sua?: ExtraRequest } | null
+type HopThoai = { kind: 'hs' | 'them' | 'gm' | 'chuyen'; id: number; sua?: ExtraRequest } | null
 
 const bao = (message: string) => notifications.show({ message })
 const ten1 = (ai: string) => String(ai).split(' · ')[0]
@@ -47,11 +51,11 @@ function NutPancake({ d }: { d: PersonDetail }) {
   const ten = p?.name || d.student.fb || d.student.gmail
   const mo = () => {
     window.open('https://pancake.vn/hocvienlegato', 'pancake-cskh', 'noopener')
-    copyText(ten).then((ok) => bao(ok ? `Đã chép tên "${ten}". Dán vào ô tìm trên Pancake; nhiều kết quả thì chọn hội thoại có ghi chú ${d.cards.code}.` : 'Không chép được tên.'))
+    copyText(ten).then((ok) => bao(ok ? `Đã chép "${ten}". Nhiều kết quả thì chọn hội thoại có ${d.cards.code}.` : 'Không chép được tên.'))
   }
   return (
     <button className="pk-mo pk-thieu" onClick={mo}
-      title={`${p?.conv ? 'Mới thấy hội thoại ở page nhỏ' : 'Chưa nối được hội thoại'}, hồ sơ phải có hội thoại page lớn. Bấm: mở Pancake, chép tên để tìm`}>
+      title={`${p?.conv ? 'Mới thấy hội thoại ở Page nhỏ' : 'Chưa nối được hội thoại'}, hồ sơ phải có hội thoại Page lớn. Bấm: mở Pancake, chép tên để tìm; nhiều kết quả thì chọn hội thoại có ghi chú ${d.cards.code}`}>
       {PK_ICON}
     </button>
   )
@@ -59,7 +63,7 @@ function NutPancake({ d }: { d: PersonDetail }) {
 
 const VIDEO = {
   on: <Pill tone="ok">Đang có quyền xem video</Pill>,
-  off: <Pill tone="mute">Đã gỡ quyền xem video</Pill>,
+  off: <Pill tone="mute">Đã khoá quyền xem video</Pill>,
   none: <Pill tone="mute">Chưa có quyền xem video</Pill>,
 }
 
@@ -115,7 +119,7 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
     )
   })
   if (!h.bonusRows.length) {
-    return <div className="cong"><div className="cong-h"><span>Ngày cộng thêm</span><span className="meta">không có · chỉ {h.pkgDays} ngày gói</span></div>{dongXin}</div>
+    return dongXin.length ? <div className="cong"><div className="cong-h"><span>Ngày cộng thêm</span></div>{dongXin}</div> : null
   }
   const tong = h.bonusRows.reduce((t, x) => t + x.days, 0)
   return (
@@ -132,7 +136,7 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
       ))}
       {dongXin}
       <div className="cong-d cong-t">
-        <span className="meta">{h.pkgDays} ngày gói {h.goi} + {tong} ngày cộng thêm{coCho ? ' (chưa tính phần đang chờ duyệt)' : ''}</span>
+        <span className="meta" title={coCho ? 'Chưa tính phần đang chờ duyệt' : undefined}>{h.pkgDays} ngày gói {h.goi} + {tong} ngày cộng thêm</span>
         <span className="cong-n">= {h.pkgDays + tong} ngày</span>
       </div>
     </div>
@@ -140,8 +144,8 @@ function BangCong({ h, mo, fhs }: { h: EnrollmentDetail; mo: (x: HopThoai) => vo
 }
 
 /** Xoá đợt bảo lưu nhập nhầm (formXoa bản gốc): ai cũng xoá được, bắt buộc ghi lý do, có ghi lại */
-function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong: () => void }) {
-  const [lydo, datLyDo] = useState('')
+function FormXoa({ h, r, dong, san = '' }: { h: EnrollmentDetail; r: ReservationView; dong: () => void; san?: string }) {
+  const [lydo, datLyDo] = useState(san)
   const xoa = useWrite<void, { endNew?: string }>(() => ({ path: `/reservations/${r.id}/delete`, body: { reason: lydo.trim() } }), { ok: (x) => 'Đã xoá đợt bảo lưu.' + (x.endNew ? ` Kết thúc khoá: ${x.endNew}.` : '') })
   const giam = !r.pending && h.allowRes && h.end
   const eMoi = giam ? new Date(Date.parse(h.end! + 'T00:00:00Z') - r.days * 864e5).toISOString().slice(0, 10) : h.end
@@ -159,7 +163,6 @@ function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong
       <div className="soan-n">
         <button className="btn" style={{ background: 'var(--danger-fg)' }} disabled={!lydo.trim() || xoa.isPending} onClick={() => xoa.mutate(undefined, { onSuccess: dong })}>Xoá đợt này</button>
         <button className="btn phu" onClick={dong}>Huỷ</button>
-        <span className="meta">Có ghi lại trong dòng thời gian.</span>
       </div>
     </div>
   )
@@ -167,31 +170,36 @@ function FormXoa({ h, r, dong }: { h: EnrollmentDetail; r: ReservationView; dong
 
 /** Bảng các đợt bảo lưu (bangDot bản gốc) */
 function BangDot({ h }: { h: EnrollmentDetail }) {
-  const [xoaId, datXoa] = useState<number | null>(null)
-  // Từ Việc hôm nay bấm "Ngày bảo lưu sai? Sửa" thì mở sẵn form sửa đợt đó (suabltu bản gốc)
+  // Từ Việc hôm nay bấm "Ngày bảo lưu sai? Sửa" thì mở sẵn form sửa đợt đó (suabltu bản gốc).
+  // Từ khung "Đang bảo lưu mà đã gửi bài" (gui-bai=1): mở form xoá đợt (gbhuy) hoặc sửa đợt với Đến ngày = hôm nay (gbcat), lý do điền sẵn
   const [hoi, datHoi] = useSearchParams()
-  const tu = Number(hoi.get('sua-dot'))
-  const [suaId, datSua] = useState<number | null>(h.reservations.some((r) => r.id === tu) ? tu : null)
+  const co = (k: string) => { const id = Number(hoi.get(k)); return h.reservations.some((r) => r.id === id) ? id : null }
+  const [xoaId, datXoa] = useState<number | null>(() => co('xoa-dot'))
+  const [suaId, datSua] = useState<number | null>(() => co('sua-dot'))
+  const [san, datSan] = useState(() => (hoi.get('gui-bai') ? { id: xoaId ?? suaId, e: hoi.get('den') || '' } : null))
   useEffect(() => {
-    if (!h.reservations.some((r) => r.id === tu)) return
-    datHoi((p) => { p.delete('sua-dot'); return p }, { replace: true })
-    window.setTimeout(() => document.getElementById('formSua')?.scrollIntoView({ block: 'center' }), 50)
+    if (xoaId == null && suaId == null) return
+    const o = xoaId != null ? 'xb-l' : 'formSua'
+    datHoi((p) => { ['sua-dot', 'xoa-dot', 'gui-bai', 'den'].forEach((k) => p.delete(k)); return p }, { replace: true })
+    window.setTimeout(() => document.getElementById(o)?.scrollIntoView({ block: 'center' }), 50)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <table className="dot">
       <thead><tr><th>Đợt</th><th>Từ</th><th>Đến</th><th>Ngày</th><th /></tr></thead>
       <tbody>
         {h.reservations.map((r) => r.id === suaId ? (
-          <tr key={r.id}><td colSpan={5}><FormSuaDot h={h} r={r} dong={() => datSua(null)} /></td></tr>
+          <tr key={r.id}><td colSpan={5}><FormSuaDot h={h} r={r} dong={() => { datSua(null); datSan(null) }}
+            san={san?.id === r.id ? { e: san.e, lydo: 'Học viên gửi bài, đồng ý kết thúc bảo lưu hôm nay' } : undefined} /></td></tr>
         ) : r.id === xoaId ? (
-          <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => datXoa(null)} /></td></tr>
+          <tr key={r.id}><td colSpan={5}><FormXoa h={h} r={r} dong={() => { datXoa(null); datSan(null) }}
+            san={san?.id === r.id ? 'Học viên gửi bài khi đang bảo lưu, đồng ý huỷ đợt' : ''} /></td></tr>
         ) : (
           <tr key={r.id}>
             <td>{r.index}</td><td>{fmtS(r.s)}</td><td>{fmtS(r.e)}</td><td>{r.days}</td>
             <td>
               <Pill tone={r.tone}>{r.state}</Pill>{r.edited && <> <Pill tone="warn">đã sửa</Pill></>}{' '}
-              {!r.pending && <button className="lk" onClick={() => { datXoa(null); datSua(r.id) }}>Sửa</button>}{' '}
-              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => { datSua(null); datXoa(r.id) }}>Xoá</button>
+              {!r.pending && <button className="lk" onClick={() => { datXoa(null); datSan(null); datSua(r.id) }}>Sửa</button>}{' '}
+              <button className="lk" style={{ color: 'var(--danger-fg)' }} onClick={() => { datSua(null); datSan(null); datXoa(r.id) }}>Xoá</button>
             </td>
           </tr>
         ))}
@@ -213,19 +221,22 @@ function LanDangKy({ h, nay, fhs, mo }: { h: EnrollmentDetail; nay: boolean; fhs
         {h.legacyBook && <> · <span title={`Lấy từ sổ lưu trữ ${h.legacyBook}`}>sổ {h.legacyBook}</span></>}
         {h.merged && <> · <span title="Khác Gmail, gộp vì ghi chú Pancake nhắc cả hai mã khoá">khác Gmail</span></>}
       </div>
-      <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : 'Chưa kích hoạt'}</div>
+      <div>{h.sd ? `Học ${fmt(h.sd)} → ${fmt(h.end)}` : h.activationExpired ? 'Hết hạn kích hoạt' : 'Chưa kích hoạt'}</div>
+      {!h.sd && <MoLaiKichHoat h={h} />}
+      <DongChuyen h={h} />
       {h.sd && <BangCong h={h} mo={mo} fhs={fhs} />}
+      <TraNotKhoa h={h} />
       {h.deletion && (
         <div className="meta" style={{ color: 'var(--danger-fg)', marginTop: 6 }}>
           Đề nghị xoá hồ sơ · <AvaAi ai={ten1(h.deletion.by)} px={15} /> · {fmtS(h.deletion.on)} · Lý do: {h.deletion.reason} · Chờ quản lý duyệt
         </div>
       )}
-      <div className="soan-n" style={{ marginTop: 6 }}>
+      {!nay && <div className="soan-n" style={{ marginTop: 6 }}>
         {!h.sd
-          ? <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
+          ? !h.activationExpired && role !== 'gv' && <button className="btn phu" onClick={() => mo({ kind: 'hs', id: h.id })}>Điền ngày bắt đầu học</button>
           : <button className="lk" onClick={() => mo({ kind: 'them', id: h.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày học</button>}
         <button className="lk" onClick={() => mo({ kind: 'hs', id: h.id })}>Sửa hồ sơ</button>
-      </div>
+      </div>}
       {fhs?.id === h.id && fhs.kind === 'hs' && <FormHoSo key={'hs' + h.id} h={h} dong={() => mo(null)} doiGmail={() => mo({ kind: 'gm', id: h.id })} />}
       {fhs?.id === h.id && fhs.kind === 'them' && (
         <FormCongNgay key={'th' + h.id + (fhs.sua?.id ?? '')} h={h} sua={fhs.sua} dong={() => mo(null)} suaXin={(x) => mo({ kind: 'them', id: h.id, sua: x })} />
@@ -250,11 +261,11 @@ function MocThoiGian({ x }: { x: PersonDetail['timeline'][number] }) {
     const [dau, ...sau] = x.text.split(' · ')
     return (
       <li className={`ky${x.future ? ' toi' : ''}`}>
-        <span className="d2 ky-d"><span>{fmt(x.day)}</span><i /><span>{fmt(x.day2)}</span></span>
+        <span className="d2 ky-d"><span>{fmt(x.day)}</span><i /><span>{x.tam && !x.day2 ? 'nay' : fmt(x.day2)}</span></span>
         <span>
           <b className="ky-t">{dau}</b>{sau.length ? ' · ' + sau.join(' · ') : ''} {x.code && <span className="meta">{x.code}</span>}
           {x.pending ? ' · chờ quản lý duyệt' : ''}
-          {x.future ? ' · sắp tới' : x.ongoing ? <> · <b className="ky-t">đang bảo lưu</b></> : ''}
+          {x.future ? ' · sắp tới' : x.ongoing && !x.tam ? <> · <b className="ky-t">đang bảo lưu</b></> : ''}
         </span>
       </li>
     )
@@ -281,10 +292,10 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
             <div className="td-dau"><b className="gt-ten">{p.curriculum}</b></div>
             {p.current && <div className="td-nay">Đang ở <b>{p.current.name}</b> <span className="meta">{p.current.loc}</span></div>}
             {dangHoc && (!ds.length ? (
-              <div className="meta">{p.note || 'Chưa thấy bài nào trong tin GV của khoảng học này.'}</div>
+              <div className="meta">{p.note || 'Chưa thấy bài nào trong khoảng này.'}</div>
             ) : (
               <details className="td">
-                <summary>Các bài đã qua · {bai.length} bài</summary>
+                <summary title={`Theo tin GV trên Pancake, ngày GV nhắc bài lần đầu${p.unapproved ? '. Danh mục bài chưa duyệt' : ''}. Cập nhật ${fmt(p.updated)}.`}>Các bài đã qua · {bai.length} bài</summary>
                 <ol className="td-ds">
                   {ds.map((e, i) => (
                     <li key={i} className={e.lesson ? 'bh' : ''}>
@@ -293,7 +304,6 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
                     </li>
                   ))}
                 </ol>
-                <p className="meta" style={{ margin: '6px 0 0' }}>Theo tin GV trên Pancake, ngày GV nhắc bài lần đầu{p.unapproved ? '. Danh mục bài chưa duyệt' : ''}. Cập nhật {fmt(p.updated)}.</p>
               </details>
             ))}
           </>
@@ -305,6 +315,31 @@ function HopTienDo({ p, h }: { p: PersonDetail['progress'][number]; h?: Enrollme
 }
 
 /** Cột Ghi chú (gc bản gốc): ghi chú trên web mới nhất trước, rồi ghi chú từ sheet cũ */
+const VD_TOM = { on: 'Đang có quyền', off: 'Đã khoá', none: 'Chưa có quyền' } as const
+
+/** BÍ THƯ 19/12 (việc tồn của thầy): lịch sử bật/tắt quyền xem video, lấy theo hồ sơ; nền tảng video sau này ghi thật vào đây.
+ *  Thầy 19/12: "lịch sử quyền xem video nên để bảng riêng, để bên phải khung đi … nên giấu đi, bấm vào mới xổ ra lịch sử.
+ *  vậy là chiếm diện tích đúng 1 hàng ngang nhỏ (1 item) thôi" ⇒ cột phải, mặc định gập một hàng. */
+function LichVideo({ ds, video }: { ds: PersonDetail['lichVideo']; video: keyof typeof VD_TOM }) {
+  const [mo, datMo] = useState(false)
+  return (
+    <details className="card c-vd" open={mo} onToggle={(e) => datMo(e.currentTarget.open)}>
+      <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }} aria-label="Lịch sử quyền xem video">
+        <h3 style={{ margin: 0 }}>Lịch sử quyền xem video</h3>
+        <span className="meta">· {VD_TOM[video]}</span>
+        <span aria-hidden="true" style={{ marginLeft: 'auto', fontSize: 18, lineHeight: 1, color: 'var(--fg-3)', transform: mo ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
+      </summary>
+      {mo && <>
+        <p className="meta" style={{ marginTop: 8 }}>Theo hồ sơ, chưa phải nhật ký cấp, gỡ thật.</p>
+        {ds.length ? <ul className="tl">{ds.map((x, i) => (
+          <li key={i} className={x.duKien ? 'toi' : ''}><span className="d2">{fmt(x.ngay)}</span>
+            <span><Pill tone={x.bat ? 'ok' : 'mute'}>{x.bat ? 'Bật' : x.lyDo.startsWith('Tự xoá') ? 'Xoá' : 'Tắt'}</Pill> {x.lyDo} <span className="meta">· {x.duKien ? 'dự kiến' : x.ai}</span></span></li>
+        ))}</ul> : <p className="meta">Chưa có mốc nào.</p>}
+      </>}
+    </details>
+  )
+}
+
 function GhiChu({ d }: { d: PersonDetail }) {
   const [txt, datTxt] = useState('')
   const them = useWrite<void>(() => ({ path: `/enrollments/${d.currentId}/notes`, body: { body: txt.trim() } }), { ok: 'Đã thêm ghi chú.' })
@@ -320,10 +355,10 @@ function GhiChu({ d }: { d: PersonDetail }) {
         </ul>
       )}
       <div className="gc-o">
-        <textarea id="gc-moi" rows={1} aria-label="Thêm ghi chú" placeholder="Thêm ghi chú…" value={txt} onChange={(e) => datTxt(e.currentTarget.value)} />
+        <textarea id="gc-moi" rows={1} aria-label="Thêm ghi chú" title={`Gắn vào ${d.cards.code}, không xoá được`} placeholder="Thêm ghi chú…" value={txt} onChange={(e) => datTxt(e.currentTarget.value)} />
         <button className="btn phu" disabled={them.isPending} onClick={gui}>Thêm</button>
       </div>
-      <p className="meta gc-cap">Gắn vào {d.cards.code}, có tên người ghi và ngày, không xoá được.</p>
+      <p className="meta gc-cap">Ghi rồi không xoá được.</p>
     </section>
   )
 }
@@ -340,18 +375,24 @@ export function StudentPage() {
   if (q.isError) return <div className="trong">Không thấy học viên này (có thể đã bị xoá hoặc gộp). <Link className="lk" to="/hoc-vien">Về danh sách</Link></div>
   if (!q.data) return <Loading />
   const d = q.data
+  // 19/12 Chuyển hồ sơ: người đã chuyển hết khoá đi vẫn mở được, chỉ xem lại
+  if (d.daChuyenHet) return (
+    <>
+      <button className="lk" style={{ fontSize: 14, marginBottom: 10 }} onClick={() => nav(-1)}>‹ Quay lại</button>
+      <HoanTacChuyen sid={sid} />
+      <div className="card ph"><h2>{d.student.fb}</h2><div className="meta">{d.student.fullName ? d.student.fullName + ' · ' : ''}{d.student.gmail} · không còn khoá nào</div></div>
+      <DaChuyenDi d={d} />
+    </>
+  )
   const s = d.student
   const c = d.enrollments.find((e) => e.id === d.currentId) || d.enrollments[0]
   const k = d.cards
   const homNay = meta?.today || ''
   const gv = role === 'gv'
+  const coBL = ROLE_TABS[role].includes('bl') // GV và CSKH
   const dong = () => mo(null)
   const nguon = [s.phoneFromSales && 'có số từ sheet Sales', s.phoneFromPancake && 'có số Pancake tự nhận ra trong tin nhắn'].filter(Boolean).join('; ')
   const chepSo = () => copyText(s.phones[0]).then((ok) => bao(ok ? 'Đã chép số điện thoại.' : 'Không chép được.'))
-  const toiGhiChu = () => {
-    const el = document.getElementById('gc-moi')
-    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }) }
-  }
 
   return (
     <>
@@ -360,29 +401,33 @@ export function StudentPage() {
         <div className="mhead" style={{ margin: 0 }}>
           <div>
             <h2>{s.fb}<NutPancake d={d} /> <Pill tone={s.tone}>{s.status}</Pill>{d.dongHanh.length > 0 && <HuyHieuDH to />}</h2>
-            <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail}{s.salutation ? ' · xưng hô: ' + s.salutation : ''} {VIDEO[s.video]}</div>
+            <div className="meta">{s.fullName ? s.fullName + ' · ' : ''}{s.gmail} {VIDEO[s.video]}</div>
+            {/* 13/12 thầy: xưng hô chỉ một nguồn là ô này, GV sửa tại chỗ; Trợ lý và tin CSKH đọc theo */}
+            <div className="xh">Xưng hô: <ChonXungHo studentId={s.id} value={s.salutation} onDoi={() => {}} /></div>
             <GhiDH ds={d.dongHanh} />
             {s.phones.length ? (
               <div className="sdt">
                 📞 {s.phones.map((x, i) => <span key={x}>{i > 0 && ' · '}<b>{hienSDT(x)}</b></span>)}{' '}
-                <button className="lk" onClick={chepSo}>Chép số</button>{nguon && <> <span className="meta">({nguon})</span></>}
+                <button className="lk" onClick={chepSo} title={nguon || undefined}>Chép số</button>
               </div>
-            ) : <div className="meta">Chưa có số điện thoại</div>}
+            ) : <div className="meta">Chưa có SĐT</div>}
           </div>
         </div>
         <div className="nut-hv">
           {(gv || role === 'ql') && <button className="btn phu" onClick={() => mo({ kind: 'gm', id: c.id })}>Đổi Gmail</button>}
-          {gv && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
+          <button className="btn phu" onClick={() => mo({ kind: 'chuyen', id: c.id })}>Chuyển hồ sơ</button>
+          {coBL && c.allowRes && c.sd && <button className="btn mau" data-mau="bl" onClick={() => nav(`/bao-luu?ma=${encodeURIComponent(c.code)}`)}>Bảo lưu</button>}
           <button className="btn mau" data-mau="moi" onClick={() => nav(`/ho-so-moi?gia-han=${c.id}&hv=${c.studentId}`)}>Gia hạn</button>
-          {role === 'ql' && c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })}>+ Cộng ngày</button>}
-          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
-          <button className="btn phu" onClick={toiGhiChu}>Ghi chú</button>
+          {c.sd && <button className="btn mau" data-mau="cong" onClick={() => mo({ kind: 'them', id: c.id })} title={role === 'ql' ? undefined : 'Gửi đề nghị cộng ngày, áp dụng sau khi quản lý duyệt'}>+ Cộng ngày</button>}
+          <button className="btn phu" onClick={() => mo({ kind: 'hs', id: c.id })}>{c.sd || c.activationExpired || gv ? 'Sửa hồ sơ' : 'Điền ngày bắt đầu'}</button>
         </div>
       </div>
       {hop?.kind === 'gm' && (() => {
         const g = d.enrollments.find((e) => e.id === hop.id) || c
         return <FormDoiGmail key={'gm' + g.id} d={d} c={g} dong={dong} daDoi={role === 'ql' ? (cu, moi) => datDv({ sid: c.studentId, cu, moi }) : undefined} />
       })()}
+      {hop?.kind === 'chuyen' && <FormChuyen key={'ch' + c.id} d={d} c={d.enrollments.find((e) => e.id === hop.id) || c} dong={dong} />}
+      <HoanTacChuyen sid={sid} />
       {dv && <DriveThat key={dv.moi} cu={dv.cu} moi={dv.moi} dong={() => datDv(null)} />}
 
       <div className="tk">
@@ -391,7 +436,6 @@ export function StudentPage() {
           <span className="meta">Kết thúc</span><b>{fmt(k.end)}</b>
           <span className="meta">{k.remaining != null ? 'còn ' + k.remaining + ' ngày' : !k.sd ? 'chưa kích hoạt' : k.sd > homNay ? 'bắt đầu ' + fmt(k.sd) : 'đã qua'}</span>
         </div>
-        <div className="card"><span className="meta">Đã đăng ký</span><b>{k.regCount} lần</b><span className="meta">từ {fmt(k.firstReg)}</span></div>
       </div>
 
       <div className="grid2">
@@ -406,11 +450,13 @@ export function StudentPage() {
           </section>
         </div>
         <div className="cot">
+          <LichVideo ds={d.lichVideo ?? []} video={s.video} />
           <section className="card c-td">
             <h3 className="h-td"><span className="gt-icon">{SACH}</span>Tiến độ học</h3>
             {d.progress.length ? d.progress.map((p) => <HopTienDo key={p.code} p={p} h={d.enrollments.find((e) => e.code === p.code)} />)
               : <p className="meta">Chưa có dữ liệu tiến độ.</p>}
           </section>
+          <DaChuyenDi d={d} />
           <GhiChu d={d} />
         </div>
       </div>

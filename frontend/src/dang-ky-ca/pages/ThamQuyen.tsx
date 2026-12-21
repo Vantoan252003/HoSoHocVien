@@ -17,7 +17,7 @@ export function ThamQuyen() {
     <>
       <section className="card board" aria-label="Thẩm quyền tác vụ">
         <div className="board-head"><h2>Thẩm quyền tác vụ</h2><span className="muted">{bat}/{t.ds.length} GV đang bật Check trình độ</span></div>
-        <div style={{ overflowX: 'auto' }}><table className="quyen"><thead><tr><th>GV</th>{TAC.map(([k, tx]) => <th key={k} className={k === 'check' ? 'hl' : ''}>{tx}</th>)}<th>Lượt check<br />tuần {t.ngay[0]}</th></tr></thead><tbody>
+        <div style={{ overflowX: 'auto' }}><table className="quyen"><thead><tr><th>GV</th>{TAC.map(([k, tx]) => <th key={k} className={k === 'check' ? 'hl' : ''} title={k === 'check' ? 'Máy chỉ xếp check cho GV đang bật quyền này và đang trực giờ đó. Tắt giữa tuần thì các giờ người đó phụ trách được xếp lại ngay.' : 'Hiện chỉ ghi nhận, chưa ảnh hưởng gì.'}>{tx}</th>)}<th>Lượt check<br />tuần {t.ngay[0]}</th></tr></thead><tbody>
           {t.ds.map((g) => (
             <tr key={g.id}><td>{g.ten}</td>
               {TAC.map(([k, tx]) => {
@@ -30,12 +30,7 @@ export function ThamQuyen() {
         </tbody></table></div>
       </section>
       <aside>
-        <section className="card panel"><h3>Cách hoạt động</h3><ol className="open">
-          <li>Máy chỉ xếp check trình độ cho GV đang bật quyền Check và đang trực giờ đó.</li>
-          <li>Tắt quyền giữa tuần: các giờ người đó đang phụ trách được xếp lại cho người khác ngay.</li>
-          <li>Các cột khác hiện chỉ ghi nhận, chưa ảnh hưởng gì.</li>
-          <li>Mỗi lần bật hoặc tắt đều ghi vào Nhật ký.</li></ol></section>
-        <section className="card panel"><h3>Lúc đầu</h3><p className="note" style={{ margin: 0 }}>Check trình độ tắt sẵn cho mọi người, các quyền khác bật hết. Thầy bật tắt lại theo đúng thực tế.</p></section>
+        <section className="card panel"><p className="note" style={{ margin: 0 }}>Máy chỉ xếp check cho GV đang bật Check và đang trực giờ đó. Các cột khác hiện chỉ ghi nhận.</p></section>
       </aside>
     </>
   )

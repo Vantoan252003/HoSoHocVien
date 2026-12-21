@@ -66,11 +66,12 @@ export function phanGiao(form) {
  * opts: cap ("em – thầy"), hvVuaNhan, baiDangTap, than (bool), soClip, clips, lich (sổ xoay, sửa tại chỗ), hv, rnd, bayGio, xoay, kho
  * Trả { bubbles, buoc, nguon: [mã], thieu: [điều kho chưa có câu], dung: {ô: [câu]} }
  */
-export function ghepCauThat(form = {}, { cap = "", hvVuaNhan = "", baiDangTap = "", than = false, soClip = 0, clips = [], lich = {}, hv = "", rnd = Math.random, bayGio = Date.now(), xoay = XOAY, kho = khoThat() } = {}) {
-  const goi = String(cap).split(/[ –-]/)[0].toLowerCase(), biet = GOI_LON.includes(goi) || GOI_TRE.includes(goi), lon = GOI_LON.includes(goi);
+export function ghepCauThat(form = {}, { cap = "", goiHS = "", hvVuaNhan = "", baiDangTap = "", than = false, soClip = 0, clips = [], lich = {}, hv = "", rnd = Math.random, bayGio = Date.now(), xoay = XOAY, kho = khoThat() } = {}) {
+  const dau = String(cap).split(/[ –-]/)[0].toLowerCase(), goi = goiHS || dau; // goiHS (13/12): nguyên chữ trong hồ sơ ("chị Liên", "Bom")
+  const biet = !!goiHS || GOI_LON.includes(dau) || GOI_TRE.includes(dau), lon = GOI_LON.includes(dau);
   const nd = noiDungT(form, hvVuaNhan, { soClip, clipGallery: clips }), kq = nd.kq, h = ngayHen(Number(form.hen) || 3), phan = phanGiao(form);
   const bubbles = [], buoc = [], nguon = [], thieu = [], dung = {}, daCo = new Set();
-  const dien = (q, vt) => q.replace(/\{hv\}/g, goi).replace(/\{ngay\}/g, h.thu === "Chủ nhật" ? "Chủ nhật" : h.thu.toLowerCase()).replace(/\{phan\}/g, phan).replace(/\{vt\}/g, vt);
+  const dien = (q, vt) => q.replace(/\{hv\}/g, () => goi).replace(/\{ngay\}/g, h.thu === "Chủ nhật" ? "Chủ nhật" : h.thu.toLowerCase()).replace(/\{phan\}/g, phan).replace(/\{vt\}/g, vt);
   const them = (b, t, n) => { bubbles.push(t); buoc.push(b); nguon.push(n); };
   const duoc = (o, vt = "", giu = () => true) => (kho?.[o] || []).filter((c) => (than || !c.than) && (lon || !c.kinh) && (biet || !c.q.includes("{hv}"))
     && (!c.neu || c.neu.test(`${vt} ${baiDangTap}`)) && !(c.tru && c.tru.test(vt)) && giu(c));
@@ -111,7 +112,7 @@ export function ghepCauThat(form = {}, { cap = "", hvVuaNhan = "", baiDangTap = 
     const bai = timBai(form.baiMoi); if (sach(form.baiMoi) && !(bai && lay("hen", `bai.${bai.ma}`))) lay("hen", "tap_moi");
     if (!ds.length) coClip("hen");
   }
-  const coGoi = bubbles.some((t) => new RegExp(`(^|[^\\p{L}])${goi}(?!\\p{L})`, "iu").test(t));
+  const coGoi = bubbles.some((t) => new RegExp(`(^|[^\\p{L}])${goi.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{L})`, "iu").test(t));
   lay("hen", kq === "con_loi" ? "hen.lai" : "hen.moi", { giu: (c) => coGoi || !biet || c.q.includes("{hv}") });
   if (rnd() < 0.4) lay("hen", "chuc", { tuyChon: true });
   if (nd.dapKhop.length === 0 && tinKem(hvVuaNhan).khac) thieu.push("câu đáp điều học viên nhắn kèm");
@@ -127,7 +128,7 @@ export function ghiXoay(lich, dung, hv, bayGio = Date.now()) {
 /** Viết nháp cho một hội thoại thật: đọc sổ xoay, ghép, ghi lại. */
 export function vietCauThat(convId, form, { card, list = [], saved = null, than = false }) {
   const bc = boiCanhVietC(list, saved ?? { card }), clips = clipDaChon(form), hv = maHv(convId), lich = docJ(F_NHO, {});
-  const r = ghepCauThat(form, { cap: card?.xung_ho?.cap, hvVuaNhan: bc.hvKem ?? bc.hvVuaNhan, baiDangTap: sach(card?.dang_tap?.bai), than, soClip: bc.soClip, clips, lich, hv, xoay: soXoay() });
+  const r = ghepCauThat(form, { cap: card?.xung_ho?.cap, goiHS: card?.xung_ho?.goi, hvVuaNhan: bc.hvKem ?? bc.hvVuaNhan, baiDangTap: sach(card?.dang_tap?.bai), than, soClip: bc.soClip, clips, lich, hv, xoay: soXoay() });
   try { writeFileSync(F_NHO, JSON.stringify(ghiXoay(lich, r.dung, hv))); } catch { /* máy không có data-private */ }
   return { ...r, bc, clips, kem: tinKem(bc.hvKem ?? bc.hvVuaNhan, r.nd.dapKhop) };
 }

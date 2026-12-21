@@ -11,6 +11,7 @@ Nhóm bảng:
                    pancake_links, pancake_phones, sales_phones, sales_orders, merge_pairs,
                    reminder_signals, renewal_signals, curriculum_lessons, curriculum_items, progress_events,
                    reservation_suggestions, suggestion_dismissals, data_snapshots
+  - Nạp sheet:     sheet_baselines (bản sheet lần trước, để nạp cập nhật không đè việc sửa trên web)
 Nhân sự, đăng nhập, nhật ký (staff, auth_sessions, login_attempts, audit_log) là bảng chung: app/core/models.py.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ import datetime as dt
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -71,7 +73,9 @@ class Student(Base):
 
     __tablename__ = "students"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    salutation: Mapped[str | None] = mapped_column(String(8))  # xưng hô: anh/chị/em/con/bạn
+    # xưng hô theo NGƯỜI. 13/12 thầy: nhận cả chữ gõ tay ("Bom", "Sr", "sư cô"…), tối đa 20 ký tự (write.chuan_xung_ho).
+    # Cột MySQL cũ là VARCHAR(8): phải chạy ALTER TABLE students MODIFY salutation VARCHAR(20) NULL (create_all không tự nới).
+    salutation: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
     enrollments: Mapped[list[Enrollment]] = relationship(back_populates="student")
@@ -137,6 +141,37 @@ class Reservation(Base):
     source: Mapped[str] = mapped_column(Enum("sheet", "web", name="res_source"), default="web")
 
     enrollment: Mapped[Enrollment] = relationship(back_populates="reservations")
+
+
+class ReservationRejection(Base):
+    """15/12 (Uỷ ban đợt 4, mục 7): quản lý không duyệt đợt bảo lưu vượt quyền thì đợt bị xoá khỏi reservations như cũ
+    (mọi chỗ đếm ngày không phải biết bảng này), còn kết quả ghi ở đây để khung Trợ lý báo lại người đã gửi."""
+
+    __tablename__ = "reservation_rejections"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    start_on: Mapped[dt.date] = mapped_column(Date)
+    end_on: Mapped[dt.date] = mapped_column(Date)
+    requested_by: Mapped[str | None] = mapped_column(String(80))  # người đã gửi duyệt
+    requested_on: Mapped[dt.date | None] = mapped_column(Date)
+    rejected_by: Mapped[str] = mapped_column(String(80))
+    rejected_on: Mapped[dt.date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(500), default="")
+
+
+class ActivationReopen(Base):
+    """18/12 thầy: khoá quá hạn kích hoạt (6 tháng chưa học) chuyển "Hết hạn kích hoạt", không ai kích hoạt được;
+    chỉ Quản lý mở lại trên web, bắt buộc lý do. Mở lại một lần là hết hạn luôn (không tính hạn mới).
+    Bảng riêng để nạp sheet hằng ngày (nap_lai) không đụng tới."""
+
+    __tablename__ = "activation_reopens"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), unique=True)
+    deadline_on: Mapped[dt.date] = mapped_column(Date)  # hạn kích hoạt lúc mở lại (để ghi lịch sử)
+    reopened_by: Mapped[str] = mapped_column(String(80))
+    reopened_on: Mapped[dt.date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
 
 class BulkBatch(Base):
@@ -376,6 +411,14 @@ class SuggestionDismissal(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
 
+class SheetBaseline(Base):
+    """Bản sheet lần nạp trước của từng mã khoá (13/12): lần nạp sau so ba phía, sheet đổi mà web chưa sửa thì mới lấy sheet."""
+
+    __tablename__ = "sheet_baselines"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON)  # {f: {ô: giá trị}, res: [[bắt đầu, học lại]], extra: [[loại, ngày, lý do]], rem: [[việc, ngày]]}
+
+
 class DataSnapshot(Base):
     """Thông tin về lần nạp dữ liệu (ngày xuất sheet, lần quét Pancake…)."""
 
@@ -383,3 +426,52 @@ class DataSnapshot(Base):
     key: Mapped[str] = mapped_column(String(20), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now, server_default=func.now())
+
+
+# ---------------------------------------------------------------- 19/12 trả nốt (SCT bản giao mục 10, thầy chốt)
+class TraNot(Base):
+    """Khách trả một phần học phí: học ngay, nợ phần sau. Trợ lý gửi kèm lúc Tạo hồ sơ; khách trả đủ thì không có dòng.
+    Chỉ Sales và Quản lý xem."""
+
+    __tablename__ = "tra_not"
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), primary_key=True)
+    da_tra: Mapped[int] = mapped_column(BigInteger, default=0)  # đồng
+    con_lai: Mapped[int] = mapped_column(BigInteger, default=0)  # đồng
+    han: Mapped[dt.date] = mapped_column(Date)  # hạn trả nốt
+    created_by: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    # BÍ THƯ chốt 19/12: "Đã trả đủ" (máy đối soát ACB qua Trợ lý, Sales chốt, hay Quản lý bấm). Trả đủ ⇒ con_lai = 0, cộng vào da_tra;
+    # con_lai_cu giữ số cũ để Hoàn tác. tra_du_by: tên người, hoặc "máy đối soát ACB".
+    tra_du_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    tra_du_by: Mapped[str | None] = mapped_column(String(80))
+    con_lai_cu: Mapped[int | None] = mapped_column(BigInteger)
+
+    def json(self) -> dict:
+        return {"daTra": self.da_tra, "conLai": self.con_lai, "han": self.han.isoformat(),
+                "traDuAt": self.tra_du_at.isoformat(timespec="seconds") if self.tra_du_at else None, "traDuBy": self.tra_du_by}
+
+
+class TamDungNo(Base):
+    """Tạm dừng – nợ học phí. Thầy 19/12: "14 ngày đó coi là gap, ko ai nợ ai cái gì": khoá đứng yên, mở lại thì hạn kết thúc
+    lùi đúng den − tu ngày (ngày mở lại không tính). Không phải bảo lưu, không trừ 90 ngày. Chỉ Quản lý bấm."""
+
+    __tablename__ = "tam_dung_no"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    tu: Mapped[dt.date] = mapped_column(Date)  # ngày bấm Tạm dừng
+    den: Mapped[dt.date | None] = mapped_column(Date)  # ngày bấm Mở lại; trống = đang dừng
+    ly_do: Mapped[str] = mapped_column(String(300), default="")
+    tam_by: Mapped[str] = mapped_column(String(80))
+    tam_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    mo_by: Mapped[str | None] = mapped_column(String(80))
+    mo_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+
+
+class TraNotCaiDat(Base):
+    """Chính sách trả nốt do Quản lý cài (giá trị là dữ liệu, không viết cứng). Một dòng khoá "tra-not"."""
+
+    __tablename__ = "tra_not_cai_dat"
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_by: Mapped[str | None] = mapped_column(String(80))
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)

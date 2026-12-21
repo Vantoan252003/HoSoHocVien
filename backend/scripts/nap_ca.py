@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app.models_all  # noqa: E402,F401
 from app.core import models as CM  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
 from app.core.db import Base, SessionLocal, engine  # noqa: E402
 from app.dang_ky_ca import models as M  # noqa: E402
 from app.dang_ky_ca.luat import SLOTS, key  # noqa: E402
@@ -102,8 +103,21 @@ def so(v) -> float:
 
 # ---------------------------------------------------------------- sheet Đăng ký ca (doc_ca của bản gốc)
 def file_moi_nhat() -> str | None:
+    """File sheet mới nhất: bản tiện ích tải mỗi sáng (TRO_LY_DIR/sheet-tai-ve/DANG-KY-CA_*.xlsx) hoặc file để tay ở TIM."""
     ds = [f for d in TIM for f in glob.glob(os.path.join(os.path.expanduser(d), "Đăng ký ca - Team GV*.xlsx"))]
+    if d := get_settings().tro_ly_dir.strip():
+        ds += glob.glob(os.path.join(d, "sheet-tai-ve", "DANG-KY-CA_*.xlsx"))
     return max(ds, key=os.path.getmtime) if ds else None
+
+
+def nap_ca_that(db, path: str) -> str:
+    """Đọc file sheet Đăng ký ca, thay bản ca-that (tab Kết quả, Kết quả đội, Chi phí, Phiếu lương). Chưa commit."""
+    gvs = list(db.scalars(select(CM.Staff).where(CM.Staff.shift_role == "gv")))
+    ca = doc_ca(path, {p.name: p.short_name for p in gvs if p.short_name})
+    db.merge(M.CaNguon(ten="ca-that", data=ca, nap_luc=dt.datetime.now()))
+    return (f"Sheet Đăng ký ca: {len(ca['gv'])} GV · {ca['soTuan']} tuần · {len(ca['thang'])} tab tháng · số tới "
+            f"{(NGAY_DAU_D + dt.timedelta(days=ca['homNay'])):%d/%m}"
+            + (f" · {ca['boQua']} tên trên sheet chưa có trong danh sách nhân sự (bỏ qua)" if ca["boQua"] else ""))
 
 
 def doc_ca(path: str, ten_ngan: dict[str, str]) -> dict:
@@ -284,15 +298,11 @@ def main() -> None:
     Base.metadata.create_all(engine, checkfirst=True)
     db = SessionLocal()
     gvs = list(db.scalars(select(CM.Staff).where(CM.Staff.shift_role == "gv")))
-    ten_ngan = {p.name: p.short_name for p in gvs if p.short_name}
     path = a.ca or file_moi_nhat()
     if path:
-        ca = doc_ca(path, ten_ngan)
-        db.merge(M.CaNguon(ten="ca-that", data=ca, nap_luc=dt.datetime.now()))
-        print(f"Sheet Đăng ký ca: {len(ca['gv'])} GV · {ca['soTuan']} tuần · {len(ca['thang'])} tab tháng"
-              + (f" · {ca['boQua']} tên trên sheet chưa có trong danh sách nhân sự (bỏ qua)" if ca["boQua"] else ""))
+        print(nap_ca_that(db, path))
         if a.lich:
-            print(f"Điền lịch của sheet cho {dien_lich(db, ca, gvs)} tuần chưa ai đăng ký trên web")
+            print(f"Điền lịch của sheet cho {dien_lich(db, db.get(M.CaNguon, 'ca-that').data, gvs)} tuần chưa ai đăng ký trên web")
     else:
         print("Không thấy file sheet Đăng ký ca (.xlsx)")
     if a.so_cai:

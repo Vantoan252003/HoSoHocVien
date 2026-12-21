@@ -1,6 +1,8 @@
 // Kiểu dữ liệu dùng chung cho mọi công cụ (backend/app/core): người đăng nhập, nhân sự.
 
-export type Role = 'gv' | 'cskh' | 'sales' | 'ql'
+// 19/12 thầy: vd = Vận đơn, kt = Kế toán: mở sẵn, giao diện riêng đang làm (không vào Hồ sơ, Đăng ký ca)
+export type Role = 'gv' | 'cskh' | 'sales' | 'ql' | 'vd' | 'kt'
+export const VAI_RIENG: Partial<Record<Role, string>> = { vd: 'Vận đơn', kt: 'Kế toán' }
 /** Vai ở Đăng ký ca */
 export type CaRole = 'gv' | 'ql'
 export type Tone = 'mute' | 'moi' | 'bl' | 'bad' | 'warn' | 'ok'

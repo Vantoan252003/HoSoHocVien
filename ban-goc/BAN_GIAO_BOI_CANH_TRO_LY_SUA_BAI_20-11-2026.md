@@ -79,7 +79,7 @@
 - **Framework Chemistry** 🟢🟡🔴 (DL-032): nháp v0.1 → v0.5 trong `docs/copilot/`. **Blind test đợt 1**: code theo v0.4 khớp founder 22/36 = 61%. Lỗi chính: vàng bị đoán thành xanh.
 
 **20/11: REF sửa bài, chấm mù, đo năng lực chấm**
-- **Ca Hoang Hoang**: chuyện tang (mất người thân) không có hạn, luôn hiện thu gọn; khi đọc lại bị hỏng thì không được giấu bản cũ.
+- **Ca một học viên**: chuyện tang (mất người thân) không có hạn, luôn hiện thu gọn; khi đọc lại bị hỏng thì không được giấu bản cũ.
 - **A/B Reference Chemistry**: bản A (AI + luật v0.5) khớp 23/36, bản B (thêm 15 Reference) khớp 21/36 ⇒ bỏ Reference, blind đợt 2 dùng bản A (`docs/copilot/BAO_CAO_AB_REFERENCE_CHEMISTRY_20-11-2026.md`).
 - **REF SỬA BÀI (200 ảnh)**: 40 ca Thầy Minh + 160 ca thầy Dũng. Đọc chữ bằng OCR ngay trên máy (`scripts/ref-sua-bai/ocr-anh.js`, chạy JXA), lập phiếu ca (`lap-phieu-ca.mjs`), soát dấu 221 dòng của Thầy Minh. Kết quả ở `data-private/ref-sua-bai/`.
 - Chưng cất **sổ tay sửa bài** (`server/so-tay-sua-bai.txt`) + chọn ca mẫu (`server/ref-sua-bai.mjs`). Chỉ chạy khi `REF_SUA_BAI=1`, **đang TẮT** với GV.

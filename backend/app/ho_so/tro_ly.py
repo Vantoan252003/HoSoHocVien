@@ -11,8 +11,8 @@ Máy chủ Trợ lý đọc Pancake rồi ghi file .json cạnh bản HTML cũ. 
   dong-hanh.json      mã khoá được lên Khoá Đồng Hành (12/12)          → dong_hanh.py
   dong-bo.json        cảnh báo đồng bộ sheet cho quản lý (06/12)       → canh_dong_bo.py
 
-Ghi duy nhất một chỗ: dấu bấm tay của CSKH gửi về máy chủ Trợ lý (/api/nhac-tay), đúng chỗ bản cũ đang lưu,
-để hai bản thấy cùng một dấu. Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
+Gửi sang máy chủ Trợ lý hai thứ: dấu bấm tay của CSKH (/api/nhac-tay), đúng chỗ bản cũ đang lưu, để hai bản thấy cùng một dấu;
+và các đợt bảo lưu của một mã khoá mỗi lần web lưu bảo lưu (/api/bao-luu-doi, 14/12). Không gửi gì cho tiện ích, không ghi Pancake, không ghi sheet.
 """
 from __future__ import annotations
 
@@ -35,13 +35,13 @@ from ..core.config import get_settings
 
 log = logging.getLogger("tro_ly")
 
-LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json", "tg": "tag-bao-luu.json"}
-PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-\d{1,2}\.png|\.pdf|\.html)$")
+LIVE_FILES = {"xn": "xac-nhan-nhac.json", "nt": "nhac-tay.json", "tm": "thieu-ma.json", "pd": "phieu/ds.json", "pm": "phieu/moi.json", "tg": "tag-bao-luu.json"}
+PHIEU_TEN = re.compile(r"^[A-Z]\d{5}(?: \(\d{1,2}W\))?(?:-moi)?(?:-\d{1,2}\.png|\.pdf|\.html)$")
 TABLE_FILES = {"dx": "de-xuat-bl.json", "gh": "gia-han.json", "td": "tien-do.json"}
 CACH = {"mau": "câu mẫu", "tu": "từ khoá", "ai": "AI đọc", "hv": "học viên tự gửi bài"}
 
 _lock = threading.Lock()
-_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "tg": None, "meta": {}}, "ver": 0}
+_state: dict[str, Any] = {"checked": 0.0, "mtimes": {}, "live": {"xn": {}, "nt": {}, "nt_bo": {}, "tm": {}, "pd": {}, "pm": {}, "tg": None, "meta": {}}, "ver": 0}
 CHECK_EVERY = 15  # giây
 
 
@@ -80,6 +80,69 @@ def old_key(h, key: str) -> str:
         ids = sorted(r.id for r in h.res)
         return f"bl{ids.index(rid)}" if rid in ids else key
     return key
+
+
+# ------------------------------------------------------------------ tin Sales đã gửi lúc tạo hồ sơ (19/12 thầy, câu 17)
+BO_TAI_LIEU = ("gtl1", "gtl2", "gtl3", "gtl4")
+_MANH = re.compile(r"^(gtl\d+)([a-z]?)$")
+
+
+def du_manh(ten_ma: list[str]) -> list[str]:
+    """Các tin gốc (gtl1…) đã ĐỦ mảnh, theo thứ tự gặp. Cùng luật với duManh (copilot/server/viec-cskh.mjs), BÍ THƯ 19/12:
+    chữ cái phải liền nhau từ "a"; có tin ảnh (đúng tên gốc) thì được đúng một chỗ trống (chỗ của ảnh). Thiếu mảnh ở cuối thì không biết."""
+    goc: dict[str, dict] = {}
+    for x in ten_ma:
+        m = _MANH.match(str(x))
+        if not m:
+            continue
+        g = goc.setdefault(m.group(1), {"anh": False, "chu": set()})
+        if m.group(2):
+            g["chu"].add(m.group(2))
+        else:
+            g["anh"] = True
+    du = []
+    for ten, g in goc.items():
+        chu = g["chu"]
+        thieu = (max((ord(c) - 97 for c in chu), default=-1) + 1) - len(chu)
+        if (thieu == 0 or (g["anh"] and thieu == 1)) if chu else g["anh"]:
+            du.append(ten)
+    return du
+_gt: dict[str, Any] = {"mt": -1.0, "theo_ma": {}}
+
+
+def _p_gui_tin(d: Path) -> Path:
+    return d.parent / "tao-ho-so" / "gui-tin.jsonl"
+
+
+def tin_sales_da_gui(ma: str) -> set[str]:
+    """Các phím tắt trong bộ tài liệu (/gtl1–/gtl4) mà nút Tạo hồ sơ của Sales đã gửi cho mã khoá này.
+    Cùng luật với tinSalesDaGui (copilot/server/viec-cskh.mjs): chỉ lượt đã xong hoặc lỗi; mảnh tin (gtl2a…) tính cho tin gốc khi đủ mảnh (du_manh);
+    lượt dừng vì lỗi thì tin cuối có thể thiếu mảnh nên không tính. Sales gửi tay bằng phím tắt thì không biết."""
+    d = folder()
+    if d is None:
+        return set()
+    p = _p_gui_tin(d)
+    mt = _mtime(p)
+    if mt != _gt["mt"]:
+        theo: dict[str, set[str]] = {}
+        if mt:
+            try:
+                dong = p.read_text(encoding="utf-8").split("\n")
+            except OSError:
+                dong = []
+            for l in dong:
+                try:
+                    o = json.loads(l)
+                except ValueError:
+                    continue
+                if not isinstance(o, dict) or not o.get("ma") or not isinstance(o.get("da"), list) or not (o.get("xong") or o.get("loi")):
+                    continue
+                ten = [str(x.get("ma") if isinstance(x, dict) else x) for x in o["da"]]
+                cuoi = _MANH.match(ten[-1]) if ten else None
+                goc = [g for g in du_manh(ten) if not (o.get("loi") and cuoi and g == cuoi.group(1))]  # dừng vì lỗi: tin cuối có thể thiếu mảnh
+                theo.setdefault(str(o["ma"]), set()).update(goc)
+        _gt.update(mt=mt, theo_ma=theo)
+    return set(_gt["theo_ma"].get(ma, set()))
 
 
 # ------------------------------------------------------------------ file "sống": đọc lại khi đổi
@@ -123,10 +186,17 @@ def refresh(db: Session, force: bool = False) -> bool:
                 elif k == "pd":  # phiếu đánh giá cuối khoá (máy chủ Trợ lý viết, phieu/ds.json)
                     L["pd"] = o if isinstance(o, dict) else {}
                     L["meta"]["pd"] = {"n": len(L["pd"])}
+                elif k == "pm":  # 14/12: phiếu theo khung mới, web chỉ hiện các phiếu này
+                    L["pm"] = o if isinstance(o, dict) else {}
                 else:
                     L["tm"] = o.get("ds") or {}
                     L["meta"]["tm"] = {"luc": o.get("luc"), "dem": o.get("dem")}
                 changed_live = True
+        # 19/12: nhật ký tin Sales gửi lúc tạo hồ sơ (tin_sales_da_gui) đổi thì dựng lại việc Nhắc học
+        mt = _mtime(_p_gui_tin(d))
+        if mt != _state["mtimes"].get("gt"):
+            _state["mtimes"]["gt"] = mt
+            changed_live = True
         if changed_live:
             _state["ver"] += 1
         return _sync_tables(db, d)
@@ -179,7 +249,7 @@ def _load(db: Session, k: str, o: dict) -> None:
         uniq = {r["conversation_id"]: r for r in rows}
         if uniq:
             db.execute(insert(M.ReservationSuggestion), list(uniq.values()))
-        _set_snap(db, "dx", {kk: o.get(kk) for kk in ("luc", "soNgay", "tuNgay")})
+        _set_snap(db, "dx", {kk: o.get(kk) for kk in ("luc", "soNgay", "tuNgay", "bai")})  # bai: "page|conv" → ms lần học viên gửi bài gần nhất
     elif k == "gh":
         db.execute(delete(M.RenewalSignal))
         rows = [{"base_code": ma[:6], "day": dt.date.fromisoformat(x[0]), "kind": x[1]} for ma, ds in (o.get("ma") or {}).items() for x in ds]
@@ -248,6 +318,22 @@ def nhac_tay(ma: str, k: str, kq: str, ai: str, lydo: str = "") -> dict:
     if not r.get("loi"):
         _state["checked"] = 0.0  # đọc lại nhac-tay.json ngay lần sau
     return r
+
+
+def bao_luu_doi(ma: str, viec: str, dot: list[list[str]], ai: str = "") -> bool:
+    """14/12: web vừa lưu bảo lưu ⇒ báo Trợ lý xem lại tag của hội thoại đó. Trả True khi Trợ lý đã nhận.
+
+    viec: them / sua / xoa / duyet. dot: mọi đợt ĐÃ CHỐT hiện có của mã ([ngày nghỉ, ngày học lại]). ai: người lưu.
+    Chờ tối đa 3 giây (Trợ lý trả lời ngay, việc tag chạy nền bên đó). Không nhận được thì người lưu thấy dòng nhắc;
+    Trợ lý chạy lại sẽ tự lấy đủ ở GET /api/tro-ly/bao-luu."""
+    try:
+        r = _call("/api/bao-luu-doi", {"ma": ma, "viec": viec, "dot": dot, "ai": ai[:80]}, timeout=3)
+    except Exception as e:  # noqa: BLE001
+        r = {"loi": type(e).__name__}
+    if r.get("ok") is True:
+        return True
+    log.warning("báo bảo lưu sang Trợ lý không được: %s", str(r.get("loi") or "trả lời lạ")[:120])
+    return False
 
 
 def status() -> dict:

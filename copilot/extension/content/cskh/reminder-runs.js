@@ -150,6 +150,10 @@ export function startWebRun() {
   advanceWebRun();
 }
 
+// Messages since the scanner's last pass (1 minute of overlap): what the list itself cannot know yet.
+export const checkSinceLastScan = (conversationId) =>
+  checkNewMessages(conversationId, Math.max(0, (reminderState.ds?.quetLuc || 0) - 60e3));
+
 // Live read of Pancake (read-only): messages since `since` (default: when the web run was chosen).
 export async function checkNewMessages(conversationId, since) {
   reminderState.kiem = { conv: conversationId, tt: "dang" };

@@ -5,7 +5,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { goiAI, env, theoHoiThoai } from "../lib/ai.mjs";
-import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs";
+import { layTinNhan, thuocPageLon, liecTinMoi } from "./pancake.mjs"; import * as CLT from "./checklist-tin.mjs";
+import { deXungHo } from "./xung-ho-the.mjs"; // 13/12: xưng hô theo hồ sơ
+import { batXungHo } from "./dong-bo-xung-ho.mjs";
+import { batDongHanh } from "./dong-bo-dong-hanh.mjs";
+import { goiChoTienIch } from "../lib/luat-goi.mjs";
 import { doiMaThe, dieuKienDan as dieuKienDanGoc } from "./the-cap-nhat-dan.mjs";
 import { promptThe, promptCapNhatThe, promptHoi, promptViet, promptVietC, promptVietS, promptVietT, boiCanhVietC, kiemTra, docJSON, tachBuoc, xungHo, tachPhien, kiemNguon, tuNgayAI, xuLyPhien, canLuuYChoViet, soClipLuot } from "./prompts.mjs";
 import { traViTri, danhSachChon } from "./giao-trinh.mjs";
@@ -14,16 +18,29 @@ import { batQuetDem } from "./quet-dem.mjs";
 import { batHieuChuan, luuNhan, thongTinHieuChuan } from "./hieu-chuan.mjs";
 import { hoSoTuPancake } from "./ho-so-tu-pancake.mjs";
 import { theHocVien } from "./the-hoc-vien.mjs";
-import { dongBoHoSo, trangThaiDongBo, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
+import { viecCSKH } from "./viec-cskh.mjs";
+import { dongBoHoSo, trangThaiDongBo, ghiTaiSheet, docThan, kiemFile, kiemFileCa, dongBoCa, kiemFileSales, dongBoSales } from "./dong-bo-ho-so.mjs";
 import { quyenVideo } from "./quyen-video.mjs";
+import { ghiChuPancake } from "./ghi-chu-pancake.mjs"; // 13/12 thầy duyệt: Sales Chốt ⇒ máy tự ghi dòng mã khoá vào ghi chú Pancake
+import * as CL from "./checklist.mjs"; // 15/12: checklist của GV trong ca
+import { xuLyBaoLuu } from "./bao-luu-tro-ly.mjs"; // 14/12: bảo lưu trong khung
+import { xuLyKichHoat } from "./kich-hoat-tro-ly.mjs"; // 17/12: kích hoạt khoá học trong khung
+import { xuLyBienLai } from "./bien-lai.mjs"; // 17/12: xuất biên lai thu tiền (Sales và Quản lý xuất; chỉ Quản lý sửa chính sách)
+import { xuLyChuaDoc } from "./chua-doc.mjs"; // 18/12 thầy: rời hội thoại chưa đọc mà chưa xử lý ⇒ đánh dấu lại chưa đọc (công tắc tắt mặc định)
+import { traNot, chanTaoHoSo, hanTraNotCua as phieuHanTraNot } from "./tra-not.mjs"; // 19/12 SCT: máy nhớ hạn trả nốt (cọc / trả một phần)
+import { kiem as kiemTaoHS, tao as taoHS, layDanhMuc as dmTaoHS, xuatCsv as xuatDonMP } from "./tao-ho-so.mjs"; import { guiTin as guiTinHS, coAnh as coAnhHS } from "./gui-tin-pancake.mjs"; import { ganTag as ganTagHS } from "./gan-tag-ho-so.mjs"; import { deXuat as phieuDeXuat, chot as phieuChot, tim as phieuTim, theoId as phieuTheoId, danhDauNoi as phieuDaNoi, maTrang as maTrangPC, huy as phieuHuy } from "./phieu-chot.mjs"; // 13/12 thầy: Xác nhận + Gửi tự động // 13/12 thầy: TẠO HỒ SƠ một bấm (app Hồ sơ + Sales/nền tảng mô phỏng)
 import { inPhieuLuong } from "./phieu-luong.mjs";
 import { danhSach as dsNhacTB, danhDau as danhDauTB, datLuat as luatTB, datLuot as luotTB, ghiChoWeb as ghiNhacTB, xemTin as xemTinTB, phienNTB } from "./nhac-tra-bai.mjs";
 import { soanThu, guiThu, hanGui, batXemHoiAm } from "./gui-thu.mjs"; // 01/12 thầy: thư thayminhpiano, CSKH duyệt 2 lần
-import { dangNhap, phienCua, maThu } from "./dang-nhap.mjs";
+import { dangNhap, phienCua, toi, maThu, caTruc, nhanSu, xinThemGio, ketQuaGio, traVe } from "./dang-nhap.mjs";
 import { batVietSan as vietSanPhieuDG } from "./phieu-danh-gia.mjs";
 import { nhacTay } from "./nhac-tay.mjs";
 import { batXacNhan, kiemNgay as kiemXacNhan } from "./xac-nhan-nhac.mjs";
 import { batThieuMa } from "./thieu-ma.mjs";
+import { batDoiChieu } from "./doi-chieu-sales.mjs";
+import { kiemDoi } from "./bao-luu-web.mjs";
+import { batTagBaoLuu, baoLuuDoi, canhTag } from "./tag-bao-luu.mjs"; // tag Bảo lưu tự gắn / tự gỡ: hai công tắc GAN_THAT, GO_THAT trong file đó
+import { batSoanTruoc } from "./cau-rieng.mjs"; // 02/12 thầy: máy soạn trước câu riêng (00:05 + bù trong giờ làm), chỉ đọc Pancake
 import { SO_TAY, GIONG, GIONG_MOI, VIET_TAT_MOI, chonCaMau, caMauText, giongChoTacVu } from "./ref-sua-bai.mjs";
 import { noiDungS, noiDungT, chonTuMa, timLoi, soThuocChoTienIch } from "./so-thuoc.mjs";
 import { mucThan, chuanBiT, TEN_MUC, canCuChao } from "./sua-bai-t.mjs";
@@ -32,11 +49,11 @@ import { chenClip, galleryChoTienIch } from "./gallery.mjs"; // 03/12 (DL-049): 
 import { maHv, cauTrongNhap, ghiPhien } from "./nho-cau.mjs"; // DL-046: nghỉ 5 học viên
 import { xuLyVanHanh } from "./van-hanh.mjs"; // bot Zalo giao ca theo lượt (Quốc Dũng)
 import { capNhatLichSuCu, docKho, docKhoCu, loiNen, dangDocNen, canKhoiDongLaiNen, choNen, khungChiTiet, dauHieu, DOC_GAN, quetLuuY, docLuuY, cauNghiVan, ngayTheoNguon } from "./lich-su-cu.mjs";
-// 20/11 (ca Hoang Hoang): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
+// 20/11 (ca một học viên): danh sách CẦN LƯU Ý lấy kho bản mới; chưa có thì dùng tạm kho bản cũ, KHÔNG để trống.
 const khoHienThi = (convId) => docKho(convId) ?? docKhoCu(convId);
 // 22/11 (founder "nối vào luôn"): thêm SỔ GIỌNG VĂN bản C (có luật từ nguồn ref 21–22/11 và lời chấm vòng 2); ca mẫu ghi rõ học gì.
 // 23/11 (anh Dũng): thêm sổ giọng các tác vụ ngoài Sửa bài (giongKhac) theo tác vụ GV chọn.
-const refChoViet = (card, form) => ({ soTay: SO_TAY, giong: GIONG, giongKhac: giongChoTacVu(form.tacVu), caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap }), { banC: true }) });
+const refChoViet = (card, form) => ({ soTay: SO_TAY, giong: GIONG, giongKhac: giongChoTacVu(form.tacVu), caMau: caMauText(chonCaMau({ flow: form.flow, loiText: [form.loiMoi, form.canTap, ...(form.loiCu || []).map((x) => x.ten)].join(" "), cap: card?.xung_ho?.cap, tep: card?.xung_ho?.tep }), { banC: true }) });
 const BAT_DAU = new Date().toISOString();
 
 // "dd/mm" hoặc "dd/mm/yyyy" → Date (giờ VN). Thiếu năm thì lấy năm gần nhất không vượt quá hôm nay.
@@ -98,6 +115,7 @@ const BAN_GT = env.GIAO_TRINH_BAN || "nlcb-7";
 const CHON = join(ROOT, "data-private", "vi-tri-chon"); mkdirSync(CHON, { recursive: true });
 const fileChon = (convId) => join(CHON, encodeURIComponent(convId) + ".json");
 function ganViTri(out, convId) {
+  out = { ...out, card: deXungHo(out.card, convId) }; // 13/12: xưng hô theo hồ sơ; mọi thẻ trả về khung đi qua đây, file đã lưu không đổi
   const chon = existsSync(fileChon(convId)) ? JSON.parse(readFileSync(fileChon(convId), "utf8")) : null;
   // 19/11: kèm thông tin hiệu chuẩn Chemistry (chỉ máy quản lý bật; máy khác nhận null).
   const hieuChuan = thongTinHieuChuan(convId);
@@ -233,7 +251,7 @@ async function theBoiCanhLamMoi(convId, { tuDau = false } = {}) {
   kiemNguon(card, list);
   // Tin cuối là của thầy ⇒ chưa có yêu cầu mới (code kiểm, không để AI đoán).
   const cuoi = list.at(-1);
-  if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của thầy (${cuoi.t}). Học viên chưa nhắn gì thêm.` };
+  if (cuoi?.vai === "gv") card.phien_moi = { tac_vu: "Chưa có yêu cầu mới", ly_do: `Tin cuối là của GV (${cuoi.t})` };
   // v0.4 (DL-021): danh sách việc theo 7 nhóm chính thức + áp luật đã khóa trong Quy cách V1.0.
   xuLyPhien(card);
   // 19/11 (bản 2): AI không còn trả can_luu_y riêng; bước Viết nháp lấy chuyện đời sống/tin vui gần nhất từ danh sách CẦN LƯU Ý.
@@ -307,6 +325,7 @@ async function viet(convId, form) {
   const file = join(CACHE, encodeURIComponent(convId) + ".json");
   const saved = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
   // v0.2: trước khi viết, liếc Pancake. Học viên nhắn thêm sau khi tóm tắt ⇒ KHÔNG viết từ dữ liệu cũ, báo để cập nhật.
+  if (saved) saved.card = deXungHo(saved.card, convId); // 13/12: đọc thẳng file nên phải đè ở đây nữa
   if (saved) {
     const liec = await liecTinMoi(convId);
     if (liec.newestId && liec.newestId !== saved.latestId) {
@@ -337,7 +356,7 @@ async function vietC(convId, form, saved, ban) {
   if (!saved?.card) throw new Error("Chưa có thẻ bối cảnh của học viên này, mở lại học viên rồi viết");
   const { list } = await tin(convId);
   const card = saved.card;
-  const mau = chonCaMau({ flow: form.flow, loiText: ghiChuGV, cap: card?.xung_ho?.cap }, { soMinh: 1, soDung: 1 });
+  const mau = chonCaMau({ flow: form.flow, loiText: ghiChuGV, cap: card?.xung_ho?.cap, tep: card?.xung_ho?.tep }, { soMinh: 1, soDung: 1 });
   const ref = ban === "C+" ? { giong: GIONG_MOI, vietTat: VIET_TAT_MOI } : { giong: GIONG };
   ref.caMau = caMauText(mau, { banC: true });
   const formC = { flow: form.flow, hen: form.hen, ghiChuGV, khongDua: !!form.khongDua };
@@ -355,7 +374,7 @@ async function vietS(convId, form, saved) {
   if (nd.trong) throw new Error(nd.kq === "con_loi" ? "Chọn ít nhất một lỗi (hoặc gõ Ghi chú thêm) trước nhé" : "Chọn phần giao tiếp hoặc lưu ý trước nhé");
   const { list } = await tin(convId);
   const card = saved.card;
-  const mau = chonCaMau({ flow: nd.flow, loiText: nd.loiText, cap: card?.xung_ho?.cap }, { soMinh: 1, soDung: 1 });
+  const mau = chonCaMau({ flow: nd.flow, loiText: nd.loiText, cap: card?.xung_ho?.cap, tep: card?.xung_ho?.tep }, { soMinh: 1, soDung: 1 });
   // DL-040: có lời thầy đi kèm ý thì bật mục CÁCH NÓI trong câu lệnh.
   const ref = { giong: GIONG_MOI, vietTat: VIET_TAT_MOI, caMau: caMauText(mau, { banC: true }), loiThay: nd.soLoiThay > 0 };
   const r = await goiAI("vietNhap", promptVietS(card, { kq: nd.kq, hen: form.hen, khongDua: !!form.khongDua }, nd.text, boiCanhVietC(list, saved), ref), { maxTokens: 3000 });
@@ -424,6 +443,15 @@ async function vietT(convId, form, saved) {
 const readBody = (req) => new Promise((ok, bad) => { let s = ""; req.on("data", (c) => { s += c; if (s.length > 1e5) req.destroy(); }); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { bad(e); } }); });
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8" }); res.end(JSON.stringify(obj)); };
 
+// 15/12: nguồn cho checklist (lịch trực của web Đăng ký ca, nhân sự, 30 tin gần nhất của một hội thoại). Không gọi AI.
+// 15/12 thầy: Request Check ở Page nhỏ và Zalo ⇒ checklist biết page của từng ca, đọc 30 tin Page nhỏ / Zalo bằng checklist-tin.mjs (chỉ đọc, không đọc nhóm).
+const CL_NGUON = { truc: caTruc, nhanSu, log, xinThemGio, ketQuaGio, traVe, pageLon: thuocPageLon, trang: CLT.trangCua, duongMo: CLT.duongMo, maCacTrang: CLT.maCacTrang,
+  tinMoi: async (conv) => (CLT.trangCua(conv) === "NHO" || CLT.trangCua(conv) === "ZALO" ? CLT.tinTrang(conv) : (await layTinNhan(conv, 30, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), gv: m.vai === "gv", nguoi: m.nguoi, text: m.text || "", kem: !!(m.clip || m.anh || m.sticker) }))),
+  // 15/12 thầy: AI đọc 20 tin để xếp loại việc, nhận ca gấp (checklist-ai.mjs). Chỉ chạy khi che-do.json có "ai": true.
+  doanChat: async (conv) => (await layTinNhan(conv, 20, 15e3)).list.map((m) => ({ ms: Date.parse(String(m.utc).replace(/(\.\d+)?$/, "Z")), vai: m.vai, nguoi: m.nguoi, text: m.text, clip: !!m.clip, anh: !!m.anh })),
+  goiAI: (viec, lenh, o) => theoHoiThoai(null, () => goiAI(viec, lenh, o)) };
+setInterval(() => CL.capNhat(CL_NGUON).catch((e) => log("checklist: lỗi " + String(e.message || e).slice(0, 80))), 60e3);
+
 http.createServer(async (req, res) => {
   // Chỉ nhận lời gọi từ tiện ích (có header riêng). Trang web lạ không gửi được header này mà không qua preflight, và server không trả preflight.
   if (req.method === "OPTIONS") { res.writeHead(403); return res.end(); }
@@ -438,10 +466,11 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/suc-khoe") return send(res, 200, { ok: true, page: "Page lớn", batDau: BAT_DAU,
       model: { tomTat: `${env.AI_MODEL_TOM_TAT} (${env.AI_EFFORT_TOM_TAT || "low"})`, vietNhap: `${env.AI_MODEL_VIET_NHAP} (${env.AI_EFFORT_VIET_NHAP || "low"})`, hoiNhanh: `${env.AI_MODEL_HOI_NHANH} (${env.AI_EFFORT_HOI_NHANH || "low"})` } });
     if (url.pathname === "/api/giao-trinh") return send(res, 200, danhSachChon(BAN_GT));
+    if (url.pathname === "/api/luat-goi") return send(res, 200, goiChoTienIch()); // 15/12: tiện ích đọc luật gói chung, không viết cứng
     // 28/11: đăng nhập mã 6 số (dùng chung Đăng ký ca / Hồ sơ học viên). Log chỉ ghi tên nhân sự, không ghi mã.
-    if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
-    if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: maThu() });
-    if (url.pathname === "/api/toi" && req.method === "POST") { const r = phienCua((await readBody(req)).phien); return send(res, r ? 200 : 401, r || { loi: "Phiên đăng nhập đã hết, nhập lại mã." }); }
+    if (url.pathname === "/api/dang-nhap" && req.method === "POST") { const r = await dangNhap((await readBody(req)).ma); log(r.loi ? "đăng nhập Trợ lý: không thành công" : `đăng nhập Trợ lý: ${r.ten} · ${r.id}`); return send(res, r.loi ? 401 : 200, r); }
+    if (url.pathname === "/api/ma-thu") return send(res, 200, { nhom: await maThu() });
+    if (url.pathname === "/api/toi" && req.method === "POST") { const r = await toi((await readBody(req)).phien); return send(res, r.loi ? 401 : 200, r); }
     // 28/11: đồng bộ sheet Hồ sơ thật (tiện ích tải sheet trong Chrome rồi gửi file về; máy chủ dựng lại dữ liệu). Một chiều, không ghi sheet.
     // 28/11: pilot cấp / gỡ quyền xem video Drive (web Hồ sơ → tiện ích → đây → Apps Script của thầy)
     // 29/11: quản lý xuất phiếu lương mỗi GV một file PDF (web Đăng ký ca gửi trang phiếu đã dựng, máy in bằng Chrome không giao diện)
@@ -456,13 +485,49 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/gui-thu/gui" && req.method === "POST") { const r = await guiThu(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/gui-thu/han" && req.method === "POST") { const r = await hanGui(); return send(res, r.loi ? 400 : 200, r); }
     if (url.pathname === "/api/nhac-tra-bai/xem" && req.method === "POST") { const b = await readBody(req); const r = await xemTinTB(b); return send(res, r.loi ? 400 : 200, r); } // 30/11: 5 tin cuối, chỉ đọc, không lưu
+    if (url.pathname === "/api/viec-cskh" && req.method === "GET") { const r = viecCSKH(); return send(res, r.loi ? 500 : 200, r); }
+    // 14/12 thầy: web Hồ sơ vừa lưu bảo lưu ⇒ xét tag đúng hội thoại đó ngay. Trả lời liền, việc xét chạy nền để web không phải chờ.
+    if (url.pathname === "/api/bao-luu-doi" && req.method === "POST") { const b = await readBody(req), k = kiemDoi(b); if (!k.loi) baoLuuDoi(b, log).catch((e) => log("tag bảo lưu: lỗi " + String(e.message || e).slice(0, 80))); return send(res, k.loi ? 400 : 200, k.loi ? k : { ok: true }); }
     if (url.pathname === "/api/nhac-tay" && req.method === "POST") { const b = await readBody(req); const r = nhacTay(b); if (!r.loi) { log(`hồ sơ: ${b.ai || "CSKH"} ${b.kq === "da" ? "xác nhận tay đã nhắc" : b.kq === "gui" ? "Trợ lý thấy đã gửi" : b.kq === "bo" ? `để lại: ${String(b.lydo || "").trim().slice(0, 200)}` : "bỏ xác nhận tay"} ${b.k}`); if (b.kq === "da") kiemXacNhan(b.ma, log); } return send(res, r.loi ? 400 : 200, r); } // 30/11: dấu bấm tay CSKH lưu máy chủ
     // 30/11: phiếu đánh giá cuối khoá (AI viết theo giọng thầy từ lời sửa GV trên Pancake). Chỉ ghi file trong data-private.
     if (url.pathname === "/api/quyen-video" && req.method === "POST") { const r = await quyenVideo(await readBody(req), log); return send(res, r.loi ? 400 : 200, r); }
-    if (url.pathname === "/api/ca/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileCa(buf); if (loi) return send(res, 400, { loi }); const r = await dongBoCa(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi && !("dang" in r) ? 400 : 200, r); }
-    if (url.pathname === "/api/sales/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileSales(buf); if (loi) return send(res, 400, { loi }); const r = await dongBoSales(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi ? 400 : 200, r); }
-    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") return send(res, 200, trangThaiDongBo());
-    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFile(buf); if (loi) return send(res, 400, { loi }); dongBoHoSo(buf, ai, log); return send(res, 202, { ...trangThaiDongBo(), dang: true }); }
+    if (url.pathname === "/api/pancake/ghi-chu" && req.method === "POST") { const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được ghi" }); const r = await ghiChuPancake(b, ai, log); return send(res, r.loi ? 400 : 200, r); }
+    // 14/12 thầy: bảo lưu ngay trong khung Trợ lý (GV, CSKH, Quản lý đã đăng nhập). Luật và ngày do app Hồ sơ tính.
+    // 15/12 thầy: checklist phân công trong ca. Chỉ đọc Pancake; luật ở khung-phan-cong.mjs.
+    if (url.pathname.startsWith("/api/checklist/") && req.method === "POST") { const b = await readBody(req); const [ma, r] = await CL.xuLy(url.pathname.slice("/api/checklist/".length), b, await phienCua(b.phien), CL_NGUON); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/bao-luu/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyBaoLuu(url.pathname.slice("/api/bao-luu/".length), b, ai, { log, maCua: async (conv) => ((await theHocVien(conv, thuocPageLon(conv) ? async () => (await hoSoTuPancake(conv)).ma : null)).the || []).filter((x) => x.laCuaHoiThoai && !x.nguon).map((x) => x.ma) }); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/kich-hoat/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyKichHoat(url.pathname.slice("/api/kich-hoat/".length), b, ai, { log, maCua: async (conv) => ((await theHocVien(conv, thuocPageLon(conv) ? async () => (await hoSoTuPancake(conv)).ma : null)).the || []).filter((x) => x.laCuaHoiThoai && !x.nguon).map((x) => x.ma) }); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/bien-lai/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = xuLyBienLai(url.pathname.slice("/api/bien-lai/".length), b, ai, { log }); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/chua-doc/") && req.method === "POST") { const b = await readBody(req), ai = await phienCua(b.phien); const [ma, r] = await xuLyChuaDoc(url.pathname.slice("/api/chua-doc/".length), b, ai); return send(res, ma, r); }
+    if (url.pathname.startsWith("/api/tao-ho-so/") && req.method === "POST") { // 13/12: chỉ Sales / Quản lý đã đăng nhập Trợ lý
+      const b = await readBody(req); const ai = await phienCua(b.phien); if (!ai || !["sales", "ql"].includes(ai.vai)) return send(res, 401, { loi: "Chỉ Sales hoặc Quản lý đã đăng nhập mới được tạo hồ sơ" });
+      const viec = url.pathname.slice("/api/tao-ho-so/".length);
+      if (viec === "danh-muc") return send(res, 200, { ...(await dmTaoHS(ai)), coAnh: coAnhHS(), trang: maTrangPC() });
+      // 13/12 thầy: PHIẾU CHỐT ở Page nhỏ / Zalo (chỉ đọc Pancake) ⇒ Page lớn tự nhận lại khi Tạo hồ sơ.
+      if (viec === "phieu-de-xuat") return send(res, 200, await phieuDeXuat(b, ai));
+      if (viec === "phieu-chot") { const r = await phieuChot(b, ai); log(`phiếu chốt ${maskId(String(b.conv || ""))}: ${r.ok ? (r.sua ? "sửa" : "mới") + " " + r.id : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
+      if (viec === "phieu-tim") return send(res, 200, await phieuTim(b, ai));
+      if (viec === "phieu-huy") { const r = phieuHuy(b, ai); log(`phiếu chốt ${maskId(String(b.conv || ""))}: ${r.ok ? "huỷ " + String(b.id || "") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 19/12 thầy: Huỷ phiếu (xoá mềm)
+      if (viec === "gan-tag") { const r = await ganTagHS(b, ai); log(`gắn tag tạo hồ sơ ${b.ma || ""}: ${r.ok ? r.da.join(", ") : r.loi}`); return send(res, r.ok ? 200 : 400, r); } // 13/12 20:20 thầy: "Có, gắn giùm" (chỉ thêm, không gỡ)
+      if (viec === "gui-tin") { const r = await guiTinHS(b, ai); log(`gửi tin tạo hồ sơ ${b.ma || ""}: ${r.ok ? "xong " + r.da.length + " tin" : r.loi}`); return send(res, r.ok ? 200 : 400, r); }
+      if (viec === "kiem") { const r = await kiemTaoHS(b, ai); return send(res, 200, r); }
+      if (viec.startsWith("tra-not")) { const r = await traNot(viec, b, ai); if (viec !== "tra-not") log(`trả nốt ${viec.slice(8)}: ${r.ok ? (r.dong?.viec || "cài đặt") + " " + String(b.id || "") : r.loi}`); return send(res, r.loi ? 400 : 200, r); }
+      if (viec === "tao") {
+        const ph = b.phieuId ? phieuTheoId(b.phieuId) : null; // nguồn + người chốt lấy từ phiếu trên máy chủ, không lấy từ tiện ích
+        const chan = chanTaoHoSo(ph); if (chan) return send(res, 400, { loi: chan }); // 19/12: cọc chưa trả đủ thì chưa tạo hồ sơ
+        if (ph && !ph.daNoi) b.don = { ...(b.don || {}), nguon: ph.nguon, nguoiChot: ph.nguoi?.ten || "", thanhToan: ph.phieu?.thanhToan || "du", daTra: ph.phieu?.daTra || 0, conLai: ph.phieu?.conLai || 0, hanTraNot: ph.phieu?.thanhToan === "mot-phan" ? phieuHanTraNot(ph) : ph.phieu?.hanTraNot || "", luc: ph.luc }; // 19/12: trả một phần ⇒ web nhớ phần còn nợ
+        const r = await taoHS(b, ai, log);
+        if (ph && r.ma && !r.daCo) phieuDaNoi(ph.id, b.conv, r.ma, ai);
+        return send(res, r.loi ? 400 : 200, r);
+      }
+      if (viec === "xuat") return send(res, 200, xuatDonMP());
+      return send(res, 404, { loi: "Không có việc này" });
+    }
+    if (url.pathname === "/api/ca/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileCa(buf); if (loi) { log(`đồng bộ đăng ký ca (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } const r = await dongBoCa(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi && !("dang" in r) ? 400 : 200, r); }
+    if (url.pathname === "/api/sales/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFileSales(buf); if (loi) { log(`đồng bộ Sales LEGATO (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } const r = await dongBoSales(buf, ai, req.headers["x-con-ho-so"] === "1", log); return send(res, r.loi ? 400 : 200, r); }
+    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "GET") { const tt = trangThaiDongBo(); return send(res, 200, { ...tt, canh: [...tt.canh, ...canhTag()] }); }
+    if (url.pathname === "/api/ho-so/tai-sheet" && req.method === "POST") { const b = await readBody(req); return send(res, 200, ghiTaiSheet(b, b.ai, log)); }
+    if (url.pathname === "/api/ho-so/dong-bo" && req.method === "POST") { const buf = await docThan(req); let ai = "tự động"; try { ai = decodeURIComponent(String(req.headers["x-ai"] || "tự động")).slice(0, 40); } catch {} const loi = kiemFile(buf); if (loi) { log(`đồng bộ hồ sơ (${ai}): không nhận file — ${loi}`); return send(res, 400, { loi }); } dongBoHoSo(buf, ai, log); return send(res, 202, { ...trangThaiDongBo(), dang: true }); }
     // 02/12: sổ thuốc cho phương án "S" (chỉ máy bật vietBanC).
     if (url.pathname === "/api/so-thuoc") return dsBanViet().includes("S") ? send(res, 200, { ...soThuocChoTienIch(), gallery: galleryChoTienIch() }) : send(res, 403, { loi: "Máy này chưa bật phương án Sổ thuốc" });
     const m = url.pathname.match(/^\/api\/hoi-thoai\/([^/]+)\/(the|hoi|viet|vi-tri|chemistry|ho-so|the-hv)$/);
@@ -496,9 +561,14 @@ http.createServer(async (req, res) => {
   }
 }).listen(PORT, "127.0.0.1", () => log(`Trợ lý đang chạy tại http://127.0.0.1:${PORT} · tóm tắt ${env.AI_MODEL_TOM_TAT} · viết ${env.AI_MODEL_VIET_NHAP} · hỏi ${env.AI_MODEL_HOI_NHANH} · chỉ đọc Pancake`));
 vietSanPhieuDG(log); // 30/11 thầy: máy tự xác nhận Nhắc 1 trên Pancake, viết phiếu đánh giá ngày trước hết hạn (cố định)
+batXungHo(log); // 13/12 thầy: xưng hô lấy từ hồ sơ; chỉ đọc app Hồ sơ, 20 giây/lần
+batDongHanh(log); // 15/12 thầy: huy hiệu ★ Đồng Hành lấy từ hồ sơ cho thẻ học viên + Checklist; chỉ đọc, 5 phút/lần
 batXacNhan(log); // 30/11 thầy: máy tự xác nhận MỌI việc nhắc của CSKH trên Pancake (bằng chứng cho quản lý kiểm), 07:00–22:30, 30 phút/lần
 batXemHoiAm(log); // 01/12: học viên trả lời thư thayminhpiano chưa (chỉ ngày + số thư), 30 phút/lần, chỉ khi đã nối Apps Script
 batThieuMa(log); // 30/11 thầy: soát khoá đang chạy mà ghi chú Pancake chưa có mã khoá (chỉ đọc), 07:00–22:30, 30 phút/lần
+batDoiChieu(log); // 20/12 BÍ THƯ: đối chiếu Sales / hồ sơ / Pancake (chỉ đọc file sẵn có), 07:00–22:30, 30 phút/lần ⇒ doi-chieu-sales.json cho web
+batTagBaoLuu(log); // 12/12 + 14/12 thầy: có đợt bảo lưu đang chạy thì có tag, hết thì gỡ; công tắc ở đầu tag-bao-luu.mjs; 07:00–22:30
+batSoanTruoc(log); // 02/12 thầy: "prefer máy luôn tự gen trước" ⇒ mở Trợ lý là có câu, không phải đợi; nháp ở data-private/nhac-tra-bai/nhap-rieng.json
 
 // 21/11: chuẩn bị sẵn thẻ cho ca vừa gửi clip (bật bằng CHUAN_BI_SAN=1). Dùng đúng đường làm thẻ của khung Trợ lý.
 function daCoThe(convId, newestId) {

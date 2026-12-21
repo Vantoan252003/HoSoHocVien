@@ -3,7 +3,7 @@
 //  - Đi từ phía Pancake: chỉ những khách Page đã gửi STK. Ghép với ngân hàng bằng SỐ TIỀN + GIỜ (ảnh CK ↔ giờ tiền về).
 //    Tên/mã GD chỉ dùng để phân xử khi có 2 ứng viên cùng số tiền cùng lúc.
 // Dùng: node doi-chieu.mjs <quet.json> <ngan-hang.json> <ra.json> <ra-tin.txt>
-//   ngan-hang.json = [{ luc: "dd/mm/yyyy hh:mm[:ss]", tien: 2250000, noiDung: "...", soDu: 270403561 }]
+//   ngan-hang.json = [{ luc: "dd/mm/yyyy hh:mm[:ss]", tien: 2250000, noiDung: "...", soDu: 12345678 }]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const [fQuet, fNH, fRa, fTin] = process.argv.slice(2);
@@ -29,7 +29,7 @@ const bank = NH.map((b, i) => ({ ...b, i, t: ms(b.luc), tDen: b.lucDen ? ms(b.lu
 const luuY = [];
 const cacSoDu = NH.filter((b) => Number.isFinite(b.soDu)).map((b) => ({ ...b, t: ms(b.luc) })).sort((a, b) => a.t - b.t);
 // 26/11: ACB có lúc báo 2–4 giao dịch sát nhau bằng CÙNG 1 số dư (22:31+22:33), hoặc giờ ghi trong nội dung CK sớm hơn lúc tiền vào thật
-// (Phong Van ghi 14:19 nhưng vào sau Tr Vinh 15:43) ⇒ xét theo NHÓM: số dư trước + tổng tiền cả nhóm = số dư của 1 dòng trong nhóm thì coi là khớp.
+// (khách A ghi 14:19 nhưng vào sau khách B 15:43) ⇒ xét theo NHÓM: số dư trước + tổng tiền cả nhóm = số dư của 1 dòng trong nhóm thì coi là khớp.
 // Thiếu email thật thì tổng không khớp dòng nào ⇒ vẫn báo.
 for (let i = 1, base = cacSoDu[0]?.soDu; i < cacSoDu.length; i++) {
   let ok = 0;
@@ -44,15 +44,20 @@ for (let i = 1, base = cacSoDu[0]?.soDu; i < cacSoDu.length; i++) {
 }
 
 // ---- phía Pancake ----
-const coAnh = Q.dong.filter((r) => !r.chiNhan && r.tienAnh?.length && !tkKhac(r)); // có ảnh CK đọc được; 26/11: bỏ biên lai vào TK KHÁC (Daniel CK vào 5163396 bị ghép nhầm tiền của Tr Vinh)
+const coAnh = Q.dong.filter((r) => !r.chiNhan && r.tienAnh?.length && !tkKhac(r)); // có ảnh CK đọc được; 26/11: bỏ biên lai vào TK KHÁC (một khách CK vào TK cá nhân bị ghép nhầm tiền của khách khác)
 const chiNhan = Q.dong.filter((r) => r.chiNhan);                              // chỉ nhắn "ck rồi"
 const ungVien = [...(Q.ungVien || []), ...chiNhan];                            // đã được gửi STK, chưa có ảnh
 const daDung = new Set();
 
+const fNhom = fRa.replace(/([^/]+)-chot\.json$/, "nhom-$1.json");
+const NHOM = fNhom !== fRa && existsSync(fNhom) ? JSON.parse(readFileSync(fNhom, "utf8")) : null;
+if (!NHOM) console.log(`  CHƯA ĐỌC GROUP KẾ TOÁN (thiếu ${fNhom.split("/").pop()}) — chạy doc-nhom.mjs <ngay> trước, không thì khoản offline sẽ bị đỏ "chưa rõ".`);
+const bienLaiOff = (NHOM?.bienLai || []).filter((x) => x.laBienLai && x.tong && x.ngay && !/tiền mặt/i.test(x.hinhThuc || ""))
+  .map((x) => ({ ...x, ngayMs: ms(`${x.ngay} 12:00`) }));
 const ra = [], conLai = [];
 // 1) ảnh CK: cùng số tiền, giờ lệch ≤ 20 phút; điểm cộng nếu trùng mã GD / họ tên trên ảnh.
 // 24/11: ghép TOÀN CỤC theo điểm cao nhất trước (trùng mã GD > sát giờ > trùng tên), không ghép lần lượt theo giờ ngân hàng —
-// trước đây khoản 23:07 "THANH TOAN HOA DON" lấy mất ảnh 23:32 của Hoàng Thuý Hạnh dù ảnh đó trùng mã GD với khoản 23:32.
+// trước đây khoản 23:07 "THANH TOAN HOA DON" lấy mất ảnh 23:32 của một khách dù ảnh đó trùng mã GD với khoản 23:32.
 const capAnh = [];
 for (const b of bank) for (const r of coAnh) if (r.tienAnh.includes(b.tien)) {
   // 30/11: GD có khoảng giờ (lucThat→lucDen): ảnh nằm trong khoảng ⇒ lệch = khoảng cách tới đầu gần nhất, tối đa LECH_ANH (vẫn ghép được)
@@ -73,7 +78,7 @@ for (const b of bank) {
     if (b.tien !== GIA) ghi.push(`Số tiền ${tien(b.tien)} khác giá khoá 24W, kiểm tra tên khoá.`);
     if (b.ghiChu) ghi.push(b.ghiChu); // ghi chú tay kèm giao dịch ngân hàng (vd lấy từ SMS / ảnh Thầy chụp)
     if (cands.length > 1 && cands[1].d >= cands[0].d - 5) ghi.push(`Cùng lúc có ${cands.length} khách gửi ảnh ${tien(b.tien)}: ${cands.map((c) => c.r.ten).join(", ")} — kiểm lại.`);
-    // 30/11: GD chỉ biết khoảng giờ ⇒ ghi giờ theo ảnh CK (kẹp trong khoảng), không ghi đầu sớm (Kim Ngân 29/11 bị ghi 11:41 thay vì 12:49)
+    // 30/11: GD chỉ biết khoảng giờ ⇒ ghi giờ theo ảnh CK (kẹp trong khoảng), không ghi đầu sớm (một ca 29/11 bị ghi 11:41 thay vì 12:49)
     const lucGhi = b.tDen > b.t ? vn(Math.min(Math.max(r.lucMs, b.t), b.tDen)) : b.luc;
     if (b.tDen > b.t) ghi.push(`Email ACB không ghi giờ, giờ thật trong khoảng ${b.luc.slice(11, 16)}–${vn(b.tDen).slice(11)}; ghi theo giờ ảnh CK.`);
     ra.push({ ten: r.ten, sdt: r.sdt, tien: b.tien, luc: lucGhi, do: false, vang: b.tien !== GIA, ghiChu: ghi.join(" "), kenh: r.kenh, nh: b.noiDung, hoiThoai: r.hoiThoai });
@@ -90,11 +95,14 @@ for (const b of bank) {
     continue;
   }
   // 1c) (25/11) nội dung CK có ĐỦ tên (≥2 chữ) của đúng 1 khách đã được gửi STK trong kỳ ⇒ ghép, tô vàng, ghi rõ để sales xác nhận.
-  //     Vd 25/11: "LILY PHAM- KHOA HOC 24 TUAN" ↔ khách Lily Pham (STK gửi 15:04, tiền về 14:54) — trước đây để đỏ "chưa rõ của ai".
+  //     Vd 25/11: "<TÊN KHÁCH>- KHOA HOC 24 TUAN" ↔ khách cùng tên (STK gửi 15:04, tiền về 14:54) — trước đây để đỏ "chưa rõ của ai".
   const duTen = (r) => [r.ten, r.tenFB].some((n) => { const w = [...tu(n)]; return w.length >= 2 && w.every((x) => tu(b.noiDung).has(x)); });
   const theoTen = [...new Map([...ungVien, ...coAnh].filter((r) => !daDung.has(r) && duTen(r)
     && r.lucMs >= Q.tuMs - CUA_SO_UV && r.lucMs <= Q.denMs + CUA_SO_UV).map((r) => [r.hoiThoai, r])).values()];
-  if (theoTen.length === 1) {
+  // 01/12 (khách online trùng một chữ tên với người nộp tiền sách offline có biên lai, cùng số tiền): có biên lai offline cùng số tiền, ±1 ngày,
+  //     trùng ≥1 chữ tên ⇒ KHÔNG ghép theo tên khách online, để bước 1e xếp vào offline.
+  const coBienLai = bienLaiOff.some((x) => !x.daDung && x.tong === b.tien && Math.abs(x.ngayMs - b.t) <= 36 * 3600e3 && chung(b.noiDung, x.ten) >= 1);
+  if (theoTen.length === 1 && !coBienLai) {
     const r = theoTen[0]; daDung.add(r);
     ra.push({ ten: r.ten, sdt: r.sdt, tien: b.tien, luc: b.luc, do: false, vang: true, kenh: r.kenh, nh: b.noiDung, hoiThoai: r.hoiThoai, theoTen: true,
       ghiChu: `Ghép theo TÊN: nội dung CK có đủ tên khách ${r.ten} (${r.kenh}, được gửi STK ${r.luc}); khách không gửi ảnh CK khớp giờ — sales xác nhận giúp.${b.tien !== GIA ? ` Số tiền ${tien(b.tien)} khác giá khoá 24W.` : ""}` });
@@ -105,15 +113,10 @@ for (const b of bank) {
 // 1d) (25/11) Page đã nhắn khách "thầy nhận được học phí rồi" trong 2 phút trước → 90 phút sau giờ tiền về ⇒ ghép, tô vàng.
 //     Chỉ nhận khi 1 khoản ↔ đúng 1 khách và khách đó không ứng với khoản nào khác (staff hay xác nhận dồn nhiều khách 1 lúc).
 const daXanh = new Set(ra.map((r) => r.hoiThoai).filter(Boolean));
-const fNhom = fRa.replace(/([^/]+)-chot\.json$/, "nhom-$1.json");
-const NHOM = fNhom !== fRa && existsSync(fNhom) ? JSON.parse(readFileSync(fNhom, "utf8")) : null;
-if (!NHOM) console.log(`  CHƯA ĐỌC GROUP KẾ TOÁN (thiếu ${fNhom.split("/").pop()}) — chạy doc-nhom.mjs <ngay> trước, không thì khoản offline sẽ bị đỏ "chưa rõ".`);
-const bienLaiOff = (NHOM?.bienLai || []).filter((x) => x.laBienLai && x.tong && x.ngay && !/tiền mặt/i.test(x.hinhThuc || ""))
-  .map((x) => ({ ...x, ngayMs: ms(`${x.ngay} 12:00`) }));
 const offline = [];
 const theoHTx = new Map([...ungVien, ...coAnh].filter((r) => r.xacNhan?.length && !daXanh.has(r.hoiThoai) && !daDung.has(r)
-  && !tkKhac(r) && !r.stkCaNhan).map((r) => [r.hoiThoai, r])); // khách CK vào TK khác (vd 96241) thì lời "đã nhận" không phải cho TK công ty
-// 27/11 (Cỏ Dại): khách nhắn "đã ck" sát giờ tiền về (−5 → +30 phút) mà Page tới mấy tiếng sau mới báo "đã nhận" ⇒ cho cửa sổ xác nhận 6 giờ.
+  && !tkKhac(r) && !r.stkCaNhan).map((r) => [r.hoiThoai, r])); // khách CK vào TK khác (vd TK cá nhân) thì lời "đã nhận" không phải cho TK công ty
+// 27/11: khách nhắn "đã ck" sát giờ tiền về (−5 → +30 phút) mà Page tới mấy tiếng sau mới báo "đã nhận" ⇒ cho cửa sổ xác nhận 6 giờ.
 const ungXN = new Map(conLai.map((b) => [b, [...theoHTx.values()].filter((r) => (r.xacNhan.some((x) => x >= b.t - 2 * 60e3 && x <= b.t + 90 * 60e3)
     || (r.chiNhan && r.lucMs >= b.t - 5 * 60e3 && r.lucMs <= b.t + 30 * 60e3 && r.xacNhan.some((x) => x >= b.t && x <= b.t + 6 * 3600e3)))
   && (!r.tienAnh?.length || r.tienAnh.includes(b.tien)))]));

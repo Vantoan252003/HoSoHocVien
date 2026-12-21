@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Thư nghiệm thu GV hằng ngày (BÍ THƯ chốt 19/12): dựng thư từ sổ cái mới nhất trong data-private/so-cai-dung/.
+     Chạy 10:00, 12:00, 15:00; lần 12:00 và 15:00 chỉ dựng lại khi tệp sổ cái đổi (bản đính chính). Công tắc gửi TẮT: không gửi thư.
+     BÍ THƯ đã cài 19/12 12:55. Bản trong kho ghi __HOME__ thay thư mục nhà (như kho-tin/launchd); cài lại thì thay
+     __HOME__ bằng thư mục nhà, chép vào ~/Library/LaunchAgents rồi
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kimlanmusic.tro-ly.nghiem-thu-gv.plist
+     Gỡ: launchctl bootout gui/$(id -u)/com.kimlanmusic.tro-ly.nghiem-thu-gv -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.kimlanmusic.tro-ly.nghiem-thu-gv</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__HOME__/.local/bin/chi-may-lam-viec.sh</string>
+    <string>__HOME__/.local/node/bin/node</string>
+    <string>scripts/nghiem-thu-gv.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>__HOME__/dev/ho-so-hoc-vien/van-hanh/copilot</string>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>15</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
+  <key>ProcessType</key><string>Background</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>__HOME__/.local/node/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+  </dict>
+  <key>StandardOutPath</key><string>__HOME__/dev/ho-so-hoc-vien/van-hanh/copilot/data-private/tu-chay/nghiem-thu-gv.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/dev/ho-so-hoc-vien/van-hanh/copilot/data-private/tu-chay/nghiem-thu-gv.log</string>
+</dict>
+</plist>

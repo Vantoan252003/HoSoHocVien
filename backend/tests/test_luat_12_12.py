@@ -21,7 +21,7 @@ def test_so_ngay_moi_goi_khop_file_chung():
     p = get_settings().luat_goi_path
     goc = json.loads(p.read_text(encoding="utf-8"))
     tong = {k: g["ngay"] + g["fp"] for k, g in goc["goi"].items()}
-    assert tong == {"20W": 168, "12W": 98, "8W": 56}
+    assert tong == {"20W": 168, "12W": 98, "8W": 56, "DH": 168, "TH": 168}  # DH, TH tạm 15/12 (thầy: "mốt sửa sau")
     for k, g in luat_goi.PACKAGES.items():
         assert g["days"] + g["bonus"] == tong[k]
         assert g["weeks"] * 7 == tong[k]
@@ -106,7 +106,27 @@ def test_tag_bao_luu(monkeypatch):
     assert [r["id"] for r in o["rows"]] == ["A00002|gan@20800", "A00001|bl0"]  # định gắn trước, rồi định tháo
     assert len(o["tay"]) == 1 and o["ganTay"] == []  # gắn tay chưa quá 30 giờ thì chưa coi là lệch
     monkeypatch.setitem(tro_ly.live(), "tg", {**file, "cheDo": "that"})
+    o = tag_bao_luu.hop(by_code, lambda h: {})
+    assert o == {"mode": "that", "off": [], "warnings": [], "review": []}
+    monkeypatch.setitem(tro_ly.live(), "tg", None)
     assert tag_bao_luu.hop(by_code, lambda h: {}) is None
+
+
+def test_tag_bao_luu_lam_that(monkeypatch):
+    """14/12: máy làm thật thì ô chỉ còn cảnh báo, ca cần xem và chiều nào chưa bật."""
+    luc = 1797089234066
+    file = {"cheDo": "that", "congTac": {"gan": True, "go": False}, "luc": luc, "canh": [{"txt": "Cảnh báo giả"}, {}],
+            "xem": {"1_2": {"ma": "A00001", "luc": luc - 5, "ly": "lý do giả"}, "1_3": {"ma": "Z99999", "luc": luc, "ly": "chưa có hồ sơ"}, "1_4": {"ma": "A00001"}},
+            "ds": {"A00001|bl0": {"kq": "thao", "luc": luc, "ly": "Máy đã gỡ tag Bảo lưu (đợt đã hết)"}, "A00002|bl0": {"kq": "dinh", "luc": luc, "ly": "Máy định gỡ tag", "con": True},
+                   "A00003|bl0": {"kq": "loi", "luc": luc, "ly": "Máy chưa gỡ được tag, sẽ thử lại"}}}
+    monkeypatch.setitem(tro_ly.live(), "tg", file)
+    o = tag_bao_luu.hop({"A00001": hs(1, "A00001")}, lambda h: {"code": h.code})
+    assert o["mode"] == "that" and o["off"] == ["go"] and o["warnings"] == ["Cảnh báo giả"]
+    assert [(x["ma"], x["ly"], x["enrollment"]) for x in o["review"]] == [("Z99999", "chưa có hồ sơ", None), ("A00001", "lý do giả", {"code": "A00001"})]
+    assert tag_bao_luu.dong("A00001|bl0") == "Máy đã gỡ tag Bảo lưu (đợt đã hết) · " + tag_bao_luu.gio_ngay(luc)
+    assert "chỉ báo, chưa làm" in tag_bao_luu.dong("A00002|bl0")  # gỡ chưa bật
+    monkeypatch.setitem(tro_ly.live(), "tg", {**file, "congTac": {"gan": True, "go": True}})
+    assert tag_bao_luu.hop({}, lambda h: {})["off"] == [] and tag_bao_luu.dong("A00003|bl0") == "Máy chưa gỡ được tag, sẽ thử lại"
 
 
 def test_cach_nhan_ra_hoc_vien_tu_gui_bai():

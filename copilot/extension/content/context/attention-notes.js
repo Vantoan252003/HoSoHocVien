@@ -1,5 +1,6 @@
 // "Cần lưu ý" (Attention Notes) prioritization, severity ranking, life-event rules, and rendering.
 
+import { shortDate } from "./short-date.js";
 import { daysAgoFromDmy, parseDateSortableNumber } from "../shared/dates.js";
 import {
   escapeHtml,
@@ -93,7 +94,7 @@ function renderStatusPill(item) {
 
 function renderSelectiveScanNote(scope) {
   if (!scope?.chonLoc) return "";
-  return `<div class="muted" style="margin-top:3px" title="Học viên chat rất dài: Trợ lý chỉ gửi AI các đoạn có dấu hiệu (phàn nàn, tạm dừng, sức khoẻ, tin vui, tin dài…) để tiết kiệm chi phí. Chuyện chỉ nói ngầm ở phần còn lại có thể bị sót.">Phần chat cũ đọc chọn lọc: ${escapeHtml(scope.chonLoc.doc)}/${escapeHtml(scope.chonLoc.tong)} tin, quanh các đoạn có dấu hiệu.</div>`;
+  return `<div class="muted" style="margin-top:3px" title="Học viên chat rất dài: máy chỉ đọc kỹ các đoạn có dấu hiệu (phàn nàn, tạm dừng, sức khoẻ, tin vui, tin dài…) để tiết kiệm chi phí. Chuyện chỉ nói ngầm ở phần còn lại có thể bị sót.">Chat cũ đọc chọn lọc: ${escapeHtml(scope.chonLoc.doc)}/${escapeHtml(scope.chonLoc.tong)} tin</div>`;
 }
 
 function getPriorityTier(item) {
@@ -150,7 +151,7 @@ function prioritizeAttentionItems(data) {
 
   const baseOrder = [...recentOrActive, ...olderItems];
   // Major life events lead (bereavement first), then the pinned order. Same kind: NEWEST first by the
-  // source quote's time. thầy 21/11 (ca Hoang Hoang): collapsed view shows exactly ONE item, however many
+  // source quote's time. thầy 21/11 (ca một học viên): collapsed view shows exactly ONE item, however many
   // major events exist; the rest go behind "Xem thêm".
   const newerFirst = (a, b) =>
     String(b.lucGoc || parseDateSortableNumber(b.ngay) * 1e4).localeCompare(
@@ -176,22 +177,18 @@ function renderCoverageWarning(scope) {
   const bgError = scope.loiNen;
   if (!scope.daXemHet) {
     const retryTime = bgError?.thuLaiLuc
-      ? ` Sẽ tự thử lại lúc ${escapeHtml(
+      ? ` Thử lại lúc ${escapeHtml(
           new Date(bgError.thuLaiLuc).toLocaleTimeString("vi-VN", {
             hour: "2-digit",
             minute: "2-digit",
           }),
         )}.`
       : "";
-    return `<div style="background:#FAEEDA;color:#633806;border-radius:6px;padding:5px 7px;margin:2px 0 6px;font-weight:600">⚠ Chưa đọc đủ chat cũ trước ${escapeHtml(scope.chiTietTu)}: có thể còn chuyện quan trọng chưa hiện ở đây.${scope.dangDocCu ? " Trợ lý đang đọc (chạy nền), bấm ↻ sau ít phút." : ""}${bgError ? `<div style="font-weight:400;margin-top:2px">Lần đọc gần nhất bị lỗi: ${escapeHtml(bgError.loi)}${retryTime}</div>` : ""}</div>`;
+    return `<div style="background:#FAEEDA;color:#633806;border-radius:6px;padding:5px 7px;margin:2px 0 6px;font-weight:600">⚠ Chưa đọc chat trước ${escapeHtml(scope.chiTietTu)}.${scope.dangDocCu ? " Đang đọc, bấm ↻ sau ít phút." : ""}${bgError ? `<div style="font-weight:400;margin-top:2px">Lỗi: ${escapeHtml(bgError.loi)}${retryTime}</div>` : ""}</div>`;
   }
-  if (scope.banCu) {
-    const statusText = scope.dangDocCu
-      ? "đang đọc lại bản mới"
-      : bgError
-        ? `đọc lại bản mới chưa được (${escapeHtml(bgError.loi)})`
-        : "sẽ đọc lại bản mới";
-    return `<div class="muted" style="margin:0 0 4px">Chat cũ (đến ${escapeHtml(scope.banCu.denNgay)}) đang dùng bản tóm trước đây; Trợ lý ${statusText}.</div>`;
+  // Old summary still in use while it is re-read: only an error needs a person.
+  if (scope.banCu && bgError && !scope.dangDocCu) {
+    return `<div class="muted" style="margin:0 0 4px" title="Chat tới ${escapeHtml(scope.banCu.denNgay)} đang theo bản tóm cũ">Đọc lại chat cũ lỗi: ${escapeHtml(bgError.loi)}</div>`;
   }
   return "";
 }
@@ -210,12 +207,12 @@ export function renderAttentionNotes(session) {
 
   if (!ordered.length && !unclassifiedSignals.length) {
     if (scope.daXemHet) {
-      return `<div class="note-text" style="padding-top:4px">Không thấy điều cần lưu ý trong toàn bộ ${escapeHtml(scope.tongTin)} tin (từ ${escapeHtml(scope.tuNgay)}).${renderSelectiveScanNote(scope)}</div>`;
+      return `<div class="note-text" style="padding-top:4px" title="Đã đọc toàn bộ ${escapeHtml(scope.tongTin)} tin">Không có gì cần lưu ý · ${escapeHtml(scope.tongTin)} tin từ ${escapeHtml(scope.tuNgay)}${renderSelectiveScanNote(scope)}</div>`;
     }
     const statusMessage = scope.dangDocCu
-      ? `Trợ lý đang đọc phần chat cũ trước ${escapeHtml(scope.chiTietTu)} (chạy nền, học viên chat dài có thể mất vài phút). Bấm ↻ sau ít phút để xem đủ.`
-      : `Trợ lý chưa xem chat trước ${escapeHtml(scope.chiTietTu)}, nên chưa biết học viên có chuyện gì cần lưu ý hay không.`;
-    return `<div class="card-block tone-amber" style="cursor:default"><div class="card-label">CHƯA KIỂM HẾT</div>${statusMessage}${scope.loi ? `<div class="card-sub" style="margin-top:3px">${escapeHtml(scope.loi)}</div>` : ""}</div>`;
+      ? `Đang đọc chat trước ${escapeHtml(scope.chiTietTu)}, bấm ↻ sau ít phút.`
+      : `Chưa đọc chat trước ${escapeHtml(scope.chiTietTu)}.`;
+    return `<div class="card-block tone-amber" style="cursor:default"><div class="card-label">CẦN LƯU Ý</div>${statusMessage}${scope.loi ? `<div class="card-sub" style="margin-top:3px">${escapeHtml(scope.loi)}</div>` : ""}</div>`;
   }
 
   const visibleItems = session.showAllNotes ? ordered : ordered.slice(0, collapsedCount);
@@ -236,7 +233,7 @@ export function renderAttentionNotes(session) {
             ? "note-tag-service"
             : "note-tag-life";
       const updatedSuffix = item.capNhat
-        ? ` <span class="muted" title="Trạng thái cũ: ${escapeHtml(item.capNhat.truoc || "chưa rõ")}">· cập nhật ${escapeHtml(String(item.capNhat.luc || "").split(" ")[0].replace(/\/\d{4}$/, ""))}</span>`
+        ? ` <span class="muted" title="Trạng thái cũ: ${escapeHtml(item.capNhat.truoc || "chưa rõ")}">· cập nhật ${escapeHtml(shortDate(item.capNhat.luc))}</span>`
         : "";
       const summaryText = isExpanded ? item.tom_tat : truncateWords(item.tom_tat);
       const summaryStyle =
@@ -259,7 +256,7 @@ export function renderAttentionNotes(session) {
 
       return `<div class="attention-item" data-note-index="${index}" title="${escapeHtml(item.loai)} · bấm để xem đầy đủ và câu gốc">
         <span class="note-tag ${tagClass}">${escapeHtml(group)}</span>
-        <span class="muted">${escapeHtml(String(item.ngay).replace(/\/\d{4}$/, ""))}${escapeHtml(relativeTime)}</span>:
+        <span class="muted">${escapeHtml(shortDate(item.ngay))}${escapeHtml(relativeTime)}</span>:
         <span${summaryStyle}>${escapeHtml(summaryText)}</span>
         ${renderStatusPill(item)}${updatedSuffix}${renderWeakSourcePill(item)}${adviceHtml}${quotesHtml}${statusUpdateEvidenceHtml}
       </div>`;
@@ -281,7 +278,7 @@ export function renderAttentionNotes(session) {
 
   const unclassifiedHtml =
     unclassifiedSignals.length && session.showAllNotes
-      ? `<div class="attention-item" data-note-index="signals"><span class="muted">Câu học viên có thể cần lưu ý, Trợ lý chưa xếp loại:</span> ${unclassifiedSignals
+      ? `<div class="attention-item" data-note-index="signals"><span class="muted">Chưa xếp loại:</span> ${unclassifiedSignals
           .map((entry) => `${escapeHtml(entry.ngay)} (${entry.so} câu)`)
           .join(", ")}${
           session.expanded["note-signals"]
@@ -290,7 +287,7 @@ export function renderAttentionNotes(session) {
         }</div>`
       : "";
 
-  const headerSuffix = !recentOrActive.length && ordered.length ? " · 30 ngày qua không có chuyện mới" : "";
+  const headerSuffix = "";
   const blockTone = ordered.length && POSITIVE_MILESTONE_TYPES.has(ordered[0].loai) ? "tone-green" : "tone-red";
   const scanErrorHtml = scope.loiLuuY
     ? `<div class="card-sub" style="color:#854F0B;margin-top:3px">${escapeHtml(scope.loiLuuY)}</div>`

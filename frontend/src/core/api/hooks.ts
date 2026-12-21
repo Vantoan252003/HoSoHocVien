@@ -21,9 +21,12 @@ export function useWrite<TVars = void, TOut = { ok: boolean }>(
       qc.invalidateQueries()
       const msg = typeof opts.ok === 'function' ? opts.ok(r) : opts.ok
       if (msg) notifications.show({ color: 'teal', message: msg })
+      // 14/12: đã lưu nhưng còn một việc phải làm tay (vd gắn tag Bảo lưu khi Trợ lý tắt) ⇒ dòng nhắc đứng yên tới khi tự đóng
+      const nhac = (r as { nhacTag?: string | null } | null)?.nhacTag
+      if (nhac) notifications.show({ color: 'orange', message: nhac, autoClose: false })
     },
     onError: (e: unknown) => {
-      if (!opts.silent) notifications.show({ color: 'red', title: 'Chưa làm được', message: e instanceof ApiError ? e.message : String(e) })
+      if (!opts.silent) notifications.show({ color: 'red', title: 'Chưa làm được', message: e instanceof ApiError ? e.message : 'Không kết nối được máy chủ. Thử lại sau.' }) // 19/12 Uỷ ban 31b: không hiện "TypeError: Failed to fetch"
     },
   })
 }

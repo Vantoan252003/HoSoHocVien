@@ -39,7 +39,7 @@ export function chuanBiT(form, { card, list = [], saved = null, ghiChu = [], nha
   const nd = noiDungT(form, bc.hvVuaNhan, { xoay: true, rnd, bienThe: (nhom, t) => bienTheCua(nhom, t, { bienThe }), tranh: luat.chan, tuoi: luat.tuoi, soClip: bc.soClip, clipGallery: clips });
   bc.kem = tinKem(bc.hvKem, nd.dapKhop); // DL-047: lượt này học viên có nhắn kèm điều gì khác bình thường không (để câu chào bám sát)
   // 6 ca Thầy Minh hợp nhất với buổi này, mỗi lượt bốc 2 (trước đây luôn là 2 ca đứng đầu nên 4/5 lượt trùng ca mẫu).
-  const mau = boc(chonCaMau({ flow: nd.flow, loiText: nd.loiText, cap: card?.xung_ho?.cap }, { soMinh: 6, soDung: 0 }), 2, rnd);
+  const mau = boc(chonCaMau({ flow: nd.flow, loiText: nd.loiText, cap: card?.xung_ho?.cap, tep: card?.xung_ho?.tep }, { soMinh: 6, soDung: 0 }), 2, rnd);
   const goi = String(card?.xung_ho?.cap || "").split(/[ –-]/)[0].toLowerCase(); // "chị – thầy" → "chị"
   const kieu = bocKieu({ than: giong.muc === "than", coLoi: nd.kq !== "qua_bai", giaoMoi: nd.kq !== "con_loi", soLoi: nd.soLoi, kinh: !!goi && goi !== "em", coKhen: nd.coKhen, rnd, chan: luat.chan, tuoi: luat.tuoi, bienThe });
   const prompt = promptVietT(card, { kq: nd.kq, hen: form.hen, khongDua: !!form.khongDua }, nd.text, bc,

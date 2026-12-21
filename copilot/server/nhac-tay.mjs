@@ -14,7 +14,8 @@ const ghi = (o) => { o.luc = Date.now(); fs.writeFileSync(P + ".tam", JSON.strin
 export function nhacTay(b) {
   const ma = String(b?.ma || "").trim(), k = String(b?.k || "").trim(), ai = String(b?.ai || "").slice(0, 40) || "CSKH";
   if (!/^[A-Z]\d{5}( \(\w+\))?$/.test(ma)) return { loi: "Mã khoá không đúng." };
-  if (!/^[a-z]{2,4}\d*(@\d{5})?$/.test(k)) return { loi: "Việc không đúng." };
+  // 20/12 Uỷ ban: mã Nhắc 1/2 là "l1@…", "l2@…" (một chữ cái) — luật cũ đòi ≥2 chữ nên từ chối mọi dấu Nhắc 1/2 từ 01/12.
+  if (!/^([a-z]{2,4}\d*|l[12])(@\d{5})?$/.test(k)) return { loi: "Việc không đúng." };
   const o = doc(), id = ma + "|" + k, luc = Date.now();
   // 30/11: "gui" = khung Trợ lý CSKH trên Pancake thấy tin đã gửi (người bấm gửi) ⇒ coi là xong, máy đọc lại hội thoại ngay để lấy bằng chứng.
   //        "bo"  = CSKH để lại người này hôm nay, bắt buộc có lý do; KHÔNG tính là xong, người đó vẫn nằm trong Còn tồn.

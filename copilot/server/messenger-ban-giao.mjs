@@ -53,7 +53,7 @@ export function phanTichKhoi(k, luc, salesTen = []) {
   const dong = (k.dong || []).map((x) => String(x).trim()).filter(Boolean);
   const iTd = dong.findIndex((x) => TIEU_DE.test(x));
   const tieuDe = iTd >= 0 ? dong[iTd] : null;
-  // Có tiêu đề (CTĐ / gửi tài liệu): nội dung là dòng ngay sau tiêu đề (có thể chỉ là tên, vd "Tuong Vy").
+  // Có tiêu đề (CTĐ / gửi tài liệu): nội dung là dòng ngay sau tiêu đề (có thể chỉ là tên, vd "Hoc Vien Nam").
   // Không tiêu đề: dòng cuối có " - " hoặc "@" (dòng tên người gửi như "Hạ Trắng (GV)", "Thành Vinh" bị bỏ qua).
   const noiDung = tieuDe ? dong.slice(iTd + 1).find((x) => !META.test(x)) || null
     : dong.filter((x) => !META.test(x) && /\s[-–]|[-–]\s|@/.test(x)).pop() || null;
@@ -103,7 +103,7 @@ export function daGiaoSales(so, hv, tu, { salesDangLam = false } = {}) {
   return null;
 }
 
-/** Tên giữ nguyên dấu (Sales chép tên từ Pancake): "Thủy Nguyên" khác "Thuy Nguyen". Chỉ gộp chữ hoa, khoảng trắng, Ð / đ. */
+/** Tên giữ nguyên dấu (Sales chép tên từ Pancake): "Thủy Mộc Thử" khác "Thuy Moc Thu". Chỉ gộp chữ hoa, khoảng trắng, Ð / đ. */
 export const tenDu = (s) => String(s || "").normalize("NFC").toLowerCase().replace(/ð/g, "đ").replace(/\s+/g, " ").trim();
 /**
  * 04/12 (anh Dũng): ca Sales đã pin trong nhóm "Team GV & Sales" là ưu tiên cao nhất, GV phải làm trước → bot Zalo không giao lại.

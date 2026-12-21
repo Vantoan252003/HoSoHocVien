@@ -54,7 +54,7 @@
     { "ma": "n7-07", "ten": "BT luyện dấu chấm dôi", "bai_hoc": 5, "trang": [7, 7] },
     { "ma": "n7-08", "ten": "Con Chim Ri", "bai_hoc": 6, "trang": [8, 8] },
     { "ma": "n7-09", "ten": "BT luyện quãng 6", "ten_khac": ["BT luyện Q.6", "BT luyện Q6", "BT quãng 6"], "bai_hoc": 6, "trang": [9, 9] },
-    { "ma": "n7-10", "ten": "BT luyện ngón 8 quãng", "ten_khac": ["BT luyện ngón quãng 8", "BT luyện ngón"], "bai_hoc": 6, "trang": [10, 10] },
+    { "ma": "n7-10", "ten": "BT luyện ngón 8 quãng", "ten_khac": ["BT luyện ngón quãng 8", "BT luyện ngón Q.8", "BT luyện ngón Q8", "BT luyện ngón trang 10", "BT luyện ngón tr.10"], "bai_hoc": 6, "trang": [10, 10] },
     { "ma": "n7-11", "ten": "Oh My Darling, Clementine!", "ten_khac": ["Oh My Darling", "On My Darling", "Clementine"], "bai_hoc": 7, "trang": [11, 11] },
     { "ma": "n7-12", "ten": "BT luyện nốt móc đơn", "ten_khac": ["BT luyện móc đơn"], "bai_hoc": 7, "trang": [12, 12] },
     { "ma": "n7-13", "ten": "Passacaglia - Handel", "ten_khac": ["Passacaglia"], "bai_hoc": 7, "trang": [13, 14] },

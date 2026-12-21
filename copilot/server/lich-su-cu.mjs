@@ -1,4 +1,4 @@
-// 19/11 (sau vụ thử Casey Khuc): Trợ lý phải xem TOÀN BỘ lịch sử, không chỉ 240 tin gần nhất.
+// 19/11 (sau vụ thử một học viên): Trợ lý phải xem TOÀN BỘ lịch sử, không chỉ 240 tin gần nhất.
 // Cách làm rẻ: tin cũ không bao giờ đổi ⇒ phần nằm ngoài khung đọc chi tiết được AI tóm MỘT LẦN thành danh sách sự cố, lưu lại;
 // những lần sau chỉ tóm thêm phần vừa trượt ra khỏi khung. Không đọc được hết ⇒ báo rõ "chưa xem tin trước …", không để giao diện trông như "sạch".
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
@@ -24,7 +24,7 @@ const file = (convId) => join(KHO, encodeURIComponent(convId) + ".json");
 const fileLuuY = (convId) => join(KHO_LUU_Y, encodeURIComponent(convId) + ".json");
 export const docLuuY = (convId) => { const k = existsSync(fileLuuY(convId)) ? JSON.parse(readFileSync(fileLuuY(convId), "utf8")) : null; return k && k.ver === 1 ? k : null; };
 export const docKho = (convId) => { const k = existsSync(file(convId)) ? JSON.parse(readFileSync(file(convId), "utf8")) : null; return k && k.ver === PHIEN_BAN ? k : null; };
-// 20/11 (ca Hoang Hoang): kho BẢN CŨ (trước lần nâng phiên bản) vẫn dùng để HIỂN THỊ trong lúc chờ đọc lại.
+// 20/11 (ca một học viên): kho BẢN CŨ (trước lần nâng phiên bản) vẫn dùng để HIỂN THỊ trong lúc chờ đọc lại.
 // Trước đây bản cũ bị bỏ hẳn ⇒ đọc lại hỏng thì giao diện mất sạch 19 chuyện cũ (con trai mất, mẹ mất).
 export const docKhoCu = (convId) => { if (!existsSync(file(convId))) return null; const k = JSON.parse(readFileSync(file(convId), "utf8")); return k && k.ver !== PHIEN_BAN && Array.isArray(k.suCo) ? k : null; };
 const ngay = (m) => String(m?.t || "").split(" ")[0];

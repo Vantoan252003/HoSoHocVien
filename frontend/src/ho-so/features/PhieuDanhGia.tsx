@@ -6,7 +6,7 @@ import { tokenStore } from '../../core/api/client'
 import { bao } from '../../core/components/GocUi'
 import { fmtS } from '../../core/lib/format'
 
-export interface Phieu { done: boolean; code: string; pages?: number; test?: boolean; v?: string; makeOn?: string }
+export interface Phieu { done: boolean; code: string; pages?: number; test?: boolean; v?: string; makeOn?: string; none?: boolean }
 
 const duong = (code: string, duoi: string, v?: string) => '/api/phieu/' + encodeURIComponent(code + duoi) + (v ? '?v=' + encodeURIComponent(v) : '')
 
@@ -54,6 +54,7 @@ function Trang({ u, i, n }: { u: string; i: number; n: number }) {
 
 export function NutPhieu({ p }: { p: Phieu | null | undefined }) {
   if (!p) return null
+  if (p.none) return <span className="meta">Không có phiếu: trả bài quá thưa</span>
   if (!p.done) return p.makeOn ? <span className="meta">Phiếu đánh giá · tạo ngày {fmtS(p.makeOn)}</span> : null
   const n = p.pages || 0
   if (!n) return <a className="lk" href="#" onClick={(e) => { e.preventDefault(); moTo(duong(p.code, '.html', p.v)) }}><b>Xem phiếu đánh giá</b></a>
@@ -65,4 +66,4 @@ export function NutPhieu({ p }: { p: Phieu | null | undefined }) {
   )
 }
 
-export const DongPhieu = ({ p }: { p: Phieu | null | undefined }) => (p && (p.done || p.makeOn) ? <div className="td-phieu"><NutPhieu p={p} /></div> : null)
+export const DongPhieu = ({ p }: { p: Phieu | null | undefined }) => (p && (p.done || p.makeOn || p.none) ? <div className="td-phieu"><NutPhieu p={p} /></div> : null)

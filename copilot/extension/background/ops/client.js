@@ -1,5 +1,5 @@
 // Local Copilot operations HTTP client and shared async helpers.
-import { COPILOT_SERVER_URL } from "../api-proxy.js";
+import { COPILOT_SERVER_URL, SERVER_DOWN_MESSAGE } from "../api-proxy.js";
 
 export const OPS_TAB_ID = "nen";
 
@@ -20,6 +20,6 @@ export async function requestOpsApi(path, method = "GET", body) {
       .catch(() => ({ loi: "Máy chủ trả dữ liệu lạ" }));
     return response.ok ? data : { loi: data.loi || `Lỗi ${response.status}` };
   } catch {
-    return { loi: "Máy chủ Trợ lý chưa chạy (npm run chay)" };
+    return { loi: SERVER_DOWN_MESSAGE };
   }
 }

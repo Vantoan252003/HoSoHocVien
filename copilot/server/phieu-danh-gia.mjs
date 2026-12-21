@@ -8,11 +8,16 @@
 //      (30/11 thầy: không cần chờ xác nhận Nhắc 1, vì CSKH có thể tự gõ câu khác hoặc nhắn ở page nhỏ.)
 //   2. Viết xong là khoá: phiếu gắn vào hồ sơ, không ai viết lại.
 //   3. Riêng việc nhận ra Nhắc 1 trên Pancake (tin có câu mẫu /nhac1) vẫn chạy, chỉ để đèn Nhắc 1 bên CSKH tự xanh.
+import { theCoWeb } from "../lib/bao-luu-the.mjs"; // 14/12: bảo lưu nhập trên web cũng tính, không chờ sheet
 import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { layTinNhan } from "./pancake.mjs";
+import { khoangBL } from "../nhap-phieu-khung/phieu-khung.mjs"; // 20/12 điểm 4: cùng chữ khoảng bảo lưu với phiếu khung mới
+import { vietKhungMoi } from "../nhap-phieu-khung/phieu-khung-may.mjs"; // 14/12 thầy: phiếu theo khung hiện tại + Assessment details y mẫu
+import { nhipKhoa, kemNhac2 } from "../lib/tra-bai-kem.mjs"; // mức trả bài kém: SỞ Y TẾ giữ
 import { goiAI } from "../lib/ai.mjs";
+import { laTuHoc } from "../lib/goi-tu-hoc.mjs"; // 20/12 BÍ THƯ duyệt: khoá Tự học không phiếu, không tính kém (SỞ Y TẾ)
 
 const D = new URL("../data-private/phieu-danh-gia/", import.meta.url);
 const D_HS = new URL("../data-private/ho-so-hoc-vien/", import.meta.url);
@@ -29,7 +34,8 @@ const isoN = (s) => Math.floor(Date.parse(s + "T00:00:00Z") / 864e5);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const docJ = (u, mac) => { try { return JSON.parse(fs.readFileSync(fileURLToPath(u))); } catch { return mac; } };
 const ghi = (u, s) => { const p = fileURLToPath(u); fs.mkdirSync(p.replace(/[^/]+$/, ""), { recursive: true }); fs.writeFileSync(p + ".tam", s); fs.renameSync(p + ".tam", p); };
-const TUAN_GOI = { "20W": 24, "12W": 14, "8W": 8 };
+import { xungTheoMa } from "./xung-ho-the.mjs";
+import { TUAN_GOI } from "../lib/luat-goi.mjs"; // 12/12: số tuần mỗi gói đọc từ file chung data/luat-goi.json
 // tin mẫu / vận hành của page: không phải lời sửa bài
 const MAU = /nhận file tài liệu|Chính sách BẢO LƯU|THÔNG BÁO|bắt đầu từ video BÀI HỌC|gia hạn|chuyển khoản|số tài khoản|STK|hết hạn|bảo lưu|kích hoạt|đăng ký|học phí/i;
 const TIEU_CHI = ["Kỹ thuật", "Nhịp", "Sắc thái", "Đọc nốt", "Siêng năng"];
@@ -47,7 +53,7 @@ function baiTrongKhoa(ma, sd, den) {
   }).filter(Boolean).sort((a, b) => a.d - b.d);
 }
 
-function promptPhieu(info, bai, tin, soClip, soTuan) {
+function promptPhieu(info, bai, tin, soClip, soTuan, xung = null) { // xung: chữ trong hồ sơ (13/12); null = AI theo cách GV gọi như cũ
   const dsChuong = Object.entries(GT.chuong).map(([k, c]) => `Chương ${k}: ${c.ten} (Grade ${c.grade})`).join("; ");
   return `Bạn viết PHIẾU ĐÁNH GIÁ CUỐI KHOÁ gửi học viên piano online, nhân danh Thầy Minh Piano. Phiếu gửi đúng ngày hết hạn khoá; mục đích: học viên thấy rõ mình đã tiến bộ ra sao, được ghi nhận thật lòng, biết chặng tiếp theo, và muốn học tiếp.
 
@@ -65,7 +71,7 @@ ${tin.map((m) => `[${m.id}] ${dm(m.d)}${m.chuong ? " · C" + m.chuong : ""} · $
 
 Trả về DUY NHẤT một JSON:
 Chỉ ghi mã tin (m1, m2…) trong trường "nguon". TUYỆT ĐỐI không ghi mã tin hay ngoặc chứa mã trong câu chữ.
-{"xung":"em|bạn|chị|anh|con|cô|chú (cách GV gọi học viên trong tin)","chuong":[{"so":1,"uu_diem":["..."],"khac_phuc":["..."],"nguon":["m3","m8"]}],
+{"xung":${xung ? JSON.stringify(xung) : '"em|bạn|chị|anh|con|cô|chú (cách GV gọi học viên trong tin)"'},"chuong":[{"so":1,"uu_diem":["..."],"khac_phuc":["..."],"nguon":["m3","m8"]}],
 "tieu_chi":[{"ten":"Kỹ thuật","muc":"${MUC.join("|")}","ghi":"một câu ngắn, cụ thể","nguon":["m2"]}, … đủ 5 mục: ${TIEU_CHI.join(", ")}],
 "loi_thay":"3–5 câu, thầy nói riêng với học viên này","chang_tiep":"1–2 câu: chặng tiếp theo sẽ tập gì, vì sao hợp với học viên này"}
 Quy tắc bắt buộc:
@@ -74,7 +80,7 @@ Quy tắc bắt buộc:
 - Chỉ ghi chương có lời sửa thuộc chương đó; tối đa 3 ưu điểm và 2 khắc phục mỗi chương; mỗi ý một câu ngắn.
 - "Siêng năng" dựa vào số lần gửi clip so với số tuần học và lời GV; không trách, không nhắc chuyện gửi chậm hay bảo lưu như một lỗi.
 - Không chấm điểm số. Không nói giá, không nói "gia hạn"; chặng tiếp gợi mở tự nhiên.
-- Xưng "thầy", gọi học viên đúng như GV vẫn gọi. Tiếng Việt có dấu, đời thường, ấm; không biên bản, không sáo rỗng.`;
+- Xưng "thầy", ${xung ? `gọi học viên là “${xung}” ở mọi câu (chữ đã chốt trong hồ sơ), kể cả khi tin cũ của GV gọi khác` : "gọi học viên đúng như GV vẫn gọi"}. Tiếng Việt có dấu, đời thường, ấm; không biên bản, không sáo rỗng.`;
 }
 
 const dangViet = new Map();
@@ -93,24 +99,35 @@ export async function xuatAnh(ma) {
 }
 // Dựng lại trang từ phiếu ĐÃ LƯU (cùng nội dung AI, chỉ đổi cách hiển thị). Không gọi AI.
 export function dungLaiTrang(ma) { const p = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); if (!p) return false; ghi(new URL(encodeURIComponent(ma) + ".html", D_WEB), trangPhieu(p)); return true; }
-export function phieuCo(ma) { const x = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); return x ? { luc: x.luc, usd: x.usd } : null; }
+export function phieuCo(ma) { const x = docJ(new URL(encodeURIComponent(ma) + ".json", D), null); return x?.khung === 3 ? { luc: x.luc, usd: x.usd } : null; } // 14/12: phiếu khung cũ không còn dùng ⇒ coi như chưa có, máy viết lại theo khung mới
 
 export async function taoPhieu(b, log = () => {}) {
   const ma = String(b?.ma || "").trim();
   if (!/^[A-Z]\d{5}( \(\w+\))?$/.test(ma)) return { loi: "Mã khoá không đúng." };
+  if (laTuHoc(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the[ma])) return { loi: "Khoá Tự học không có phiếu cuối khoá." };
   const cu = docJ(new URL(encodeURIComponent(ma) + ".json", D), null);
-  if (cu) return { ok: true, file: `phieu/${encodeURIComponent(ma)}.html`, cu: true, luc: cu.luc };
+  if (cu?.khung === 3) return { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, cu: true, luc: cu.luc };
   if (dangViet.has(ma)) return b.cho ? dangViet.get(ma) : { ok: true, dang: true };
   // 30/11: viết mất 1–4 phút (đọc hết chat + AI) ⇒ chạy ngầm, web xem phieu/ds.json để biết lúc xong.
   danhDau(ma, { dang: Date.now(), loi: null });
-  const p = viet(ma, b, log).then((r) => { if (r.loi) danhDau(ma, { loi: r.loi, dang: null }); return r; },
+  const p = vietMoi(ma, b, log).then((r) => { if (r.loi) danhDau(ma, { loi: r.loi, dang: null }); return r; },
     (e) => { const loi = String(e?.message || e).slice(0, 160); danhDau(ma, { loi, dang: null }); return { loi }; }).finally(() => dangViet.delete(ma));
   dangViet.set(ma, p); return b.cho ? p : { ok: true, dang: true };
 }
 function danhDau(ma, v) { const ds = docJ(new URL("ds.json", D_WEB), {}); const o = { ...(ds[ma] || {}) }; for (const [k, x] of Object.entries(v)) { if (x == null) delete o[k]; else o[k] = x; } ds[ma] = o; ghi(new URL("ds.json", D_WEB), JSON.stringify(ds)); }
 
+// 14/12: không viết được (chưa có bài, từ bài học 13 chưa có mẫu) thì ghi lý do, không gọi AI lại cho mã đó.
+async function vietMoi(ma, b, log) {
+  const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {}), x = the[ma];
+  if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
+  const n = noi[ma.split(" ")[0]] || noi[ma]; if (!n || n.page !== "LON") return { loi: "Chưa nối được hội thoại Pancake của mã này." };
+  const kem = kemNhac2(docJ(new URL("ds.json", D_WEB), {})[ma], x.ed); // 19/12 thầy: phiếu theo câu Nhắc 1 đã gửi (câu B ⇒ không phiếu); chưa có Nhắc 1 thì vẫn làm phiếu
+  const r = await vietKhungMoi({ ma, x, conv: n.conv, ten: b.ten, hom: hom(), kem }, { D: fileURLToPath(D), D_WEB: fileURLToPath(D_WEB), ghi: (p, t) => ghi(pathToFileURL(p), t), log });
+  if (r.luc) danhDau(ma, { luc: r.luc, xong: true, khung: 3, dang: null, loi: null, kem: r.kem ? 1 : null, ...(r.trang ? { trang: r.trang } : {}) }); // kem ⇒ Nhắc 2 chọn câu không phiếu (viec-cskh.mjs, web engine.py)
+  return r.loi ? { loi: r.loi } : { ok: true, file: `phieu/${encodeURIComponent(ma)}-moi.html`, luc: r.luc, usd: r.usd };
+}
 async function viet(ma, b, log) {
-  const the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
+  const the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
   const x = the[ma]; if (!x || x.sd == null) return { loi: "Khoá này chưa có ngày bắt đầu." };
   const n = noi[ma.split(" ")[0]] || noi[ma]; if (!n || n.page !== "LON") return { loi: "Chưa nối được hội thoại Pancake của mã này." };
   const T = hom(), den = Math.min(x.ed, T);
@@ -127,10 +144,12 @@ async function viet(ma, b, log) {
   const tin = gv.map((m, i) => ({ id: "m" + (i + 1), d: ngayTin(m.utc), chuong: chuongLuc(ngayTin(m.utc)), text: m.text.replace(/\s+/g, " ").slice(0, 420) }));
   const info = { ma, khoa: x.khoa || "NLCB", goi: x.goi, sd: x.sd, ed: x.ed, bl: x.bl || [], ten: String(b.ten || meta?.name || "").slice(0, 60) };
   let ai = null, usd = 0, model = null;
+  const xung = xungTheoMa(ma); // 13/12: xưng hô theo hồ sơ
   if (tin.length >= 3) {
-    const r = await goiAI("vietNhap", promptPhieu(info, bai, tin, soClip, soTuan), { maxTokens: 3500, choGiay: 240 });
+    const r = await goiAI("vietNhap", promptPhieu(info, bai, tin, soClip, soTuan, xung), { maxTokens: 3500, choGiay: 240 });
     usd = r.usd; model = r.modelThat || r.model;
     try { ai = JSON.parse(r.text.replace(/^```(json)?|```$/g, "").trim()); } catch { return { loi: "AI trả phiếu lỗi định dạng, máy sẽ thử lại." }; }
+    if (xung) ai.xung = xung; // dòng "Thầy gửi …" dùng đúng chữ trong hồ sơ, không để AI đổi
     const co = new Set(tin.map((m) => m.id)), coNguon = (a) => (a || []).some((k) => co.has(k));
     ai.chuong = (ai.chuong || []).filter((c) => GT.chuong[c.so] && coNguon(c.nguon)).map((c) => ({ so: +c.so, uu_diem: (c.uu_diem || []).slice(0, 3), khac_phuc: (c.khac_phuc || []).slice(0, 2) }));
     ai.tieu_chi = TIEU_CHI.map((t) => { const y = (ai.tieu_chi || []).find((z) => z.ten === t); return y && MUC.includes(y.muc) && (y.muc === "Chưa đủ dữ liệu" || coNguon(y.nguon)) ? { ten: t, muc: y.muc, ghi: y.muc === "Chưa đủ dữ liệu" ? "" : y.ghi || "" } : { ten: t, muc: "Chưa đủ dữ liệu", ghi: "" }; });
@@ -153,7 +172,8 @@ export const BAN_TRANG = 2; // đổi cách hiển thị ⇒ tăng số này, m�
 export function trangPhieu(p) {
   const { info: f } = p, ai = sachAI(p.ai), T = ngayVN(p.luc); // ngày trên phiếu = ngày máy viết phiếu
   const ten = f.ten || "Học viên", grade = /GRADE\s*(\d)/i.exec(f.khoa)?.[1];
-  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${e - s} ngày (${dm(s)} – ${dm(e)})`);
+  // 20/12 thầy chốt "số 2" (điểm 4), Uỷ ban lượt 41: chữ chung ở khoangBL (phieu-khung.mjs). Phiếu cũ đã dựng giữ chữ cũ (BAN_TRANG không tăng).
+  const bl = f.bl.map(([s, e], i) => `Đợt ${i + 1}: ${khoangBL(s, e, T)}`);
   const theoChuong = {}; p.bai.forEach((b) => { (theoChuong[b.chuong || 0] ??= []).push(b); });
   const cuoi = p.bai.filter((b) => !b.bh).at(-1) || p.bai.at(-1);
   const chuongCo = new Set([...(ai?.chuong || []).map((c) => c.so), ...p.bai.map((b) => b.chuong).filter(Boolean)]);
@@ -219,22 +239,40 @@ ${!ai ? `<p class="trong">Khoá học này thầy chưa nhận đủ bài gửi 
 //   - Ngày trước hết hạn (hoặc bù ngày hết hạn), chưa có phiếu ⇒ viết phiếu (không phụ thuộc Nhắc 1). Lỗi thì thử lại, tối đa 3 lần một ngày.
 const boDau = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ");
 const NHAC1 = /con (1|mot) tuan nua.{0,40}ket thuc khoa hoc/;
-export function thayNhac1(list, ed) {
-  const d = list.filter((m) => m.vai === "gv" && NHAC1.test(boDau(m.text))).map((m) => ngayTin(m.utc)).filter((z) => z >= ed - 12 && z <= ed);
-  return d.length ? d.at(-1) : null;
+// 19/12: câu Nhắc 1 B ("…thầy rất tiếc rằng đã không nhận dc clip…") không có chữ "còn 1 tuần nữa" ⇒ trước đây máy không thấy. Nay thấy cả câu B, ghi lại là câu B.
+const NHAC1_B = /khong nhan (duoc|dc) clip/;
+/** Ngày máy thấy tin Nhắc 1 (12 ngày trước tới ngày hết hạn), null nếu chưa thấy. kieu = true ⇒ trả { d, b } (b: tin cuối là câu B "không nhận được clip"). */
+export function thayNhac1(list, ed, kieu = false) {
+  const d = list.filter((m) => m.vai === "gv" && (NHAC1.test(boDau(m.text)) || NHAC1_B.test(boDau(m.text))))
+    .map((m) => ({ z: ngayTin(m.utc), b: NHAC1_B.test(boDau(m.text)) })).filter((o) => o.z >= ed - 12 && o.z <= ed);
+  const o = d.at(-1);
+  return !o ? null : kieu ? { d: o.z, b: o.b } : o.z;
 }
 const P_N1 = new URL("nhac1.json", D);
 const docN1 = () => docJ(P_N1, {});
 const lanDoc = new Map(), thu = new Map();
 let dangChay = false;
+/** 15/12 thầy duyệt: Nhắc 1 của người trả bài kém chọn sẵn câu "không nhận được clip". Máy đọc hội thoại từ hôm trước mốc Nhắc 1, mỗi khoá một lần, ghi kem1 vào ds.json. Chỉ đọc, không AI. */
+export async function soatKem1(the, noi, T, log = () => {}) {
+  let n = 0, kem = 0;
+  for (const [ma, x] of Object.entries(the)) {
+    const con = x.sd != null && x.sd <= T ? x.ed - T : -1; if (con < 0 || con > 8 || laTuHoc(x)) continue;
+    const conv = noi[ma.split(" ")[0]]; if (conv?.page !== "LON" || docJ(new URL("ds.json", D_WEB), {})[ma]?.kem1?.ed === x.ed) continue;
+    try { const r = nhipKhoa(x, (await layTinNhan(conv.conv, 1500)).list, T); danhDau(ma, { kem1: { ed: x.ed, kem: r.kem ? 1 : 0, clip: r.clip, im: r.im } }); n++; kem += r.kem ? 1 : 0; }
+    catch (e) { log("nhắc 1: chưa tính được nhịp trả bài " + String(e.message || e).slice(0, 80)); }
+  }
+  if (n) log(`nhắc 1: tính nhịp trả bài ${n} khoá, ${kem} khoá trả bài kém`);
+  return { n, kem };
+}
 export function batVietSan(log) {
   const chay = async () => {
     const gio = new Date(Date.now() + 7 * 3600e3).getUTCHours(); if (gio < 7 || gio >= 22 || dangChay) return;
     dangChay = true;
     try {
-      const T = hom(), the = docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the, noi = docJ(new URL("noi-pancake.json", D_HS), {});
+      const T = hom(), the = theCoWeb(docJ(new URL("the-hoc-vien.json", D_HS), { the: {} }).the), noi = docJ(new URL("noi-pancake.json", D_HS), {});
+      await soatKem1(the, noi, T, log);
       const n1 = docN1(); let moi = 0, viet = 0;
-      const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7
+      const ds = Object.entries(the).filter(([ma, x]) => x.sd != null && x.sd <= T && x.ed - T >= 0 && x.ed - T <= 7 && !laTuHoc(x)
         && !(x.bl || []).some(([s, e]) => s <= T && T < e) && noi[ma.split(" ")[0]]?.page === "LON");
       for (const [ma, x] of ds) {
         if (n1[ma]?.ed === x.ed) continue;
@@ -242,8 +280,8 @@ export function batVietSan(log) {
         lanDoc.set(ma, Date.now());
         try {
           const { list } = await layTinNhan(noi[ma.split(" ")[0]].conv, 150);
-          const d = thayNhac1(list, x.ed);
-          if (d != null) { n1[ma] = { d, ed: x.ed, luc: Date.now() }; ghi(P_N1, JSON.stringify(n1)); danhDau(ma, { n1: d, ed: x.ed }); moi++; }
+          const t = thayNhac1(list, x.ed, true);
+          if (t) { n1[ma] = { d: t.d, ed: x.ed, luc: Date.now(), ...(t.b ? { b: 1 } : {}) }; ghi(P_N1, JSON.stringify(n1)); danhDau(ma, { n1: t.d, ed: x.ed, n1b: t.b ? 1 : null, ...(t.b ? { kem: 1 } : {}) }); moi++; } // 19/12: thấy câu B sau lúc làm phiếu ⇒ Nhắc 2 vẫn chọn câu B, ẩn phiếu
         } catch (e) { log("nhắc 1: đọc lỗi " + String(e.message || e).slice(0, 80)); }
       }
       for (const [ma, x] of ds) {
@@ -251,7 +289,7 @@ export function batVietSan(log) {
         const k = ma + "@" + T, n = thu.get(k) || 0; if (n >= 3) continue; thu.set(k, n + 1);
         try { const r = await taoPhieu({ ma, ai: "máy", cho: true }, log); if (r?.ok) viet++; } catch (e) { log("phiếu đánh giá: lỗi " + String(e.message || e).slice(0, 80)); }
       }
-      for (const [ma, x] of Object.entries(docJ(new URL("ds.json", D_WEB), {}))) if (x.xong && (!x.trang || (x.ban || 1) < BAN_TRANG)) { try { if ((x.ban || 1) < BAN_TRANG) dungLaiTrang(ma); await xuatAnh(ma); } catch {} }
+      for (const [ma, x] of Object.entries(docJ(new URL("ds.json", D_WEB), {}))) if (x.xong && !x.khung && (!x.trang || (x.ban || 1) < BAN_TRANG)) { try { if ((x.ban || 1) < BAN_TRANG) dungLaiTrang(ma); await xuatAnh(ma); } catch {} }
       if (moi || viet) log(`phiếu đánh giá: thấy Nhắc 1 thêm ${moi} khoá · viết ${viet} phiếu`);
     } finally { dangChay = false; }
   };

@@ -3,6 +3,8 @@
 export const PANCAKE_SELECTORS = {
   selectedRow: ".conversation-list-item.selected",
   conversationIdPattern: /^\d+_\d+$/,
+  // 13/12: personal Zalo conversations in Pancake (pzl_u_…), read only for the Sales closing slip.
+  zaloConversationIdPattern: /^pzl_u_\d+_\d+$/,
   rightColumn: ".info-view__wrapper",
   ordersSection: ".order-list",
   replyComposer: "#replyBoxComposer",
@@ -13,6 +15,10 @@ export const PANCAKE_SELECTORS = {
   frameCustomerAvatar: "#messageCol .selected-customer [class*='customer-avatar-']",
   conversationSearchInput: "input.conversation-menu-search-input",
   conversationListItem: ".conversation-list-item",
+  // 18/12 (đánh dấu chưa đọc khi rời): dấu chưa đọc của dòng cột trái. Uỷ ban lượt 12 đọc trên Pancake thật (Page nhỏ):
+  // dòng chưa đọc có lớp "unread" ngay trên .conversation-list-item (khớp seen=false của API cả 10 dòng). Dự phòng: chấm đỏ
+  // có số (pancake-dom.js hasRedCountBadge). .tro-ly-thu-chua-doc chỉ có trên trang thử của Uỷ ban.
+  unreadRowMarker: ".conversation-list-item.unread, .tro-ly-thu-chua-doc",
   quickReplySuggestion: ".suggestions-list .suggestion-element",
   quickReplySuggestionRow: ".suggestion-row",
   messageList: ".message-list",
@@ -80,7 +86,25 @@ export function getVisibleVariants(session) {
   return available.includes("T") ? ["T"] : available;
 }
 
-// Package length in days incl. bonus weeks (ngay + fp), keyed by package code.
-// MUST match copilot/data/luat-goi.json (shared package rules since 12/12, read by the server via lib/luat-goi.mjs).
-// Kept as a copy because the content script cannot read that file yet; see MERGE-NOTES.md §5.
-export const PACKAGE_DAYS = { "20W": 168, "12W": 98, "8W": 56 };
+// Package rules (14/12 thầy: prices, packages, combos are never written in code). Filled from copilot/data/luat-goi.json
+// through the server (GET /api/luat-goi, shared/package-rules.js), so a new package (15/12: DH, TH) needs no code change.
+// Both objects are filled in place: modules that imported them see the packages once loaded.
+export const PACKAGE_RULES = {}; // code -> { ten, dong, ngay, fp, bl }
+export const PACKAGE_DAYS = {}; // code -> length in days incl. bonus days (ngay + fp)
+
+// Replace the rules with what the server sent. Returns false (and keeps the old rules) when the answer looks wrong.
+export function setPackageRules(answer) {
+  const packages = answer?.goi;
+  if (!packages || typeof packages !== "object" || Array.isArray(packages)) return false;
+  const entries = Object.entries(packages).filter(([, rule]) => Number.isInteger(rule?.ngay) && Number.isInteger(rule?.fp));
+  if (!entries.length) return false;
+  for (const target of [PACKAGE_RULES, PACKAGE_DAYS]) for (const code of Object.keys(target)) delete target[code];
+  for (const [code, rule] of entries) {
+    PACKAGE_RULES[code] = { ...rule, bl: rule.bl === true };
+    PACKAGE_DAYS[code] = rule.ngay + rule.fp;
+  }
+  return true;
+}
+
+// Whether a package counts reservation days: the package's own flag, never its name.
+export const packageAllowsReservation = (code) => PACKAGE_RULES[code]?.bl === true;

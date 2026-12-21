@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPancakeNoteLines,
   getCourseRank,
   getCourseStatus,
   getReservationPeriodStatus,
@@ -29,20 +28,6 @@ test("course status follows the web Hồ sơ order", () => {
   assert.deepEqual(getCourseStatus(course({ sd: TODAY - 10, ed: TODAY + 88 }), TODAY), ["Đang học", "tt-ok"]);
 });
 
-test("Pancake note lines use the team format with reservation periods", () => {
-  const start = day("2026-09-11");
-  const originalEnd = day("2027-02-26");
-  const note = buildPancakeNoteLines(
-    course({ ma: "Z05403", sd: start, goc: originalEnd, khoa: "PIANO GRADE 1", bl: [[day("2026-07-19"), day("2026-08-02")]] }),
-  );
-  assert.equal(note, "Z05403 (11/09/2026 - 26/02/2027) - GRADE 1\nBL1: 14d (19/07 - 02/08) => 12/03/2027");
-  assert.equal(buildPancakeNoteLines(course({ ma: "Z00002", khoa: "PIANO" })), "Z00002 (chưa kích hoạt)");
-  assert.equal(
-    buildPancakeNoteLines(course({ sd: start, goc: originalEnd, blTinh: false, bl: [[start, start + 7]] })),
-    "Z00001 (11/09/2026 - 26/02/2027)",
-  );
-});
-
 test("main course: running course first, old never-activated codes sink, chosen key wins", () => {
   const running = course({ k: "run", sd: TODAY - 10, ed: TODAY + 80 });
   const scheduled = course({ k: "next", sd: TODAY + 20, ed: TODAY + 120 });
@@ -66,7 +51,18 @@ test("reservation periods: running totals, newest first, status classes", () => 
   assert.deepEqual(getReservationPeriodStatus(periods[0], TODAY), ["Đang bảo lưu", "tt-bl", "is-active"]);
   assert.deepEqual(getReservationPeriodStatus(periods[1], TODAY), ["Đã kết thúc", "tt-mute", "is-done"]);
   assert.deepEqual(getReservationPeriodStatus({ start: TODAY + 1, end: TODAY + 9 }, TODAY), ["Đã hẹn", "outline-reserve", "is-scheduled"]);
-  assert.deepEqual(getReservationPeriodStatus({ start: TODAY - 9, end: TODAY }, TODAY), ["Kết thúc hôm nay", "tt-bad", "is-active"]);
+  assert.deepEqual(getReservationPeriodStatus({ start: TODAY - 9, end: TODAY + 1 }, TODAY), ["Kết thúc hôm nay", "tt-bad", "is-active"]);
+});
+
+// 20/12 thầy: "ngày cuối bảo lưu tính là còn nghỉ". Đợt 01/12 – hết 07/12, học lại 08/12.
+test("đợt bảo lưu: 06/12 đang bảo lưu, 07/12 kết thúc hôm nay, 08/12 đã kết thúc (học lại)", () => {
+  const period = { start: day("2026-12-01"), end: day("2026-12-08") };
+  assert.deepEqual(getReservationPeriodStatus(period, day("2026-12-06")), ["Đang bảo lưu", "tt-bl", "is-active"]);
+  assert.deepEqual(getReservationPeriodStatus(period, day("2026-12-07")), ["Kết thúc hôm nay", "tt-bad", "is-active"]);
+  assert.deepEqual(getReservationPeriodStatus(period, day("2026-12-08")), ["Đã kết thúc", "tt-mute", "is-done"]);
+  const status = (iso) => getCourseStatus(course({ sd: day("2026-11-01"), ed: day("2027-03-01"), bl: [[period.start, period.end]] }), day(iso))[0];
+  assert.equal(status("2026-12-07"), "Đang bảo lưu");
+  assert.notEqual(status("2026-12-08"), "Đang bảo lưu");
 });
 
 test("mergeCourses prefers fresher saved cards and adds codes attached to the conversation", () => {

@@ -75,13 +75,13 @@ async function danhSach(P, T) {
 }
 
 // ---- 2) đọc tin khách trong khung ----
-// 25/11: Page nhắn khách "thầy nhận được học phí rồi" ngay sau khi tiền về ⇒ dấu hiệu ghép rất mạnh (vd Amy To: tiền 01:00, Page báo 01:06).
+// 25/11: Page nhắn khách "thầy nhận được học phí rồi" ngay sau khi tiền về ⇒ dấu hiệu ghép rất mạnh (vd một ca: tiền 01:00, Page báo 01:06).
 const XAC_NHAN = /(nhận được|đã nhận|nhận đủ)\s*(học phí|tiền|hp|rồi)/i;
 const STK = /1778\s?888\s?8?88|KIM\s*LAN\s*MUSIC|KIM\s*LÂN\s*MUSIC/i;
 const NOI_CK = /(đã|da|mới|vừa|vua)\s*(ck|chuyển khoản|chuyen khoan|chuyển tiền|chuyen tien|thanh toán|đóng tiền|gửi tiền)|(ck|chuyển khoản|chuyển tiền|chuyển) (rồi|xong)/i;
 // 25/11: "Để chị nhờ em chị chuyển khoản rồi thầy gởi sách..." / "Chuyển khoản xong khi nào bắt đầu đc" là Ý ĐỊNH / CÂU HỎI, chưa CK ⇒ không tính.
 const Y_DINH = /(^|[\s,.])(nhờ|sẽ|se|định|nếu|neu|khi nào|khi nao|bao giờ|bao gio|lát nữa|chút nữa|tí nữa|mai)([\s,.!?]|$)|^\s*để\s|\?/i;
-// 25/11: ảnh Wise/Remitly "Payment in progress… expect your transfer to arrive" có chữ "Success" nhưng tiền CHƯA về (Daniel Nguyen).
+// 25/11: ảnh Wise/Remitly "Payment in progress… expect your transfer to arrive" có chữ "Success" nhưng tiền CHƯA về (một ca 25/11).
 const CHUA_XONG = /in progress|we expect|arrive within|will arrive|processing|pending|đang xử lý|đang chờ|chờ xử lý|invalid|không hợp lệ|thất bại|không thành công|failed|unsuccessful/i;
 // 24/11: VPBank ghi "2 250 000" (cách bằng dấu cách) ⇒ nhận cả dấu cách làm dấu ngăn nghìn
 const TIEN = /(?:[+-]\s?)?(?:VND\s*)?\b(\d{1,3}(?:[., ]\d{3}){1,3}|\d{6,9}(?=(?:[.,]00)?\s*(?:VND|VNĐ|đ|₫)))\b\s*(?:VND|VNĐ|đ|₫)?/gi; // 27/11: thêm số liền không dấu chấm "7900000.00 VND" (Remitly)
@@ -123,7 +123,7 @@ async function xetHoiThoai(P, T, c, kenh) {
   const khach = L.filter((m) => !m.page && m.t >= TU && m.t <= DEN);
   const coSTK = L.some((m) => m.page && STK.test(m.text));
   const stkTrongKhung = L.filter((m) => m.page && STK.test(m.text) && m.t >= TU && m.t <= DEN);
-  // 25/11: tin STK cuối cùng Page gửi là TK cá nhân (vd 5163396 LE DUONG BICH NGOC gửi Daniel 17:14) ⇒ lời "đã nhận học phí" sau đó có thể là tiền vào TK đó
+  // 25/11: tin STK cuối cùng Page gửi là TK cá nhân (vd TK cá nhân nhân viên, gửi khách lúc 17:14) ⇒ lời "đã nhận học phí" sau đó có thể là tiền vào TK đó
   const stkMoiNhat = L.filter((m) => m.page && /STK:?\s*\d{4,}/i.test(m.text)).at(-1);
   const stkCaNhan = !!stkMoiNhat && !STK.test(stkMoiNhat.text);
   const xacNhan = L.filter((m) => m.page && XAC_NHAN.test(m.text) && m.t >= TU && m.t <= DEN).map((m) => m.t.getTime());
@@ -143,7 +143,7 @@ async function xetHoiThoai(P, T, c, kenh) {
   const ocr = (a) => (a?.text || "").replace(/\s+/g, " ").slice(0, 600);
   const tienChon = (a) => (a.tien.includes(GIA_KHOA) ? GIA_KHOA : a.tien[0]);
   if (tot) {
-    // 24/11: 1 khách có thể gửi NHIỀU ảnh CK (Hoàng Thuý Hạnh: 2.250.000 + 550.000) ⇒ mỗi ảnh tốt 1 dòng (bỏ ảnh trùng tiền + giờ)
+    // 24/11: 1 khách có thể gửi NHIỀU ảnh CK (vd một khách gửi 2 ảnh, 2 khoản) ⇒ mỗi ảnh tốt 1 dòng (bỏ ảnh trùng tiền + giờ)
     const daCo = new Set(), dongs = [];
     for (const a of anhs.filter((a) => a.laBienLai && a.cty && a.thanhCong && a.tien.length)) {
       const gd = a.gd?.d || a.m.t, k = `${tienChon(a)}|${a.gd?.coGio ? gd.getTime() : a.m.t.getTime()}`; if (daCo.has(k)) continue; daCo.add(k);

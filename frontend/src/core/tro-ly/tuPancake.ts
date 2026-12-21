@@ -14,7 +14,8 @@ export type DuLieuPK = TuPancake & {
   luc?: number
   troLy?: string
   lyDo?: { t: string; cau: string }
-  sales?: { gmail?: string; goi?: string; sd?: string; tuLuu?: boolean }
+  /** mon (15/12): id món trong bảng Sản phẩm & giá (GET /api/san-pham/dang-ban, mục mon); có mon thì gói lấy theo món */
+  sales?: { gmail?: string; goi?: string; mon?: number; sd?: string; tuLuu?: boolean }
 }
 
 let cho: DuLieuPK | null = null

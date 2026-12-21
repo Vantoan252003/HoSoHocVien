@@ -34,12 +34,19 @@ class Settings(BaseSettings):
     # Để trống tro_ly_dir = không nối.
     tro_ly_dir: str = ""
     tro_ly_url: str = "http://127.0.0.1:8787"
+    # 13/12: khoá chung để máy chủ Trợ lý xin phiên tạo hồ sơ (POST /api/auth/tro-ly). Không ghi = <tro_ly_dir>/../tro-ly/khoa-ho-so-app.txt
+    tro_ly_khoa_file: str | None = None
 
     # 12/12: luật gói dùng chung (copilot/data/luat-goi.json). Không ghi = file trong kho.
     luat_goi_file: str | None = None
     # 12/12: danh sách mã khoá được lên Khoá Đồng Hành do thầy duyệt (copilot/data-private/dong-hanh/duoc-len.json).
     # Không ghi = suy từ tro_ly_dir (…/data-private/ho-so-hoc-vien → …/data-private/dong-hanh/duoc-len.json). Ghi rỗng = tắt.
     dong_hanh_file: str | None = None
+
+    # 14/12: khung Giám đốc. Mã nhân sự được vào (cách nhau dấu phẩy, vd NSxx), người đó vẫn phải đang có vai Quản lý. Để trống = không ai vào được.
+    giam_doc_ids: str = ""
+    # Thư mục file số gộp. Không ghi = suy từ tro_ly_dir (…/data-private/ho-so-hoc-vien → …/data-private/giam-doc)
+    giam_doc_dir: str | None = None
 
     # Ô "Bản thử: mã của từng người" ở màn đăng nhập (như bản gốc). CHỈ bật ở bản thử trên máy này (HIEN_MA_THU=true);
     # bản thật để tắt. Mã đọc từ file ma-dang-nhap.txt (tạo lúc nạp dữ liệu), chỉ hiện mã còn đúng với mã đang dùng.
@@ -71,6 +78,17 @@ class Settings(BaseSettings):
             return Path(self.dong_hanh_file) if self.dong_hanh_file.strip() else None
         d = self.tro_ly_dir.strip()
         return Path(d).parent / "dong-hanh" / "duoc-len.json" if d else None
+
+    @property
+    def giam_doc_ma(self) -> set[str]:
+        return {x.strip() for x in self.giam_doc_ids.split(",") if x.strip()}
+
+    @property
+    def giam_doc_path(self) -> Path | None:
+        if self.giam_doc_dir:
+            return Path(self.giam_doc_dir)
+        d = self.tro_ly_dir.strip()
+        return Path(d).parent / "giam-doc" if d else None
 
 
 @lru_cache

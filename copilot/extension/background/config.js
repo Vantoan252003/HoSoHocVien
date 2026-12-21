@@ -3,10 +3,18 @@
 // Local Copilot server (same as api-proxy.js).
 export { COPILOT_SERVER_URL } from "./api-proxy.js";
 
-// 27/11: web Hồ sơ học viên (local pilot with real data). Switch to the real web address when it goes live.
-export const PROFILE_SITE_URL = "http://127.0.0.1:8765/Ho-so-hoc-vien-DU-LIEU-THAT.html";
+// 21/12 thầy: the panel still opened the old static web of 27/11 (127.0.0.1:8765), without the new features.
+// Web Hồ sơ học viên is the app at localhost:3000; an open tab counts under either host spelling.
+// Đăng ký ca (/dang-ky-ca) and Giám đốc (/giam-doc) share the port but are other apps: never hand a student to them.
+export const PROFILE_SITE_URL = "http://localhost:3000/";
+export const PROFILE_SITE_TABS = ["http://localhost:3000/*", "http://127.0.0.1:3000/*"];
+export const PROFILE_SITE_OTHER_APPS = /^\/(dang-ky-ca|giam-doc)(\/|$)/;
+// A fresh tab finds what to show here (profile-site/bridge.js reads it once, within a minute): no data in the URL.
+export const FRESH_TAB_KEY = "mo-web";
 
 // Evaluation-sheet images the CSKH panel may copy to the clipboard (30/11). Only this folder is readable.
+// 21/12: kept on 8765 on purpose. The Trợ lý server (viec-cskh.mjs) still writes these links, and the app's
+// /phieu/ needs the web's sign-in, which the extension does not hold. This is an image read, not a page the panel opens.
 export const EVALUATION_IMAGE_PATTERN = /^http:\/\/127\.0\.0\.1:8765\/phieu\/[^/]+\.png(\?[\w.-]*)?$/;
 
 // 28/11–29/11: Google Sheets downloaded READ-ONLY as .xlsx with the Chrome user's Google session.

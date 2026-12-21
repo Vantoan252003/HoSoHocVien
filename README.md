@@ -52,7 +52,7 @@ Giao diện gọi `/api`, Vite chuyển tiếp sang `API_PROXY` (mặc định h
 | CSKH | Việc hôm nay · Tổng quan · Hồ sơ mới · Học viên · Quy trình |
 | Giáo viên | Hồ sơ mới · Bảo lưu · Học viên · Hướng dẫn |
 | Sales | Hồ sơ mới · Học viên |
-| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Nhân sự · Quy trình CSKH (và xem thử giao diện của vai khác ở menu tên) |
+| Quản lý | Chờ duyệt · Cộng ngày · Hồ sơ mới · Học viên · Tổng quan · Sản phẩm & giá · Nhân sự · Quy trình CSKH (và xem thử giao diện của vai khác ở menu tên) |
 
 Đăng ký ca (vai riêng, cột "Đăng ký ca" ở tab Nhân sự):
 
@@ -79,7 +79,7 @@ Nút ‹ › cạnh ngày trên cùng để xem thử một ngày khác (chỉ �
 ./scripts/sao-luu.sh
 ```
 
-Ra một file trong `sao-luu/`.
+Ra một file trong `sao-luu/`. Khôi phục: `./scripts/khoi-phuc.sh <file> --vao <csdl thử>` (hoặc `--that` để đè lên CSDL đang dùng). Chi tiết, kể cả cho VPS: `docs/sao-luu-khoi-phuc-csdl.md`.
 
 ## Nạp lại dữ liệu từ file HTML cũ
 

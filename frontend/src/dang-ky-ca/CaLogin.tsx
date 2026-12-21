@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../core/api/client'
+import { VAI_RIENG } from '../core/api/types'
 import { useSession } from '../core/session'
 import { useKhoaDangNhap } from '../core/useKhoaDangNhap'
 import { MaThu } from '../core/MaThu'
@@ -37,8 +38,9 @@ export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
       <div className="login-wrap">
         <section className="card login" aria-label="Đăng nhập">
           <h2>Chào {user.name}.</h2>
-          <p>Bạn không có lịch ca ở công cụ này.</p>
-          <p className="muted" style={{ margin: '12px 0 0' }}>{user.role && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>} <button className="link-btn" onClick={logout}>Đăng xuất</button></p>
+          {/* ĐẸP lượt 35: Vận đơn, Kế toán không vào Đăng ký ca, cũng không có link sang Hồ sơ (giao diện riêng đang làm) */}
+          <p>{user.role && VAI_RIENG[user.role] ? `Vai ${VAI_RIENG[user.role]} không dùng Đăng ký ca. Giao diện riêng đang làm.` : 'Mã này không có lịch ca ở công cụ này.'}</p>
+          <p className="muted" style={{ margin: '12px 0 0' }}>{user.role && !VAI_RIENG[user.role] && <Link className="link-btn" to="/">Hồ sơ học viên →</Link>} <button className="link-btn" onClick={logout}>Đăng xuất</button></p>
         </section>
       </div>
     )
@@ -46,8 +48,8 @@ export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
   return (
     <div className="login-wrap">
       <section className="card login" aria-label="Đăng nhập">
-        <h2>Nhập mã của bạn</h2>
-        <p>Mã 6 số do quản lý cấp. Mỗi người một mã, tự giữ.</p>
+        <h2>Nhập mã đăng nhập</h2>
+        <p>Mỗi người một mã, tự giữ.</p>
         <form id="login-f" autoComplete="off" onSubmit={submit}>
           <input ref={input} className={'code-in ' + (msg && !khoaTam ? 'err' : '')} id="code" inputMode="numeric" maxLength={6} aria-label="Mã 6 số" placeholder="6 số"
             value={code} disabled={busy || khoaTam} onChange={(e) => {
@@ -59,7 +61,7 @@ export function CaLogin({ khongCo = false }: { khongCo?: boolean }) {
           <button className="btn pri" type="submit" disabled={busy || khoaTam}>Vào</button>
         </form>
         <div className={'msg ' + (khoaTam ? 'lock' : '')} id="login-msg" role="alert">{chu(msg)}</div>
-        <p className="muted" style={{ margin: '12px 0 0' }}>Quên mã thì nhắn thầy Minh hoặc Dũng cấp mã mới.</p>
+        <p className="muted" style={{ margin: '12px 0 0' }}>Quên mã: nhắn thầy Minh hoặc Dũng.</p>
       </section>
       <MaThu loai="ca" onChon={(m) => { setCode(m); void thu(m) }} />
     </div>

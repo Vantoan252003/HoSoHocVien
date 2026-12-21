@@ -5,6 +5,7 @@
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { openConversation, sleep } from "../shared/pancake-dom.js";
+import { SHARED_SHORTCUTS } from "./reminder-rules.js";
 
 // List + UI state. w[conv] = per-person working state (see getWorkState).
 export const reminderState = {
@@ -19,6 +20,7 @@ export const reminderState = {
   kiem: null, // live new-message check { conv, tt: "dang"|"ok"|"xet"|"loi"|"dien", ... }
   boLy: null, // skip-reason input text while asking for a reason
   tim: null, // course code currently being searched in Pancake
+  dungMo: null, // 18/12: "Quay lại" at the unread warning ⇒ this conversation was not opened; the run waits on "Mở lại"
 };
 
 // Run chosen on web Hồ sơ (30/11): fixed sentences + order. Persisted as storage `luot`.
@@ -41,8 +43,22 @@ export function findReminderRow(conversationId) {
 
 // Per-person state: chosen series/sentence, custom text, filled flag, messages…
 export function getWorkState(row) {
-  reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, rieng: Boolean(row.cr), txt: "" };
-  return reminderState.w[row.conv];
+  const saved = row.xungHS || "";
+  const work = (reminderState.w[row.conv] ??= { s: row.cau.s, i: row.cau.i, k: row.cau.k || "", deXuat: row.cau.ma, rieng: Boolean(row.cr), txt: "", xungHS: saved });
+  // 14/12: the server moved to another sentence (homework arrived, reminded again…) ⇒ follow it, unless text is filled.
+  if (work.deXuat !== row.cau.ma && !work.dien) {
+    Object.assign(work, { deXuat: row.cau.ma, s: row.cau.s, i: row.cau.i, k: row.cau.k || "" });
+  }
+  // 13/12: pronoun changed in the profile ⇒ drop the series and the machine draft made for the old one (typed text stays).
+  if (work.xungHS !== saved && !work.dien) {
+    work.xungHS = saved;
+    work.s = row.cau.s;
+    if (work.txt === work.mayTxt) {
+      work.txt = "";
+      work.tuSoan = false;
+    }
+  }
+  return work;
 }
 
 export function getWebRunItem() {
@@ -121,7 +137,7 @@ export async function loadQuickReplyTexts() {
     ).then((response) => response.json());
     const texts = {};
     for (const reply of settings?.quick_replies?.data?.quick_replies || []) {
-      if (QUICK_REPLY_PATTERN.test(reply.shortcut)) {
+      if (QUICK_REPLY_PATTERN.test(reply.shortcut) || SHARED_SHORTCUTS.includes(reply.shortcut)) {
         texts[reply.shortcut] = (reply.messages || []).map((message) => message.message || "").join("\n");
       }
     }
@@ -134,16 +150,32 @@ export async function loadQuickReplyTexts() {
 }
 
 // Open a person's conversation from the list. `forReminder` = auto-fill the reminder on arrival.
-export function goToConversation(conversationId, searchCode = null, forReminder = true) {
+// 18/12 (thầy, TƯ): openConversation first waits for the warning "hội thoại chưa được Đánh dấu chưa đọc" when the
+// conversation being left was unread and not handled. "Quay lại" ⇒ false: nothing opens, so nothing may wait to be
+// filled; runs stay where they are and show only "Mở lại" (never move on by themselves).
+// Returns false only for the latest open; an open replaced by a newer one (Mở lại, Bỏ qua…) returns undefined.
+let openSeq = 0;
+export async function goToConversation(conversationId, searchCode = null, forReminder = true) {
+  const seq = ++openSeq;
+  reminderState.dungMo = null;
   if (forReminder) {
     reminderState.cho = conversationId;
     reminderState.kiem = null;
   }
   const code = searchCode || findReminderRow(conversationId)?.ma?.[0];
-  return openConversation(conversationId, code, (searching) => {
+  const opened = await openConversation(conversationId, code, (searching) => {
     reminderState.tim = searching;
     requestRender();
   });
+  if (seq !== openSeq) return undefined;
+  if (opened === false) {
+    if (reminderState.cho === conversationId) reminderState.cho = null;
+    if (reminderState.kiem?.conv === conversationId) reminderState.kiem = null;
+    if (reminderState.diDaMo === conversationId) reminderState.diDaMo = null; // never opened ⇒ arriving later still fills
+    reminderState.dungMo = conversationId;
+    requestRender();
+  }
+  return opened;
 }
 
 let sessionVersion = null;

@@ -3,6 +3,8 @@
   - ca_weeks:     một tuần (Thứ Hai), đã chốt chưa, ai chốt
   - ca_regs:      lịch của một GV trong một tuần: giờ đang chọn, lần gửi gần nhất, hệ số riêng, giờ tăng ca, yêu cầu đổi giờ
   - ca_changes:   yêu cầu đổi giờ quản lý đã xử lý (mục "Đã xử lý")
+  - ca_luot:      mỗi lần GV gửi xin đổi giờ sau khi chốt = một lượt (3 tự duyệt + 3 chờ Quản lý mỗi tuần, thầy 19/12)
+  - ca_nghi_som:  GV đang trong ca xin nghỉ sớm, Quản lý duyệt (đề xuất BÍ THƯ cho Q8)
   - ca_quyen:     thẩm quyền tác vụ của từng GV (quản lý bật/tắt)
   - ca_checks:    giờ nào ai phụ trách check trình độ
   - ca_vi_pham:   vi phạm nội quy quản lý ghi (không xoá, chỉ "gỡ" kèm người gỡ)
@@ -51,6 +53,62 @@ class CaChange(Base):
     staff_id: Mapped[str] = mapped_column(String(8))
     txt: Mapped[str] = mapped_column(String(200))
     at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+class CaLuot(Base):
+    """Thầy 19/12: mỗi lần GV bấm Gửi xin đổi giờ (lịch đã chốt) = một lượt. 3 lượt đầu tuần web tự duyệt, 3 lượt sau chờ
+    Quản lý, hết 6 thì thôi. loai: tu-duyet / cho / ql-duyet / tu-choi (đều tính lượt) · rut / hoan-tac (không tính, Q5, Q10).
+    Không tính: vào ca sớm từ Trợ lý, tăng ca và sửa lịch của Quản lý, xin nghỉ sớm (Q3, Q13)."""
+
+    __tablename__ = "ca_luot"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    week: Mapped[dt.date] = mapped_column(Date, index=True)
+    staff_id: Mapped[str] = mapped_column(String(8), index=True)
+    loai: Mapped[str] = mapped_column(String(10))
+    them: Mapped[list] = mapped_column(JSON, default=list)
+    bo: Mapped[list] = mapped_column(JSON, default=list)
+    ly: Mapped[str] = mapped_column(String(300), default="")
+    truoc: Mapped[dict | None] = mapped_column(JSON)  # tự duyệt: lịch ngay trước lúc đổi {sel, rieng, tang}, để Hoàn tác
+    thieu: Mapped[list | None] = mapped_column(JSON)  # tự duyệt: ô bỏ xong thì thiếu người (Q11 a: vẫn duyệt, Quản lý thấy cảnh báo)
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+class CaNghiSom(Base):
+    """Đề xuất của BÍ THƯ cho Q8 (thầy: "hoặc nên thêm module xin nghỉ sớm (kèm lý do)"): GV đang trong ca xin nghỉ sớm,
+    bắt buộc lý do, Quản lý duyệt. Không tính lượt đổi giờ. Đồng ý thì bỏ các ô đó khỏi lịch."""
+
+    __tablename__ = "ca_nghi_som"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    week: Mapped[dt.date] = mapped_column(Date, index=True)
+    staff_id: Mapped[str] = mapped_column(String(8), index=True)
+    ks: Mapped[list] = mapped_column(JSON)  # ô đang chạy + các ô liền sau GV chọn nghỉ luôn
+    ly: Mapped[str] = mapped_column(String(300))
+    tt: Mapped[str] = mapped_column(String(4), default="cho")  # cho / ok / no / rut
+    ai: Mapped[str | None] = mapped_column(String(80))
+    ly_ql: Mapped[str | None] = mapped_column(String(300))
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    xu_ly_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+
+
+class CaTraVe(Base):
+    """Q12 (BÍ THƯ duyệt 19/12, thầy: "phải chuyển người chứ ko lẽ để ngâm vậy chết luôn"; 19/12 sau: "bot sẽ khai tử"): Checklist ca GV báo về mỗi lần trả bài
+    của một GV (hết ca, đổi giờ, nghỉ sớm) và lúc giao lại cho người khác. Web chỉ hiện, không giao. Một dòng = một bài của một lần trả."""
+
+    __tablename__ = "ca_tra_ve"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ma: Mapped[str] = mapped_column(String(80), unique=True)  # khoá bên gọi gửi (số việc + lúc giao), gửi lại thì cập nhật
+    week: Mapped[dt.date] = mapped_column(Date, index=True)  # tuần của lúc trả
+    staff_id: Mapped[str | None] = mapped_column(String(8), index=True)  # GV bị trả bài (None = bên gọi gửi tên lạ)
+    ten_gv: Mapped[str] = mapped_column(String(60))  # tên bên gọi gửi
+    hv: Mapped[str] = mapped_column(String(120), default="")
+    cid: Mapped[str] = mapped_column(String(80), default="")
+    page: Mapped[str] = mapped_column(String(10), default="")
+    ly_do: Mapped[str] = mapped_column(String(200), default="")
+    giao_luc: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    tra_luc: Mapped[dt.datetime] = mapped_column(DateTime)
+    giao_lai: Mapped[str | None] = mapped_column(String(60))  # tên GV nhận lại (báo sau)
+    giao_lai_luc: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
 
 
 class CaQuyen(Base):

@@ -5,7 +5,9 @@ Mỗi hàm trả về dict: lỗi (chặn lưu), cảnh báo (vẫn lưu đượ
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
+from . import kich_hoat
 from .engine import Enr, World
 from .rules import (
     GMAIL_RE,
@@ -14,7 +16,7 @@ from .rules import (
     PHONE_RE,
     REMIND_START_MIN_GAP,
     RES_MAX,
-    activation_deadline,
+    RES_MIN,
     fmt,
     fmt_s,
     from_iso,
@@ -59,19 +61,16 @@ def overlap(w: World, sd: int | None, goi: str, gmail: str, skip: Enr | None, pr
     return None
 
 
-def pancake_note_line(code: str, course: str | None, reg_type: str, goi: str, sd: int | None, end: int | None) -> str:
-    """Dòng ghi chú Pancake theo mẫu GV đang ghi: "A04567 (11/09/2026 - 26/02/2027) - GRADE 1"."""
-    code = (code or "").strip()
-    if not code:
-        return ""
-    m = re.search(r"GRADE \d+", course or "")
-    gr = m.group(0) if m else (course or "")
-    if sd is None:
-        if reg_type == "renewal":
-            g = PACKAGES[goi]
-            return f"{code} (chưa kích hoạt) - GIA HẠN {(g['days'] + g['bonus']) // 7} TUẦN"
-        return f"{code} (chưa kích hoạt)" + (f" - {gr}" if gr else "")
-    return f"{code} ({fmt(sd)} - {fmt(end)})" + (f" - {gr}" if gr else "")
+def pancake_note_line(code: str) -> str:
+    """Dòng máy ghi lên Pancake. 13/12 thầy: CHỈ còn đúng mã khoá ("A09999"), bỏ ngày, Grade, số tuần gia hạn. Ngày xem ở Hồ sơ."""
+    return (code or "").strip()
+
+
+def thu_tu_khoa_cu(h: Enr) -> tuple[int, int, int]:
+    """Khoá nào là khoá cũ gần nhất: ngày hết hạn trong hồ sơ. Khoá chưa kích hoạt thì ước từ ngày đăng ký + số ngày của gói."""
+    g = PACKAGES.get(h.goi) or PACKAGES[DEFAULT_PACKAGE]
+    het = h.end() if h.sd is not None else (h.rd or 0) + g["days"] + g["bonus"]
+    return (het or 0, h.rd or 0, h.id)
 
 
 def plain_end(goi: str, sd: int | None) -> int | None:
@@ -82,6 +81,47 @@ def plain_end(goi: str, sd: int | None) -> int | None:
 
 
 # ---------------------------------------------------------------- hồ sơ mới / gia hạn
+@dataclass
+class _HoSoSapTao:
+    """Hồ sơ đang điền trên form, chưa có trong World: vừa đủ cho kich_hoat.tu_kich_hoat."""
+
+    rd: int
+    id: int = -1
+    sd: int | None = None
+
+    def end(self) -> int | None:
+        return None
+
+
+def han_kich_hoat_moi(w: World, rd: int, gmail: str, prev: Enr | None) -> tuple[int, int | None]:
+    """(hạn kích hoạt, ngày hết hạn khoá cũ nếu tính từ đó) của hồ sơ sắp tạo. Cùng luật với hồ sơ đã tạo (World.activation)."""
+    g = (gmail or "").strip().lower()
+    cu = prev or (next((h for h in w.E.values() if h.gmail.strip().lower() == g), None) if g else None)
+    tu = kich_hoat.tu_kich_hoat(_HoSoSapTao(rd), w.same_person(cu).values()) if cu else None
+    return kich_hoat.han_kich_hoat(rd, tu), tu
+
+
+def chan_kich_hoat(w: World, h: Enr, rd: int | None, sd: int | None, T: int) -> str | None:
+    """18/12 thầy: "khoá quá 6 tháng chưa học thì chuyển sang 'Hết hạn kích hoạt', chỉ Quản lý mở lại được kèm lý do".
+    Một chỗ kiểm cho cả web (sửa hồ sơ) lẫn cửa hẹp Trợ lý (/api/tro-ly/kich-hoat). Trả câu báo lỗi, hoặc None nếu được."""
+    if h.sd is not None or h.mo_lai is not None or h.han_kh is None:
+        return None
+    if h.het_han_kh(T):
+        if sd is None and rd == h.rd:
+            return None  # sửa tên, SĐT… vẫn được
+        tu = w.activate_from(h)
+        return (f"Khoá {h.code} đã hết hạn kích hoạt ngày {fmt(h.han_kh)} (6 tháng từ {kich_hoat.tu_chu(h.rd, tu)}). "
+                "Không kích hoạt, không đổi ngày đăng ký được nữa. Cần Quản lý mở lại trên web Hồ sơ.")
+    if sd is None:
+        return None
+    han = h.han_kh
+    if rd is not None and rd != h.rd:
+        han = kich_hoat.han_kich_hoat(rd, kich_hoat.tu_kich_hoat(_HoSoSapTao(rd, h.id), w.same_person(h).values()))
+    if sd > han:
+        return f"Ngày bắt đầu {fmt(sd)} sau hạn kích hoạt {fmt(han)}. Chọn ngày bắt đầu từ {fmt(han)} trở về trước."
+    return None
+
+
 def check_new(w: World, f: dict, T: int) -> dict:
     err: dict[str, str] = {}
     warn: list[dict] = []
@@ -126,8 +166,8 @@ def check_new(w: World, f: dict, T: int) -> dict:
         e = plain_end(goi, sd)
         hints = []
         if sd is None and rd is not None:
-            hk = activation_deadline(rd)
-            hints.append(f"Chưa kích hoạt: khoá phải bắt đầu học trước {fmt(hk)} (6 tháng). CSKH được nhắc ngày {fmt(month_start(hk))}.")
+            hk, tu = han_kich_hoat_moi(w, rd, gmail, prev if reg == "renewal" else None)
+            hints.append(f"Chưa kích hoạt: khoá phải bắt đầu học trước {fmt(hk)} (6 tháng từ {kich_hoat.tu_chu(rd, tu)}). CSKH được nhắc ngày {fmt(month_start(hk))}.")
         elif rd is not None and sd is not None and sd - rd >= REMIND_START_MIN_GAP:
             hints.append(f"CSKH sẽ nhắc học ngày {fmt_s(sd)}.")
         else:
@@ -151,7 +191,7 @@ def check_new(w: World, f: dict, T: int) -> dict:
             "status": status[0], "tone": status[1], "end": e, "endText": fmt(e),
             "formula": f"{g['days']} ngày gói" + (f" + {g['bonus']} ưu đãi" if g["bonus"] else "") if e is not None else "",
             "learnDays": e - max(T, sd) if e is not None and e >= T else None, "hints": hints,
-            "pancakeNote": pancake_note_line(code, f.get("course"), reg, goi, sd, e),
+            "pancakeNote": pancake_note_line(code),
         }
     return {"errors": err, "warnings": warn, "code": code, "preview": prev_view, "rd": rd, "sd": sd, "prev": prev}
 
@@ -183,6 +223,8 @@ def check_edit(w: World, h: Enr, f: dict, T: int) -> dict:
         x = overlap(w, sd, h.goi, gm or h.gmail, h, None)
         if x:
             k["error"] = x
+    if not k["error"]:
+        k["error"] = chan_kich_hoat(w, h, rd, sd, T)
     if k["error"]:
         return k
 
@@ -224,7 +266,8 @@ def check_edit(w: World, h: Enr, f: dict, T: int) -> dict:
 # ---------------------------------------------------------------- bảo lưu
 def res_block(h: Enr, T: int) -> str | None:
     if not h.pkg["res"]:
-        return f"Gói {h.goi} không có quyền bảo lưu. Theo sheet hiện tại, chỉ gói 20W được bảo lưu."
+        co = ", ".join(k for k, v in PACKAGES.items() if v["res"])  # 15/12: DH cũng được, không viết cứng 20W
+        return f"Gói {h.goi} không có quyền bảo lưu. Chỉ gói {co} được bảo lưu."
     if h.sd is None:
         return "Học viên chưa kích hoạt khoá học."
     if h.sd > T:
@@ -255,6 +298,9 @@ def check_reservation(h: Enr, s_iso: str | None, e_iso: str | None, T: int) -> d
     tr = next((x for x in rs if s < x.e and x.s < e), None)
     if tr:
         r["error"] = f"Trùng với đợt {rs.index(tr) + 1} ({fmt_s(tr.s)}–{fmt_s(tr.e)})."
+        return r
+    if e - s < RES_MIN:
+        r["error"] = f"Bảo lưu tối thiểu {RES_MIN} ngày, đợt này mới {e - s} ngày. Chọn đến ngày {fmt(s + RES_MIN)} trở đi."
         return r
     used = h.tla()
     r.update(days=e - s, late=s < T, over=used + e - s > RES_MAX, used=used, after=used + e - s,
@@ -287,6 +333,9 @@ def check_res_edit(h: Enr, rid: int, s_iso: str | None, e_iso: str | None) -> di
         return k
     if s == b.s and e == b.e:
         k["error"] = "Ngày chưa thay đổi."
+        return k
+    if e - s < RES_MIN:
+        k["error"] = f"Sau khi sửa chỉ còn {e - s} ngày, bảo lưu tối thiểu {RES_MIN} ngày. Hỏi học viên có huỷ đợt này không, đồng ý thì xoá đợt."
         return k
     k.update(days=e - s, oldDays=b.days, endOld=h.end(), endNew=h.end() - b.days + (e - s), total=moi, s=s, e=e, index=rs.index(b) + 1, res=b)
     k["endOldText"], k["endNewText"] = fmt(k["endOld"]), fmt(k["endNew"])

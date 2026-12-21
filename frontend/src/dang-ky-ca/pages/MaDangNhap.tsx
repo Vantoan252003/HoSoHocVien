@@ -24,7 +24,7 @@ export function MaDangNhap() {
     const t = `Mã đăng ký ca của ${ten}: ${code}. Giữ riêng, không gửi vào nhóm.`
     ;(navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
       () => toast('Đã chép tin nhắn gửi mã, dán vào chat riêng với ' + ten + '.'),
-      () => toast('Không chép được, thầy chép tay giúp: ' + code),
+      () => toast('Không chép được, chép tay: ' + code),
     )
   }
   return (
@@ -35,28 +35,22 @@ export function MaDangNhap() {
           {sapXep.map((p) => {
             if (hoiCap === p.id) return (
               <tr key={p.id} className="hoi"><td colSpan={4}>Cấp mã mới cho {p.name}? Mã cũ hết dùng ngay.</td>
-                <td className="act"><button className="btn danger" disabled={cap.isPending} onClick={() => cap.mutate(p.id, { onSuccess: (r) => { datHoiCap(null); datVua({ id: p.id, code: r.code }); toast(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) } })}>Cấp mã mới</button> <button className="btn" onClick={() => datHoiCap(null)}>Thôi</button></td></tr>
+                <td className="act"><button className="btn danger" disabled={cap.isPending} onClick={() => cap.mutate(p.id, { onSuccess: (r) => { datHoiCap(null); datVua({ id: p.id, code: r.code }); toast(`Mã mới của ${p.name}: ${r.code}. Mã cũ đã hết dùng.`) } })}>Cấp mã mới</button> <button className="btn" onClick={() => datHoiCap(null)}>Quay lại</button></td></tr>
             )
             const moi = vua?.id === p.id ? vua.code : null
             return (
               <tr key={p.id} className={moi ? 'moi' : ''}><td>{p.name}</td><td className="muted">{p.id}</td><td className="muted">{p.shiftRole === 'ql' ? 'Quản lý' : 'GV'}</td>
                 <td><span className={'k ' + (moi ? '' : 'an')}>{moi ? moi.slice(0, 3) + ' ' + moi.slice(3) : '••• •••'}</span></td>
-                <td className="act">{moi && <><button className="btn" onClick={() => chep(p.name, moi)}>Chép</button> </>}<button className="btn" onClick={() => datHoiCap(p.id)}>Cấp mã mới</button></td></tr>
+                <td className="act">{moi && <><button className="btn" onClick={() => chep(p.name, moi)}>Chép</button> </>}<button className="btn" title="Cấp một lần lúc đầu, gửi riêng qua tin nhắn. GV mở link chung, gõ mã 6 số là vào lịch của mình. Mất hay lộ mã thì cấp mới, mã cũ hết dùng ngay." onClick={() => datHoiCap(p.id)}>Cấp mã mới</button></td></tr>
             )
           })}
         </tbody></table></div>
       </section>
       <aside>
-        <section className="card panel"><h3>Cách dùng</h3><ol className="open">
-          <li>Cấp mã cho từng GV một lần lúc đầu, gửi riêng qua tin nhắn.</li>
-          <li>GV mở link chung, gõ mã 6 số là vào lịch của mình.</li>
-          <li>GV mất mã hoặc lỡ để lộ: bấm Cấp mã mới. Mã cũ hết dùng ngay.</li></ol></section>
-        <section className="card panel"><h3>Luật an toàn</h3><ol className="open">
-          <li>Nhập sai 5 lần liền thì khoá 15 phút.</li>
-          <li>Không có hai người trùng mã.</li>
-          <li>Không cấp mã dễ đoán như 111111, 123456, 121212.</li>
-          <li>Chỉ quản lý vào được trang này. GV không thấy mã của nhau.</li>
-          <li>Mã chỉ hiện một lần lúc vừa cấp; máy chủ chỉ giữ bản đã mã hoá. Mã này dùng chung cho Hồ sơ học viên.</li></ol></section>
+        <section className="card panel"><h3>Luật an toàn</h3><ol className="open" title="Không có hai người trùng mã, không cấp mã dễ đoán. Máy chủ chỉ giữ bản đã mã hoá.">
+          <li>Gửi mã riêng qua tin nhắn. Lộ mã thì Cấp mã mới, mã cũ hết dùng ngay.</li>
+          <li>Sai 5 lần khoá 15 phút.</li>
+          <li>Mã chỉ hiện một lần lúc cấp, dùng chung cho Hồ sơ học viên.</li></ol></section>
       </aside>
     </>
   )

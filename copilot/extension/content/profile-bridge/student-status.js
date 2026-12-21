@@ -3,39 +3,19 @@
 //   ma (course code), k (key), sd/ed/rd/goc (start/end/registration/original-end day numbers),
 //   bl ([[start, end], ...] reservation periods), blTinh (package counts reservations), them, gh, gm, blgc, loai, khoa, goi.
 
-import { formatDayNumber, formatDayNumberShort } from "../shared/dates.js";
-
 export const RESERVATION_LIMIT_DAYS = 90;
 
 // Same rules as trangThai() on web Hồ sơ. Returns [label, tone class].
+// 18/12 thầy: "khoá quá 6 tháng chưa học thì chuyển sang 'Hết hạn kích hoạt', chỉ Quản lý mở lại được kèm lý do".
+// hkHet do app tính lúc dựng thẻ (SỞ XÂY DỰNG); không có trường thì không đoán, ghi "Chưa kích hoạt" như cũ.
 export function getCourseStatus(course, today) {
-  if (course.sd == null) return ["Chưa kích hoạt", "tt-mute"];
+  if (course.sd == null) return course.hkHet ? ["Hết hạn kích hoạt", "tt-mute"] : ["Chưa kích hoạt", "tt-mute"];
   if (course.sd > today) return ["Đã hẹn ngày học", "tt-moi"];
   if (course.bl.some(([start, end]) => start <= today && today < end)) return ["Đang bảo lưu", "tt-bl"];
   if (today > course.ed) return ["Đã hết hạn", "tt-mute"];
   if (today === course.ed) return ["Hết hạn hôm nay", "tt-bad"];
   if (course.ed - today <= 10) return ["Sắp hết hạn", "tt-warn"];
   return ["Đang học", "tt-ok"];
-}
-
-// Pancake note line in the team's format (the server parses it back):
-// "A05403 (11/09/2026 - 26/02/2027) - GRADE 1", then per period "BL1: 14d (19/07 - 02/08) => 28/12/2026".
-export function buildPancakeNoteLines(course) {
-  const grade = (String(course.khoa || "").match(/GRADE \d+/) || [""])[0];
-  const gradeSuffix = grade ? ` - ${grade}` : "";
-  if (course.sd == null) return `${course.ma} (chưa kích hoạt)${gradeSuffix}`;
-
-  const lines = [`${course.ma} (${formatDayNumber(course.sd)} - ${formatDayNumber(course.goc)})${gradeSuffix}`];
-  if (course.blTinh) {
-    let usedDays = 0;
-    course.bl.forEach(([start, end], index) => {
-      usedDays += end - start;
-      lines.push(
-        `BL${index + 1}: ${end - start}d (${formatDayNumberShort(start)} - ${formatDayNumberShort(end)}) => ${formatDayNumber(course.goc + usedDays)}`,
-      );
-    });
-  }
-  return lines.join("\n");
 }
 
 const MAIN_COURSE_PRIORITY = [
@@ -50,6 +30,7 @@ const MAIN_COURSE_PRIORITY = [
 // Lower = shown first. Registered >60 days ago and never activated sinks below expired courses.
 export function getCourseRank(course, today) {
   const [status] = getCourseStatus(course, today);
+  if (status === "Hết hạn kích hoạt") return 9; // không làm gì được nữa: xếp sau cùng
   if (status === "Chưa kích hoạt" && (course.rd == null || today - course.rd > 60)) return 8;
   const index = MAIN_COURSE_PRIORITY.indexOf(status);
   return index < 0 ? 7 : index;
@@ -82,8 +63,10 @@ export function listReservationPeriods(course) {
 }
 
 export function getReservationPeriodStatus(period, today) {
-  if (period.end === today) return ["Kết thúc hôm nay", "tt-bad", "is-active"];
+  // 20/12 thầy: "ngày cuối bảo lưu tính là còn nghỉ" ⇒ end is the first day back; the last rest day is end − 1.
+  // Display only (student card); nothing else reads this label as a rule.
   if (period.start > today) return ["Đã hẹn", "outline-reserve", "is-scheduled"];
+  if (period.end - 1 === today) return ["Kết thúc hôm nay", "tt-bad", "is-active"];
   if (period.start <= today && today < period.end) return ["Đang bảo lưu", "tt-bl", "is-active"];
   return ["Đã kết thúc", "tt-mute", "is-done"];
 }
@@ -108,4 +91,23 @@ export function mergeCourses(serverData, savedCards, conversationCodes) {
     }
   }
   return courses;
+}
+
+// Overlay what web Hồ sơ says right now (ISO dates from `/api/bao-luu/xem` or `/api/kich-hoat/chot`) on one card course. Pending periods do not count.
+export function applyLiveCourse(course, liveCourses) {
+  const live = liveCourses?.find((item) => item.ma === course.ma);
+  if (!live) return course;
+  if (live.bd === null && live.het === null) {
+    return { ...course, sd: null, ed: null };
+  }
+  if (!live.bd || !live.het) return course;
+  const toDayNumber = (iso) => Math.round(Date.parse(iso) / 864e5);
+  return {
+    ...course,
+    sd: toDayNumber(live.bd),
+    ed: toDayNumber(live.het),
+    bl: Array.isArray(live.dot)
+      ? live.dot.filter((period) => !period.cho).map((period) => [toDayNumber(period.s), toDayNumber(period.e)])
+      : course.bl,
+  };
 }

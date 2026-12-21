@@ -1,6 +1,6 @@
 // Pure rules for the "Nhắc trả bài" (homework reminder) list (no DOM, no chrome.*), unit-tested in Node.
 // A row `x` comes from GET /api/nhac-tra-bai: conv, ten, ma[], nhom ("nay" today | "ton" overdue | "da" done |
-// "chua" not due | "khong" paused), im (silent days), tre, han, cau {s,i,ma}, cr (custom sentence), dh (signals),
+// "chua" not due | "khong" paused), im (silent days), tre, han, cau {s,i,k,ma,vi}, cr (custom sentence), dh (signals),
 // gianGC/khongGC (Pancake note hints), gian (weekend-only "Giãn" state), don (piled up during a pause), khoa, luat, kq, ls.
 
 import { escapeHtml } from "../shared/dom.js";
@@ -89,12 +89,12 @@ export function highlightRanges(text, ranges) {
   return html + escapeHtml(text.slice(cursor));
 }
 
-// "3 bài/ảnh của học viên, 2 tin học viên nhắn, 1 tin GV/CSKH" from a live new-message check.
+// "3 bài/ảnh của học viên, 2 tin học viên nhắn, 1 tin nhân viên" from a live new-message check.
 export function describeNewMessages(check) {
   return [
     check.bai ? `${check.bai} bài/ảnh của học viên` : "",
     check.hv - check.bai > 0 ? `${check.hv - check.bai} tin học viên nhắn` : "",
-    check.nv ? `${check.nv} tin GV/CSKH` : "",
+    check.nv ? `${check.nv} tin nhân viên` : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -105,3 +105,34 @@ export const RUN_SKIP_REASONS = {
   chua: "học viên đã gửi bài / chưa tới hạn",
   khoa: "đã khoá hoặc tạm ngưng nhắc",
 };
+
+// 13/12 thầy: reminders use the pronoun saved in the student profile (row.xungHS; null = server's guess, unchanged flow).
+// Each Pancake series is written for one pronoun. Series "nt"/"nat" say "em" and can be switched to any pronoun or name.
+const SERIES_PRONOUN = { nt: "em", nat: "em", ng: "chị", nag: "anh", te: "con" };
+
+// Word that must replace "em" after Pancake expands a shortcut of this series ("" = leave the text alone).
+// /new and /group are shared by every series ⇒ always adjusted to the saved pronoun.
+export const pronounToApply = (row, series, shared = "") =>
+  (shared || SERIES_PRONOUN[series] === "em") && row.xungHS && row.xungHS !== "em" ? row.xungHS : "";
+
+// 14/12 thầy: reminder ladder /new → nt1 → /group → nt2 → … nt35 (server: lib/thang-nhac.mjs).
+// A sentence is { s: series, i: number, k: "new" | "group" | "" }.
+// 19/12 thầy duyệt: after sentence 34 comes sentence 2 (sentence 35 is no longer on the ladder).
+export const SERIES_LENGTH = 34;
+const LADDER = ["new", 1, "group", ...Array.from({ length: SERIES_LENGTH - 1 }, (_, index) => index + 2)];
+export const SHARED_SHORTCUTS = ["new", "group"];
+
+export const getShortcut = (sentence) => sentence.k || sentence.s + sentence.i;
+
+// Next (+1) or previous (-1) rung, wrapping at both ends.
+export function stepOnLadder(sentence, direction) {
+  if (direction === 1 && !sentence.k && sentence.i >= SERIES_LENGTH) return { k: "", i: 2 };
+  const rung = LADDER[(LADDER.indexOf(sentence.k || sentence.i) + direction + LADDER.length) % LADDER.length];
+  return typeof rung === "string" ? { k: rung, i: 1 } : { k: "", i: rung };
+}
+
+// Series chosen earlier (a web run, or before the profile changed) that says another pronoun ⇒ the server's series.
+export function seriesForRow(row, series) {
+  if (!row.xungHS || SERIES_PRONOUN[series] === row.xungHS || SERIES_PRONOUN[series] === "em") return series;
+  return row.cau.s;
+}

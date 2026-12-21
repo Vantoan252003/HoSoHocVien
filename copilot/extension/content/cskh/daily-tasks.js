@@ -4,6 +4,7 @@
 // ⇒ next person. "Để lại" always needs a reason. No auto-send, no tag change, no note writes.
 /* global chrome */
 
+import { onUserChange } from "../auth/session.js";
 import { callCopilotApi } from "../shared/api.js";
 import { appState, getPanelMode, requestRender } from "../shared/app-state.js";
 import { todayVietnamDayNumber } from "../shared/dates.js";
@@ -13,10 +14,9 @@ import {
   fillQuickReplyShortcut,
   getReplyComposer,
   isFrameShowingConversation,
-  replaceReplyComposerText,
-  sleep,
 } from "../shared/pancake-dom.js";
-import { applyStepEdits, getStepText, stepNeedsEdits } from "./quick-reply-text.js";
+import { fillAndRewriteShortcut } from "./quick-reply-fill.js";
+import { applyStepEdits, describeManualEdits, getStepText, stepNeedsEdits } from "./quick-reply-text.js";
 import { goToConversation, reminderState } from "./reminder-store.js";
 import { addSendFailureListener, hasRecentSendFailure } from "./send-failure.js";
 
@@ -36,8 +36,9 @@ export const TASK_KIND_LABELS = {
   kh: "Nhắc kích hoạt",
 };
 
-// ds: tasks { id "<code>|<kind>", ma, ten, conv, loai, D, ton, xong, txt, xung, kmd, kieu[{k, ten, buoc[]}], phieu[], bo }
-export const dailyTasks = { ds: null, ngay: 0, luc: 0, loi: "", xong: {}, de: {}, mo: {}, w: {}, boLy: null, kiem: null, cho: false };
+// ds: tasks { id "<code>|<kind>", ma, ten, conv, loai, D, ton, xong, txt, xung, kmd, kieu[{k, ten, buoc[]}], phieu[], bo,
+//   trong? = why the machine has no approved sentence (student already renewed, 14/12): kieu is empty, nothing is filled }
+export const dailyTasks = { ds: null, ngay: 0, luc: 0, nguon: null, loi: "", xong: {}, de: {}, mo: {}, w: {}, boLy: null, kiem: null, cho: false };
 // Persisted run (storage `vh-luot`) so a page reload resumes.
 export const taskRun = { chay: false, nhom: "", ids: [], i: 0, ngay: 0 };
 
@@ -76,6 +77,7 @@ function acceptTaskList(payload) {
   dailyTasks.ds = payload.ds;
   dailyTasks.ngay = payload.ngay;
   dailyTasks.luc = payload.luc;
+  dailyTasks.nguon = payload.nguon ?? null; // day of the profile data the list was computed from
   for (const task of payload.ds) if (task.xong) delete dailyTasks.xong[task.id];
 }
 
@@ -84,13 +86,13 @@ export async function loadDailyTasks() {
   if (!response || !Array.isArray(response.ds)) {
     // Route missing on an older server ⇒ a calm message in the tab, the rest of the panel keeps working.
     dailyTasks.loi = /Không có đường này|Lỗi 404/.test(response?.loi || "")
-      ? "Máy chủ Trợ lý đang chạy chưa có phần Việc hôm nay (/api/viec-cskh). Các phần khác vẫn dùng bình thường."
-      : response?.loi || "Không lấy được danh sách việc từ máy chủ Trợ lý.";
+      ? "Máy chủ chưa có Việc hôm nay. Báo quản lý."
+      : response?.loi || "Không lấy được danh sách việc.";
     if (!dailyTasks.ds && getPanelMode() === "cskh" && dailyTasks.boLy == null) requestRender();
     return;
   }
   dailyTasks.loi = "";
-  const payload = JSON.stringify([response.ngay, response.ds]);
+  const payload = JSON.stringify([response.ngay, response.nguon, response.ds]);
   if (payload === lastPayload) return;
   lastPayload = payload;
   acceptTaskList(response);
@@ -103,35 +105,49 @@ export async function fillTaskStep(task) {
   if (!step) return;
   const composer = getReplyComposer();
   if (composer && composer.value.trim()) {
-    work.msg = "Ô soạn đang có chữ. Xoá đi rồi bấm Điền lại.";
+    work.msg = "Ô soạn đang có chữ. Xoá đi rồi bấm Điền.";
     requestRender();
     return;
   }
   const before = countPageMessages();
-  const literal = getStepText(step);
+  const literal = getStepText(step, task.goi);
   let result;
   if (literal) {
     result = fillEmptyReplyComposer(literal, task.conv);
+  } else if (stepNeedsEdits(step)) {
+    result = await fillAndRewriteShortcut(step.sc, task.conv, (text) => applyStepEdits(text, step));
   } else {
     result = await fillQuickReplyShortcut(step.sc, task.conv);
-    if (!result.loi && result.mau && stepNeedsEdits(step)) {
-      await sleep(450);
-      replaceReplyComposerText(task.conv, (text) => applyStepEdits(text, step));
-    }
   }
   if (result.loi) work.msg = result.loi;
   else {
+    // dien = watch for the person's Send. chuaDoi = the text still has the old words: shown in red, never as ready (14/12).
     work.dien = true;
+    work.chuaDoi = result.chuaDoi ? `${result.chuaDoi} ${describeManualEdits(step)}` : "";
     work.n0 = before;
     work.msg = result.mau === false ? `Pancake chưa hiện phím tắt /${step.sc}: gõ lại /${step.sc} rồi chọn mẫu.` : "";
   }
   requestRender();
 }
 
-async function completeTask(task) {
-  dailyTasks.xong[task.id] = 1;
+// 15/12 Uỷ ban đợt 4 mục 3: the last message HAS gone. ✓ only once the server wrote it; until then "đang ghi…".
+// Error ⇒ no ✓, the run stays on this person, the error shows on the person's line, "Ghi lại" writes again (no refill).
+export async function completeTask(task) {
+  const work = getTaskWork(task);
+  if (work.ghi === "dang") return;
+  work.ghi = "dang";
+  work.msg = "";
+  requestRender();
   const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "gui", ai: appState.user?.ten });
-  getTaskWork(task).msg = response.loi ? `Chưa ghi được lên máy chủ: ${response.loi}` : "";
+  if (response.loi) {
+    work.ghi = "loi";
+    work.msg = `Tin ĐÃ gửi, chỉ chưa ghi được. Đừng gửi lại. (${response.loi})`;
+    requestRender();
+    return;
+  }
+  work.ghi = "";
+  work.guiLuc = Date.now();
+  dailyTasks.xong[task.id] = 1;
   const current = getRunTask();
   if (current && current.id === task.id) {
     taskRun.i++;
@@ -139,6 +155,40 @@ async function completeTask(task) {
   } else {
     requestRender();
   }
+}
+
+// Tasks with no approved sentence: the person writes (or decides not to) and marks the task. Same mark as web Hồ sơ.
+export async function markTaskDone(task) {
+  const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "da", ai: appState.user?.ten });
+  if (response.loi) {
+    getTaskWork(task).msg = response.loi;
+    requestRender();
+    return;
+  }
+  dailyTasks.xong[task.id] = 1;
+  if (getRunTask()?.id === task.id) {
+    taskRun.i++;
+    advanceTaskRun();
+  } else {
+    requestRender();
+  }
+}
+
+// 20/12 BÍ THƯ duyệt (Uỷ ban đợt 4 ĐẸP): take back a ✓ kept in nhac-tay (marked by hand, or "Trợ lý thấy đã gửi").
+// A ✓ the machine read from Pancake is not taken back here (the server keeps that proof).
+export async function unmarkTask(task) {
+  const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "hoan", ai: appState.user?.ten });
+  if (response.loi) {
+    // 20/12 Uỷ ban ĐẸP: the row shows why it was refused (msg alone only shows in the open card).
+    getTaskWork(task).boLoi = "Chưa bỏ được: " + response.loi;
+    requestRender();
+    return;
+  }
+  delete dailyTasks.xong[task.id];
+  getTaskWork(task).boLoi = "";
+  getTaskWork(task).b = 0;
+  await loadDailyTasks();
+  requestRender();
 }
 
 export async function leaveTask(task, reason) {
@@ -291,6 +341,13 @@ function redrawWhileOpening() {
 }
 
 export function startDailyTasks() {
+  // 20/12 Uỷ ban ĐẸP: red lines (send failure, "Chưa bỏ được") of the previous account do not carry over.
+  onUserChange(() => {
+    dailyTasks.loiGui = null;
+    // Uỷ ban thử lại: the red line inside "Việc của người này hôm nay" (work.msg) too — every msg is this session's UI note.
+    for (const work of Object.values(dailyTasks.w || {})) if (work) work.boLoi = work.msg = "";
+    requestRender();
+  });
   loadDailyTasks();
   setInterval(loadDailyTasks, 60e3);
   chrome.storage.local.get(["vh-luot"]).then((stored) => {
@@ -300,14 +357,39 @@ export function startDailyTasks() {
     }
     if (getPanelMode() === "cskh") requestRender();
   });
-  addSendFailureListener((conversationId, sentence) => {
-    for (const task of dailyTasks.ds || []) {
-      const work = dailyTasks.w[task.id];
-      if (task.conv === conversationId && work?.dien) {
-        work.dien = false;
-        work.msg = `${sentence}. Tin chưa tới học viên.`;
+  addSendFailureListener(async (conversationId, sentence, info = {}) => {
+    // 20/12 BÍ THƯ duyệt: Facebook says the message cannot reach the student ⇒ same Gmail path as the reminder list
+    // (send-failure.js moved the person, or says why not) and the run STOPS; "Làm tiếp" goes on with the next person.
+    if (info.facebook) {
+      const task = (dailyTasks.ds || []).find((item) => item.conv === conversationId && dailyTasks.w[item.id]);
+      if (task) dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence, gmail: info.gmail, gmailLoi: info.gmailLoi || "" };
+      if (taskRun.chay) {
+        if (getRunTask()?.conv === conversationId) taskRun.i++;
+        taskRun.chay = false;
+        taskRun.dung = true;
+        dailyTasks.cho = false;
+        persistTaskRun();
       }
     }
+    for (const task of dailyTasks.ds || []) {
+      const work = dailyTasks.w[task.id];
+      if (task.conv !== conversationId || !work) continue;
+      if (work.dien) {
+        work.dien = false;
+        work.msg = `${sentence}. Tin chưa tới học viên.`;
+      } else if (dailyTasks.xong[task.id] && Date.now() - (work.guiLuc || 0) < 120e3) {
+        // Uỷ ban đợt 4 mục 3: Pancake reported the failure after the ✓ (the run may be on the next person) ⇒ take the ✓ back.
+        const response = await callCopilotApi("/api/nhac-tay", "POST", { ...splitTaskId(task), kq: "hoan", ai: appState.user?.ten });
+        if (!response.loi) {
+          delete dailyTasks.xong[task.id];
+          work.b = 0;
+        }
+        work.guiLuc = 0;
+        work.msg = `${sentence}. Tin chưa tới học viên.${response.loi ? ` Chưa bỏ được dấu ✓ (${response.loi}).` : ""}`;
+        if (!info.facebook) dailyTasks.loiGui = { id: task.id, ten: task.ten || task.ma, cau: sentence };
+      }
+    }
+    requestRender();
   });
   setInterval(autoFillRunTask, 300);
   setInterval(detectTaskStepSent, 900);
