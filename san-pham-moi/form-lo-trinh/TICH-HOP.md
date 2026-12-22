@@ -8,7 +8,7 @@ Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu v�
 ```
 san-pham-moi/form-lo-trinh/
   index.html        # toàn bộ form: HTML + CSS + JS thuần, một tệp, không build, không thư viện ngoài
-  nhac-mau/         # 29 tệp âm thanh AAC (.m4a) và 1 tệp .musicxml dùng cho nút nghe thử
+  nhac-mau/         # 29 tệp âm thanh AAC (.m4a) dùng cho nút nghe thử và phím đàn
   TICH-HOP.md       # tệp này
 ```
 
