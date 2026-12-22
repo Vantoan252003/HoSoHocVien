@@ -1,0 +1,140 @@
+# Form "Vài câu để soạn lộ trình riêng": hướng dẫn tích hợp vào app học viên
+
+Phiên bản form: `2026-12-22` (hằng `PHIEN_BAN_FORM` trong `index.html`).
+Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu và giao diện không sửa phía app.** Cần đổi thì báo bên thầy; bên thầy sửa rồi đưa bản mới lên đúng thư mục này.
+
+## 1. Gói gồm gì
+
+```
+san-pham-moi/form-lo-trinh/
+  index.html        # toàn bộ form: HTML + CSS + JS thuần, một tệp, không build, không thư viện ngoài
+  nhac-mau/         # 29 tệp âm thanh AAC (.m4a) và 1 tệp .musicxml dùng cho nút nghe thử
+  TICH-HOP.md       # tệp này
+```
+
+- Không gọi mạng ra ngoài: không font web, không CDN, không analytics. Chạy offline được.
+- Mọi đường dẫn âm thanh là đường dẫn tương đối (`nhac-mau/...`). Giữ nguyên cấu trúc thư mục khi đóng vào app.
+- `index.html` khoảng 118 KB, `nhac-mau/` khoảng 6,4 MB.
+- Đây là bản dọn để giao app: đã bỏ trang xem nội bộ của thầy, ghi chú soạn thảo và dữ liệu mẫu. Bản làm việc gốc nằm ngoài git.
+
+## 2. Cách nhúng (đề xuất)
+
+Cách nhanh nhất, giữ đúng bản thầy duyệt: **mở `index.html` trong WebView** (Flutter `webview_flutter` hoặc `flutter_inappwebview`).
+
+**Phải phục vụ qua http(s), không mở bằng `file://`.** Form dùng `fetch()` để nạp trước âm thanh và `AudioContext.decodeAudioData()` cho phím đàn bấm được. Trên Android, `fetch` tới `file://` bị chặn. Chọn một trong ba cách:
+1. Đưa thư mục lên server/CDN tĩnh và mở bằng URL https. Đơn giản nhất, cập nhật form không cần ra bản app mới.
+2. Đóng vào asset của app và phục vụ qua localhost trong app: `InAppLocalhostServer` của `flutter_inappwebview`, hoặc `WebViewAssetLoader` trên Android (`https://appassets.androidplatform.net/...`).
+3. Nếu bắt buộc dùng `loadFlutterAsset`: phải bật cho phép truy cập tệp (`allowFileAccessFromFileURLs` trên Android). Không khuyến nghị.
+
+Cấu hình WebView cần có:
+- Bật JavaScript.
+- iOS: `allowsInlineMediaPlayback: true`. Âm thanh chỉ phát khi người dùng chạm nút, nên không cần tắt `mediaPlaybackRequiresUserGesture`.
+- Form tự co theo màn hình (`viewport-fit=cover`) và đã thử ở bề ngang 375–390 px. Safe area: nên để WebView nằm trong `SafeArea`, vì form không tự đệm notch.
+- Form không dùng `localStorage` hay cookie. Đóng WebView giữa chừng là mất câu đã điền. Nếu cần giữ lại thì báo bên thầy.
+
+## 3. Lấy kết quả khi học viên bấm "Gửi cho thầy"
+
+Form **không tự gửi mạng**. Ở câu cuối, khi học viên bấm "Gửi cho thầy", form gọi `guiKetQua()` **đúng một lần** và phát kết quả qua cả ba đường dưới đây. App nghe đường nào cũng được:
+
+| Đường | Phía app làm gì |
+|---|---|
+| `window.FormLoTrinh.postMessage(<chuỗi JSON>)` | `webview_flutter`: `addJavaScriptChannel('FormLoTrinh', onMessageReceived: ...)`, rồi `jsonDecode(message.message)` |
+| `window.flutter_inappwebview.callHandler("formLoTrinhXong", <object>)` | `flutter_inappwebview`: `addJavaScriptHandler(handlerName: 'formLoTrinhXong', callback: (args) => args[0])` |
+| `window` phát `CustomEvent("form-lo-trinh:xong", {detail: <object>})` | Khi nhúng dạng web (iframe, web app) |
+
+Sau khi gọi xong, form hiện trang "Cảm ơn bạn đã chia sẻ". **App lo phần gửi lên API**, theo đúng ý anh đã nói ngày 21/12: dữ liệu đi kèm API confirm. App lo luôn việc gửi lại khi mất mạng và việc gắn mã học viên, mã gói. Form không biết học viên là ai.
+
+### 3.1 Khung JSON
+
+```json
+{
+  "phien_ban_form": "2026-12-22",
+  "gui_luc": "2027-01-05T13:02:11.000Z",
+  "tra_loi": { "...": "mục 4" },
+  "hanh_vi": { "...": "mục 5" }
+}
+```
+
+## 4. `tra_loi`: từng khoá
+
+Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiếp tục" chỉ sáng khi đủ, nên app không cần kiểm lại logic, chỉ cần kiểm kiểu dữ liệu. Chuỗi rỗng `""` hay mảng rỗng `[]` nghĩa là không chọn hoặc câu không hiện.
+
+| Câu | Khoá | Kiểu | Giá trị |
+|---|---|---|---|
+| 1. Nếu đàn được như ý… | `muon` | string[] 1–3 | `dem` `tudan` `thugian` `doc` `nghe` `baiban` `thanhca` `tang` `con` `yeu` |
+| 2. Vì sao học piano | `lydo` | string[] 1–2 | `thu` `lai` `tri` `mo` `nho` `viec` `kem` `kynang` `khac` |
+| | `lyKhac` | string | chữ tự gõ khi chọn `khac` |
+| 3. Bài từng ước đàn được | `bai` | string[3] | tên bài hoặc link, ô trống = `""` |
+| | `baiThem` | string[2] | ô "Bài khác" |
+| | `tacGia` | string[] | tác giả, nghệ sĩ chọn nhanh |
+| | `chuaNghi` | `""` \| `"co"` | "Chưa nghĩ ra, để thầy gợi ý" |
+| | `coDip` | `"khong"` \| `"co"` | có dịp cần đàn kịp không |
+| | `dip` | string | tên dịp, khi `coDip="co"` |
+| | `ngayDip` | `"YYYY-MM-DD"` | ngày của dịp |
+| 4. Dòng nhạc | `thich` | string[] | tên dòng nhạc, nguyên chữ hiển thị (14 dòng, ví dụ `"Nhạc Ghibli"`), hoặc `khac` |
+| | `nhacKhac` | string | "Dòng nhạc bạn thích" tự gõ |
+| | `ghet` | `"khong"` \| `"co"` | có dòng KHÔNG muốn tập không |
+| | `khong` | string | dòng KHÔNG muốn tập (một dòng, nguyên tên hiển thị) |
+| 5. Cây đàn | `dan` | `"du"` \| `"thieuPedal"` \| `"it"` | 88 phím có pedal / 88 phím chưa pedal / ít hơn 88 phím |
+| 6. Buổi tập | `gio` | string[] | `sang` `trua` `chieu` `toi` `khuya` |
+| | `traBai` | string[] | buổi gửi clip: `sang` `trua` `chieu` `toi` `khuya`, hoặc `lien` = ngay sau khi tập xong |
+| 7. Bận trong 6 tháng | `ban` | `"khong"` \| `"co"` | |
+| | `thang` | string[] | `"1"`…`"6"` = tháng thứ mấy tính từ lúc bắt đầu |
+| | `viec` | string | bận việc gì |
+| 8. 3 tháng nữa nhìn lại | `ba` | string | `nep` `bai` `tin` `doc` `nen` |
+| | `lo` | string | `bo` `nang` `cham` `ban` `tay` `khong` |
+| 9. Tay | `tay` | string[] | `khong` `dau` `nho` `chan` `run` `mong` `khac` |
+| | `tayKhac` | string | chỗ khác, tự gõ |
+| 10. Nhịp tập | `ngayTap` | `"1"`…`"7"` | số ngày tập mỗi tuần |
+| | `lanTap` | `"1"`…`"3"` | số lần ngồi mỗi ngày |
+| | `phutTap` | `"15"` `"20"` `"30"` `"45"` `"60"` `"90"` `"120"` | phút mỗi lần |
+| | `lich` | string | "Lịch của bạn", **không bắt buộc** |
+| | `hen` | boolean | đã tích lời hứa |
+| | `henDoi` | boolean | cờ nội bộ của câu lời hứa |
+| 11. Ngày sinh | `sinh` | `"YYYY-MM-DD"` | bắt buộc |
+| | `cung` | string | cung hoàng đạo, form tự tính từ `sinh` |
+| 12. Màu | `mau` | string | `duong` `la` `do` `vang` `tim` `nau` `xam` `den` |
+| 13. Cách sửa bài | `loi` | string | `khat` `hoa` `de` |
+| 14. Cần thầy nhất | `can` | string | `bai` `lotrinh` `nhip` |
+| 15. Trước khi bắt đầu | `hieu` | string[] | `["xep"]` khi học viên đã "Đồng ý" (bắt buộc, xác nhận 2 bước) |
+
+**Khoá luôn rỗng** (có trong object vì giữ khung cũ, không câu nào ghi): `phut` `ngay` `ngayDan` `tam` `tenBai` `tcHoc` `tcVap` `tcXong` `mEI` `mSN` `mTF` `mJP` `tu` `kho2` `kt` `ket`. Lưu thì cứ lưu, đừng dựa vào. Bản sau có thể bỏ.
+
+Mã giá trị (`dem`, `thu`…) là khoá ổn định. Chữ hiển thị có thể đổi. **Lưu mã, không lưu chữ.** Ngoại lệ là `thich`: lưu nguyên tên dòng nhạc.
+
+## 5. `hanh_vi`: số liệu thô lúc điền
+
+Thầy chốt 21/12: chỉ thu số liệu thô, **không gắn nhãn tính cách, không suy luận** từ phần này. Cách đọc số liệu thầy sẽ chốt sau.
+
+| Khoá | Kiểu | Nghĩa |
+|---|---|---|
+| `batDau` | number (ms epoch) | lúc vào câu 1 |
+| `gui` | number (ms epoch) | lúc tới trang cảm ơn |
+| `giay` | `{ [bước]: ms }` | thời gian ở mỗi bước (bước 1 = câu 1, có tính trang giữa) |
+| `vao` | `{ [bước]: số lần }` | số lần mở mỗi bước, lớn hơn 1 là quay lại |
+| `doi` | `{ [bước]: số lần }` | số lần đổi lựa chọn đã chọn |
+| `lui` | number | số lần bấm "Quay lại" |
+| `nghe` | `{ [mã bài]: số lần }` | bấm nghe thử nhạc |
+| `nhipDau` | `[ngày, lần, phút]` \| null | nhịp form điền sẵn lúc mở câu nhịp tập |
+| `nhipDoi` | number | số lần chỉnh nhịp |
+| `nhipVao` | number | số lần vào câu nhịp tập |
+| `henSau` | ms \| null | thời gian từ lúc mở câu nhịp tới lúc tích lời hứa |
+| `boHen` | number | số lần bỏ tích lời hứa |
+| `buocTruoc`, `luc` | number | biến chạy nội bộ, bỏ qua |
+
+## 6. Dữ liệu không hỏi trong form
+
+Form cố ý không hỏi **giới tính, tuổi, trình độ đầu vào, gói** (xem thư ngày 21/12 "4 dữ liệu tiền tố"). App ghép mấy dữ liệu này từ hồ sơ học viên khi gửi lên API. Tuổi có thể tính từ `tra_loi.sinh`.
+
+## 7. Thử nhanh
+
+1. Phục vụ thư mục: `cd san-pham-moi/form-lo-trinh && python3 -m http.server 8080`, rồi mở `http://<ip-máy>:8080/` trong WebView hoặc trình duyệt điện thoại.
+2. Điền hết, bấm "Gửi cho thầy". Trong console trình duyệt thử nghe trước:
+   `addEventListener("form-lo-trinh:xong", e => console.log(e.detail))`
+3. Phải ra một object có `phien_ban_form`, `gui_luc`, `tra_loi` (52 khoá), `hanh_vi`.
+
+## 8. Cập nhật về sau
+
+- Bên thầy sửa form thì thay nguyên thư mục này trên git và tăng `PHIEN_BAN_FORM`.
+- Lưu `phien_ban_form` cùng mỗi bản ghi để biết câu trả lời ứng với bản form nào.
+- Cần thêm điểm móc (truyền sẵn tên học viên vào, lưu nháp giữa chừng, đổi chữ nút cuối…) thì báo bên thầy, đừng sửa thẳng `index.html`.
