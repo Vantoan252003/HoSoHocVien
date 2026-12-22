@@ -1,6 +1,6 @@
 # Form "Vài câu để soạn lộ trình riêng": hướng dẫn tích hợp vào app học viên
 
-Phiên bản form: `2026-12-22` (hằng `PHIEN_BAN_FORM` trong `index.html`).
+Phiên bản form: `2026-12-22.2` (hằng `PHIEN_BAN_FORM` trong `index.html`).
 Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu và giao diện không sửa phía app.** Cần đổi thì báo bên thầy; bên thầy sửa rồi đưa bản mới lên đúng thư mục này.
 
 ## 1. Gói gồm gì
@@ -48,7 +48,7 @@ Sau khi gọi xong, form hiện trang "Cảm ơn bạn đã chia sẻ". **App lo
 
 ```json
 {
-  "phien_ban_form": "2026-12-22",
+  "phien_ban_form": "2026-12-22.2",
   "gui_luc": "2027-01-05T13:02:11.000Z",
   "tra_loi": { "...": "mục 4" },
   "hanh_vi": { "...": "mục 5" }
@@ -61,14 +61,16 @@ Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiế
 
 | Câu | Khoá | Kiểu | Giá trị |
 |---|---|---|---|
-| 1. Nếu đàn được như ý… | `muon` | string[] 1–3 | `dem` `tudan` `thugian` `doc` `nghe` `baiban` `thanhca` `tang` `con` `yeu` |
-| 2. Vì sao học piano | `lydo` | string[] 1–2 | `thu` `lai` `tri` `mo` `nho` `viec` `kem` `kynang` `khac` |
+| 1. Nếu đàn được như ý… | `muon` | string[] 1–3 | `dem` `tudan` `thugian` `doc` `nghe` `baiban` `thanhca` `tang` `con` |
+| 2. Vì sao học piano | `lydo` | string[] 1–2 | `lai` `tri` `mo` `nho` `viec` `kynang` `khac` |
 | | `lyKhac` | string | chữ tự gõ khi chọn `khac` |
 | 3. Bài từng ước đàn được | `bai` | string[3] | tên bài hoặc link, ô trống = `""` |
-| | `baiThem` | string[2] | ô "Bài khác" |
+| | `tgBai` | string | tác giả hoặc ca sĩ của `bai[0]`, không bắt buộc |
+| | `baiThem` | string[] (≥2, tối đa 20) | ô "Bài khác", mỗi phần tử một bài |
+| | `tgThem` | string[] | tác giả hoặc ca sĩ, cùng chỉ số với `baiThem` (`tgThem[i]` ứng với `baiThem[i]`), không bắt buộc; có thể ngắn hơn `baiThem`, thiếu thì coi là `""` |
 | | `tacGia` | string[] | tác giả, nghệ sĩ chọn nhanh |
 | | `chuaNghi` | `""` \| `"co"` | "Chưa nghĩ ra, để thầy gợi ý" |
-| | `coDip` | `"khong"` \| `"co"` | có dịp cần đàn kịp không |
+| | `coDip` | `"khong"` \| `"co"` | "Có ngày nào bạn muốn đàn được một bài không?" |
 | | `dip` | string | tên dịp, khi `coDip="co"` |
 | | `ngayDip` | `"YYYY-MM-DD"` | ngày của dịp |
 | 4. Dòng nhạc | `thich` | string[] | tên dòng nhạc, nguyên chữ hiển thị (14 dòng, ví dụ `"Nhạc Ghibli"`), hoặc `khac` |
@@ -85,7 +87,7 @@ Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiế
 | | `lo` | string | `bo` `nang` `cham` `ban` `tay` `khong` |
 | 9. Tay | `tay` | string[] | `khong` `dau` `nho` `chan` `run` `mong` `khac` |
 | | `tayKhac` | string | chỗ khác, tự gõ |
-| 10. Nhịp tập | `ngayTap` | `"1"`…`"7"` | số ngày tập mỗi tuần |
+| 10. Nhịp tập | `ngayTap` | `"1"`…`"7"` | số ngày tập mỗi tuần. Từ `2026-12-22.2` không điền sẵn: ba khoá nhịp tập bắt đầu là `""`, khách phải tự chọn đủ cả ba và tích lời hứa mới qua được câu này |
 | | `lanTap` | `"1"`…`"3"` | số lần ngồi mỗi ngày |
 | | `phutTap` | `"15"` `"20"` `"30"` `"45"` `"60"` `"90"` `"120"` | phút mỗi lần |
 | | `lich` | string | "Lịch của bạn", **không bắt buộc** |
@@ -95,7 +97,7 @@ Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiế
 | | `cung` | string | cung hoàng đạo, form tự tính từ `sinh` |
 | 12. Màu | `mau` | string | `duong` `la` `do` `vang` `tim` `nau` `xam` `den` |
 | 13. Cách sửa bài | `loi` | string | `khat` `hoa` `de` |
-| 14. Cần thầy nhất | `can` | string | `bai` `lotrinh` `nhip` |
+| 14. Điều mong nhất ở thầy | `can` | string | `bai` `lotrinh` `nhip` |
 | 15. Trước khi bắt đầu | `hieu` | string[] | `["xep"]` khi học viên đã "Đồng ý" (bắt buộc, xác nhận 2 bước) |
 
 **Khoá luôn rỗng** (có trong object vì giữ khung cũ, không câu nào ghi): `phut` `ngay` `ngayDan` `tam` `tenBai` `tcHoc` `tcVap` `tcXong` `mEI` `mSN` `mTF` `mJP` `tu` `kho2` `kt` `ket`. Lưu thì cứ lưu, đừng dựa vào. Bản sau có thể bỏ.
@@ -115,9 +117,9 @@ Thầy chốt 21/12: chỉ thu số liệu thô, **không gắn nhãn tính các
 | `doi` | `{ [bước]: số lần }` | số lần đổi lựa chọn đã chọn |
 | `lui` | number | số lần bấm "Quay lại" |
 | `nghe` | `{ [mã bài]: số lần }` | bấm nghe thử nhạc |
-| `nhipDau` | `[ngày, lần, phút]` \| null | nhịp form điền sẵn lúc mở câu nhịp tập |
-| `nhipDoi` | number | số lần chỉnh nhịp |
-| `nhipVao` | number | số lần vào câu nhịp tập |
+| `nhipDau` | `[ngày, lần, phút]` \| null | nhịp tập lúc mở câu nhịp tập lần đầu. Từ `2026-12-22.2` không còn điền sẵn nên thường là `["","",""]`, trừ khi khách quay lại câu này |
+| `nhipDoi` | number | số lần bấm đổi một trong ba lựa chọn nhịp tập (lần chọn đầu cũng tính) |
+| `nhipVao` | number (ms epoch) | lúc mở câu nhịp tập lần đầu, 0 nếu chưa tới |
 | `henSau` | ms \| null | thời gian từ lúc mở câu nhịp tới lúc tích lời hứa |
 | `boHen` | number | số lần bỏ tích lời hứa |
 | `buocTruoc`, `luc` | number | biến chạy nội bộ, bỏ qua |
@@ -131,10 +133,21 @@ Form cố ý không hỏi **giới tính, tuổi, trình độ đầu vào, gói
 1. Phục vụ thư mục: `cd san-pham-moi/form-lo-trinh && python3 -m http.server 8080`, rồi mở `http://<ip-máy>:8080/` trong WebView hoặc trình duyệt điện thoại.
 2. Điền hết, bấm "Gửi cho thầy". Trong console trình duyệt thử nghe trước:
    `addEventListener("form-lo-trinh:xong", e => console.log(e.detail))`
-3. Phải ra một object có `phien_ban_form`, `gui_luc`, `tra_loi` (52 khoá), `hanh_vi`.
+3. Phải ra một object có `phien_ban_form`, `gui_luc`, `tra_loi` (54 khoá), `hanh_vi`.
 
 ## 8. Cập nhật về sau
 
 - Bên thầy sửa form thì thay nguyên thư mục này trên git và tăng `PHIEN_BAN_FORM`.
 - Lưu `phien_ban_form` cùng mỗi bản ghi để biết câu trả lời ứng với bản form nào.
 - Cần thêm điểm móc (truyền sẵn tên học viên vào, lưu nháp giữa chừng, đổi chữ nút cuối…) thì báo bên thầy, đừng sửa thẳng `index.html`.
+
+## 9. Nhật ký thay đổi
+
+- `2026-12-22`: bản đầu (commit 579bf85, 902a102).
+- `2026-12-22.2`: sửa sau khi cho người thật điền thử.
+  - `muon`: bỏ giá trị `yeu`.
+  - `lydo`: bỏ `thu` và `kem` vì trùng ý câu 1; `nho`, `viec` đổi chữ hiển thị, mã giữ nguyên.
+  - Câu 3: thêm `tgBai`, `tgThem` (tác giả hoặc ca sĩ của từng bài), đổi chữ câu hỏi dịp. Khoá `coDip`, `dip`, `ngayDip` giữ nguyên.
+  - Câu 10: bỏ điền sẵn `ngayTap`, `lanTap`, `phutTap` (giá trị đầu là `""`).
+  - Câu 14: đổi chữ câu hỏi và chữ ba lựa chọn, mã `bai` `lotrinh` `nhip` giữ nguyên.
+  - `tra_loi` từ 52 lên 54 khoá. Bản ghi cũ không có `tgBai`, `tgThem` thì coi là rỗng.
