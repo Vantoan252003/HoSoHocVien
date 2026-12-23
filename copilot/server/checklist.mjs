@@ -404,7 +404,9 @@ async function vong(d) {
   await luoiDo(S, d, now);
   // 5) giao
   const cu = !dem.lanCuoi || now / 1000 - dem.lanCuoi > 900; hong = cu ? 1 : 0;
-  if (!che.dung && !cu && !truc.loi) giao(S, gvs, now);
+  // 24/12 BÍ THƯ (GV-BOT-1-1: bot của Dũng giao tới 31/12): Quản lý tạm dừng thì Checklist không tự giao, trừ ca Sales,
+  // CSKH, Quản lý gửi tay (phản hồi gấp, check trình độ): những ca này vẫn giao như thường.
+  if (!cu && !truc.loi) giao(S, gvs, now, !!che.dung);
   giaoLaiTraVe(S);
   luu();
   await guiTraVe(S, d);
@@ -709,8 +711,10 @@ function ungVien(v, gvs, now, S, m) {
   if (!hop.length && v.tranh) hop = ds.filter((g) => K.duocNhan({ ...v, tranh: [] }, g, gvs)); // chỉ còn đúng người vừa để quá hạn
   return hop;
 }
-function giao(S, gvs, now) {
+/** chiTay: Quản lý đang tạm dừng giao ⇒ chỉ giao ca gửi tay (v.tay), không bắt ca khác nhường chỗ. */
+function giao(S, gvs, now, chiTay = false) {
   const m = muc(S, gvs), vua = (g, v) => g.suc + 0.01 >= K.wu(v);
+  const cho = () => choGiaoDuoc(S).filter((v) => !chiTay || !!v.tay);
   const giaoCho = (v, g, viec = "giao") => {
     // 19/12 BÍ THƯ: hạn luôn đủ 30 phút từ lúc giao, kể cả khi lấn qua giờ hết ca (bot cũng vậy); hết ca thì giữ tới hạn rồi mới trả.
     v.tt = "giu"; v.giu = { id: g.id, ten: g.ten, luc: now, han: now + K.HAN };
@@ -730,7 +734,7 @@ function giao(S, gvs, now) {
       for (const g of docMotLan(S, () => Object.values(gvs).sort((a, b) => daGiao(S, a.id) - daGiao(S, b.id) || (a.id < b.id ? -1 : 1)))) {
         // chọn việc và người: chỉ đọc; giao (ghi sổ) ở ngoài docMotLan
         const [v, trong] = docMotLan(S, () => {
-          const v = choGiaoDuoc(S).filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
+          const v = cho().filter((x) => { if (!loc(x)) return false; const me = ungVien(x, gvs, now, S, m).find((y) => y.id === g.id); return me && vua(me, x); }).sort((a, b) => K.soSanh(a, b, g, now))[0];
           return [v, v ? ungVien(v, gvs, now, S, m).filter((x) => vua(x, v)) : null];
         });
         if (!v) continue;
@@ -743,7 +747,7 @@ function giao(S, gvs, now) {
   //    còn dưới 5 phút cuối ca, hay chính người đó vừa để ca này quá hạn. BÍ THƯ 20/12: chỉ được vượt trần 5 WU tối đa 1 việc;
   //    đang giữ quá trần rồi thì không ưu tiên nữa, giao bình thường (không ai mở dồn nhiều hội thoại để gom ca).
   for (const [c, ds] of Object.entries(S.moGan)) { const con = ds.filter((x) => now - x.luc < K.MO_GAN); if (con.length) S.moGan[c] = con; else delete S.moGan[c]; }
-  for (const v of choGiaoDuoc(S)) {
+  for (const v of cho()) {
     const ds = (S.moGan[v.conv] || []).filter((x) => gvs[x.id]).sort((a, b) => b.luc - a.luc); if (!ds.length) continue;
     const hop = ungVien(v, gvs, now, S, m).filter((g) => !(v.tranh || []).includes(g.id) && K.sucChua(g, now, K.TRAN, 0) > 0 && daGiao(S, g.id, v.conv) <= K.TRAN + 0.01);
     const g = ds.map((x) => hop.find((y) => y.id === x.id)).find(Boolean);
@@ -754,12 +758,12 @@ function giao(S, gvs, now) {
   chia((v) => bac(v) <= 1);
   // 2) Yêu cầu từ Sales / CSKH (Phản hồi gấp, Check trình độ) và ca gấp: khi GV trong ca đã kín thì trả ca CHƯA MỞ đứng sau nó để lấy chỗ;
   //    nếu mọi ca đang giữ đều đã mở thì yêu cầu gửi tay (v.tay) VẪN BẮT BUỘC CHEN NGANG giao thẳng cho GV phù hợp trong ca (thầy 16/12).
-  for (const v of choGiaoDuoc(S).filter((x) => (x.gap || x.loai === "check" || x.tay) && bac(x) <= 3).sort((a, b) => K.soSanh(a, b, null, now))) {
+  for (const v of cho().filter((x) => (x.gap || x.loai === "check" || x.tay) && bac(x) <= 3).sort((a, b) => K.soSanh(a, b, null, now))) {
     const hop = ungVien(v, gvs, now, S, m).filter((g) => K.sucChua(g, now, K.TRAN, 0) > 0); if (!hop.length) continue;
     const coCho = hop.filter((g) => vua(g, v)), g = K.chonNguoi(v, coCho.length ? coCho : hop);
     const bacV = K.nhom(v, g, now).so;
     const con = () => K.sucChua(g, now, m, daGiao(S, g.id, v.conv));
-    while (con() + 0.01 < K.wu(v)) {
+    while (!chiTay && con() + 0.01 < K.wu(v)) { // tạm dừng: ca nhường ra không ai nhận, nên ca gửi tay chen ngang thẳng
       const bo = dangGiu(S, g.id).filter((x) => K.nhom(x, g, now).so > bacV && !x.giu.mo && !x.giu.hoi).sort((a, b) => K.soSanh(b, a, g, now))[0]; if (!bo) break;
       ls(bo, "Máy", "nhường chỗ ca gấp", g.ten); traLai(bo);
     }
@@ -803,7 +807,7 @@ function lyDoCho(S, v, now) {
   if (v.tt === "ql") return "Đang chờ Quản lý xem xét";
   if (v.tt === "sales") return "GV chuyển lại Sales";
   if (v.tt !== "cho") return null;
-  if (cheDo().dung) return "Quản lý đang tạm dừng phân công";
+  if (cheDo().dung && !v.tay) return "Quản lý đang tạm dừng phân công";
   if (hong) return "Chưa cập nhật được tin mới trên Pancake";
   const gvs = dangTruc(S, now);
   if (!Object.keys(gvs).length) return truc.loi ? "Chưa tải được lịch trực" : "Chưa có GV trong ca";
@@ -817,7 +821,8 @@ function lyDoCho(S, v, now) {
  *  ⇒ { ai, luc, xong, kieu: "vao" | "ranh" | "ngay" } hay null. */
 function choAi(S, v, now) {
   // BÍ THƯ 17/12: Quản lý đang tạm dừng phân công thì không ai được giao, nên không ghi "dự kiến giao cho X" (như trước 17/12).
-  if (v.tt !== "cho" || cheDo().dung) return null;
+  // 24/12: trừ ca gửi tay (vẫn giao khi tạm dừng), nên ca gửi tay vẫn có dự kiến.
+  if (v.tt !== "cho" || (cheDo().dung && !v.tay)) return null;
   const gvs = dangTruc(S, now), ds = Object.keys(gvs).length ? ungVien(v, gvs, now, S, muc(S, gvs)).filter((g) => K.sucChua(g, now, K.TRAN, 0) > 0) : [];
   if (ds.length) {
     const coCho = ds.filter((g) => g.suc + 0.01 >= K.wu(v));

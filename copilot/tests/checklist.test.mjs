@@ -1220,20 +1220,22 @@ test("SỞ Y TẾ 17/12 (bài học 3): Quản lý nhận yêu cầu của cả 
   W.H.don();
 });
 
-test("BÍ THƯ 17/12: Quản lý tạm dừng phân công thì người gửi chỉ thấy lý do tạm dừng, không có 'dự kiến giao cho X'; bỏ tạm dừng thì có lại", async () => {
+test("BÍ THƯ 17/12 (sửa 24/12): Quản lý tạm dừng phân công thì ca học viên chỉ thấy lý do tạm dừng, không có 'dự kiến giao cho X'; ca gửi tay vẫn giao; bỏ tạm dừng thì có lại", async () => {
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
   await W.lam("dung", { dung: true }, QL);
-  await W.lam("nho", { conv: "111_85", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA);
-  let m = W.xem(SA, { conv: "111_85" }).moi;
+  const c = W.hv(1, [[20, "hv", "clip"]]); await W.chay();
+  let m = W.xem(SA, { conv: c }).moi;
   assert.deepEqual([m.tt, m.ly, m.cho], ["cho", "Quản lý đang tạm dừng phân công", null]);
-  assert.equal(W.xem(SA).yeuCau.find((r) => r.conv === "111_85").cho, null, "danh sách yêu cầu cũng không ghi dự kiến giao");
+  // 24/12 BÍ THƯ (GV-BOT-1-1): ca Sales gửi tay vẫn được giao khi tạm dừng
+  await W.lam("nho", { conv: "111_85", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA); await W.chay();
+  m = W.xem(SA, { conv: "111_85" }).moi; assert.deepEqual([m.tt, W.so()["111_85"].giu.id], ["giu", "G1"]);
+  assert.equal(W.so()[c].tt, "cho", "ca học viên vẫn nằm chờ");
   await W.lam("dung", { dung: false }, QL);
-  m = W.xem(SA, { conv: "111_85" }).moi;
+  m = W.xem(SA, { conv: c }).moi;
   assert.ok(m.tt === "giu" || m.cho?.ai, "bỏ tạm dừng: được giao hoặc có dự kiến giao");
   W.H.don();
 });
 
-// Thầy 18/12: "cả hai bên cùng chặn dưới 3 ký tự" (máy chủ chặn luôn, không chỉ tiện ích)
 test("18/12 thầy: ghi chú qua lại GV ↔ Sales/CSKH dưới 3 ký tự không gửi được, cả ô bắt buộc lẫn ô không bắt buộc đã gõ", async () => {
   const W = await dung({ ca: [["G1", 120]] }); await W.chay();
   const SALES = SA, CSKH = { id: "C9", ten: "CSKH Giả", vai: "cskh" };
@@ -1676,4 +1678,39 @@ test("20/12 mục 4 (BÍ THƯ sửa): người vừa mở chỉ được vượt
     await V.lam("mo", { conv: b }, G2); await V.chay(); } finally { Date.now = that; }
   assert.equal(V.so()[b].giu?.id, "G1", "G2 đang quá trần: ca mới G2 mở đi G1 (còn chỗ)");
   V.H.don();
+});
+
+// ---- 24/12 BÍ THƯ (GV-BOT-1-1): bot của Dũng giao tới 31/12, Quản lý bấm "Tạm dừng giao"; riêng ca gửi tay vẫn giao ----
+test("24/12 GV-BOT-1-1: đang tạm dừng, ca gấp và check trình độ gửi tay (Sales, CSKH, Quản lý) vẫn giao, kể cả GV đã kín (chen ngang, không đuổi ca khác); ca học viên, người vừa mở, ca quá hạn thường thì không", async () => {
+  const CS = { id: "C", ten: "Chăm Sóc", vai: "cskh" };
+  const W = await dung({ ca: [["G1", 120, { quyenCheck: true }], ["G2", 120]] }); for (let i = 1; i <= 10; i++) W.hv(i, [[60 - i, "hv", "clip"]]);
+  await W.chay(); assert.deepEqual([W.xem(G1).giu.length, W.xem(G2).giu.length], [5, 5]);
+  await W.lam("dung", { dung: true }, QL);
+  const truoc = W.xem(G1).giu.map((x) => x.conv).concat(W.xem(G2).giu.map((x) => x.conv));
+  const a = W.hv(11, [[5, "hv", "clip"]]); await W.lam("mo", { conv: a }, G2); await W.chay();
+  assert.equal(W.so()[a].tt, "cho", "ca học viên, cả khi GV vừa mở: không giao");
+  await W.lam("nho", { conv: "111_90", viec: "gap", ghi: "khách hỏi gấp", ten: "Khách gấp" }, SA);
+  await W.lam("nho", { conv: "111_91", viec: "check", ghi: "", ten: "Khách check" }, QL);
+  await W.lam("nho", { conv: "111_92", viec: "gap", ghi: "nhờ GV gọi lại", ten: "Khách CSKH" }, CS);
+  await W.chay();
+  for (const c of ["111_90", "111_91", "111_92"]) assert.equal(W.so()[c].tt, "giu", c);
+  assert.equal(W.so()["111_91"].giu.id, "G1", "check trình độ: GV có quyền check");
+  const sau = W.xem(G1).giu.map((x) => x.conv).concat(W.xem(G2).giu.map((x) => x.conv));
+  for (const c of truoc) assert.ok(sau.includes(c), "không ca nào bị đuổi ra nhường chỗ khi tạm dừng");
+  // Quá hạn: ca thường trả về hàng chờ, không ai nhận; ca gửi tay chuyển thẳng người khác
+  W.qua(31 * P); await W.chay();
+  const so = W.so();
+  assert.ok(truoc.every((c) => so[c].tt === "cho"), "ca thường quá hạn: nằm chờ");
+  assert.equal(so["111_90"].tt, "giu"); assert.equal(so["111_90"].ls.filter((x) => x.viec === "quá hạn, chuyển người khác").length, 1);
+  W.H.don();
+});
+
+test("24/12 GV-BOT-1-1: đang tạm dừng mà chưa có GV trong ca ⇒ ca gửi tay ghi lý do thật (không phải 'tạm dừng'); ca học viên vẫn ghi 'tạm dừng'", async () => {
+  const W = await dung({ ca: [] }); await W.chay(); await W.lam("dung", { dung: true }, QL);
+  const c = W.hv(1, [[20, "hv", "clip"]]);
+  await W.lam("nho", { conv: "111_85", viec: "gap", ghi: "cần gấp", ten: "Khách" }, SA); await W.chay();
+  const tay = W.xem(SA, { conv: "111_85" }).moi, hv = W.xem(SA, { conv: c }).moi;
+  assert.equal(tay.tt, "cho"); assert.notEqual(tay.ly, "Quản lý đang tạm dừng phân công"); assert.match(tay.ly, /Chưa có GV trong ca|lịch trực/);
+  assert.equal(hv.ly, "Quản lý đang tạm dừng phân công");
+  W.H.don();
 });
