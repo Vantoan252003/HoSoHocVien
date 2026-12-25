@@ -1,6 +1,6 @@
 # Form "Vài câu để soạn lộ trình riêng": hướng dẫn tích hợp vào app học viên
 
-Phiên bản form: `2026-12-22.2` (hằng `PHIEN_BAN_FORM` trong `index.html`).
+Phiên bản form: `2026-12-25` (hằng `PHIEN_BAN_FORM` trong `index.html`).
 Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu và giao diện không sửa phía app.** Cần đổi thì báo bên thầy; bên thầy sửa rồi đưa bản mới lên đúng thư mục này.
 
 ## 1. Gói gồm gì
@@ -8,13 +8,14 @@ Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu v�
 ```
 san-pham-moi/form-lo-trinh/
   index.html        # toàn bộ form: HTML + CSS + JS thuần, một tệp, không build, không thư viện ngoài
-  nhac-mau/         # 29 tệp âm thanh AAC (.m4a) dùng cho nút nghe thử và phím đàn
+  nhac-mau/         # 107 tệp âm thanh AAC (.m4a) dùng cho nút nghe thử và phím đàn
   TICH-HOP.md       # tệp này
 ```
 
 - Không gọi mạng ra ngoài: không font web, không CDN, không analytics. Chạy offline được.
 - Mọi đường dẫn âm thanh là đường dẫn tương đối (`nhac-mau/...`). Giữ nguyên cấu trúc thư mục khi đóng vào app.
-- `index.html` khoảng 118 KB, `nhac-mau/` khoảng 6,4 MB.
+- `index.html` khoảng 125 KB, `nhac-mau/` khoảng 21 MB.
+- Form không tải hết nhạc một lúc: tới câu dòng nhạc chỉ tải trước 15 đoạn (khoảng 2,7 MB), bấm nghe thì tải trước đoạn kế tiếp.
 - Đây là bản dọn để giao app: đã bỏ trang xem nội bộ của thầy, ghi chú soạn thảo và dữ liệu mẫu. Bản làm việc gốc nằm ngoài git.
 
 ## 2. Cách nhúng (đề xuất)
@@ -48,7 +49,7 @@ Sau khi gọi xong, form hiện trang "Cảm ơn bạn đã chia sẻ". **App lo
 
 ```json
 {
-  "phien_ban_form": "2026-12-22.2",
+  "phien_ban_form": "2026-12-25",
   "gui_luc": "2027-01-05T13:02:11.000Z",
   "tra_loi": { "...": "mục 4" },
   "hanh_vi": { "...": "mục 5" }
@@ -73,7 +74,7 @@ Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiế
 | | `coDip` | `"khong"` \| `"co"` | "Có ngày nào bạn muốn đàn được một bài không?" |
 | | `dip` | string | tên dịp, khi `coDip="co"` |
 | | `ngayDip` | `"YYYY-MM-DD"` | ngày của dịp |
-| 4. Dòng nhạc | `thich` | string[] | tên dòng nhạc, nguyên chữ hiển thị (14 dòng, ví dụ `"Nhạc Ghibli"`), hoặc `khac` |
+| 4. Dòng nhạc | `thich` | string[] 1–3 | tên dòng nhạc, nguyên chữ hiển thị (15 dòng, danh sách dưới bảng), hoặc `khac` |
 | | `nhacKhac` | string | "Dòng nhạc bạn thích" tự gõ |
 | | `ghet` | `"khong"` \| `"co"` | có dòng KHÔNG muốn tập không |
 | | `khong` | string | dòng KHÔNG muốn tập (một dòng, nguyên tên hiển thị) |
@@ -99,6 +100,9 @@ Câu nào cũng bắt buộc, trừ chỗ ghi "không bắt buộc". Nút "Tiế
 | 13. Cách sửa bài | `loi` | string | `khat` `hoa` `de` |
 | 14. Điều mong nhất ở thầy | `can` | string | `bai` `lotrinh` `nhip` |
 | 15. Trước khi bắt đầu | `hieu` | string[] | `["xep"]` khi học viên đã "Đồng ý" (bắt buộc, xác nhận 2 bước) |
+| | `hieuNgay` | `"YYYY-MM-DD"` | ngày học viên bấm "Đồng ý" (giờ máy học viên). Có từ bản đầu, tài liệu trước ghi sót |
+
+**15 dòng nhạc** (giá trị của `thich` và `khong`): `Tiền cổ điển & Cổ điển`, `Lãng mạn & Ấn tượng`, `Bán cổ điển`, `Nhạc nhẹ hiện đại không lời`, `Nhạc phim (OST)`, `Nhạc Ghibli`, `Nhạc Anime`, `Nhạc review phim`, `Nhạc thánh ca`, `Nhạc Indie & Ballad Việt (V-Pop)`, `Nhạc Ballad & OST Trung (C-Pop)`, `Nhạc thập niên 60–80 (Thế Giới)`, `Nhạc Trịnh Công Sơn`, `Nhạc trữ tình / nhạc vàng Việt Nam`, `Nhạc Âu Mỹ đương đại`.
 
 **Khoá luôn rỗng** (có trong object vì giữ khung cũ, không câu nào ghi): `phut` `ngay` `ngayDan` `tam` `tenBai` `tcHoc` `tcVap` `tcXong` `mEI` `mSN` `mTF` `mJP` `tu` `kho2` `kt` `ket`. Lưu thì cứ lưu, đừng dựa vào. Bản sau có thể bỏ.
 
@@ -116,7 +120,7 @@ Thầy chốt 21/12: chỉ thu số liệu thô, **không gắn nhãn tính các
 | `vao` | `{ [bước]: số lần }` | số lần mở mỗi bước, lớn hơn 1 là quay lại |
 | `doi` | `{ [bước]: số lần }` | số lần đổi lựa chọn đã chọn |
 | `lui` | number | số lần bấm "Quay lại" |
-| `nghe` | `{ [mã bài]: số lần }` | bấm nghe thử nhạc |
+| `nghe` | `{ [tên dòng nhạc]: số lần }` | bấm nghe thử nhạc, đếm theo dòng nhạc (cùng tên với `thich`), không đếm theo từng bài |
 | `nhipDau` | `[ngày, lần, phút]` \| null | nhịp tập lúc mở câu nhịp tập lần đầu. Từ `2026-12-22.2` không còn điền sẵn nên thường là `["","",""]`, trừ khi khách quay lại câu này |
 | `nhipDoi` | number | số lần bấm đổi một trong ba lựa chọn nhịp tập (lần chọn đầu cũng tính) |
 | `nhipVao` | number (ms epoch) | lúc mở câu nhịp tập lần đầu, 0 nếu chưa tới |
@@ -133,7 +137,7 @@ Form cố ý không hỏi **giới tính, tuổi, trình độ đầu vào, gói
 1. Phục vụ thư mục: `cd san-pham-moi/form-lo-trinh && python3 -m http.server 8080`, rồi mở `http://<ip-máy>:8080/` trong WebView hoặc trình duyệt điện thoại.
 2. Điền hết, bấm "Gửi cho thầy". Trong console trình duyệt thử nghe trước:
    `addEventListener("form-lo-trinh:xong", e => console.log(e.detail))`
-3. Phải ra một object có `phien_ban_form`, `gui_luc`, `tra_loi` (54 khoá), `hanh_vi`.
+3. Phải ra một object có `phien_ban_form`, `gui_luc`, `tra_loi` (55 khoá), `hanh_vi`.
 
 ## 8. Cập nhật về sau
 
@@ -151,3 +155,9 @@ Form cố ý không hỏi **giới tính, tuổi, trình độ đầu vào, gói
   - Câu 10: bỏ điền sẵn `ngayTap`, `lanTap`, `phutTap` (giá trị đầu là `""`).
   - Câu 14: đổi chữ câu hỏi và chữ ba lựa chọn, mã `bai` `lotrinh` `nhip` giữ nguyên.
   - `tra_loi` từ 52 lên 54 khoá. Bản ghi cũ không có `tgBai`, `tgThem` thì coi là rỗng.
+- `2026-12-25`: nhạc nghe thử cho mọi dòng nhạc.
+  - Câu 4: 15 dòng đều có đoạn nghe thử (83 đoạn, mỗi đoạn khoảng 15 giây). `nhac-mau/` từ 29 lên 107 tệp.
+  - `thich`, `khong`: thêm giá trị mới `"Nhạc phim (OST)"`. 14 tên cũ giữ nguyên.
+  - Câu 3: ô nhập bài đổi giao diện dạng thẻ. Khoá và kiểu dữ liệu giữ nguyên.
+  - Tải trước nhạc: chỉ đoạn sắp phát của mỗi dòng, không tải hết.
+  - `tra_loi` không đổi khoá. Sửa tài liệu: đúng ra là 55 khoá, bản trước ghi 54 vì sót `hieuNgay`; `hanh_vi.nghe` đếm theo tên dòng nhạc.

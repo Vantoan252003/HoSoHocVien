@@ -118,6 +118,14 @@ label.go{display:block;margin-top:12px;font-size:15px;color:var(--ink2)}
 .them-bai input{margin-top:9px}
 
 .cap-bai{display:flex;flex-direction:column;gap:6px}.cap-bai label.go{margin-top:0}.ba-muc .cap-bai{margin-top:14px}.them-bai .cap-bai{margin-top:12px}.them-bai .cap-bai input{margin-top:0}
+
+.the-bai{margin-top:12px;padding:10px 14px 14px;border-radius:14px;background:#fff;border:1.5px solid #ead9b5;box-shadow:0 1px 2px rgba(110,80,20,.06)}
+.the-bai .so{margin:0 0 2px;font-size:12.5px;font-weight:700;letter-spacing:.06em;color:#8f6a2e}
+.the-bai label.nhan-o{display:block;margin-top:8px;font-size:14.5px;font-weight:600;color:var(--ink)}.the-bai label.nhan-o span{font-weight:400;color:var(--ink2)}
+.them-bai .the-bai input{margin-top:5px;min-height:46px;background:#fbf8f2;font-weight:400;font-size:16px}
+
+.ba-muc .the-chinh{margin-top:14px}.the-chinh label.go{display:block;margin-top:8px;font-size:14.5px;font-weight:600;color:var(--ink)}.the-chinh label.go:first-child{margin-top:2px}.the-chinh label.go span{font-weight:400;color:var(--ink2)}
+.the-chinh input{margin-top:5px;min-height:46px;background:#fbf8f2;font-weight:400;font-size:16px}
 .cap-bai input[data-g="tgBai"],.cap-bai input[data-them-tg]{font-size:15px;min-height:44px;padding-top:9px;padding-bottom:9px}
 .bia .bia-tg{display:block;position:relative;margin-top:3px;font-size:14.5px;color:var(--ink2)}.bia .bia-tg:empty{display:none}
 .chip-o{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px;min-height:52px;padding:6px 8px;border:1.5px solid var(--line);border-radius:13px;background:#fff}.chip-o:focus-within{outline:3px solid #b9cbe2;outline-offset:1px}
@@ -330,19 +338,31 @@ const NHAC=[
  
  {k:"Tiền cổ điển & Cổ điển",vd:"Bach, Mozart, Handel",mau:["nhac-mau/co-dien-1-mozart-alla-turca.m4a","nhac-mau/co-dien-2-bach-minuet-g.m4a","nhac-mau/co-dien-3-mozart-k545.m4a","nhac-mau/co-dien-4-handel-passacaglia.m4a","nhac-mau/co-dien-5-bach-invention-13.m4a"]},
  
- {k:"Lãng mạn & Ấn tượng",vd:"Beethoven, Chopin, Liszt, Tchaikovsky, Debussy"},
- {k:"Bán cổ điển",vd:"P. Senneville, O. Toussaint, Yann Tiersen"},
- {k:"Nhạc nhẹ hiện đại không lời",ngan:"Nhạc nhẹ không lời",vd:"Yiruma, OST K-Drama, Disney"},
- {k:"Nhạc Ghibli",ngan:"Ghibli",vd:"Joe Hisaishi"},
- {k:"Nhạc Anime",ngan:"Anime",vd:"OST Naruto, Attack on Titan, Your Name, Demon Slayer"} ,
- {k:"Nhạc review phim",ngan:"Review phim",vd:""},
- {k:"Nhạc thánh ca",vd:"Lm. Kim Long, Thành Tâm, Dao Kim, Nguyễn Duy"},
- {k:"Nhạc Indie & Ballad Việt (V-Pop)",ngan:"Indie & Ballad Việt",vd:"Hương Tràm, Đức Phúc, Trung Quân Idol, Mr. Siro"},
- {k:"Nhạc Ballad & OST Trung (C-Pop)",ngan:"Ballad & OST Trung",vd:"Châu Kiệt Luân, Nhậm Nhiên, Châu Thâm"},
- {k:"Nhạc thập niên 60–80 (Thế Giới)",ngan:"Nhạc thập niên 60–80",vd:"ABBA, The Beatles, Michael Jackson, Elvis Presley"},
- {k:"Nhạc Trịnh Công Sơn",ngan:"Trịnh Công Sơn",vd:"Diễm Xưa, Hạ Trắng, Hãy Yêu Nhau Đi"},
- {k:"Nhạc trữ tình / nhạc vàng Việt Nam",ngan:"Trữ tình / nhạc vàng",vd:"Ngô Thụy Miên, Phạm Duy"},
- {k:"Nhạc Âu Mỹ đương đại",vd:"Taylor Swift, Charlie Puth, Justin Bieber"}
+ {k:"Lãng mạn & Ấn tượng",vd:"Beethoven, Chopin, Liszt, Tchaikovsky, Debussy",mau:["nhac-mau/lang-man-1-chopin-nocturne-op9-1.m4a","nhac-mau/lang-man-2-beethoven-fur-elise.m4a","nhac-mau/lang-man-3-chopin-waltz-b-minor.m4a","nhac-mau/lang-man-4-debussy-clair-de-lune.m4a","nhac-mau/lang-man-5-liszt-hungarian-rhapsody-2.m4a","nhac-mau/lang-man-6-beethoven-tempest.m4a"]},
+ 
+ {k:"Bán cổ điển",vd:"P. Senneville, O. Toussaint, Yann Tiersen",mau:["nhac-mau/ban-co-dien-1-mariage-d-amour.m4a","nhac-mau/ban-co-dien-2-hungarian-sonata.m4a","nhac-mau/ban-co-dien-3-comptine-d-un-autre-ete.m4a","nhac-mau/ban-co-dien-4-a-comme-amour.m4a","nhac-mau/ban-co-dien-5-unchained-melody.m4a"]},
+ 
+ {k:"Nhạc nhẹ hiện đại không lời",ngan:"Nhạc nhẹ không lời",vd:"Yiruma, DJ Okawari, Ludovico Einaudi",mau:["nhac-mau/nhac-nhe-1-river-flows-in-you.m4a","nhac-mau/nhac-nhe-2-kiss-the-rain.m4a","nhac-mau/nhac-nhe-7-endless-love.m4a","nhac-mau/nhac-nhe-3-flower-dance.m4a","nhac-mau/nhac-nhe-4-autumn-in-my-heart-reason.m4a","nhac-mau/nhac-nhe-5-spring-time.m4a","nhac-mau/nhac-nhe-6-when-the-love-falls.m4a"]},
+ 
+ {k:"Nhạc phim (OST)",ngan:"Nhạc phim",vd:"OST K-Drama, Disney",mau:["nhac-mau/nhac-phim-walt-disney-intro.m4a","nhac-mau/nhac-phim-le-festin.m4a","nhac-mau/nhac-phim-sudden-shower.m4a","nhac-mau/nhac-phim-goblin-first-snow.m4a","nhac-mau/nhac-phim-stay-with-me.m4a","nhac-mau/nhac-phim-part-of-your-world.m4a"]},
+ 
+ {k:"Nhạc Ghibli",ngan:"Ghibli",vd:"Joe Hisaishi",mau:["nhac-mau/ghibli-1-inochi-no-namae.m4a","nhac-mau/ghibli-2-umi-no-mieru-machi.m4a","nhac-mau/ghibli-3-reprise.m4a","nhac-mau/ghibli-4-kimi-wo-nosete.m4a","nhac-mau/ghibli-5-merry-go-round-of-life.m4a"]},
+ 
+ {k:"Nhạc Anime",ngan:"Anime",vd:"OST Naruto, Attack on Titan, Your Name, Demon Slayer",mau:["nhac-mau/anime-1-unravel.m4a","nhac-mau/anime-2-sadness-and-sorrow.m4a","nhac-mau/anime-3-sparkle.m4a","nhac-mau/anime-orange.m4a"]} ,
+ 
+ {k:"Nhạc review phim",ngan:"Review phim",vd:"",mau:["nhac-mau/review-phim-1-asphyxia.m4a","nhac-mau/review-phim-2-melody-of-the-night.m4a","nhac-mau/review-phim-3-windy-hill.m4a","nhac-mau/review-phim-4-futari-no-kimochi.m4a","nhac-mau/review-phim-5-illusionary-daytime.m4a","nhac-mau/review-phim-6-memory-b.m4a"]},
+ 
+ {k:"Nhạc thánh ca",vd:"Lm. Kim Long, Thành Tâm, Dao Kim, Nguyễn Duy",mau:["nhac-mau/thanh-ca-1-giuse-xom-nho.m4a","nhac-mau/thanh-ca-2-xin-vang.m4a","nhac-mau/thanh-ca-3-trong-trai-tim-chua.m4a","nhac-mau/thanh-ca-4-hien-le-giao-hoa.m4a","nhac-mau/thanh-ca-5-chua-la-tinh-yeu.m4a","nhac-mau/thanh-ca-6-loi-thieng.m4a"]},
+ 
+ {k:"Nhạc Indie & Ballad Việt (V-Pop)",ngan:"Indie & Ballad Việt",vd:"Hương Tràm, Đức Phúc, Trung Quân Idol, Mr. Siro",mau:["nhac-mau/ballad-viet-1-thang-dien.m4a","nhac-mau/ballad-viet-2-nang-tho.m4a","nhac-mau/ballad-viet-3-sai-gon-dau-long-qua.m4a","nhac-mau/ballad-viet-4-gia-nhu-co-ay-chua-xuat-hien.m4a","nhac-mau/ballad-viet-5-nhat-ky-cua-me.m4a","nhac-mau/ballad-viet-6-toi-thay-hoa-vang-tren-co-xanh.m4a"]},
+ 
+ {k:"Nhạc Ballad & OST Trung (C-Pop)",ngan:"Ballad & OST Trung",vd:"Châu Kiệt Luân, Nhậm Nhiên, Châu Thâm",mau:["nhac-mau/ballad-trung-1-thoi-khong-sai-lech.m4a","nhac-mau/ballad-trung-2-co-chut-ngot-ngao.m4a","nhac-mau/ballad-trung-3-phi-dieu-va-ve-sau.m4a","nhac-mau/ballad-trung-chi-vi-qua-yeu-anh.m4a","nhac-mau/ballad-trung-4-giac-mo-khong-the-danh-thuc.m4a","nhac-mau/ballad-trung-5-yeu-nhu-luu-ly.m4a"]},
+ 
+ {k:"Nhạc thập niên 60–80 (Thế Giới)",ngan:"Nhạc thập niên 60–80",vd:"ABBA, The Beatles, Michael Jackson, Elvis Presley",mau:["nhac-mau/thap-nien-1-right-here-waiting.m4a","nhac-mau/thap-nien-2-cant-help-falling-in-love.m4a","nhac-mau/thap-nien-3-happy-new-year.m4a","nhac-mau/thap-nien-4-moon-river.m4a","nhac-mau/thap-nien-5-la-maritza.m4a"]},
+ 
+ {k:"Nhạc Trịnh Công Sơn",ngan:"Trịnh Công Sơn",vd:"Diễm Xưa, Hạ Trắng, Hãy Yêu Nhau Đi",mau:["nhac-mau/trinh-1-nang-thuy-tinh.m4a","nhac-mau/trinh-2-bien-nho.m4a","nhac-mau/trinh-3-cat-bui.m4a","nhac-mau/trinh-4-nhin-nhung-mua-thu-di.m4a","nhac-mau/trinh-5-mua-hong.m4a","nhac-mau/trinh-6-de-gio-cuon-di.m4a"]},
+ {k:"Nhạc trữ tình / nhạc vàng Việt Nam",ngan:"Trữ tình / nhạc vàng",vd:"Ngô Thụy Miên, Phạm Duy",mau:["nhac-mau/tru-tinh-1-beo-dat-may-troi.m4a","nhac-mau/tru-tinh-2-mua-tren-bien-vang.m4a","nhac-mau/tru-tinh-3-niem-khuc-cuoi.m4a","nhac-mau/tru-tinh-4-mua-thu-cho-em.m4a","nhac-mau/tru-tinh-5-dem-dong.m4a","nhac-mau/tru-tinh-6-buon-oi-chao-mi.m4a"]},
+ {k:"Nhạc Âu Mỹ đương đại",vd:"Taylor Swift, Charlie Puth, Justin Bieber",mau:["nhac-mau/au-my-see-you-again.m4a","nhac-mau/au-my-a-thousand-years.m4a","nhac-mau/au-my-all-of-me.m4a","nhac-mau/au-my-last-christmas.m4a"]}
 ];
 const NK=t=>NHAC.find(n=>(n.ngan||n.k)===t||n.k===t).k;
 const HUONG=[
@@ -852,7 +872,7 @@ const CAU=[
  xong:()=>d.lydo.length&&(!d.lydo.includes("khac")||d.lyKhac.trim())},
 
 {phan:1,hoi:"Có bài nào bạn từng nghĩ \"ước gì tự đàn được bài này\"?",phu:"",
- ve:()=>`<div class="ba-muc"><div class="cap-bai">`+go("bai0","","Tên bài hoặc link")+go("tgBai","","Tác giả hoặc ca sĩ (nếu nhớ)")+`</div><div class="bia" id="bia" ${d.bai[0].trim()&&!/^https?:/i.test(d.bai[0].trim())?"":"hidden"}><small>BẢN NHẠC CỦA BẠN</small><span class="not-k">𝄞</span><b id="bia-ten">${E(d.bai[0].trim())}</b><span class="bia-tg" id="bia-tg">${E(d.tgBai.trim())}</span></div></div><div class="them-bai"><p class="tieu">Bài khác bạn thích</p><p class="kich">Càng nhiều bài, lộ trình tập càng sát với bạn.</p>${d.baiThem.map((x,i)=>`<div class="cap-bai"><input type="text" data-them="${i}" value="${E(x)}" placeholder="Tên bài hoặc link" autocomplete="off" aria-label="Bài khác thứ ${i+1}"><input type="text" data-them-tg="${i}" value="${E(d.tgThem[i]||"")}" placeholder="Tác giả hoặc ca sĩ (nếu nhớ)" autocomplete="off" aria-label="Tác giả hoặc ca sĩ của bài khác thứ ${i+1}"></div>`).join("")}${d.baiThem.length<20?`<button type="button" class="nut-them" data-them-moi="1">+ Thêm bài</button>`:""}</div><label class="go" style="margin-top:18px">Tác giả, nhạc sĩ, ca sĩ bạn thích<div class="chip-o">${d.tacGia.map((t,i)=>`<span class="chip">${E(t)}<button type="button" data-bo-chip="${i}" aria-label="Bỏ ${E(t)}">×</button></span>`).join("")}<input type="text" data-chip="1" placeholder="${d.tacGia.length?"Thêm tên":"Gõ tên rồi bấm Enter"}" autocomplete="off" enterkeyhint="done"></div></label><div class="vien" style="margin-top:14px">${v("chuaNghi","co","Chưa nghĩ ra, để thầy gợi ý")}</div>`+`<p class="nhan">Có ngày nào bạn muốn đàn được một bài không?</p><p class="nhan-phu">Ví dụ: sinh nhật mẹ, đám cưới bạn thân, Giáng sinh.</p><div class="vien">${v("coDip","khong","Không có")}${v("coDip","co","Có")}</div>${d.coDip==="co"?go("dip","Dịp gì?","Ví dụ: sinh nhật mẹ")+banhXe("ngayDip","Ngày nào?"):""}`,
+ ve:()=>`<div class="ba-muc"><div class="the-bai the-chinh">`+go("bai0","Tên bài","Gõ tên hoặc dán link")+go("tgBai","Tác giả <span>(nếu nhớ)</span>","")+`</div></div><div class="them-bai"><p class="tieu">Bài khác bạn thích</p><p class="kich">Càng nhiều bài, lộ trình tập càng sát với bạn.</p>${d.baiThem.map((x,i)=>`<div class="the-bai"><p class="so">BÀI ${i+1}</p><label class="nhan-o">Tên bài<input type="text" data-them="${i}" value="${E(x)}" placeholder="Gõ tên hoặc dán link" autocomplete="off"></label><label class="nhan-o">Tác giả <span>(nếu nhớ)</span><input type="text" data-them-tg="${i}" value="${E(d.tgThem[i]||"")}" autocomplete="off"></label></div>`).join("")}${d.baiThem.length<20?`<button type="button" class="nut-them" data-them-moi="1">+ Thêm bài</button>`:""}</div><label class="go" style="margin-top:18px">Tác giả, nhạc sĩ, ca sĩ bạn thích<div class="chip-o">${d.tacGia.map((t,i)=>`<span class="chip">${E(t)}<button type="button" data-bo-chip="${i}" aria-label="Bỏ ${E(t)}">×</button></span>`).join("")}<input type="text" data-chip="1" placeholder="${d.tacGia.length?"Thêm tên":"Gõ tên rồi bấm Enter"}" autocomplete="off" enterkeyhint="done"></div></label><div class="vien" style="margin-top:14px">${v("chuaNghi","co","Chưa nghĩ ra, để thầy gợi ý")}</div>`+`<p class="nhan">Có ngày nào bạn muốn đàn được một bài không?</p><p class="nhan-phu">Ví dụ: sinh nhật mẹ, đám cưới bạn thân, Giáng sinh.</p><div class="vien">${v("coDip","khong","Không có")}${v("coDip","co","Có")}</div>${d.coDip==="co"?go("dip","Dịp gì?","Ví dụ: sinh nhật mẹ")+banhXe("ngayDip","Ngày nào?"):""}`,
  xong:()=>(d.bai.some(x=>x.trim())||d.baiThem.some(x=>x.trim())||d.tacGia.length||d.chuaNghi)&&(d.coDip==="khong"||(d.coDip==="co"&&d.dip.trim()&&d.ngayDip))},
 {phan:1,hoi:"Bạn thích dòng nhạc nào?",phu:"Chọn tối đa 3.",
  ve:()=>`<p class="ghi-nghe"><i>${SVG_PLAY}</i>Bấm để nghe thử ví dụ.</p><div class="ds">${NHAC.map((n,i)=>`<div class="co-nghe${dangMau===i?" dang":""}">${o("thich",n.k,n.k,1,n.vd,d.thich.length>2&&!d.thich.includes(n.k))}${dangMau===i?`<div class="phat-cap"><button type="button" class="phat-n" data-mau-dung="${i}" aria-label="Tắt nhạc">${SVG_DUNG}</button><button type="button" class="phat-n" data-mau="${i}" aria-label="Nghe bài khác">${SVG_TIEP}</button></div>`:`<button type="button" class="phat" data-mau="${i}" aria-label="Nghe thử ${E(n.k)}">${SVG_PLAY}</button>`}</div>`).join("")}${o("thich","khac","Dòng khác",1,"",d.thich.length>2&&!d.thich.includes("khac"))}</div>${d.thich.includes("khac")?go("nhacKhac","Dòng nhạc bạn thích","Ví dụ: nhạc cách mạng"):""}<p class="nhan">Có dòng nào bạn KHÔNG muốn tập không?</p><div class="vien">${v("ghet","khong","Không có")}${v("ghet","co","Có")}</div>${d.ghet==="co"?`<div class="vien" style="margin-top:12px">${NHAC.filter(n=>!d.thich.includes(n.k)).map(n=>v("khong",n.k,n.ngan||n.k,"khong")).join("")}</div>`:""}`,
@@ -945,7 +965,7 @@ const TD_RAN="nhac-mau/ran-csmaj7.m4a";let tdRan=null,tdRanBuf=null,tdRanDang=fa
 function tdNapRan(){if(tdRanBuf||tdRanDang||!tdAm)return;tdRanDang=true;fetch(amNguon(TD_RAN)).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,loi)=>tdAm.decodeAudioData(b,ok,loi))).then(x=>{tdRanBuf=x}).catch(()=>{tdRanDang=false})}
 function tdPhatRan(tre){try{if(tdAm&&tdRanBuf){const n=tdAm.createBufferSource(),g=tdAm.createGain();g.gain.value=.55;n.buffer=tdRanBuf;n.connect(g).connect(tdAm.destination);n.start(tdAm.currentTime+tre);return}
   tdRan=tdRan||new Audio(amNguon(TD_RAN));tdRan.volume=.55;tdRan.currentTime=0;setTimeout(()=>tdRan.play().catch(()=>{}),tre*1000)}catch(e){}}
-function tdDu(){const el=document.querySelector(".td-not");if(buoc>=5){napTruoc(TD_RAN);tdNapRan()}if(document.querySelector("[data-mau]"))NHAC.forEach(x=>(x.mau||[]).forEach(napTruoc));
+function tdDu(){const el=document.querySelector(".td-not");if(buoc>=5){napTruoc(TD_RAN);tdNapRan()}if(document.querySelector("[data-mau]"))NHAC.forEach((x,i)=>{const m=x.mau||[];if(m.length)napTruoc(m[((lanTruoc[i]??-1)+1)%m.length])});
  if(!el){const k=document.querySelector(".td-khung");
   if(k&&tdTruoc>=1&&buoc>tdTruoc&&+k.dataset.j>=+k.dataset.m){tdKeu(TD_MIDI[9]);tdPhatRan(.6)}
   if(k){tdSeg=k.dataset.seg;tdJ=+k.dataset.j}tdTruoc=buoc;tdBam=null;return}
@@ -1068,7 +1088,7 @@ $("#khung").addEventListener("change",e=>{if(e.target.id!=="ckO")return;if(e.tar
 ve();
 
 /* ===== Kết quả gửi cho app (xem TICH-HOP.md) ===== */
-const PHIEN_BAN_FORM="2026-12-22.2";
+const PHIEN_BAN_FORM="2026-12-25";
 let daGui=false;
 function guiKetQua(){
   if(daGui)return;daGui=true;
