@@ -1,6 +1,6 @@
 # Form "Vài câu để soạn lộ trình riêng": hướng dẫn tích hợp vào app học viên
 
-Phiên bản form: `2026-12-25` (hằng `PHIEN_BAN_FORM` trong `index.html`).
+Phiên bản form: `2026-12-25.2` (hằng `PHIEN_BAN_FORM` trong `index.html`).
 Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu và giao diện không sửa phía app.** Cần đổi thì báo bên thầy; bên thầy sửa rồi đưa bản mới lên đúng thư mục này.
 
 ## 1. Gói gồm gì
@@ -8,13 +8,13 @@ Thầy Minh đã duyệt nội dung và giao diện. **Chữ, thứ tự câu v�
 ```
 san-pham-moi/form-lo-trinh/
   index.html        # toàn bộ form: HTML + CSS + JS thuần, một tệp, không build, không thư viện ngoài
-  nhac-mau/         # 107 tệp âm thanh AAC (.m4a) dùng cho nút nghe thử và phím đàn
+  nhac-mau/         # 84 tệp âm thanh AAC (.m4a) dùng cho nút nghe thử và phím đàn
   TICH-HOP.md       # tệp này
 ```
 
 - Không gọi mạng ra ngoài: không font web, không CDN, không analytics. Chạy offline được.
 - Mọi đường dẫn âm thanh là đường dẫn tương đối (`nhac-mau/...`). Giữ nguyên cấu trúc thư mục khi đóng vào app.
-- `index.html` khoảng 125 KB, `nhac-mau/` khoảng 21 MB.
+- `index.html` khoảng 112 KB, `nhac-mau/` khoảng 15 MB.
 - Form không tải hết nhạc một lúc: tới câu dòng nhạc chỉ tải trước 15 đoạn (khoảng 2,7 MB), bấm nghe thì tải trước đoạn kế tiếp.
 - Đây là bản dọn để giao app: đã bỏ trang xem nội bộ của thầy, ghi chú soạn thảo và dữ liệu mẫu. Bản làm việc gốc nằm ngoài git.
 
@@ -49,7 +49,7 @@ Sau khi gọi xong, form hiện trang "Cảm ơn bạn đã chia sẻ". **App lo
 
 ```json
 {
-  "phien_ban_form": "2026-12-25",
+  "phien_ban_form": "2026-12-25.2",
   "gui_luc": "2027-01-05T13:02:11.000Z",
   "tra_loi": { "...": "mục 4" },
   "hanh_vi": { "...": "mục 5" }
@@ -161,3 +161,8 @@ Form cố ý không hỏi **giới tính, tuổi, trình độ đầu vào, gói
   - Câu 3: ô nhập bài đổi giao diện dạng thẻ. Khoá và kiểu dữ liệu giữ nguyên.
   - Tải trước nhạc: chỉ đoạn sắp phát của mỗi dòng, không tải hết.
   - `tra_loi` không đổi khoá. Sửa tài liệu: đúng ra là 55 khoá, bản trước ghi 54 vì sót `hieuNgay`; `hanh_vi.nghe` đếm theo tên dòng nhạc.
+- `2026-12-25.2`: bỏ khối phát nhạc "Sau 24 tuần (6 tháng), bạn có thể đàn được như thế này" ở câu 10.
+  - Câu 10: chọn đủ ba mục thì hiện tổng giờ mỗi tuần và Lời hứa. Điều kiện qua câu giữ nguyên.
+  - Câu 4: giữ nguyên nút nghe thử. Dòng "Nhạc review phim" thêm chú thích.
+  - Xoá thư mục `nhac-mau/bai-mau/` (23 tệp). `nhac-mau/` còn 84 tệp.
+  - `tra_loi`, `hanh_vi` và ba kênh nhận kết quả không đổi.
